@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router";
+import { applyQuickFilter, QUICK_FILTER_LABEL, type QuickFilterKey } from "../features/nearby/quickFilter";
 import { useState, type ReactNode } from "react";
 import type { PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
@@ -77,6 +79,24 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
 
 type StatsInput = Pick<PublicProfile, "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "hivStatus" | "lastTested" | "tribes" | "lookingFor">;
 
+function FilterBadges({ filterKey, values }: { filterKey: QuickFilterKey; values: string[] }) {
+  const navigate = useNavigate();
+  function openNearby(value: string) {
+    applyQuickFilter(filterKey, value);
+    navigate("/cerca");
+  }
+
+  return (
+    <div className="chips">
+      {values.map((value) => (
+        <button key={value} type="button" className="chip chip--link" aria-label={QUICK_FILTER_LABEL[filterKey](value)} onClick={() => openNearby(value)}>
+          {value}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: ReactNode }) {
   const rows: [string, string | null][] = [
     ["Altura", p.heightCm ? `${p.heightCm} cm` : null],
@@ -104,13 +124,13 @@ export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: React
       {p.tribes.length > 0 && (
         <section className="profile__section">
           <h3>Tribus</h3>
-          <div className="chips">{p.tribes.map((t) => <span key={t} className="chip chip--static">{t}</span>)}</div>
+          <FilterBadges filterKey="tribes" values={p.tribes} />
         </section>
       )}
       {p.lookingFor.length > 0 && (
         <section className="profile__section">
           <h3>Busca</h3>
-          <div className="chips">{p.lookingFor.map((t) => <span key={t} className="chip chip--static">{t}</span>)}</div>
+          <FilterBadges filterKey="lookingFor" values={p.lookingFor} />
         </section>
       )}
     </>
