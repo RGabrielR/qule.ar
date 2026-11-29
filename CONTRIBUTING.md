@@ -14,6 +14,8 @@ qule.ar es una app comunitaria, gratuita y de código abierto. No tiene empresa 
 
 La regla: **las ideas arrancan en Discusiones**. Cuando una idea se acuerda, se convierte en un issue y alguien la toma.
 
+Los issues avanzan en un tablero estilo Kanban: Propuesta → Por hacer → En curso → Listo para deploy → Agregado (y Reabierto si vuelve). Cómo se mueven y quién puede moverlos está en [docs/TABLERO.md](docs/TABLERO.md).
+
 ## Primeros pasos
 
 1. Leé el [README](README.md) para levantarlo en tu compu (no hace falta instalar Postgres).

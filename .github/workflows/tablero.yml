@@ -1,0 +1,114 @@
+# Tablero del proyecto (GitHub Projects, estilo Kanban). Ver docs/TABLERO.md.
+#
+# - Cada issue nuevo entra al tablero en «Propuesta».
+# - Si se cierra como hecho (por ejemplo, al mergear el PR que lo arregla), pasa a «Listo para deploy».
+# - Si se reabre, pasa a «Reabierto».
+# - Para moverlo a mano se comenta en el issue, por ejemplo: /estado en curso
+#   · El equipo (EQUIPO) mueve cualquier issue a cualquier columna.
+#   · Quien abrió el issue mueve el suyo de a un paso (a la columna de al lado) y nunca a «Agregado».
+#   · El resto puede comentar, pero no moverlo.
+#
+# Los proyectos de una cuenta personal no aceptan el GITHUB_TOKEN de las Actions: el tablero se toca con un token
+# clásico con permiso `project` guardado en el secreto TABLERO_TOKEN. El número del proyecto va en la variable
+# TABLERO_PROYECTO. El GITHUB_TOKEN solo se usa para reaccionar y responder en el issue.
+name: Tablero
+
+on:
+  issues:
+    types: [opened, reopened, closed]
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: tablero-${{ github.event.issue.number }}
+
+jobs:
+  tablero:
+    # Los comentarios en PRs no cuentan: en el tablero van los issues
+    if: github.event_name == 'issues' || (!github.event.issue.pull_request && startsWith(github.event.comment.body, '/estado'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          TABLERO_TOKEN: ${{ secrets.TABLERO_TOKEN }}
+          TABLERO_PROYECTO: ${{ vars.TABLERO_PROYECTO }}
+        with:
+          script: |
+            const EQUIPO = ["RGabrielR", "portilloaxel9"];
+            // En orden: quien abrió el issue solo puede ir a la columna de al lado
+            const COLUMNAS = ["Propuesta", "Por hacer", "En curso", "Listo para deploy", "Agregado"];
+            const REABIERTO = "Reabierto";
+            const SOLO_EQUIPO = ["Agregado"];
+
+            const owner = context.repo.owner;
+            const issue = context.payload.issue;
+            const number = Number(process.env.TABLERO_PROYECTO);
+            if (!process.env.TABLERO_TOKEN || !number) return core.setFailed("Falta TABLERO_TOKEN o TABLERO_PROYECTO");
+            const gql = getOctokit(process.env.TABLERO_TOKEN).graphql;
+
+            const normalizar = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+            const responder = (body) => github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body });
+
+            // ---- A qué columna va ----
+            let destino;
+            const quien = context.payload.comment?.user.login;
+            if (context.eventName === "issues") {
+              const a = context.payload.action;
+              if (a === "opened") destino = "Propuesta";
+              else if (a === "reopened") destino = REABIERTO;
+              else if (a === "closed" && issue.state_reason === "completed") destino = "Listo para deploy";
+              else return; // cerrado como «no se hace»: queda donde estaba
+            } else {
+              const pedido = normalizar(context.payload.comment.body.split("\n")[0].replace(/^\/estado/i, ""));
+              destino = [...COLUMNAS, REABIERTO].find((c) => normalizar(c) === pedido);
+              if (!destino) return responder(`@${quien} no conozco esa columna. Las que hay: ${[...COLUMNAS, REABIERTO].map((c) => `\`${c}\``).join(", ")}.`);
+            }
+
+            // ---- El proyecto, la columna (campo Status) y dónde está hoy el issue ----
+            const { user } = await gql(`query($owner: String!, $number: Int!) {
+              user(login: $owner) { projectV2(number: $number) { id
+                field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } } } } }`, { owner, number });
+            const proyecto = user.projectV2;
+            const opcion = proyecto.field.options.find((o) => o.name === destino);
+            if (!opcion) return core.setFailed(`El tablero no tiene la columna «${destino}»`);
+
+            const { node } = await gql(`query($id: ID!) { node(id: $id) { ... on Issue {
+              projectItems(first: 20) { nodes { id project { id }
+                fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } }`, { id: issue.node_id });
+            let item = node.projectItems.nodes.find((n) => n.project.id === proyecto.id);
+            const actual = item?.fieldValueByName?.name ?? null;
+
+            // ---- Permisos (solo para los movimientos a mano) ----
+            if (quien && !EQUIPO.includes(quien)) {
+              if (quien !== issue.user.login) {
+                return responder(`@${quien} solo quien abrió este issue o el equipo pueden moverlo en el tablero. Comentar sí podés siempre.`);
+              }
+              if (SOLO_EQUIPO.includes(destino)) {
+                return responder(`@${quien} a «${destino}» lo pasa el equipo, cuando el cambio ya está en qule.ar.`);
+              }
+              const desde = actual === REABIERTO ? COLUMNAS.indexOf("En curso") : COLUMNAS.indexOf(actual ?? "Propuesta");
+              const hasta = destino === REABIERTO ? -1 : COLUMNAS.indexOf(destino);
+              if (hasta === -1 || Math.abs(hasta - desde) > 1) {
+                return responder(`@${quien} tu issue se mueve de a un paso: desde «${actual ?? "Propuesta"}» podés ir a ${
+                  COLUMNAS.filter((c, i) => Math.abs(i - desde) === 1 && !SOLO_EQUIPO.includes(c)).map((c) => `«${c}»`).join(" o ") || "ninguna"}.`);
+              }
+            }
+
+            // ---- Mover ----
+            if (!item) {
+              const r = await gql(`mutation($p: ID!, $c: ID!) { addProjectV2ItemById(input: { projectId: $p, contentId: $c }) { item { id } } }`,
+                { p: proyecto.id, c: issue.node_id });
+              item = r.addProjectV2ItemById.item;
+            }
+            if (actual !== destino) {
+              await gql(`mutation($p: ID!, $i: ID!, $f: ID!, $o: String!) {
+                updateProjectV2ItemFieldValue(input: { projectId: $p, itemId: $i, fieldId: $f, value: { singleSelectOptionId: $o } }) { projectV2Item { id } } }`,
+                { p: proyecto.id, i: item.id, f: proyecto.field.id, o: opcion.id });
+            }
+            if (context.payload.comment) {
+              await github.rest.reactions.createForIssueComment({ ...context.repo, comment_id: context.payload.comment.id, content: "+1" });
+            }
+            core.info(`#${issue.number}: ${actual ?? "(fuera del tablero)"} → ${destino}`);
