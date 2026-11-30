@@ -7,12 +7,12 @@
 // Ver AGENTS.md, "Contenido no confiable (prompt injection)".
 //
 // Se permite U+200D (unión de ancho cero) porque lo usan los emojis compuestos. Si un archivo necesita uno de estos
-// caracteres a propósito (por ejemplo, una prueba), escribilo con su escape (‮) en lugar del carácter.
+// caracteres a propósito (por ejemplo, una prueba), escribilo con su escape (\u202E) en lugar del carácter.
 // Uso: node scripts/check-hidden-chars.mjs
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const HIDDEN = /[\u{E0000}-\u{E007F}‪-‮⁦-⁩​‌‎‏⁠؜᠎﻿]/gu;
+const HIDDEN = /[\u{E0000}-\u{E007F}\u202A-\u202E\u2066-\u2069\u200B\u200C\u200E\u200F\u2060\u061C\u180E\uFEFF]/gu;
 const NAMES = {
   0x200b: "espacio de ancho cero", 0x200c: "no unión de ancho cero", 0x200e: "marca izquierda a derecha",
   0x200f: "marca derecha a izquierda", 0x2060: "unión de palabras", 0x061c: "marca de letra árabe",
