@@ -143,6 +143,12 @@ export const photo = pgTable("photo", {
   // Moderación la revisó: su decisión queda en `explicit` y el modelo no la vuelve a tocar
   explicitReviewedAt: timestamp("explicit_reviewed_at", { withTimezone: true }),
   explicitReviewedBy: text("explicit_reviewed_by").references(() => user.id, { onDelete: "set null" }),
+  // Alguien que tiene las fotos explícitas tapadas avisó que esta debería estarlo (ver explicitFlag). Se limpia
+  // cuando moderación decide.
+  explicitFlaggedAt: timestamp("explicit_flagged_at", { withTimezone: true }),
+  // Lo que vio el modelo, por clase de NudeNet: el puntaje más alto de las cajas donde esa clase fue la más
+  // probable. Sirve para calibrar (ver explicit/calibration.ts), no para decidir.
+  explicitLabels: jsonb("explicit_labels").$type<Record<string, number>>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("photo_user_idx").on(t.userId, t.position),
@@ -154,7 +160,22 @@ export const photo = pgTable("photo", {
     .where(sql`${t.explicitCheckedAt} is null and ${t.explicitReviewedAt} is null and ${t.isPrivate} = false and ${t.kind} = 'photo'`),
   // Pedidos de revisión para moderación
   index("photo_explicit_review_idx").on(t.explicitReviewRequestedAt).where(sql`${t.explicitReviewRequestedAt} is not null`),
+  // Avisos de "debería estar tapada" para moderación
+  index("photo_explicit_flag_idx").on(t.explicitFlaggedAt).where(sql`${t.explicitFlaggedAt} is not null`),
+  // Decisiones de moderación, para calibrar el modelo
+  index("photo_explicit_reviewed_idx").on(t.explicitReviewedAt).where(sql`${t.explicitReviewedAt} is not null`),
 ]);
+
+/**
+ * "Esta foto debería estar tapada": quién avisó. Uno por persona y foto (avisar dos veces no suma). Solo es un
+ * pedido de revisión para moderación y un dato para calibrar el modelo; no es un reporte y no suma en el historial
+ * de nadie.
+ */
+export const explicitFlag = pgTable("explicit_flag", {
+  photoId: text("photo_id").notNull().references(() => photo.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.photoId, t.userId] })]);
 
 /** A quién le compartiste cada álbum privado. Se puede revocar en cualquier momento. */
 export const albumGrant = pgTable("album_grant", {

@@ -36,6 +36,20 @@ function ProfileView({ id }: { id: string }) {
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [staffing, setStaffing] = useState(false);
   const { me } = useMe();
+  // "Esta foto debería estar tapada" (ver features/explicit): el aviso de que llegó a moderación
+  const [flagNotice, setFlagNotice] = useState("");
+  async function flagPhoto(index: number) {
+    const photoId = p?.photoIds[index];
+    if (!p || !photoId) return false;
+    try {
+      await api(`/users/${p.id}/photos/${photoId}/explicit-flag`, { method: "POST" });
+      setFlagNotice("Gracias por avisar. Ya te la tapamos y moderación la va a revisar.");
+      return true;
+    } catch (e) {
+      setFlagNotice((e as Error).message);
+      return false;
+    }
+  }
   const isOwner = Boolean(me?.user.access?.includes("owner"));
   const { refreshAfterBlock } = useTabData();
   const [params, setParams] = useSearchParams();
@@ -115,6 +129,7 @@ function ProfileView({ id }: { id: string }) {
     <>
       {/* El perfil siempre llega después de la espera: el contenido sube suave en vez de reemplazar al esqueleto de golpe */}
       <div className="profile__body arrive">
+        {flagNotice && <p className="notice notice--info" role="status">{flagNotice}</p>}
         {!p.isMe && (
           <div className="row">
             <button className="btn btn--primary btn--grow" onClick={message}>Mandar mensaje</button>
@@ -214,6 +229,7 @@ function ProfileView({ id }: { id: string }) {
         status={p ?? undefined}
         back={<button className="iconbtn iconbtn--float" onClick={goBack} aria-label="Volver"><BackIcon /></button>}
         aside={swipe.active && <ProfileSwitcher swipe={swipe} className="profile-switch--cover" />}
+        onFlag={p && !p.isMe && me?.profile?.hideExplicit ? flagPhoto : undefined}
       />
       {content ?? <ProfileSkeleton />}
     </div>

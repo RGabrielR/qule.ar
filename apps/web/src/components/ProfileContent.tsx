@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
 import { ProfileCoverImage } from "../features/profile/ProfileCoverImage";
-import { ExplicitVeil } from "../features/explicit/ExplicitVeil";
+import { ExplicitFlagButton, ExplicitVeil } from "../features/explicit/ExplicitVeil";
 
 type CoverProps = {
   photos?: string[];
@@ -16,16 +16,24 @@ type CoverProps = {
   back?: ReactNode;
   /** Algo más sobre la foto, abajo a la derecha (por ejemplo, pasar al perfil siguiente). */
   aside?: ReactNode;
+  /**
+   * Avisar que la foto que se ve debería estar tapada (solo a quien tiene tapadas las fotos explícitas, en perfiles
+   * ajenos). Devuelve si se pudo; si sí, la foto queda tapada para quien avisó.
+   */
+  onFlag?: (index: number) => Promise<boolean>;
 };
 
-export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displayName, age, status, back, aside }: CoverProps) {
+export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displayName, age, status, back, aside, onFlag }: CoverProps) {
   const [selected, setSelected] = useState(0);
   // Fotos tapadas que se destaparon con "Ver foto" (cada una por separado, hasta salir del perfil)
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(new Set());
+  // Fotos de las que avisó que deberían estar tapadas: se le tapan en el momento
+  const [flagged, setFlagged] = useState<ReadonlySet<number>>(new Set());
   const count = photos?.length ?? 0;
   const index = Math.min(selected, count - 1);
   const source = photos ? photos[index] : coverPhoto;
-  const blurred = photos ? Boolean(photosBlur?.[index]) && !revealed.has(index) : Boolean(coverBlur);
+  const blurred = photos ? (Boolean(photosBlur?.[index]) || flagged.has(index)) && !revealed.has(index) : Boolean(coverBlur);
+  const canFlag = Boolean(onFlag && photos && source && !photosBlur?.[index] && !flagged.has(index));
   const preview = source && source === coverPhoto ? `${source}?s=cover` : undefined;
   const fallback = displayName && <div className="profile__nophoto">{displayName.charAt(0).toUpperCase()}</div>;
   return (
@@ -43,6 +51,11 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
         fallback
       )}
       {blurred && photos && <ExplicitVeil onReveal={() => setRevealed(new Set(revealed).add(index))} />}
+      {canFlag && (
+        <ExplicitFlagButton onFlag={async () => {
+          if (await onFlag!(index)) setFlagged(new Set(flagged).add(index));
+        }} />
+      )}
       {back}
       {photos && count > 1 && (
         <div className={back ? "profile__dots profile__dots--with-back" : "profile__dots"}>

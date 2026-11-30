@@ -149,6 +149,8 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   photos: string[];
   /** Cuáles de `photos` se ven borrosas, en el mismo orden. */
   photosBlur: boolean[];
+  /** Los ids de `photos`, en el mismo orden (para avisar que una debería estar tapada). */
+  photoIds: string[];
   isMe: boolean;
   online: boolean;
   recent: boolean;

@@ -34,6 +34,30 @@ for (const p of ["/users/*", "/conversations", "/conversations/*", "/blocks", "/
 
 // ---------- Perfiles de otras personas ----------
 
+/**
+ * "Esta foto debería estar tapada": quien tiene tapadas las fotos explícitas ve una que el modelo no marcó y avisa.
+ * Moderación la revisa en Fotos tapadas (status=flagged); si decide que sí, queda tapada para todos los que eligieron
+ * taparlas, y la decisión sirve para calibrar el modelo (ver explicit/calibration.ts). No es un reporte: no suma
+ * en el historial de nadie. Si moderación ya decidió sobre esa foto, el aviso queda anotado pero no la vuelve a abrir.
+ */
+socialRoutes.post("/users/:id/photos/:photoId/explicit-flag", async (c) => {
+  const me = c.get("user");
+  const owner = c.req.param("id");
+  if (owner === me.id) throw new HTTPException(400, { message: "Es tu foto" });
+  if (await isBlocked(me.id, owner)) return c.notFound();
+  const [p] = await db.select({ id: photo.id, explicit: photo.explicit, reviewedAt: photo.explicitReviewedAt }).from(photo)
+    .where(and(eq(photo.id, c.req.param("photoId")), eq(photo.userId, owner), eq(photo.isPrivate, false), eq(photo.kind, "photo")));
+  if (!p) return c.notFound();
+  await limit(me.id, "explicitFlag");
+  const [added] = await db.insert(schema.explicitFlag).values({ photoId: p.id, userId: me.id })
+    .onConflictDoNothing().returning({ photoId: schema.explicitFlag.photoId });
+  if (added && !p.explicit && !p.reviewedAt) {
+    await db.update(photo).set({ explicitFlaggedAt: new Date() })
+      .where(and(eq(photo.id, p.id), isNull(photo.explicitFlaggedAt), isNull(photo.explicitReviewedAt)));
+  }
+  return c.json({ ok: true });
+});
+
 socialRoutes.get("/users/:id", async (c) => {
   const me = c.get("user");
   const id = c.req.param("id");
@@ -80,6 +104,8 @@ socialRoutes.get("/users/:id", async (c) => {
     hivStatus: p.hivStatus,
     lastTested: p.lastTested,
     photos: photos.map((x) => imageUrl(x.key)),
+    // Para avisar que una foto debería estar tapada (ver POST /users/:id/photos/:photoId/explicit-flag)
+    photoIds: photos.map((x) => x.id),
     // Cuáles se ven borrosas, en el mismo orden (si eligió tapar las fotos explícitas; las propias nunca)
     photosBlur: photos.map((x) => blurFor(mine, id, x.explicit)),
     isMe: id === me.id,

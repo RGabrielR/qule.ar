@@ -35,6 +35,8 @@ export const LIMITS = {
   pollVote: { max: 120, windowMs: HOUR, message: "Cambiaste muchas veces tu voto. Probá de nuevo en un rato." },
   /** Aceptar o rechazar solicitudes en lote (cada pedido resuelve hasta 200) */
   bulkRequests: { max: 60, windowMs: HOUR, message: "Resolviste muchas solicitudes de una. Probá de nuevo en un rato." },
+  /** "Esta foto debería estar tapada" (uno por persona y foto; ver explicitFlag) */
+  explicitFlag: { max: 30, windowMs: HOUR, message: "Avisaste de muchas fotos. Probá de nuevo en un rato." },
   /** Pedidos de revisión de una suspensión (igual hay uno por suspensión y una sola ampliación) */
   appeal: { max: 5, windowMs: HOUR, message: "Probá de nuevo en un rato." },
 } satisfies Record<string, Rule>;

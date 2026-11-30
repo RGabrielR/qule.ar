@@ -118,3 +118,29 @@ test("a las cuentas que ya existían se les avisa que la opción existe (375 px)
   await expect(notice).toHaveCount(0);
   await expect(tile(page, author)).toHaveClass(/tile--blur/);
 });
+
+test("quien tapa las fotos explícitas puede avisar de una que se escapó (375 px)", async ({ page, baseURL }) => {
+  const author = await createAccount(baseURL!, "Autor Escapada");
+  const viewer = await createAccount(baseURL!, "Mira Avisa");
+  await addPhotos(baseURL!, author, ["orange"]);
+  await signIn(page, viewer);
+  await closeNotifyBanner(page);
+  await tile(page, author).click();
+  await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
+  const cover = page.locator(".profile__photo");
+  await expect(cover.locator(".profile__cover-media--blur")).toHaveCount(0);
+
+  await page.screenshot({ path: test.info().outputPath("antes-del-aviso.png") });
+  const sent = page.waitForResponse((r) => r.url().includes("/explicit-flag") && r.request().method() === "POST");
+  await cover.getByRole("button", { name: "Avisar que esta foto debería estar tapada" }).click();
+  expect((await sent).ok()).toBe(true);
+  // Se le tapa en el momento y el botón ya no está
+  await expect(cover.locator(".profile__cover-media--blur")).toHaveCount(1);
+  await expect(cover.getByRole("button", { name: "Ver foto" })).toBeVisible();
+  await expect(cover.getByRole("button", { name: "Avisar que esta foto debería estar tapada" })).toHaveCount(0);
+  const notice = page.getByRole("status").filter({ hasText: "Gracias por avisar" });
+  await expect(notice).toBeVisible();
+  await expect.poll(() => notice.evaluate((n) => getComputedStyle(n).opacity)).toBe("1");
+  expect(await noSideScroll(page)).toBe(375);
+  await page.screenshot({ path: test.info().outputPath("aviso-foto-escapada.png") });
+});
