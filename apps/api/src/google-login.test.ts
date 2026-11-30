@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { Hono } from "hono";
 import { canonicalRedirect } from "./security.js";
@@ -31,10 +34,19 @@ test("por http o por otra dirección se va al dominio principal con https", asyn
   assert.equal((await dev.request("http://otro/", { headers: { host: "otro", "x-forwarded-proto": "http" } })).status, 200);
 });
 
-test("la cookie del intento con Google dura lo mismo que el intento guardado (10 minutos)", async () => {
+test("la cookie del intento con Google dura lo mismo que el intento guardado (10 minutos)", async (t) => {
+  const dataDir = await mkdtemp(path.join(tmpdir(), "qule-google-cookie-"));
   Object.assign(process.env, {
-    DATABASE_URL: process.env.DATABASE_URL ?? "", NODE_ENV: "test", APP_URL: "http://localhost:3001",
+    DATABASE_URL: "", DATA_DIR: dataDir, NODE_ENV: "test", APP_URL: "http://localhost:3001", SMTP_URL: "",
     BETTER_AUTH_SECRET: "clave-local-de-pruebas-de-google-qule", GOOGLE_CLIENT_ID: "id-de-prueba", GOOGLE_CLIENT_SECRET: "secreto-de-prueba",
+  });
+  const { closeDb } = await import("./db/index.js");
+  t.after(async () => {
+    try {
+      await closeDb();
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+    }
   });
   const { auth } = await import("./auth.js");
   const ctx = await auth.$context;
