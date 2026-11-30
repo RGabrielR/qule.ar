@@ -668,6 +668,35 @@ a.gcard:active { background: var(--surface); }
 .locate .muted { max-width: 38ch; }
 .center { display: flex; justify-content: center; padding: 16px; }
 .range { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+/* Barrita de distancia de los filtros (features/distance). La pista con lo recorrido en brasa va por detrás del
+   input, que es transparente salvo la perilla. La pista arranca y termina en el centro de la perilla (12 px). */
+.distance { gap: 4px; }
+.distance__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.distance__head label { font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
+.distance__value { font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; }
+.distance__slider { position: relative; height: 36px; display: flex; align-items: center; }
+.distance__track { position: absolute; left: 12px; right: 12px; height: 4px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
+.distance__fill { display: block; height: 100%; background: var(--accent); transition: width var(--dur-fast) var(--ease-out); }
+.distance__input { position: relative; width: 100%; height: 36px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: pan-y; }
+.distance__input:focus-visible { outline: none; }
+.distance__input::-webkit-slider-runnable-track { height: 36px; background: transparent; }
+.distance__input::-moz-range-track { height: 36px; background: transparent; }
+.distance__input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin-top: 6px; border-radius: var(--radius-pill);
+  background: var(--text); border: 0; box-shadow: var(--shadow-pop); transition: scale var(--dur-press) var(--ease-out);
+}
+.distance__input::-moz-range-thumb {
+  width: 24px; height: 24px; border-radius: var(--radius-pill); background: var(--text); border: 0; box-shadow: var(--shadow-pop);
+}
+.distance__input:active:not(:disabled)::-webkit-slider-thumb { scale: 1.15; }
+.distance__input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+.distance__input:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+.distance__scale { display: flex; justify-content: space-between; font-size: var(--text-xs); }
+.distance--off .distance__value { color: var(--muted); font-weight: 500; }
+.distance--off .distance__input { cursor: default; }
+.distance--off .distance__input::-webkit-slider-thumb { background: var(--surface-3); box-shadow: none; }
+.distance--off .distance__input::-moz-range-thumb { background: var(--surface-3); box-shadow: none; }
+.distance > p { margin: 4px 0 0; }
 .sheet--tall { max-height: 88vh; padding: 0; gap: 0; }
 .sheet__head { display: flex; justify-content: space-between; align-items: center; padding: 18px 16px 12px; border-bottom: 1px solid var(--line); }
 .sheet__body { overflow-y: auto; padding: 16px; }
