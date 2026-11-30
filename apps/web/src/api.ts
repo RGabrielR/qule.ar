@@ -61,7 +61,8 @@ export function closeSocket() {
 
 // ---------- Tipos ----------
 
-export type Author = { id: string; name: string; age: number | null; photo: string | null };
+/** explicit: su foto principal está marcada como explícita; se tapa según quien mira (ver features/explicit). */
+export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: boolean };
 
 /** Un toque recibido. */
 export type Toque = Author & { kind: string; at: string; unseen: boolean };
@@ -192,7 +193,7 @@ export type GroupMessage = {
   scheduledAt: string;
   photo?: "available" | "hidden" | null;
   // En los grupos solo se muestra nombre y foto, sin la edad
-  author: Pick<Author, "id" | "name" | "photo">;
+  author: Pick<Author, "id" | "name" | "photo" | "explicit">;
   replyTo: { id: string; authorName: string; body: string | null } | null;
   reactions: { kind: string; by: string[] }[];
   /** Si es una encuesta: el texto (body) es la pregunta. Ver features/polls. */

@@ -11,6 +11,8 @@ import { useEntryTransition } from "../features/navigation/pageTransition";
 import { photoAppear } from "../components/photoAppear";
 import { SkeletonGrid } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
+import { ExplicitTileMark } from "../features/explicit/ExplicitVeil";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 
 function ago(iso: string) {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -28,6 +30,7 @@ function PeopleGrid({ title, people, empty, note, tabs }: { title: string; peopl
   useRememberScroll(pageRef, people != null);
   // Las fotos entran escalonadas cuando llegan; al volver de un perfil, no: la grilla vuelve a estar como estaba
   const returning = useNavigationType() === "POP";
+  const blurOf = useExplicitBlur();
   const arrival = useArrival(people?.map((p) => p.id), { quietFirst: returning, columns: 3 });
   return (
     <div className={`page ${enter}`} ref={pageRef}>
@@ -41,10 +44,13 @@ function PeopleGrid({ title, people, empty, note, tabs }: { title: string; peopl
       {people && people.length === 0 && <div className="empty"><p className="muted">{empty}</p></div>}
       {people && people.length > 0 && (
         <ul className="grid grid--spaced">
-          {people.map((p) => (
+          {people.map((p) => {
+            const blur = Boolean(p.photo) && blurOf(p);
+            return (
             <li key={p.id} {...arrival(p.id)}>
-              <Link to={`/perfil/${p.id}`} className="tile" aria-label={p.name}>
+              <Link to={`/perfil/${p.id}`} className={blur ? "tile tile--blur" : "tile"} aria-label={blur ? `${p.name}, foto tapada` : p.name}>
                 {p.photo ? <img src={p.photo} alt="" loading="lazy" {...photoAppear} /> : <span className="tile__empty">{p.name.charAt(0).toUpperCase()}</span>}
+                {blur && <ExplicitTileMark />}
                 {p.reaction && (
                   <span className={`tile__reaction ${p.isNew ? "tile__reaction--new" : ""}`} title={reactionLabel(p.reaction)}>
                     <ReactionIcon kind={p.reaction} size={26} />
@@ -56,7 +62,8 @@ function PeopleGrid({ title, people, empty, note, tabs }: { title: string; peopl
                 </span>
               </Link>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </div>

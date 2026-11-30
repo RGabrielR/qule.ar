@@ -279,6 +279,8 @@ function globalVars(): Record<string, string> {
     // Cuánto se desenfoca una foto explícita tapada (features/explicit): en la grilla y en la portada del perfil
     "explicit-blur-tile": "16px",
     "explicit-blur-cover": "28px",
+    // En las fotitos redondas (chat general, mensajes, grupos): son chicas, con menos alcanza
+    "explicit-blur-avatar": "6px",
 
     // El botón "Seguir con Google" respeta los colores de Google
     "google-bg": "#ffffff",

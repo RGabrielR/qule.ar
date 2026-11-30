@@ -157,7 +157,7 @@ export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSe
   // En los grupos se muestra solo el nombre y la foto, sin la edad
   const author = (id: string) => {
     const a = authors.get(id);
-    return a ? { id: a.id, name: a.name, photo: a.photo } : { id, name: "Cuenta borrada", photo: null };
+    return a ? { id: a.id, name: a.name, photo: a.photo, ...(a.explicit && { explicit: a.explicit }) } : { id, name: "Cuenta borrada", photo: null };
   };
   return rows.map((r) => {
     const q = r.replyToId ? quotedById.get(r.replyToId) : undefined;

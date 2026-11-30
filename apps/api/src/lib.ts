@@ -53,7 +53,12 @@ export const mediaOut = (x: { key: string; kind: string; posterKey: string | nul
   seconds: x.seconds ?? null,
 });
 
-export type Author = { id: string; name: string; age: number | null; photo: string | null };
+/**
+ * explicit: la foto principal está marcada como explícita (ver src/explicit/). Va solo cuando es true. Cada cliente
+ * decide si taparla según la configuración de quien mira (hideExplicit), así sirve también para lo que se manda a
+ * todo un grupo en vivo.
+ */
+export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: true };
 
 /** Primera foto pública por persona: la clave y si está marcada como explícita (ver src/explicit/). */
 export async function firstPublicPhotos(ids: string[]): Promise<Map<string, { key: string; explicit: boolean }>> {
@@ -99,7 +104,7 @@ export async function authorsFor(ids: string[], options: { presence?: boolean; r
       ...(options.presence && { incognito: profile.incognito, suspendedAt: profile.suspendedAt, lastSeenAt: profile.lastSeenAt }),
     })
       .from(profile).where(inArray(profile.userId, unique)),
-    firstPublicPhotoKeys(unique),
+    firstPublicPhotos(unique),
   ]);
   for (const p of profiles) {
     let presence: "online" | "recent" | undefined;
@@ -112,7 +117,8 @@ export async function authorsFor(ids: string[], options: { presence?: boolean; r
       id: p.userId,
       name: p.displayName,
       age: p.showAge || options.realAge ? ageFrom(p.birthdate) : null,
-      photo: thumbUrl(firstPhoto.get(p.userId)),
+      photo: thumbUrl(firstPhoto.get(p.userId)?.key),
+      ...(firstPhoto.get(p.userId)?.explicit && { explicit: true as const }),
     });
   }
   return map;
