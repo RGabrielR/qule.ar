@@ -46,7 +46,8 @@ p { margin: 0; }
 .small { font-size: var(--text-sm); }
 .error { color: var(--danger); font-size: var(--text-md); }
 
-.wordmark { font-family: var(--display); font-weight: 800; letter-spacing: -0.03em; color: var(--accent); font-size: var(--title-xl); }
+.wordmark { font-family: var(--display); font-weight: 800; letter-spacing: -0.03em; color: var(--logo-cream); font-size: var(--title-xl); }
+.wordmark__tld { background: var(--logo-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .wordmark--big { font-size: var(--wordmark-hero); line-height: 1; }
 .splash { height: 100%; display: grid; place-items: center; }
 /* El mate (components/Logo.tsx): mantiene su proporción, solo se le da el ancho */
