@@ -17,7 +17,7 @@ for (const theme of ["oscuro", "penumbra"]) {
       expect(response.status()).toBe(400);
     }
 
-    const instagram = "@miperfil.largo_1234567890123456";
+    const instagram = "@miperfil." + "a".repeat(21);
     await page.getByLabel("Usuario de Instagram").fill(instagram);
     await page.getByLabel("Usuario de X", { exact: true }).fill("mi_perfil");
     await page.getByRole("button", { name: "Guardar cambios" }).click();
