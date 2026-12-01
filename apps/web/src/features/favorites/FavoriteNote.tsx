@@ -7,8 +7,7 @@ import { motionMs } from "../../motion";
 const MAX_NOTE = 300;
 
 /**
- * Nota privada sobre una persona que tenés en favoritos, como en Grindr: solo texto, solo la ves vos y se borra si
- * la sacás de favoritos.
+ * Nota privada sobre una persona que tenés en favoritos: solo texto, solo la ves vos y se borra si la sacás de favoritos.
  */
 /** `appear`: recién se marcó como favorita (se anima la entrada). Al abrir el perfil de alguien que ya era favorito, no. */
 export function FavoriteNote({ userId, note, onSaved, appear = false }: {
