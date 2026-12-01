@@ -165,12 +165,12 @@ test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", 
   const flag = (cookie: string, owner: string, id: string) => json(cookie, `/users/${owner}/photos/${id}/explicit-flag`, { method: "POST" });
   assert.equal((await flag(autor.cookie, autor.id, naranja)).status, 400); // la propia no
   assert.equal((await flag(tapa.cookie, autor.id, privada)).status, 404); // la del álbum privado no
+  assert.equal((await flag(mira.cookie, autor.id, naranja)).status, 403); // avisa solo quien eligió taparlas
   assert.equal((await flag(tapa.cookie, autor.id, naranja)).status, 200);
   assert.equal((await flag(tapa.cookie, autor.id, naranja)).status, 200); // avisar dos veces no suma
-  assert.equal((await flag(mira.cookie, autor.id, naranja)).status, 200);
   type Flagged = { id: string; flags: number; flaggedAt: string | null };
   const flagged = (await (await json(mod.cookie, "/admin/explicit?status=flagged")).json()) as Flagged[];
-  assert.deepEqual(flagged.map((r) => [r.id, r.flags]), [[naranja, 2]]);
+  assert.deepEqual(flagged.map((r) => [r.id, r.flags]), [[naranja, 1]]);
   // Hasta que moderación decide, sigue sin tapar para los demás
   assert.deepEqual(await blurOf(tapa.cookie), [false, false]);
   // Moderación confirma: queda tapada para quien eligió taparlas, sale de los avisos
@@ -178,8 +178,11 @@ test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", 
   assert.deepEqual(await blurOf(tapa.cookie), [false, true]);
   assert.deepEqual(await blurOf(mira.cookie), [false, false]);
   assert.deepEqual(await (await json(mod.cookie, "/admin/explicit?status=flagged")).json(), []);
-  // Un aviso sobre una foto ya decidida queda anotado pero no la vuelve a abrir
-  assert.equal((await flag(mira.cookie, autor.id, roja)).status, 200);
+  // Al decidir se borran los avisos: ya no hace falta saber quién avisó
+  assert.equal((await db.select().from(schema.explicitFlag)).length, 0);
+  // Un aviso sobre una foto ya decidida no se guarda ni la vuelve a abrir
+  assert.equal((await flag(tapa.cookie, autor.id, roja)).status, 200);
+  assert.equal((await db.select().from(schema.explicitFlag)).length, 0);
   assert.deepEqual(await (await json(mod.cookie, "/admin/explicit?status=flagged")).json(), []);
   // No es un reporte
   assert.equal((await db.select().from(schema.report)).length, 0);

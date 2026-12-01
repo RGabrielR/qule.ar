@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Author } from "../../api";
 import { ExplicitVeil } from "../explicit/ExplicitVeil";
+import { ReportDialog } from "../../components/ReportDialog";
 
 type Item = {
   id: string; url: string; person: Author | null; score: number | null; checkedAt: string | null; requestedAt: string | null;
@@ -84,6 +85,8 @@ export function ExplicitReviews() {
 
 function ExplicitItem({ item, onDecide }: { item: Item; onDecide: (explicit: boolean) => void }) {
   const [shown, setShown] = useState(false);
+  // Cuando taparla no alcanza (menor, sin consentimiento, deepfake): un reporte, que va a la cola urgente
+  const [reporting, setReporting] = useState(false);
   return (
     <li className="rcard">
       <div className="explicit-reviews__photo">
@@ -106,6 +109,19 @@ function ExplicitItem({ item, onDecide }: { item: Item; onDecide: (explicit: boo
         <button className="btn btn--small" onClick={() => onDecide(false)}>No es explícita</button>
         <button className="btn btn--small btn--ghost" onClick={() => onDecide(true)}>{item.flaggedAt && !item.requestedAt ? "Sí, taparla" : "Sí, dejarla tapada"}</button>
       </div>
+      {item.person && (
+        <>
+          <button className="linkbtn small" onClick={() => setReporting(true)}>Es más grave: reportar la cuenta</button>
+          {reporting && (
+            <ReportDialog
+              userId={item.person.id}
+              name={item.person.name}
+              initialDetails={`Desde Fotos tapadas: foto ${item.id}`}
+              onClose={() => setReporting(false)}
+            />
+          )}
+        </>
+      )}
     </li>
   );
 }

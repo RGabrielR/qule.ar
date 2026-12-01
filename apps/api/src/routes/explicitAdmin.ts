@@ -79,6 +79,8 @@ explicitAdminRoutes.post("/:id", async (c) => {
     .where(eq(photo.id, c.req.param("id")))
     .returning({ id: photo.id });
   if (!row) throw new HTTPException(404, { message: "Esa foto ya no está" });
+  // Ya decidió una persona: los avisos de quién la marcó no hacen falta más (datos mínimos). La calibración usa la foto
+  await db.delete(schema.explicitFlag).where(eq(schema.explicitFlag.photoId, row.id));
   // Va al registro con la foto como destino (no la cuenta): corregir la marca no es una medida sobre nadie
   await logAction(admin.id, parsed.data.explicit ? "Foto explícita: confirmó la marca" : "Foto explícita: sacó la marca", row.id);
   return c.json({ ok: true });
