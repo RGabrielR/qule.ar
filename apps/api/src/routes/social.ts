@@ -68,6 +68,8 @@ socialRoutes.get("/users/:id", async (c) => {
     displayName: p.displayName,
     age: p.showAge ? ageFrom(p.birthdate) : null,
     about: p.about,
+    instagramUsername: p.instagramUsername,
+    xUsername: p.xUsername,
     heightCm: p.heightCm,
     weightKg: p.weightKg,
     bodyType: p.bodyType,

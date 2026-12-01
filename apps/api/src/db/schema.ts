@@ -1,5 +1,5 @@
 import {
-  pgTable, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
+  pgTable, varchar, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { encryptedMessageText, encryptedText } from "../crypt.js";
@@ -63,6 +63,8 @@ export const profile = pgTable("profile", {
   birthdate: date("birthdate").notNull(),
   showAge: boolean("show_age").notNull().default(true),
   about: text("about"),
+  instagramUsername: varchar("instagram_username", { length: 30 }),
+  xUsername: varchar("x_username", { length: 15 }),
   heightCm: integer("height_cm"),
   weightKg: integer("weight_kg"),
   bodyType: text("body_type"),

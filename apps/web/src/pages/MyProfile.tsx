@@ -16,6 +16,8 @@ import { EXPLICIT_PHOTOS_HELP, ExplicitPhotoNote } from "../features/explicit/Ex
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { BODY_TYPES, HIV_STATUS, LOOKING_FOR, POSITIONS, PRONOUNS, RELATIONSHIP, TRIBES } from "../options";
 
+import { SocialUsernameFields } from "../features/profile/SocialUsernames";
+
 type Form = Omit<Profile, "birthdate" | "age">;
 
 function Select({ label, value, options, onChange }: { label: string; value: string | null; options: string[]; onChange: (v: string | null) => void }) {
@@ -73,6 +75,7 @@ const batchSpot = (b: { isPrivate: boolean; albumId: string | null }) => (b.isPr
 
 function profileForm(p: Profile): Form {
   return {
+    instagramUsername: p.instagramUsername ?? null, xUsername: p.xUsername ?? null,
     displayName: p.displayName, about: p.about, heightCm: p.heightCm, weightKg: p.weightKg,
     bodyType: p.bodyType, position: p.position, tribes: p.tribes, lookingFor: p.lookingFor,
     relationship: p.relationship, pronouns: p.pronouns, hasPlace: p.hasPlace, hivStatus: p.hivStatus, lastTested: p.lastTested,
@@ -513,6 +516,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
           <span>Sobre mí</span>
           <textarea className="input" rows={3} maxLength={500} value={form.about ?? ""} onChange={(e) => set("about", e.target.value || null)} />
         </label>
+        <SocialUsernameFields values={form} onChange={set} />
         <div className="grid2">
           <label className="field">
             <span>Altura (cm)</span>
