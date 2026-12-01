@@ -908,6 +908,12 @@ a.gcard:active { background: var(--surface); }
 .locate-bar__text, .install__text { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .install__icon { flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); }
 .install__actions { flex: none; display: grid; gap: 4px; justify-items: center; }
+/* Aviso del Día Mundial del VIH (solo el 1/12): tarjeta en Gente, con el borde de brasa para que se note sin gritar */
+.hiv-day { background: var(--surface); border: 1px solid var(--accent-line); }
+.hiv-day__text { flex: 1; display: grid; gap: 6px; min-width: 0; }
+.hiv-day__list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.hiv-day__list b { color: var(--text); }
+.hiv-day__actions { display: flex; gap: 12px; align-items: center; margin-top: 2px; }
 .auth__title { font-family: var(--display); font-size: var(--title-sm); margin-bottom: 4px; }
 .center-link { display: block; text-align: center; margin-top: 4px; }
 .forgot { justify-self: end; align-self: flex-end; }
