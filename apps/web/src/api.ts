@@ -242,6 +242,12 @@ export type MyGroup = {
   role: Role;
   memberCount: number;
   pendingCount: number;
+  /** Silenciado: no suma en el contador de la barra de abajo. */
+  muted: boolean;
+  /** Último mensaje publicado. null: todavía no hay, o es el general (no se ordena). */
+  lastMessageAt: string | null;
+  /** Hay mensajes que no leí. El general nunca. */
+  unread: boolean;
 };
 
 export type GroupListing = {

@@ -15,6 +15,7 @@ import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, isOnlin
 import { broadcast, onBroadcast } from "../shared.js";
 import { pushTo } from "../push.js";
 import { notifyGroupMessage } from "../groupNotify.js";
+import { markGroupPublished, markGroupRead } from "../groupActivity.js";
 import { canOpenGroupPhoto, groupPhotoPilot } from "../groupPhotos.js";
 import { forgetFile } from "../fileCache.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
@@ -218,19 +219,33 @@ async function closeGroup(groupId: string, reason: string) {
 
 // ---------- Listados ----------
 
-/** Mis grupos (el general primero), con solicitudes pendientes si modero. */
+/**
+ * Mis grupos, como los chats: el general fijo arriba y después el del mensaje más nuevo. Con solicitudes
+ * pendientes si modero y si hay mensajes sin leer. Todo sale de la fila del grupo y la de la membresía
+ * (group.last_message_at y group_member.last_read_at), sin recorrer group_message.
+ */
 groupRoutes.get("/groups", async (c) => {
   const u = c.get("user");
   const rows = await db
-    .select({ id: group.id, name: group.name, description: group.description, isGeneral: group.isGeneral, photoKey: group.photoKey, role: groupMember.role })
+    .select({
+      id: group.id, name: group.name, description: group.description, isGeneral: group.isGeneral, photoKey: group.photoKey,
+      role: groupMember.role, muted: groupMember.muted, lastMessageAt: group.lastMessageAt, lastReadAt: groupMember.lastReadAt,
+    })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
     .where(and(eq(groupMember.userId, u.id), isNull(group.removedAt)))
-    .orderBy(desc(group.isGeneral), asc(group.name));
+    .orderBy(desc(group.isGeneral), sql`${group.lastMessageAt} desc nulls last`, asc(group.name));
   const ids = rows.map((r) => r.id);
   const counts = await memberCounts(ids);
   const pending = await pendingCounts(rows.filter((r) => canModerate(r.role)).map((r) => r.id));
-  return c.json(rows.map(({ photoKey, ...r }) => ({ ...r, photo: thumbUrl(photoKey), memberCount: counts.get(r.id) ?? 0, pendingCount: pending.get(r.id) ?? 0 })));
+  return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
+    ...r,
+    photo: thumbUrl(photoKey),
+    memberCount: counts.get(r.id) ?? 0,
+    pendingCount: pending.get(r.id) ?? 0,
+    lastMessageAt: lastMessageAt?.toISOString() ?? null,
+    unread: !r.isGeneral && lastMessageAt != null && lastMessageAt > lastReadAt,
+  })));
 });
 
 /** Grupos por página en Explorar. */
@@ -1004,6 +1019,14 @@ groupRoutes.post("/groups/:id/leave", async (c) => {
 
 // ---------- Mensajes ----------
 
+/** Leí el grupo (lo tengo abierto): deja de contar como no leído en Mis grupos y en la barra de abajo. */
+groupRoutes.put("/groups/:id/read", async (c) => {
+  const u = c.get("user");
+  await limit(u.id, "groupRead");
+  await markGroupRead(c.req.param("id"), u.id);
+  return c.body(null, 204);
+});
+
 /** Historial publicado (sin gente con bloqueo) + mis mensajes en cola. */
 groupRoutes.get("/groups/:id/messages", async (c) => {
   const u = c.get("user");
@@ -1131,6 +1154,7 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
       .onConflictDoNothing({ target: [groupMessage.userId, groupMessage.idempotencyKey] }).returning();
     if (!row) throw new HTTPException(409);
     if (options) await tx.insert(groupPoll).values({ messageId: row.id, options });
+    if (publishNow && !g.isGeneral) await markGroupPublished(row, tx);
     return { row, slot };
   });
   const [msg] = await serializeGroupMessages([row], u.id);
@@ -1195,6 +1219,7 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
       id: newId(), groupId: g.id, userId: u.id, body: "", photoKey,
       status: publishNow ? "published" : "queued", scheduledAt: publishNow ? now : slot.at,
     }).returning();
+    if (publishNow && !current.isGeneral) await markGroupPublished(message, tx);
     return message;
   }).catch(async (error) => {
     await deleteImage(photoKey);

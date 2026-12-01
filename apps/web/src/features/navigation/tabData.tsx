@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useLocation } from "react-router";
 import { api, ApiError, getSocket, type ConversationSummary, type MyGroup, type MyInvite } from "../../api";
 import { useLiveInbox } from "../messages/useLiveInbox";
+import { useLiveGroups } from "../groups/useLiveGroups";
 
 const FRESH_MS = 15_000;
 export const GROUP_EVENTS = ["group:request", "group:accepted", "group:rejected", "group:removed", "group:gone", "group:role", "group:invite"] as const;
@@ -99,7 +100,8 @@ export function useTabData() {
 
 export function TabDataProvider({ children, onUnauthorized, userId }: { children: ReactNode; onUnauthorized: () => void; userId: string }) {
   const { pathname } = useLocation();
-  const [groups, loadGroups] = useTabResource<MyGroup[]>("/groups", onUnauthorized);
+  const [groups, loadGroups, groupsResource] = useTabResource<MyGroup[]>("/groups", onUnauthorized);
+  useLiveGroups(userId, pathname, groups, groupsResource);
   const [invites, loadInvites] = useTabResource<MyInvite[]>("/invites", onUnauthorized);
   const [conversations, loadConversations, inbox] = useTabResource("/conversations", onUnauthorized, NO_CONVERSATIONS);
   const resetInbox = useLiveInbox(userId, inbox, loadConversations, onUnauthorized);

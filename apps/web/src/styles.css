@@ -141,6 +141,9 @@ button.chip:active:not(:disabled) { scale: 0.97; }
 }
 @media (prefers-reduced-motion: reduce) { .badge { animation-name: fade-in; } }
 .badge--inline { flex: none; }
+/* Sin número: hay algo pendiente que no es un mensaje (solicitudes en Grupos) */
+.badge--dot { min-width: 10px; width: 10px; height: 10px; padding: 0; }
+.tabbar__item .badge--dot { top: 10px; }
 
 /* Los avisos dentro de la página llegan subiendo, como el contenido */
 .notice { margin: 8px 12px; padding: 10px 14px; border-radius: var(--radius-lg); font-size: var(--text-md); display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; animation: rise-in var(--dur-base) var(--ease-out) backwards; }
@@ -607,6 +610,16 @@ a.gcard:active { background: var(--surface); }
 .group-actions__menu .group-actions__requests { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .group-actions__menu[hidden] { display: none; }
 .gcard__top { display: flex; align-items: center; gap: 8px; }
+.gcard__top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcard__time { margin-inline-start: auto; flex: none; color: var(--muted); font-size: var(--text-xs); }
+/* Grupo con mensajes sin leer: la hora en brasa y un punto, como en los chats */
+.gcard--unread .gcard__time { color: var(--accent-2); font-weight: 600; }
+.gcard--unread .gcard__desc { color: var(--text); }
+.gcard__unread { flex: none; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); }
+/* Solapas de Mis grupos (Grupos y Solicitudes) */
+.gsubtabs { display: flex; gap: 8px; padding: 12px 16px 4px; }
+.gsubtabs .badge { margin-inline-start: 6px; }
+.section .glist { margin-inline: -16px; padding-bottom: 0; }
 .gcard__desc { color: var(--muted); font-size: var(--text-md); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .gcard__meta { color: var(--muted); font-size: var(--text-xs); margin-top: 2px; }
 .gcard__action { flex: none; display: flex; flex-direction: column; align-items: flex-end; max-width: 45%; }
