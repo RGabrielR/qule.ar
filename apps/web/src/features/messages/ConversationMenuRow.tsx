@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { NavLink } from "react-router";
 import type { ConversationSummary } from "../../api";
 import type { ConversationAction } from "./ConversationActions";
 import { ConversationMenu } from "./ConversationMenu";
@@ -7,8 +7,11 @@ import { ConversationMenu } from "./ConversationMenu";
 const HOLD_MS = 500;
 const MOVE_TOLERANCE = 10;
 
-export function ConversationMenuRow({ chat, avatar, children, positionMenu, onAction }: {
+export function ConversationMenuRow({ chat, avatar, children, positionMenu, onAction, className, style }: {
   chat: ConversationSummary;
+  /** Para la entrada escalonada de la fila (useArrival) */
+  className?: string;
+  style?: CSSProperties;
   /** La foto va afuera del enlace al chat: abre el perfil. */
   avatar?: ReactNode;
   children: ReactNode;
@@ -30,9 +33,10 @@ export function ConversationMenuRow({ chat, avatar, children, positionMenu, onAc
   useEffect(() => () => cancelPress(), []);
 
   return (
-    <li className="inbox__row">
+    <li className={`inbox__row ${className ?? ""}`} style={style}>
       {avatar}
-      <Link
+      {/* NavLink: en compu la charla abierta queda marcada en la lista (ver features/desktop/SplitView.tsx) */}
+      <NavLink
         ref={link}
         to={`/mensajes/${chat.id}`}
         className={`inbox__item ${chat.unread ? "inbox__item--unread" : ""}`}
@@ -77,7 +81,7 @@ export function ConversationMenuRow({ chat, avatar, children, positionMenu, onAc
         }}
       >
         {children}
-      </Link>
+      </NavLink>
       {open && <ConversationMenu id={menuId} className="menu--inbox" anchor={link}
         muted={chat.muted} canModerate={Boolean(chat.other)} positionMenu={positionMenu}
         onAction={onAction} onClose={() => setOpen(false)} />}
