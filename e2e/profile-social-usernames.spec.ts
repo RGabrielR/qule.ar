@@ -23,6 +23,9 @@ for (const theme of ["oscuro", "penumbra"]) {
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText(instagram, { exact: true })).toBeVisible();
     await expect(page.getByText("@mi_perfil", { exact: true })).toBeVisible();
+    // El link lo arma la app: siempre lleva a la red, en otra pestaña
+    await expect(page.getByRole("link", { name: "@mi_perfil" })).toHaveAttribute("href", "https://x.com/mi_perfil");
+    await expect(page.getByRole("link", { name: "@mi_perfil" })).toHaveAttribute("rel", "noopener noreferrer");
 
     const other = await browser.newPage({ baseURL });
     try {

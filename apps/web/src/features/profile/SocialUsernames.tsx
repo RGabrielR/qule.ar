@@ -2,9 +2,11 @@ import type { Profile } from "../../api";
 
 type Usernames = Pick<Profile, "instagramUsername" | "xUsername">;
 
+// La dirección la armamos nosotros con el usuario ya validado en el API: el link siempre lleva a la red, nunca a
+// otro sitio
 const networks = [
-  { key: "instagramUsername", label: "Instagram", max: 30 },
-  { key: "xUsername", label: "X", max: 15 },
+  { key: "instagramUsername", label: "Instagram", max: 30, url: (user: string) => `https://www.instagram.com/${encodeURIComponent(user)}/` },
+  { key: "xUsername", label: "X", max: 15, url: (user: string) => `https://x.com/${encodeURIComponent(user)}` },
 ] as const;
 
 export function SocialUsernameFields({ values, onChange }: {
@@ -31,9 +33,15 @@ export function SocialUsernames({ values }: { values: Usernames }) {
     <section className="profile__section">
       <h3>Redes</h3>
       <dl className="stats profile__social-usernames">
-        {networks.map(({ key, label }) => values[key] && (
-          <div key={key}><dt>{label}</dt><dd>@{values[key]}</dd></div>
-        ))}
+        {networks.map(({ key, label, url }) => {
+          const user = values[key];
+          return user && (
+            <div key={key}>
+              <dt>{label}</dt>
+              <dd><a href={url(user)} target="_blank" rel="noopener noreferrer">@{user}</a></dd>
+            </div>
+          );
+        })}
       </dl>
     </section>
   );
