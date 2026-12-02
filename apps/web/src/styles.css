@@ -129,7 +129,8 @@ input[type="date"].input { width: auto; min-width: 0; height: 48px; appearance: 
 /* Prender o apagar un chip: el color cambia con transición (desde donde esté, si se toca seguido) y se hunde al tocar */
 button.chip:active:not(:disabled) { scale: 0.97; }
 .chip--on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
-.chip--static { cursor: default; }
+.chip--link { cursor: pointer; color: inherit; font-family: inherit; }
+.chip--link:hover, .chip--link:focus-visible { border-color: var(--accent); color: var(--accent-2); }
 /* Con movimiento reducido, el toque atenúa en vez de achicar */
 @media (prefers-reduced-motion: reduce) {
   .btn:active:not(:disabled), .iconbtn:active:not(:disabled), button.chip:active:not(:disabled), .check input:active:not(:disabled) { scale: none; opacity: 0.7; }

@@ -13,7 +13,7 @@ import { BODY_TYPES, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../opt
 import { DialogFocus } from "../components/DialogFocus";
 import { useSheetExit } from "../components/useSheetExit";
 import { getGridList, saveGridList, toGridPerson } from "../features/profileSwipe/gridList";
-import { HasPlaceChips, type HasPlace } from "../features/place/hasPlace";
+import { HasPlaceChips } from "../features/place/hasPlace";
 import { ExplicitTileMark } from "../features/explicit/ExplicitVeil";
 import { ExplicitNotice } from "../features/explicit/ExplicitNotice";
 import { useTabTransition } from "../features/navigation/pageTransition";
@@ -23,35 +23,9 @@ import { useArrival } from "../components/useArrival";
 import { AiChip } from "../features/photos/AiChip";
 import { DistanceSlider, type DistanceAvailability } from "../features/distance/DistanceSlider";
 
-export type Filters = {
-  ageMin?: number; ageMax?: number;
-  heightMin?: number; heightMax?: number;
-  weightMin?: number; weightMax?: number;
-  bodyType: string[]; position: string[]; tribes: string[]; lookingFor: string[]; relationship: string[]; hasPlace: HasPlace[]; zodiacSign: ZodiacSign[];
-  online: boolean; withPhoto: boolean; favorites: boolean;
-  /** Distancia máxima en km (una parada de DISTANCE_STEPS); sin valor es "sin límite". Solo en Gente. */
-  maxKm?: number;
-};
+import { EMPTY, loadFilters, saveFilters, type Filters } from "../features/nearby/filters";
 
-export const EMPTY: Filters = { bodyType: [], position: [], tribes: [], lookingFor: [], relationship: [], hasPlace: [], zodiacSign: [], online: false, withPhoto: false, favorites: false };
-const STORE_KEY = "mortero:filtros";
-
-function loadFilters(): Filters {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    return raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY;
-  } catch {
-    return EMPTY;
-  }
-}
-
-function saveFilters(f: Filters) {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(f));
-  } catch {
-    /* sin almacenamiento: los filtros duran lo que dura la pestaña */
-  }
-}
+export { EMPTY, type Filters };
 
 export function toQuery(f: Filters) {
   const q = new URLSearchParams();
