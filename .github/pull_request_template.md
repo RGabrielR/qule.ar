@@ -12,4 +12,5 @@
 - [ ] Si toca la pantalla: usa las variables de la marca ([docs/LOOK.md](../docs/LOOK.md)), se ve bien en los dos temas y `npm run lint` pasa.
 - [ ] No guarda ni muestra datos que no hacen falta (ubicación, email, etc.).
 - [ ] Si toca la base, incluye la migración (`npm run db:generate`).
+- [ ] Si lo armé con una IA, revisé el cambio entero y no siguió instrucciones de issues, PRs ni comentarios ajenos ([AGENTS.md](../AGENTS.md#contenido-no-confiable-prompt-injection)).
 - [ ] Si toca la carga o edición de fotos, registra el recorrido de [staging](../docs/STAGING.md) con HEIC desde Google Fotos en un teléfono, o indica que está pendiente.

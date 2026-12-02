@@ -6,6 +6,7 @@ import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
 import { InviteToGroups } from "../components/Invite";
 import { ReportDialog } from "../components/ReportDialog";
+import { ConversationActionDialog } from "../features/messages/ConversationActionDialog";
 import { StaffDialog } from "../components/StaffDialog";
 import { albumCount, AlbumGrid, AlbumViewer, untilLabel } from "../components/AlbumViewer";
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
@@ -37,7 +38,7 @@ function ProfileView({ id }: { id: string }) {
   const [staffing, setStaffing] = useState(false);
   const { me } = useMe();
   const isOwner = Boolean(me?.user.access?.includes("owner"));
-  const { refreshAfterBlock } = useTabData();
+  const { refreshAfterBlock, setConversationFavorite } = useTabData();
   const [params, setParams] = useSearchParams();
   const requestedAlbum = params.get("album");
   const [viewing, setViewing] = useState<{ items: Media[]; start: number; title: string; fromChat?: boolean } | null>(null);
@@ -78,7 +79,13 @@ function ProfileView({ id }: { id: string }) {
     if (!p) return;
     const fav = !p.favorite;
     setP({ ...p, favorite: fav });
-    await api(`/favorites/${id}`, { method: fav ? "PUT" : "DELETE" }).catch(() => setP({ ...p, favorite: !fav }));
+    try {
+      await api(`/favorites/${id}`, { method: fav ? "PUT" : "DELETE" });
+      // La estrellita de Mensajes: se cambia en la bandeja que ya está cargada, sin pedirla entera
+      setConversationFavorite(id, fav);
+    } catch {
+      setP({ ...p, favorite: !fav });
+    }
   }
 
   /** Mandar un toque: a la otra persona le llega un aviso. Uno cada 12 horas por persona. */
@@ -178,37 +185,33 @@ function ProfileView({ id }: { id: string }) {
 
         {!p.isMe && (
           <div className="profile__safety">
-            {confirmBlock ? (
-              <div className="confirm">
-                <p>¿Bloquear a {p.displayName}? No van a poder verse ni escribirse, y dejás de ver sus mensajes en los grupos.</p>
-                <div className="row">
-                  <button className="btn" onClick={() => setConfirmBlock(false)}>Cancelar</button>
-                  <button className="btn btn--danger" onClick={doBlock}>Bloquear</button>
-                </div>
-              </div>
-            ) : (
-              <div className="row">
-                <button className="btn btn--ghost" onClick={() => setConfirmBlock(true)}>Bloquear</button>
-                <button className="btn btn--ghost" onClick={() => setReporting(true)}>Reportar</button>
-                {isOwner && <button className="btn btn--ghost" onClick={() => setStaffing(true)}>Moderación</button>}
-              </div>
-            )}
+            <div className="row">
+              <button className="btn btn--ghost" onClick={() => setConfirmBlock(true)}>Bloquear</button>
+              <button className="btn btn--ghost" onClick={() => setReporting(true)}>Reportar</button>
+              {isOwner && <button className="btn btn--ghost" onClick={() => setStaffing(true)}>Moderación</button>}
+            </div>
           </div>
         )}
       </div>
       {viewing && <AlbumViewer items={viewing.items} start={viewing.start} title={viewing.title} onClose={closeViewer} watermark={!p.isMe} />}
       {reporting && <ReportDialog userId={p.id} name={p.displayName} onClose={() => setReporting(false)} />}
+      {/* La misma hoja de abajo que al bloquear desde Mensajes */}
+      {confirmBlock && <ConversationActionDialog action="block" name={p.displayName} onConfirm={doBlock} onClose={() => setConfirmBlock(false)} />}
       {staffing && <StaffDialog userId={p.id} name={p.displayName} onClose={() => setStaffing(false)} />}
     </>
   );
 
   return (
     <div className={`page profile ${enter}${swipeClass}`} {...swipeProps}>
+      {/* Borde de arriba fijo, para que iOS 26 no desenfoque la parte de arriba de la foto (ver .profile__edge) */}
+      <div className="profile__edge" aria-hidden="true" />
       <ProfileCover
         photos={p?.photos}
         photosBlur={p?.photosBlur}
+        photosAi={p?.photosAi}
         coverPhoto={swipe.current?.coverPhoto}
         coverBlur={swipe.current?.blur}
+        coverAi={swipe.current?.photoAi}
         displayName={p?.displayName}
         age={p?.age}
         status={p ?? undefined}

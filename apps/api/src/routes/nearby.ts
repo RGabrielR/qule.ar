@@ -3,10 +3,10 @@ import { eq, inArray, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
+import { DISTANCE_STEPS, NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { db, schema } from "../db/index.js";
 import { HAS_PLACE } from "../db/schema.js";
-import { distanceLabel, snapToCell, visibleKm } from "../geo.js";
+import { boundingBox, distanceFilterKm, distanceLabel, snapToCell, visibleKm } from "../geo.js";
 import { ageFrom, blurFor, firstPublicPhotos, imageUrl, thumbUrl, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { autoHiddenUsers } from "../moderation.js";
 import { isOnline } from "../realtime.js";
@@ -94,6 +94,14 @@ const age = range(18, 99);
 const height = range(120, 230);
 const weight = range(35, 250);
 const zodiacSign = z.enum(ZODIAC_SIGNS);
+/**
+ * Distancia máxima en km: se lleva a la parada de la barrita que la contiene (3 → 5). Más allá de la última, o
+ * vacía, es "sin límite".
+ */
+const maxKm = z.preprocess(
+  (v) => (v === "" || v == null ? undefined : v),
+  z.coerce.number().finite().transform((n) => DISTANCE_STEPS.find((s) => n <= s)).optional(),
+);
 /** Si el mínimo quedó más grande que el máximo, se dan vuelta. */
 function ordered<T extends Record<string, unknown>>(f: T, lo: keyof T, hi: keyof T) {
   const a = f[lo] as number | undefined;
@@ -109,6 +117,8 @@ const filtersSchema = z.object({
   zodiacSign: list.transform((values) => values.filter((value) => zodiacSign.safeParse(value).success)),
   // "si", "no" o los dos; quien no lo dijo solo aparece sin este filtro
   hasPlace: list.transform((xs) => xs.filter((x): x is (typeof HAS_PLACE)[number] => (HAS_PLACE as readonly string[]).includes(x))),
+  // Solo en Gente (Mensajes no lo usa) y solo si se ven las distancias de los dos lados: ver nearbyPage
+  maxKm,
   online: z.enum(["1"]).optional(),
   withPhoto: z.enum(["1"]).optional(),
   favorites: z.enum(["1"]).optional(),
@@ -203,6 +213,23 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
   ];
   conds.push(...profileFilterConds(u.id, f));
 
+  // Filtro de distancia. Sale de la distancia que se ve (visibleKm), así que solo vale si mostrás la tuya y tenés
+  // ubicación; si no, se ignora, igual que en la pantalla, que lo apaga. Con el filtro puesto quedan afuera todas
+  // las personas sin distancia visible (la escondieron o no tienen ubicación), con cualquier valor de la barrita:
+  // si aparecieran o desaparecieran al moverla, se podría deducir a qué distancia están. Es lo mismo que pasa con
+  // la edad escondida y el filtro de edad.
+  // En SQL va una caja alrededor de mi celda: Postgres usa el índice de celdas y trae solo lo cercano, así el
+  // filtro achica el trabajo en vez de sumarlo. La distancia exacta entre celdas se mira después, en memoria.
+  const limitKm = f.maxKm != null && meHasLoc && me.showDistance ? distanceFilterKm(f.maxKm) : null;
+  if (limitKm != null) {
+    const box = boundingBox(me.cellLat!, me.cellLng!, limitKm);
+    conds.push(
+      sql`p.show_distance = true`,
+      sql`p.cell_lat between ${box.minLat} and ${box.maxLat}`,
+      sql`p.cell_lng between ${box.minLng} and ${box.maxLng}`,
+    );
+  }
+
   // Sin pasar por el ORM: son miles de filas chicas y convertirlas una por una era lo que más tiempo llevaba
   const [hidden, unlisted, favorites, result] = await Promise.all([
     // Ocultos por precaución: varios reportes urgentes sin revisar (ver moderation.ts)
@@ -228,7 +255,8 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
       const on = isOnline(p.user_id);
       return { id: p.user_id, seen: p.seen, km, online: on, recent: on || now - p.seen < RECENT_MS };
     })
-    .filter((x) => !f.online || x.online);
+    .filter((x) => !f.online || x.online)
+    .filter((x) => limitKm == null || (x.km != null && x.km < limitKm));
 
   // Primero la distancia (por celda; quien no tiene ubicación va al final); a igual distancia, quien está en línea va antes
   const far = Number.POSITIVE_INFINITY;
@@ -265,6 +293,7 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
         name: d.displayName,
         age: d.showAge ? ageFrom(d.birthdate) : null,
         photo: thumbUrl(cover?.key),
+        photoAi: cover?.ai ?? null,
         coverPhoto: imageUrl(cover?.key),
         // La foto se ve borrosa (eligió tapar las explícitas). No cambia el orden ni quién aparece.
         blur: blurFor({ userId: me.userId, hideExplicit: me.hideExplicit ?? false }, id, cover?.explicit ?? false),

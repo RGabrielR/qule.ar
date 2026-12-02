@@ -3,6 +3,7 @@ import { zodiacLabel } from "../features/profile/zodiac";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from "react";
 import { NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { InstallBanner } from "../components/InstallBanner";
+import { HivDayNotice } from "../features/awareness/HivDayNotice";
 import { Link, useLocation, useNavigate } from "react-router";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
@@ -19,6 +20,8 @@ import { useTabTransition } from "../features/navigation/pageTransition";
 import { photoAppear } from "../components/photoAppear";
 import { Skeleton, SkeletonGrid } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
+import { AiChip } from "../features/photos/AiChip";
+import { DistanceSlider, type DistanceAvailability } from "../features/distance/DistanceSlider";
 
 export type Filters = {
   ageMin?: number; ageMax?: number;
@@ -26,6 +29,8 @@ export type Filters = {
   weightMin?: number; weightMax?: number;
   bodyType: string[]; position: string[]; tribes: string[]; lookingFor: string[]; relationship: string[]; hasPlace: HasPlace[]; zodiacSign: ZodiacSign[];
   online: boolean; withPhoto: boolean; favorites: boolean;
+  /** Distancia máxima en km (una parada de DISTANCE_STEPS); sin valor es "sin límite". Solo en Gente. */
+  maxKm?: number;
 };
 
 export const EMPTY: Filters = { bodyType: [], position: [], tribes: [], lookingFor: [], relationship: [], hasPlace: [], zodiacSign: [], online: false, withPhoto: false, favorites: false };
@@ -59,6 +64,7 @@ export function toQuery(f: Filters) {
   if (f.online) q.set("online", "1");
   if (f.withPhoto) q.set("withPhoto", "1");
   if (f.favorites) q.set("favorites", "1");
+  if (f.maxKm != null) q.set("maxKm", String(f.maxKm));
   return q.toString();
 }
 
@@ -71,6 +77,7 @@ export function countFilters(f: Filters) {
   if (f.online) n++;
   if (f.withPhoto) n++;
   if (f.favorites) n++;
+  if (f.maxKm != null) n++;
   return n;
 }
 
@@ -347,7 +354,9 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
     navigate(-1);
   }
 
-  const active = countFilters(filters);
+  // La distancia máxima solo filtra si tenés ubicación y mostrás la tuya (si no, el servidor la ignora)
+  const distance: DistanceAvailability = !me?.profile?.showDistance ? "hidden" : me.profile.hasLocation ? "ok" : "no-location";
+  const active = countFilters(distance === "ok" ? filters : { ...filters, maxKm: undefined });
   const refreshing = refreshDistance > 0;
   const refreshHeight = refreshing ? refreshDistance : pullDistance;
   const pullProgress = pullDistance / REFRESH_DISTANCE;
@@ -379,6 +388,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
       </header>
 
       {tabs}
+      <HivDayNotice />
       <InstallBanner />
       {me?.profile && <ExplicitNotice hideExplicit={me.profile.hideExplicit} onChange={async () => {
         await reload();
@@ -444,6 +454,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
                   {p.photo ? <img src={p.photo} alt="" {...(cachedIds.has(p.id) ? CACHED_PHOTO : { loading: "lazy" as const, ...photoAppear })} /> : <span className="tile__empty">{p.name.charAt(0).toUpperCase()}</span>}
                   {p.photo && p.blur && <ExplicitTileMark />}
                   {p.favorite && <span className="tile__fav" aria-label="Favorito"><StarIcon filled size={14} /></span>}
+                  {p.photo && <AiChip origin={p.photoAi} compact />}
                   <span className="tile__info">
                     <span className="tile__name">
                       {p.online ? <i className="dot dot--on" /> : p.recent ? <i className="dot dot--recent" /> : null}
@@ -465,7 +476,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
         </>
       )}
 
-      {showFilters && <FilterSheet initial={filters} onClose={closeFilters} onApply={(f) => {
+      {showFilters && <FilterSheet initial={filters} distance={distance} onClose={closeFilters} onApply={(f) => {
         applyFilters(f);
         closeFilters();
       }} />}
@@ -510,7 +521,10 @@ function Chips<T extends string>({ label, options, value, onChange, getLabel = (
   );
 }
 
-export function FilterSheet({ initial, onApply, onClose }: { initial: Filters; onApply: (f: Filters) => void; onClose: () => void }) {
+/** `distance`: muestra la barrita de distancia máxima (solo en Gente; Mensajes no la usa). */
+export function FilterSheet({ initial, onApply, onClose, distance }: {
+  initial: Filters; onApply: (f: Filters) => void; onClose: () => void; distance?: DistanceAvailability;
+}) {
   const [f, setF] = useState<Filters>(initial);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF({ ...f, [k]: v });
   const { close, backdrop } = useSheetExit(onClose);
@@ -524,6 +538,7 @@ export function FilterSheet({ initial, onApply, onClose }: { initial: Filters; o
           <button className="linkbtn" onClick={() => setF(EMPTY)}>Limpiar</button>
         </div>
         <div className="sheet__body form">
+          {distance && <DistanceSlider value={f.maxKm} availability={distance} onChange={(km) => set("maxKm", km)} />}
           <label className="check">
             <input type="checkbox" checked={f.online} onChange={(e) => set("online", e.target.checked)} />
             <span>Solo en línea ahora</span>

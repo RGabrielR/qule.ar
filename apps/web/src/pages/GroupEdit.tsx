@@ -92,13 +92,13 @@ export function GroupEdit() {
         <>
           <section className="section group-head" aria-label="Foto del grupo">
             <GroupAvatar name={current.name} photo={current.photo} size="big" />
-            <GroupPhotoSetting key={id} groupId={id} photo={current.photo} onChange={(photo) => {
-              setGroup((prev) => prev?.id === id ? { ...prev, photo } : prev);
+            <GroupPhotoSetting key={id} groupId={id} photo={current.photo} onChange={(photo, photoAi) => {
+              setGroup((prev) => prev?.id === id ? { ...prev, photo, photoAi } : prev);
               refreshGroups("refresh");
             }} />
           </section>
-          <GroupSettings key={id} info={current} onSaved={(name) => {
-            setGroup((prev) => prev?.id === id ? { ...prev, name } : prev);
+          <GroupSettings key={id} info={current} onSaved={(name, tags) => {
+            setGroup((prev) => prev?.id === id ? { ...prev, name, tags } : prev);
             refreshGroups("refresh");
           }} />
           <section className="section stack">

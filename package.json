@@ -15,9 +15,10 @@
     "test": "npm test --workspace api",
     "vapid": "node --input-type=module -e \"import {generateVAPIDKeys} from 'web-push'; const k=generateVAPIDKeys(); console.log('VAPID_PUBLIC_KEY='+k.publicKey+'\\nVAPID_PRIVATE_KEY='+k.privateKey)\"",
     "typecheck": "npm run typecheck --workspace api && npm run typecheck --workspace web",
-    "lint": "npm run lint:css && npm run lint:brand",
+    "lint": "npm run lint:css && npm run lint:brand && npm run lint:hidden",
     "lint:css": "stylelint \"apps/web/src/**/*.css\"",
     "lint:brand": "node scripts/check-brand.mjs",
+    "lint:hidden": "node scripts/check-hidden-chars.mjs",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "test:e2e": "playwright test",
     "pretest:e2e": "npm run build"
