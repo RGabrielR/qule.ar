@@ -232,6 +232,13 @@
       "when": 1795784644001,
       "tag": "0032_mensajes_en_cola_y_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796240470286,
+      "tag": "0033_fotos_hechas_con_ia",
+      "breakpoints": true
     }
   ]
 }
