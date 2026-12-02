@@ -10,11 +10,10 @@ import { preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { GROUP_EVENTS, useTabData } from "../features/navigation/tabData";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
 import { HashIcon, PlusIcon } from "../components/Icons";
-import { MyInvites } from "../components/Invite";
 import { JoinButton } from "../components/JoinButton";
+import { PendingTab, pendingTotal } from "../features/groups/PendingTab";
 import { GroupTagEditor, GroupTagFilter, GroupTagList } from "../features/groups/GroupTags";
-import { useGroupOrder } from "../features/groups/useGroupOrder";
-import { useMe } from "../App";
+import { ago } from "../ago";
 import { DialogFocus } from "../components/DialogFocus";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { SkeletonRows } from "../components/Skeleton";
@@ -26,11 +25,12 @@ type GroupPage = { groups: GroupListing[]; nextOffset: number | null };
 
 export function Groups() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("ver") === "todos" ? "all" : "mine";
+  const ver = params.get("ver");
+  const tab = ver === "todos" ? "all" : "mine";
+  // Dentro de Mis grupos: los grupos (como los chats, el del mensaje más nuevo arriba) o lo que espera respuesta
+  const mineView = ver === "solicitudes" ? "pending" : "groups";
   const { groups: mine, invites, refreshGroups } = useTabData();
-  const { me } = useMe();
-  const { ordered, move, reset } = useGroupOrder(me?.user.id ?? "", mine);
-  const [ordering, setOrdering] = useState(false);
+  const pending = pendingTotal(mine, invites);
   const [all, setAll] = useState<GroupListing[] | null>(null);
   const [resultKey, setResultKey] = useState<string | null>(null);
   const [tagFilterOpen, setTagFilterOpen] = useState(false);
@@ -122,45 +122,42 @@ export function Groups() {
       {pullRefresh}
 
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "mine"} onClick={() => setParams({})}>Mis grupos</button>
+        <button role="tab" aria-selected={tab === "mine"} onClick={() => setParams({})}>
+          Mis grupos{tab !== "mine" && pending > 0 && <span className="badge tabs__badge" aria-label={`${pending} pendientes`}>{pending > 99 ? "99+" : pending}</span>}
+        </button>
         <button role="tab" aria-selected={tab === "all"} onClick={() => setParams({ ver: "todos" })}>Todos los grupos</button>
       </div>
 
       {tab === "mine" ? (
         <>
-        <MyInvites invites={invites ?? []} onChange={() => refreshGroups("refresh")} />
-        {mine == null ? <GroupsSkeleton /> : (
-        <>
-        {(ordered?.length ?? 0) > 1 && (
-          <div className="row searchbar">
-            <button type="button" className="btn btn--small" aria-pressed={ordering} onClick={() => setOrdering(!ordering)}>
-              {ordering ? "Listo" : "Reordenar mis grupos"}
-            </button>
-            {ordering && <button type="button" className="btn btn--small" onClick={reset}>Restablecer orden</button>}
-          </div>
-        )}
+        <div className="gsubtabs" role="tablist" aria-label="Mis grupos">
+          <button type="button" role="tab" className={`chip ${mineView === "groups" ? "chip--on" : ""}`} aria-selected={mineView === "groups"}
+            onClick={() => setParams({}, { replace: true })}>Grupos</button>
+          <button type="button" role="tab" className={`chip ${mineView === "pending" ? "chip--on" : ""}`} aria-selected={mineView === "pending"}
+            onClick={() => setParams({ ver: "solicitudes" }, { replace: true })}>
+            Solicitudes{pending > 0 && <span className="badge" key={pending}>{pending > 99 ? "99+" : pending}</span>}
+          </button>
+        </div>
+        {mine == null ? <GroupsSkeleton /> : mineView === "pending" ? (
+          <PendingTab groups={mine} invites={invites ?? []} onChange={() => refreshGroups("refresh")} />
+        ) : (
         <ul className="glist">
-          {ordered?.map((g, index) => (
+          {mine.map((g) => (
             <li key={g.id} {...arriveMine(g.id)}>
-              <NavLink to={`/grupos/${g.id}`} className="gcard">
+              <NavLink to={`/grupos/${g.id}`} className={`gcard${g.unread ? " gcard--unread" : ""}`}>
                 <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear />
                 <div className="gcard__text">
                   <div className="gcard__top">
                     <b>{g.name}</b>
                     {g.role !== "member" && <span className="pill">{ROLE_LABEL[g.role]}</span>}
+                    {g.lastMessageAt && <time className="gcard__time" dateTime={g.lastMessageAt}>{ago(g.lastMessageAt)}</time>}
                   </div>
                   <p className="gcard__desc">{g.description}</p>
                   <GroupTagList tags={g.tags} />
                   <p className="gcard__meta">{g.memberCount} {g.memberCount === 1 ? "miembro" : "miembros"}</p>
                 </div>
-                {g.pendingCount > 0 && <span className="badge badge--inline" title="Solicitudes pendientes">{g.pendingCount}</span>}
+                {g.unread && <span className="gcard__unread" role="img" aria-label="Mensajes nuevos" />}
               </NavLink>
-              {ordering && (
-                <div className="row searchbar">
-                  <button type="button" className="btn btn--small" aria-label={`Subir ${g.name}`} disabled={index === 0} onClick={() => move(index, -1)}>Subir</button>
-                  <button type="button" className="btn btn--small" aria-label={`Bajar ${g.name}`} disabled={index === ordered.length - 1} onClick={() => move(index, 1)}>Bajar</button>
-                </div>
-              )}
             </li>
           ))}
           {mine.length <= 1 && (
@@ -169,7 +166,6 @@ export function Groups() {
             </li>
           )}
         </ul>
-        </>
         )}
         </>
       ) : (

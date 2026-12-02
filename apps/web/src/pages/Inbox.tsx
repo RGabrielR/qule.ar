@@ -17,14 +17,7 @@ import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { useRememberScroll } from "../features/navigation/viewMemory";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { useOlderChats } from "../features/messages/useOlderChats";
-
-function ago(iso: string) {
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (diff < 60) return "ahora";
-  if (diff < 3600) return `${Math.floor(diff / 60)} min`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} h`;
-  return new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short" });
-}
+import { ago } from "../ago";
 
 // Los filtros de Mensajes duran lo que dura la pestaña: al volver a abrir la app se ven todos los chats
 type InboxFilters = { unread: boolean; filters: Filters };

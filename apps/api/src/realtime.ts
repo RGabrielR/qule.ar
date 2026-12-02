@@ -8,6 +8,7 @@ import { auth } from "./auth.js";
 import { db, schema } from "./db/index.js";
 import { authorsFor, blockedWith, canOpenLinks, reactionsFor } from "./lib.js";
 import { notifyGroupMessage } from "./groupNotify.js";
+import { markGroupPublished } from "./groupActivity.js";
 import { pollsFor } from "./polls.js";
 import { clustered, reserveSocket } from "./shared.js";
 import { env } from "./env.js";
@@ -203,5 +204,8 @@ async function publishDue() {
   for (const [index, message] of out.entries()) {
     await emitPublishedMessage(message, due[index].idempotencyKey);
   }
-  for (const row of due) notifyGroupMessage(row).catch((e) => console.error("notifyGroupMessage", e));
+  for (const row of due) {
+    await markGroupPublished(row).catch((e) => console.error("markGroupPublished", e));
+    notifyGroupMessage(row).catch((e) => console.error("notifyGroupMessage", e));
+  }
 }

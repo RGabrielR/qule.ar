@@ -276,6 +276,9 @@ export const group = pgTable("group", {
   photoAi: text("photo_ai"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // Cuándo se publicó el último mensaje: ordena "Mis grupos" como los chats y dice si hay algo sin leer, sin
+  // recorrer group_message. Se actualiza al publicar. El general no la usa (siempre tiene mensajes) y queda null.
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
   // Dado de baja (por moderación, o por su dueño si tenía reportes): desaparece para todo el mundo pero queda
   // guardado 90 días como prueba (ver moderation.ts y docs/MODERACION.md). null = activo.
   removedAt: timestamp("removed_at", { withTimezone: true }),
@@ -289,6 +292,8 @@ export const groupMember = pgTable("group_member", {
   // Silenciado: no llegan avisos de mensajes nuevos (las respuestas a tus mensajes sí)
   muted: boolean("muted").notNull().default(false),
   joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  // Hasta cuándo leyó el grupo: si group.last_message_at es posterior, el grupo tiene mensajes sin leer
+  lastReadAt: timestamp("last_read_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_member_user_idx").on(t.userId)]);
 
 /**
