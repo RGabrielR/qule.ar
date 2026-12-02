@@ -1,10 +1,11 @@
 import { groupTagsFromQuery } from "@mortero/shared/groupTags";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, NavLink, useNavigate, useSearchParams } from "react-router";
 import { loadedCount, useRememberScroll } from "../features/navigation/viewMemory";
 import { api, getSocket, ROLE_LABEL, upload, type GroupListing } from "../api";
 import { GroupAvatar } from "../components/GroupAvatar";
 import { PhotoPicker } from "../components/GroupPhoto";
+import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { GROUP_EVENTS, useTabData } from "../features/navigation/tabData";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
@@ -141,7 +142,7 @@ export function Groups() {
         <ul className="glist">
           {ordered?.map((g, index) => (
             <li key={g.id} {...arriveMine(g.id)}>
-              <Link to={`/grupos/${g.id}`} className="gcard">
+              <NavLink to={`/grupos/${g.id}`} className="gcard">
                 <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear />
                 <div className="gcard__text">
                   <div className="gcard__top">
@@ -153,7 +154,7 @@ export function Groups() {
                   <p className="gcard__meta">{g.memberCount} {g.memberCount === 1 ? "miembro" : "miembros"}</p>
                 </div>
                 {g.pendingCount > 0 && <span className="badge badge--inline" title="Solicitudes pendientes">{g.pendingCount}</span>}
-              </Link>
+              </NavLink>
               {ordering && (
                 <div className="row searchbar">
                   <button type="button" className="btn btn--small" aria-label={`Subir ${g.name}`} disabled={index === 0} onClick={() => move(index, -1)}>Subir</button>
@@ -252,7 +253,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
     try {
       const { id } = await api<{ id: string }>("/groups", { method: "POST", json: { name, description: description || null, tags } });
       // El grupo ya está creado: si la foto falla, se puede volver a poner desde la info del grupo
-      if (photo) await upload(`/groups/${id}/photo`, await preparePhotoForUpload(photo)).catch(() => {});
+      if (photo) await upload(`/groups/${id}/photo`, await preparePhotoForUpload(photo), await aiFieldsFor(photo)).catch(() => {});
       refreshGroups("refresh");
       nav(`/grupos/${id}`);
     } catch (err) {

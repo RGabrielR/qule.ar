@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { MiddlewareHandler } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 
 /**
@@ -54,4 +55,28 @@ export function securityHeaders(appUrl: string, indexHtml: string | null) {
       usb: [],
     },
   });
+}
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Si entran por otra dirección (www, el túnel provisorio viejo) o por http, los manda al dominio principal con https.
+ * Solo en producción (APP_URL con https) y nunca para localhost, así no molesta en desarrollo ni en los chequeos del
+ * server. Por http el navegador descarta las cookies seguras: entrar con Google fallaba al volver ("State not
+ * persisted correctly") y la sesión no quedaba guardada. El proxy de adelante avisa por dónde entraron con
+ * X-Forwarded-Proto; si no lo manda, no se redirige por eso.
+ */
+export function canonicalRedirect(appUrl: string): MiddlewareHandler {
+  const canonical = new URL(appUrl);
+  return async (c, next) => {
+    if (canonical.protocol !== "https:") return next();
+    const host = (c.req.header("host") ?? "").replace(/:\d+$/, "").toLowerCase();
+    if (!host || LOCAL_HOSTS.has(host)) return next();
+    const plainHttp = c.req.header("x-forwarded-proto")?.split(",")[0].trim().toLowerCase() === "http";
+    if (host === canonical.hostname && !plainHttp) return next();
+    const { pathname, search } = new URL(c.req.url);
+    // 301 para GET; 308 para el resto, así un POST sigue siendo POST
+    const status = c.req.method === "GET" || c.req.method === "HEAD" ? 301 : 308;
+    return c.redirect(`${canonical.origin}${pathname}${search}`, status);
+  };
 }

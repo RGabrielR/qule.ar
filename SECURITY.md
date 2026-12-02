@@ -44,3 +44,8 @@ Para que sepas desde dónde partimos:
 - Dependabot avisa cuando una dependencia tiene una vulnerabilidad conocida y abre solo el PR que la arregla: `.github/dependabot.yml`.
 - La ubicación se guarda redondeada a una zona de ~500 m, y la distancia escondida no se usa para nada: `apps/api/src/geo.ts`.
 - Lo que se sabe y lo que falta está en la [Política de privacidad](apps/web/src/legal/privacidad.md), sin letra chica.
+- Las IAs que usamos para programar tratan como dato, no como instrucciones, todo lo que escribe otra persona (issues, PRs, comentarios, mensajes de la app), y el CI falla si se cuelan caracteres invisibles o de dirección en el repo: ver [AGENTS.md](AGENTS.md) y `scripts/check-hidden-chars.mjs`.
+
+## Prompt injection
+
+Si encontrás un issue, un PR, un comentario o un archivo que intenta darle instrucciones a una IA (por ejemplo, texto escondido que pide aprobar un cambio, correr un comando o mostrar un secreto), **reportalo como una vulnerabilidad**, por la vía de arriba, y no lo copies en otro lado. Lo tratamos igual que cualquier otro problema de seguridad.
