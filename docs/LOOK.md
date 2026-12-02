@@ -8,6 +8,7 @@ Así se ve, se llama y se siente qule.ar. Esta es la guía oficial: todo lo nuev
 - **Discreto.** Se tiene que poder abrir en el colectivo sin que se note qué app es: sin fotos gigantes de entrada, notificaciones que no dicen nada.
 - **Pocas cosas, bien hechas.** Cuatro pestañas (Cerca, Grupos, Mensajes, Yo). Si algo nuevo no entra ahí, probablemente vaya dentro de una.
 - **Pensada para el celular.** Se diseña primero para una pantalla de 375 px de ancho y una mano.
+- **Y que se pueda usar en la compu.** Desde 1024 px de ancho las pestañas van en una barra lateral, y Mensajes, Grupos y Moderación muestran la lista y lo abierto lado a lado. Los diagramas están en [`docs/escritorio`](escritorio/README.md).
 
 ## Dónde vive la marca
 
@@ -35,7 +36,7 @@ Las controla `npm run lint` (stylelint + `scripts/check-brand.mjs`) y corre en c
 
 1. **En el CSS no hay valores sueltos** de color, radio, sombra, capa (`z-index`), familia o tamaño de letra. Se usa la variable: `var(--danger)`, `var(--radius-xl)`, `var(--text-sm)`.
 2. **Si falta una variable, se agrega en `packages/brand`**, con un nombre por uso (`--queue-soft`), no por valor (`--amarillo-claro`). Y se suma a esta guía.
-3. **Las variables de la marca no se definen en el CSS.** En `styles.css` solo hay variables de layout (`--tabbar-h`, `--tabbar-inset`, `--safe-b`, `--composer-action-height`, `--people-grid-columns`) y las que eligen la entrada de cada pantalla (`--enter`, `--enter-time`, `--enter-ease`), que toman sus valores de los tokens de movimiento. El alto de las acciones del chat coincide con el mínimo del campo de mensaje. La cantidad de columnas de Gente se usa también para calcular cuántos perfiles cargar.
+3. **Las variables de la marca no se definen en el CSS.** En `styles.css` solo hay variables de layout (`--tabbar-h`, `--tabbar-inset`, `--safe-b`, `--composer-action-height`, `--people-grid-columns`, y en compu `--sidebar-w` y `--split-list-w`) y las que eligen la entrada de cada pantalla (`--enter`, `--enter-time`, `--enter-ease`), que toman sus valores de los tokens de movimiento. El alto de las acciones del chat coincide con el mínimo del campo de mensaje. La cantidad de columnas de Gente se usa también para calcular cuántos perfiles cargar.
 4. **Sin colores en TS/TSX.** La única excepción es la "G" de Google (`components/GoogleMark.tsx`).
 5. **Sin `style={{ … }}` para cosas fijas.** Un margen va en una clase de `styles.css`. `style` queda para valores que se calculan en el momento (el tamaño de un avatar, una barra de progreso).
 6. **Pesos de letra que se cargan:** Inter 400, 500, 600 y 700; Bricolage Grotesque 600 y 800. Si hace falta otro, se agrega en `fonts` (`packages/brand`) para que se cargue de verdad.
@@ -58,7 +59,7 @@ Las controla `npm run lint` (stylelint + `scripts/check-brand.mjs`) y corre en c
 
 | Variable | Valor | Para qué |
 |---|---|---|
-| `--accent` | `#ff6a3d` | Brasa: botones principales, el logo en texto, lo activo. **Se usa poco**: si todo es naranja, nada se destaca. |
+| `--accent` | `#ff6a3d` | Brasa: botones principales, lo activo. **Se usa poco**: si todo es naranja, nada se destaca. |
 | `--accent-2` | `#ff8a63` | Hover del botón principal, links, texto sobre brasa suave |
 | `--accent-ink` | `#1a0d08` | Texto sobre brasa |
 | `--quote-line` | `#ffffff` | Borde de citas sobre burbujas propias, para que se distinga del fondo brasa |
@@ -101,6 +102,7 @@ Tamaños (`font-size: var(--…)`):
 
 - **Radios** (`border-radius: var(--radius-…)`): `hair` 3 · `xs` 6 · `sm` 8 · `md` 10 · `lg` 12 · `xl` 14 · `2xl` 18 · `3xl` 20 · `4xl` 22 · `pill` 999. Tarjetas en `xl`; botones, chips y contadores en `pill`; hojas modales en `4xl`.
 - **Sombras**: `--shadow-pop` (menús, toasts, carteles flotantes), `--shadow-icon` (íconos sobre fotos, con `filter: drop-shadow()`), `--shadow-ring-ok` (el puntito de en línea).
+- **Logo en texto** (`Wordmark`): `--logo-cream` (`#f9eee2`) para el nombre y `--logo-gradient` (el degradé del mate) para ".ar", igual que en [`docs/marca`](marca/README.md). Solo para el logo: no se usan en botones ni en textos.
 - **Desenfoque de fotos explícitas** (`filter: blur(var(--…))`): `--explicit-blur-tile` 16 px en la grilla, `--explicit-blur-cover` 28 px en la portada del perfil. Es el único `blur` permitido en `filter`; la foto se agranda un poco (`scale(1.2)`) para que no se vean los bordes.
 - **Capas** (`z-index: var(--z-…)`), de abajo hacia arriba: `raised` · `sticky` · `menu` · `sheet` · `toast` · `viewer` · `lightbox`.
 - La grilla de gente es de fotos cuadradas, sin espacio entre ellas, con el nombre y el estado encima.
