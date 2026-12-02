@@ -28,7 +28,7 @@ import { markBack, usePageTransition } from "../features/navigation/pageTransiti
 import { useNewArrivals } from "../features/messages/useNewArrivals";
 
 const fmtTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 function fmtCountdown(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
