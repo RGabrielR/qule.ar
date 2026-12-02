@@ -1,5 +1,5 @@
 {
-  "id": "b8598a36-ac49-4531-b97b-6a88484bcaa4",
+  "id": "a81efea4-accc-4668-8b28-b817afbafe5b",
   "prevId": "380e7f63-5582-48de-b3bc-3cd6f1d21cfa",
   "version": "7",
   "dialect": "postgresql",
@@ -1025,12 +1025,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1774,6 +1768,22 @@
           ],
           "isUnique": false,
           "where": "\"group_message\".\"photo_key\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "gm_due_idx": {
+          "name": "gm_due_idx",
+          "columns": [
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"group_message\".\"status\" = 'queued'",
           "concurrently": false,
           "method": "btree",
           "with": {}
