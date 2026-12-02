@@ -231,7 +231,8 @@ export function AlbumViewer({ items, start = 0, title, onClose, watermark = fals
             );
           })}
         </div>
-        {watermark && <Watermark />}
+        {/* Las fotos ya traen escrito quién mira (lo hace el servidor); a los videos se les dibuja encima */}
+        {watermark && items[i]?.kind === "video" && <Watermark />}
         <AiChip origin={items[i]?.ai} className="ai-chip--viewer" />
       </div>
       {i > 0 && (
@@ -255,7 +256,6 @@ export function AlbumGrid({ items, onOpen, watermark = false }: { items: Media[]
           <AiChip origin={m.ai} compact />
         </button>
       ))}
-      {watermark && <Watermark />}
     </div>
   );
 }

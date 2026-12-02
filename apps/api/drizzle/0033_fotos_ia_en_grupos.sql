@@ -1,1 +1,0 @@
-ALTER TABLE "group_message" ADD COLUMN "photo_ai" text;
