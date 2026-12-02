@@ -6,6 +6,10 @@ const base = {
 export const GroupIcon = () => (
   <svg {...base}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2" /></svg>
 );
+/** Responder un mensaje (aparece al deslizarlo para la derecha). */
+export const ReplyIcon = () => (
+  <svg {...base}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+);
 export const ChatIcon = () => (
   <svg {...base}><path d="M21 12a8 8 0 0 1-11.8 7L4 20.5l1.5-4.6A8 8 0 1 1 21 12z" /></svg>
 );
@@ -30,6 +34,9 @@ export const DotsIcon = () => (
 export const GridIcon = () => (
   <svg {...base}><rect x="3" y="3" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" /></svg>
 );
+export const HashIcon = () => (
+  <svg {...base}><path d="M5 9h15M4 15h15M11 4l-4 16M17 4l-4 16" /></svg>
+);
 export const FilterIcon = () => (
   <svg {...base} width={16} height={16}><path d="M4 6h16M7 12h10M10 18h4" /></svg>
 );
@@ -50,6 +57,9 @@ export const EyeOffIcon = () => (
 );
 export const TimerIcon = () => (
   <svg {...base} width={18} height={18}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M9 2h6" /></svg>
+);
+export const WarningIcon = ({ size = 22 }: { size?: number }) => (
+  <svg {...base} width={size} height={size}><path d="M10.3 4.2L2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z" /><path d="M12 9.5v4M12 17h.01" /></svg>
 );
 export const InfoIcon = () => (
   <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>

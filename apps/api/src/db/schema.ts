@@ -1,6 +1,7 @@
 import {
   pgTable, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
+import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
 import { encryptedMessageText, encryptedText } from "../crypt.js";
 
@@ -71,6 +72,7 @@ export const profile = pgTable("profile", {
   lookingFor: jsonb("looking_for").$type<string[]>().notNull().default([]),
   relationship: text("relationship"),
   pronouns: text("pronouns"),
+  zodiacSign: text("zodiac_sign", { enum: ZODIAC_SIGNS }),
   // Si tiene lugar para recibir: "si", "no" o null (sin decir). Opcional, lo elige cada persona; nunca se deduce de otra cosa.
   hasPlace: text("has_place"),
   // Datos de salud (sensibles, Ley 25.326 art. 2 y 7): se guardan cifrados con DATA_KEY. Ver src/crypt.ts
@@ -143,6 +145,9 @@ export const photo = pgTable("photo", {
   // Moderación la revisó: su decisión queda en `explicit` y el modelo no la vuelve a tocar
   explicitReviewedAt: timestamp("explicit_reviewed_at", { withTimezone: true }),
   explicitReviewedBy: text("explicit_reviewed_by").references(() => user.id, { onDelete: "set null" }),
+  // Hecha con IA según sus propios metadatos: "generated" (creada por IA) o "edited" (real, retocada con IA).
+  // null = no trae señal, lo que no prueba que sea real. Ver src/aiOrigin.ts.
+  ai: text("ai"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("photo_user_idx").on(t.userId, t.position),
@@ -182,6 +187,9 @@ export const favorite = pgTable("favorite", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   favoriteId: text("favorite_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // Nota privada sobre esa persona: solo la ve quien la escribió. Se va con el favorito.
+  // Cifrada (ver src/crypt.ts), como el estado serológico: habla de otra persona y puede decir cosas muy sensibles.
+  note: encryptedText("note"),
 }, (t) => [primaryKey({ columns: [t.userId, t.favoriteId] }), index("favorite_favorite_idx").on(t.favoriteId)]);
 
 // ---------- Seguridad ----------
@@ -258,11 +266,14 @@ export const group = pgTable("group", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
   ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }),
   isGeneral: boolean("is_general").notNull().default(false),
   // Foto del grupo (la pone el dueño). El general no tiene: muestra el logo de la app.
   photoKey: text("photo_key"),
   photoUploadsPaused: boolean("photo_uploads_paused").notNull().default(false),
+  // Si la foto del grupo está hecha con IA (como photo.ai)
+  photoAi: text("photo_ai"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   // Cuándo se publicó el último mensaje: ordena "Mis grupos" como los chats y dice si hay algo sin leer, sin
@@ -272,7 +283,7 @@ export const group = pgTable("group", {
   // guardado 90 días como prueba (ver moderation.ts y docs/MODERACION.md). null = activo.
   removedAt: timestamp("removed_at", { withTimezone: true }),
   removedReason: text("removed_reason"),
-});
+}, (t) => [index("group_tags_idx").using("gin", t.tags)]);
 
 export const groupMember = pgTable("group_member", {
   groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
@@ -330,6 +341,8 @@ export const groupMessage = pgTable("group_message", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
   photoKey: text("photo_key"),
+  // Si la foto está hecha con IA (como photo.ai)
+  photoAi: text("photo_ai"),
   photoHiddenAt: timestamp("photo_hidden_at", { withTimezone: true }),
   // Mensaje citado al responder (del mismo grupo)
   replyToId: text("reply_to_id"),
@@ -343,6 +356,9 @@ export const groupMessage = pgTable("group_message", {
   // Al borrar una cuenta se borran sus mensajes: sin esto había que recorrer la tabla entera
   index("gm_author_idx").on(t.userId),
   index("gm_photo_idx").on(t.photoKey).where(sql`${t.photoKey} is not null`),
+  // publishDue (realtime.ts) busca cada segundo los mensajes en cola que ya tienen que salir: sin esto recorría
+  // la tabla entera
+  index("gm_due_idx").on(t.scheduledAt).where(sql`${t.status} = 'queued'`),
 ]);
 
 /**
@@ -395,6 +411,8 @@ export const directMessage = pgTable("direct_message", {
   // si se borra el original, la cita queda huérfana y se muestra "Mensaje borrado".
   replyToId: text("reply_to_id"),
   photoKey: text("photo_key"),
+  // Si la foto está hecha con IA (como photo.ai)
+  photoAi: text("photo_ai"),
   // Foto temporal: se ve una sola vez y después se borra del servidor
   expiring: boolean("expiring").notNull().default(false),
   openedAt: timestamp("opened_at", { withTimezone: true }),

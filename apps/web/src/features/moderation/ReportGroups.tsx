@@ -13,7 +13,7 @@ const PAGE = 30;
 const MESSAGES_SHOWN = 3;
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const TYPES: { id: ReportType; label: string }[] = [
   { id: "todo", label: "Todo" },

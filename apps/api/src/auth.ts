@@ -19,7 +19,12 @@ export const auth = betterAuth({
   // IP real de quien usa la app, para el límite de intentos y la sesión. Sale de un encabezado que el proxy de
   // adelante pisa siempre (CLIENT_IP_HEADER, ver docs/DEPLOY.md). Por defecto Better Auth usaba X-Forwarded-For,
   // que puede mandar cualquiera: con eso el límite de intentos se salteaba.
-  advanced: { ipAddress: { ipAddressHeaders: [env.CLIENT_IP_HEADER] } },
+  advanced: {
+    ipAddress: { ipAddressHeaders: [env.CLIENT_IP_HEADER] },
+    // Entrar con Google: la cookie que identifica el intento duraba 5 minutos y el intento guardado en la base, 10.
+    // Quien tardaba más de 5 en Google (crear la cuenta, el código de verificación) volvía sin cookie y fallaba.
+    cookies: { state: { attributes: { maxAge: 10 * 60 } } },
+  },
   // Límite de intentos (activo en producción). Better Auth trae 3 cada 10 s en login, unos 1000 por hora:
   // muy poco para frenar a quien prueba contraseñas.
   rateLimit: {

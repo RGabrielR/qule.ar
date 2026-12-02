@@ -1,15 +1,22 @@
+import { zodiacLabel } from "../features/profile/zodiac";
 import { useState, type ReactNode } from "react";
-import type { PublicProfile } from "../api";
+import type { AiOrigin, PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
 import { ProfileCoverImage } from "../features/profile/ProfileCoverImage";
+import { usePreloadPhotos } from "../features/profile/usePreloadPhotos";
 import { ExplicitVeil } from "../features/explicit/ExplicitVeil";
+import { AiChip } from "../features/photos/AiChip";
 
 type CoverProps = {
   photos?: string[];
+  /** Para cada foto de `photos`, si está hecha con IA. */
+  photosAi?: AiOrigin[];
   coverPhoto?: string | null;
   /** Cuáles de `photos` van borrosas (fotos explícitas, si eligió taparlas), y si va borrosa `coverPhoto`. */
   photosBlur?: boolean[];
   coverBlur?: boolean;
+  /** Si `coverPhoto` (la de la grilla, mientras carga el perfil) está hecha con IA. */
+  coverAi?: AiOrigin;
   displayName?: string;
   age?: number | null;
   status?: Pick<PublicProfile, "online" | "recent" | "distance">;
@@ -18,7 +25,7 @@ type CoverProps = {
   aside?: ReactNode;
 };
 
-export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displayName, age, status, back, aside }: CoverProps) {
+export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur, coverBlur, displayName, age, status, back, aside }: CoverProps) {
   const [selected, setSelected] = useState(0);
   // Fotos tapadas que se destaparon con "Ver foto" (cada una por separado, hasta salir del perfil)
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(new Set());
@@ -28,6 +35,9 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
   const blurred = photos ? Boolean(photosBlur?.[index]) && !revealed.has(index) : Boolean(coverBlur);
   const preview = source && source === coverPhoto ? `${source}?s=cover` : undefined;
   const fallback = displayName && <div className="profile__nophoto">{displayName.charAt(0).toUpperCase()}</div>;
+  // Las demás fotos se bajan por detrás cuando ya se ve la primera
+  const [coverReady, setCoverReady] = useState(false);
+  usePreloadPhotos(photos, index, coverReady);
   return (
     <div className="profile__photo">
       {source || !photos ? (
@@ -38,12 +48,14 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
           alt={displayName ? `Foto de ${displayName}` : ""}
           fallback={fallback}
           blur={blurred}
+          onReady={() => setCoverReady(true)}
         />
       ) : (
         fallback
       )}
       {blurred && photos && <ExplicitVeil onReveal={() => setRevealed(new Set(revealed).add(index))} />}
       {back}
+      {source && <AiChip origin={photos ? photosAi?.[index] : coverAi} className="ai-chip--cover" />}
       {photos && count > 1 && (
         <div className={back ? "profile__dots profile__dots--with-back" : "profile__dots"}>
           {photos.map((_, i) => (
@@ -75,7 +87,7 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
   );
 }
 
-type StatsInput = Pick<PublicProfile, "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "hivStatus" | "lastTested" | "tribes" | "lookingFor">;
+type StatsInput = Pick<PublicProfile, "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "zodiacSign" | "hivStatus" | "lastTested" | "tribes" | "lookingFor">;
 
 export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: ReactNode }) {
   const rows: [string, string | null][] = [
@@ -86,6 +98,7 @@ export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: React
     ["Relación", p.relationship],
     ["Pronombres", p.pronouns],
     ["Lugar", hasPlaceLabel(p.hasPlace)],
+    ["Signo", p.zodiacSign ? zodiacLabel(p.zodiacSign) : null],
     ["Estado serológico", p.hivStatus],
     ["Último test", p.lastTested ? new Date(p.lastTested + "T12:00").toLocaleDateString("es-AR", { month: "long", year: "numeric" }) : null],
   ];
