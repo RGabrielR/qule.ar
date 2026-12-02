@@ -26,7 +26,7 @@ export const APP_SLOGAN = "Poné la pava.";
 
 /** Colores que no cambian con el tema. */
 export const palette = {
-  /** Brasa: botones principales, el logo en texto, lo que está activo. Se usa poco: si todo es naranja, nada se destaca. */
+  /** Brasa: botones principales, lo que está activo. Se usa poco: si todo es naranja, nada se destaca. */
   accent: "#ff6a3d",
   /** Brasa más clara: hover del botón principal, links y texto sobre fondos brasa suaves. */
   accent2: "#ff8a63",
@@ -279,6 +279,11 @@ function globalVars(): Record<string, string> {
     // Cuánto se desenfoca una foto explícita tapada (features/explicit): en la grilla y en la portada del perfil
     "explicit-blur-tile": "16px",
     "explicit-blur-cover": "28px",
+
+    // Logo en texto (Wordmark): "qule" en el crema del mate y ".ar" con su degradé, igual que en docs/marca.
+    // Los colores salen del dibujo original (apps/web/brand/icono.svg).
+    "logo-cream": "#f9eee2",
+    "logo-gradient": "linear-gradient(180deg, #fcb000, #fc5917 50%, #fc0c4e)",
 
     // El botón "Seguir con Google" respeta los colores de Google
     "google-bg": "#ffffff",
