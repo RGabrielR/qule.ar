@@ -8,10 +8,11 @@ import { api, getSocket, upload, type ChatContact, type Dm, type ReactionEvent }
 import { myReaction, ReactionBar, ReactionPicker } from "../components/Reactions";
 import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
-import { BackIcon, DotsIcon, ImageIcon, LockIcon, SendIcon, TimerIcon } from "../components/Icons";
+import { BackIcon, DotsIcon, ImageIcon, LockIcon, ReplyIcon, SendIcon, TimerIcon } from "../components/Icons";
 import { useSectionBack } from "../useSectionBack";
 import { usePageTransition } from "../features/navigation/pageTransition";
 import { useMessageActions } from "../features/chat/useMessageActions";
+import { useSwipeToReply } from "../features/chat/useSwipeToReply";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useDraft } from "../features/chat/useDraft";
@@ -20,9 +21,9 @@ import { MessageText } from "../features/chat/MessageText";
 import { batchReadReceipts } from "../features/messages/readReceipts";
 import { albumExpiryLabel, albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
 import { ShareAlbumMenu } from "../features/chat/ShareAlbumMenu";
-import { Watermark } from "../features/photos/Watermark";
 import { ChatPhotoViewer } from "../features/messages/ChatPhotoViewer";
 import { useNewArrivals } from "../features/messages/useNewArrivals";
+import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { useConversationActions } from "../features/messages/ConversationActions";
 import { ConversationHeaderMenu } from "../features/messages/ConversationHeaderMenu";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
@@ -73,6 +74,7 @@ function ConversationThread({ id }: { id: string }) {
   const [viewer, setViewer] = useState<{ src: string; seconds: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const messageActions = useMessageActions(msgMenu, setMsgMenu);
+  const swipeToReply = useSwipeToReply();
   const positionMessageMenu = useMessageMenuPosition(listRef, setMsgMenu);
   const stickToBottom = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -240,14 +242,9 @@ function ConversationThread({ id }: { id: string }) {
   }
 
   useLayoutEffect(followLatestMessage, [messages, typing]);
-
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const observer = new ResizeObserver(followLatestMessage);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, []);
+  // Al abrir el teclado, lo último que se veía queda pegado al campo de texto; y si estabas al final, seguís al final
+  // aunque crezca el campo de texto
+  useBottomAnchor(listRef, stickToBottom, { followWhenStuck: true });
 
   function onListScroll(event: React.UIEvent<HTMLDivElement>) {
     const list = event.currentTarget;
@@ -449,8 +446,8 @@ function ConversationThread({ id }: { id: string }) {
                 <>
                   {entry?.failure && !entry.failure.retryable && m.kind === "photo" ? <p>Foto</p> : m.photo && (
                     <button type="button" className={`bubble__photo-button${mine ? "" : " private-media"}`} aria-label="Abrir foto" onClick={() => setPhotoMessageId(m.id)}>
-                      <img className="bubble__photo" src={m.photo} alt="" loading="lazy" onLoad={followLatestMessage} />
-                      {!mine && <Watermark />}
+                      {/* La foto que te mandan ya trae escrito quién la mira (lo hace el servidor): no se dibuja encima */}
+                      <img className="bubble__photo" src={m.photo} alt="" loading="lazy" draggable={false} onLoad={followLatestMessage} />
                     </button>
                   )}
                   {m.body && <p>{m.canOpenLinks ? <MessageText text={m.body} /> : m.body}</p>}
@@ -458,7 +455,7 @@ function ConversationThread({ id }: { id: string }) {
               )}
               <div className="bubble__meta">
                 {expiry && `${expiry} · `}
-                <time dateTime={m.createdAt}>{sentAt.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}</time>
+                <time dateTime={m.createdAt}>{sentAt.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</time>
               </div>
               {entry && <SendFailure failure={entry.failure} retry={() => privateOutbox.retry(entry)} dismiss={() => privateOutbox.dismiss(entry)} />}
               {!entry && <ReactionBar reactions={m.reactions ?? []} myId={myId} mine={mine} onToggle={(k) => react(m, k)} />}
@@ -490,7 +487,13 @@ function ConversationThread({ id }: { id: string }) {
           return (
             <Fragment key={m.idempotencyKey ?? m.id}>
               {startsDay && <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(sentAt)}</time>}
-              {bubble}
+              {gesture ? (
+                // Se desliza la fila entera para responder, no solo el globo
+                <div className="bubble-row message-swipe" {...swipeToReply(() => startReply(m))}>
+                  <span className="swipe-reply" aria-hidden="true"><ReplyIcon /></span>
+                  {bubble}
+                </div>
+              ) : bubble}
             </Fragment>
           );
         })}
@@ -519,7 +522,7 @@ function ConversationThread({ id }: { id: string }) {
           <SavedPhrasesMenu text={text} onClose={() => setPhrasesOpen(false)} onPick={(p) => { onType(p); setPhrasesOpen(false); }} />
         )}
         {replyTo && (
-          <div className="composer__reply">
+          <div className="composer__reply" key={replyTo.id}>
             <div className="quote quote--static">
               <span className="quote__name">Respondiendo a {replyTo.senderId === myId ? "tu mensaje" : other?.name ?? "ese mensaje"}</span>
               <span className="quote__body">{replyPreview(replyTo)}</span>
@@ -602,7 +605,6 @@ function ExpiringViewer({ src, seconds, onClose }: { src: string; seconds: numbe
       <div className="viewer__bar"><span style={{ width: `${(left / seconds) * 100}%` }} /></div>
       <div className="viewer__photo">
         <img src={src} alt="Foto temporal" onContextMenu={(e) => e.preventDefault()} draggable={false} />
-        <Watermark />
       </div>
       <p className="viewer__note">Se cierra en {Math.max(left, 0)} s y no se puede volver a abrir. Tocá para cerrar.</p>
     </div>

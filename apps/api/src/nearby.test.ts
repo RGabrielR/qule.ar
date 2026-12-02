@@ -20,7 +20,7 @@ const { db, schema, runMigrations, closeDb } = await import("./db/index.js");
 const { chatPeopleMatching, nearbyPage, parseNearbyFilters } = await import("./routes/nearby.js");
 const { forgetUnlisted } = await import("./verification.js");
 const { ageFrom, imageUrl, thumbUrl } = await import("./lib.js");
-const { distanceLabel, visibleKm } = await import("./geo.js");
+const { boundingBox, distanceFilterKm, distanceKm, distanceLabel, visibleKm } = await import("./geo.js");
 const { REPORT_REASONS } = await import("./moderation.js");
 
 // Azar con semilla: la prueba siempre arma los mismos datos
@@ -120,6 +120,8 @@ async function reference(me: { userId: string; cellLat: number | null; cellLng: 
     .filter((p) => p.userId !== me.userId && !p.incognito && !p.suspendedAt && !blocked.has(p.userId) && p.userId !== "u700")
     .filter((p) => !f.favorites || favs.has(p.userId))
     .map((p) => ({ p, km: visibleKm(me, p), age: ageFrom(p.birthdate) }))
+    // Distancia máxima: solo si yo tengo ubicación y muestro la mía; con el filtro, sin distancia visible no se aparece
+    .filter(({ km }) => f.maxKm == null || me.cellLat == null || !me.showDistance || (km != null && km < distanceFilterKm(f.maxKm)))
     .filter(({ p, age }) =>
       inRange(age, f.ageMin, f.ageMax) && inRange(p.heightCm, f.heightMin, f.heightMax) && inRange(p.weightKg, f.weightMin, f.weightMax) &&
       anyOf(f.bodyType, p.bodyType) && anyOf(f.position, p.position) && anyOf(f.relationship, p.relationship) &&
@@ -161,6 +163,11 @@ const CASES: Record<string, string>[] = [
   { online: "1" },
   { bodyType: "inexistente" },
   { ageMin: "25", withPhoto: "1", lookingFor: "chat,ya", offset: "60" },
+  ...["1", "2", "5", "10", "25", "50"].map((maxKm) => ({ maxKm })),
+  { maxKm: "3" }, // se lleva a 5
+  { maxKm: "999" }, // sin límite
+  { maxKm: "25", offset: "60" },
+  { maxKm: "50", ageMax: "45", withPhoto: "1" },
 ];
 
 const MES = {
@@ -321,3 +328,93 @@ test("Mensajes: de las personas con chat, solo las que cumplen los filtros de pe
   await db.update(schema.profile).set({ showAge: true }).where(eq(schema.profile.userId, hider));
 });
 
+
+test("distancia máxima: las paradas de la barrita y los valores raros", () => {
+  const km = (v: string) => parseNearbyFilters({ maxKm: v }).maxKm;
+  assert.equal(km("1"), 1);
+  assert.equal(km("0"), 1);
+  assert.equal(km("-4"), 1);
+  assert.equal(km("3"), 5);
+  assert.equal(km("10"), 10);
+  assert.equal(km("11"), 25);
+  assert.equal(km("50"), 50);
+  assert.equal(km("51"), undefined); // sin límite
+  assert.equal(km(""), undefined);
+  assert.throws(() => parseNearbyFilters({ maxKm: "lejos" }));
+});
+
+test("distancia máxima: deja pasar justo a quien la ficha muestra a esa distancia o menos", async () => {
+  const me = MES["con ubicación"];
+  // Gente a pocas cuadras, a celdas de distancia, para que los tramos de 1 y 2 km no queden vacíos
+  const near = Array.from({ length: 40 }, (_, i) => `cuadras-${i}`);
+  await db.insert(schema.user).values(near.map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+  await db.insert(schema.profile).values(near.map((id, i) => ({
+    userId: id, displayName: id, birthdate: "1990-01-01",
+    cellLat: -34.6 + (Math.floor(rand() * 9) - 4) * 0.0045, cellLng: -58.4 + (Math.floor(rand() * 9) - 4) * 0.0055,
+    showDistance: i % 5 !== 0,
+  })));
+  try {
+    const all: { id: string; distance: string | null }[] = [];
+    for (let offset = 0; ; offset += 60) {
+      const page = await nearbyPage(me, parseNearbyFilters({ offset: String(offset) }));
+      all.push(...page.people);
+      if (!page.hasMore) break;
+    }
+    // Lo que dice la ficha, pasado a km ("a menos de 1 km" es 0)
+    const shown = (label: string) => (label === "a menos de 1 km" ? 0 : label === "más de 100 km" ? 1000 : Number.parseInt(label));
+    for (const max of [1, 2, 5, 10, 25, 50]) {
+      const want = all.filter((p) => p.distance != null && shown(p.distance) <= max).map((p) => p.id);
+      const got: string[] = [];
+      for (let offset = 0; ; offset += 60) {
+        const page = await nearbyPage(me, parseNearbyFilters({ maxKm: String(max), offset: String(offset) }));
+        got.push(...page.people.map((p) => p.id));
+        if (!page.hasMore) break;
+      }
+      assert.deepEqual(got, want, `hasta ${max} km`);
+      if (max <= 2) assert.ok(got.length > 5, `hay gente hasta ${max} km`);
+    }
+  } finally {
+    await db.delete(schema.user).where(inArray(schema.user.id, near));
+  }
+});
+
+test("distancia máxima: quien escondió su distancia no aparece ni desaparece al mover la barrita", async () => {
+  // Dos personas en mi misma celda: una muestra la distancia y la otra la escondió
+  const ids = ["cerca-visible", "cerca-escondida"];
+  await db.insert(schema.user).values(ids.map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+  await db.insert(schema.profile).values(ids.map((id, i) => ({
+    userId: id, displayName: id, birthdate: "1990-01-01", bodyType: "misma-celda",
+    cellLat: -34.6, cellLng: -58.4, showDistance: i === 0,
+  })));
+  try {
+    const me = MES["con ubicación"];
+    const visible = async (q: Record<string, string>) =>
+      (await nearbyPage(me, parseNearbyFilters({ bodyType: "misma-celda", ...q }))).people.map((p) => p.id);
+    assert.deepEqual((await visible({})).sort(), [...ids].sort(), "sin filtro aparecen las dos");
+    for (const maxKm of ["1", "2", "5", "10", "25", "50"]) {
+      assert.deepEqual(await visible({ maxKm }), ["cerca-visible"], `hasta ${maxKm} km`);
+    }
+    // Si yo escondo la mía o no tengo ubicación, la barrita no hace nada: no hay distancias que comparar
+    for (const other of [MES["distancia escondida"], MES["sin ubicación"]]) {
+      const page = await nearbyPage(other, parseNearbyFilters({ bodyType: "misma-celda", maxKm: "1" }));
+      assert.deepEqual(page.people.map((p) => p.id).sort(), [...ids].sort());
+    }
+  } finally {
+    await db.delete(schema.user).where(inArray(schema.user.id, ids));
+  }
+});
+
+test("la caja de búsqueda nunca deja afuera a alguien dentro del radio", () => {
+  for (const [lat, lng] of [[-34.6, -58.4], [-54.8, -68.3], [0, 0], [64, 20]]) {
+    for (const km of [1.5, 5.5, 27.5, 52.5]) {
+      const box = boundingBox(lat, lng, km);
+      for (let i = 0; i < 2000; i++) {
+        // Puntos al azar alrededor, un poco más allá del radio
+        const pLat = lat + (rand() * 2 - 1) * (km / 100);
+        const pLng = lng + (rand() * 2 - 1) * (km / (100 * Math.cos((pLat * Math.PI) / 180)));
+        if (distanceKm(lat, lng, pLat, pLng) > km) continue;
+        assert.ok(pLat >= box.minLat && pLat <= box.maxLat && pLng >= box.minLng && pLng <= box.maxLng, `${lat},${lng} ${km} km`);
+      }
+    }
+  }
+});
