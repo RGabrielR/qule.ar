@@ -6,6 +6,7 @@ import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
 import { InviteToGroups } from "../components/Invite";
 import { ReportDialog } from "../components/ReportDialog";
+import { FavoriteNote } from "../features/favorites/FavoriteNote";
 import { ConversationActionDialog } from "../features/messages/ConversationActionDialog";
 import { StaffDialog } from "../components/StaffDialog";
 import { albumCount, AlbumGrid, AlbumViewer, untilLabel } from "../components/AlbumViewer";
@@ -35,6 +36,8 @@ function ProfileView({ id }: { id: string }) {
   const [missing, setMissing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  // A quién se acaba de marcar como favorito (al pasar a otro perfil, ya no cuenta)
+  const [favAddedFor, setFavAddedFor] = useState<string | null>(null);
   const [staffing, setStaffing] = useState(false);
   const { me } = useMe();
   const isOwner = Boolean(me?.user.access?.includes("owner"));
@@ -78,13 +81,16 @@ function ProfileView({ id }: { id: string }) {
   async function toggleFavorite() {
     if (!p) return;
     const fav = !p.favorite;
-    setP({ ...p, favorite: fav });
+    // La pestaña y la nota se animan al marcarla, no cada vez que se abre el perfil de un favorito
+    setFavAddedFor(fav ? p.id : null);
+    // Sacarla de favoritos borra también su nota
+    setP({ ...p, favorite: fav, favoriteNote: fav ? p.favoriteNote : null });
     try {
       await api(`/favorites/${id}`, { method: fav ? "PUT" : "DELETE" });
       // La estrellita de Mensajes: se cambia en la bandeja que ya está cargada, sin pedirla entera
       setConversationFavorite(id, fav);
     } catch {
-      setP({ ...p, favorite: !fav });
+      setP(p);
     }
   }
 
@@ -135,7 +141,7 @@ function ProfileView({ id }: { id: string }) {
               {p.myToque ? <ReactionIcon kind={p.myToque.kind} size={24} /> : <img src="/reacciones/toque.svg" alt="" width={24} height={24} />}
             </button>
             <button
-              className={`btn btn--icon ${p.favorite ? "btn--fav" : ""}`}
+              className={`btn btn--icon ${p.favorite ? `btn--fav btn--fav-tab ${favAddedFor === p.id ? "btn--fav-tab-in" : ""}` : ""}`}
               onClick={toggleFavorite}
               aria-pressed={p.favorite}
               aria-label={p.favorite ? "Sacar de favoritos" : "Agregar a favoritos"}
@@ -144,6 +150,10 @@ function ProfileView({ id }: { id: string }) {
               <StarIcon filled={p.favorite} />
             </button>
           </div>
+        )}
+        {/* Pegada a la estrella: la nota es parte de tenerla en favoritos */}
+        {!p.isMe && p.favorite && (
+          <FavoriteNote userId={p.id} note={p.favoriteNote} appear={favAddedFor === p.id} onSaved={(favoriteNote) => setP({ ...p, favoriteNote })} />
         )}
         {toquePicker && (
           <div className="toque-picker">
