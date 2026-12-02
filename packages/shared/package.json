@@ -7,6 +7,7 @@
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",
     "./realtime": "./src/realtime.ts",
-    "./aiProvenance": "./src/aiProvenance.ts"
+    "./aiProvenance": "./src/aiProvenance.ts",
+    "./zodiac": "./src/zodiac.ts"
   }
 }
