@@ -181,6 +181,7 @@ button.chip:active:not(:disabled) { scale: 0.97; }
 .auth__slogan { font-family: var(--display); font-weight: 600; font-size: var(--title-xs); color: var(--text); margin-top: 8px; }
 .auth__tag { color: var(--muted); margin-top: 10px; max-width: 30ch; font-size: var(--text-lg); }
 .auth__card { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-4xl); padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.auth__card--verify { overflow-wrap: anywhere; }
 .segmented { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: var(--radius-pill); padding: 4px; }
 /* La marca de la opción elegida es una sola pieza que se desliza de una opción a la otra */
 .segmented::before {

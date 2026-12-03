@@ -13,6 +13,7 @@ import { pollsFor } from "./polls.js";
 import { clustered, reserveSocket } from "./shared.js";
 import { env } from "./env.js";
 import { limit } from "./ratelimit.js";
+import { needsEmailVerification } from "./verification.js";
 
 const { groupMember, groupMessage } = schema;
 
@@ -53,6 +54,7 @@ export function attachRealtime(server: HttpServer, opts: { publishQueued: boolea
     }
     const s = await auth.api.getSession({ headers });
     if (!s) return next(new Error(SOCKET_ERRORS.noSession));
+    if (needsEmailVerification(s.user)) return next(new Error("Confirmá tu mail primero"));
     try {
       await limit(s.user.id, "socket");
     } catch {

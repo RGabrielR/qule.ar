@@ -42,7 +42,7 @@ export function MyProfileOverview() {
 
       <div className="profile__body">
         <Link to="/yo/editar" className="btn btn--primary"><EditIcon /> Editar perfil</Link>
-        <VerifyEmailBanner inline />
+        <VerifyEmailBanner />
 
         <section aria-labelledby="my-profile-activity">
           <h2 id="my-profile-activity" className="section__title">Tu actividad</h2>

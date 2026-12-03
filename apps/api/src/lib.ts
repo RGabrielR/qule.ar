@@ -6,6 +6,7 @@ import { auth, type AuthUser } from "./auth.js";
 import { db, schema } from "./db/index.js";
 
 import { isOnline } from "./shared.js";
+import { needsEmailVerification } from "./verification.js";
 
 const { profile, photo, block } = schema;
 
@@ -16,6 +17,17 @@ export type AppEnv = { Variables: { user: AuthUser; profile: Profile | null } };
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   const s = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!s) throw new HTTPException(401, { message: "Tenés que iniciar sesión" });
+  if (needsEmailVerification(s.user)) {
+    // Conservamos la sesión para confirmar el mail y el acceso al borrado de la propia cuenta.
+    if (c.req.path !== "/api/me" || !["GET", "DELETE"].includes(c.req.method)) {
+      throw new HTTPException(403, { message: "Confirmá tu mail primero" });
+    }
+    if (c.req.method === "GET") {
+      c.set("user", s.user);
+      c.set("profile", null);
+      return next();
+    }
+  }
   const [p] = await db.select().from(profile).where(eq(profile.userId, s.user.id));
   // Cuenta suspendida: solo puede ver su estado (GET /api/me), borrar su cuenta (DELETE /api/me) y pedir que
   // se revise la suspensión (/api/appeal, ver routes/appeals.ts)

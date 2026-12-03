@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AppEnv } from "./lib.js";
 
-test("crear una cuenta pide el chequeo anti-bots y manda el mail para confirmarla", async (t) => {
+test("el registro pide el chequeo anti-bots y bloquea la app hasta confirmar el mail", async (t) => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "qule-registro-"));
   const origin = "http://localhost:3001";
   Object.assign(process.env, {
@@ -31,10 +31,12 @@ test("crear una cuenta pide el chequeo anti-bots y manda el mail para confirmarl
   await runMigrations();
   const { auth } = await import("./auth.js");
   const { meRoutes } = await import("./routes/me.js");
+  const { nearbyRoutes } = await import("./routes/nearby.js");
   const { solve } = await import("./botCheck.js");
   const app = new Hono<AppEnv>();
   app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
   app.route("/api", meRoutes);
+  app.route("/api", nearbyRoutes);
 
   const signUp = (email: string, headers: Record<string, string> = {}) =>
     app.request(new URL("/api/auth/sign-up/email", origin), {
@@ -68,13 +70,27 @@ test("crear una cuenta pide el chequeo anti-bots y manda el mail para confirmarl
   assert.equal((await again.json() as { code: string }).code, "BOT_CHECK_EXPIRED");
 
   const cookie = ok.headers.getSetCookie().map((v) => v.split(";", 1)[0]).join("; ");
+  const request = (path: string, init?: RequestInit) =>
+    app.request(new URL(path, origin), { ...init, headers: { origin, cookie, "content-type": "application/json" } });
   const me = async () => {
-    const r = await app.request(new URL("/api/me", origin), { headers: { origin, cookie } });
-    return (await r.json() as { user: { emailVerified: boolean; listed: boolean } }).user;
+    const r = await request("/api/me");
+    assert.equal(r.status, 200);
+    return (await r.json()) as { user: { emailVerified: boolean; listed: boolean }; profile: unknown; photos: unknown[]; albums: unknown[] };
   };
+  const createProfile = () => request("/api/me/profile", {
+    method: "PUT",
+    body: JSON.stringify({ displayName: "Ana", birthdate: "1990-01-01", acceptTerms: true }),
+  });
   const before = await me();
-  assert.equal(before.emailVerified, false);
-  assert.equal(before.listed, false);
+  assert.equal(before.user.emailVerified, false);
+  assert.equal(before.user.listed, false);
+  assert.equal(before.profile, null);
+  assert.deepEqual(before.photos, []);
+  assert.deepEqual(before.albums, []);
+  for (const response of await Promise.all([createProfile(), request("/api/nearby"), request("/api/files/foto.jpg")])) {
+    assert.equal(response.status, 403);
+    assert.equal(await response.text(), "Confirmá tu mail primero");
+  }
 
   // Llega el mail para confirmar, y el link confirma la cuenta
   await new Promise((r) => setTimeout(r, 50));
@@ -85,5 +101,10 @@ test("crear una cuenta pide el chequeo anti-bots y manda el mail para confirmarl
   assert.ok([200, 302].includes(verified.status), String(verified.status));
   const [row] = await db.select().from(schema.user).where(eq(schema.user.email, "ana@example.test"));
   assert.equal(row.emailVerified, true);
-  assert.equal((await me()).listed, true);
+  assert.equal((await me()).user.listed, true);
+  const profile = await createProfile();
+  assert.equal(profile.status, 200, await profile.clone().text());
+  assert.ok((await me()).profile);
+  assert.equal((await request("/api/nearby")).status, 200);
+  assert.equal((await request("/api/files/foto.jpg")).status, 404);
 });
