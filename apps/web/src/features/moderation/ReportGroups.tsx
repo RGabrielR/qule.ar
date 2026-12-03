@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ReportPhotos } from "./ReportPhotos";
 import { Link } from "react-router";
 import { api, type StaffAccess } from "../../api";
 import { Avatar } from "../../components/Avatar";
@@ -225,6 +226,8 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
           {g.messages.slice(MESSAGES_SHOWN).map((m) => <MessageBlock key={m.key} m={m} has={has} act={act} />)}
         </details>
       )}
+
+      <ReportPhotos reports={g.reports} />
 
       {g.reports.length === 1 ? (
         notes[0]?.details && <Note r={notes[0]} />
