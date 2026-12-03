@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, type StaffAccess } from "../../api";
 import { Avatar } from "../../components/Avatar";
+import { VoicePlayer } from "../../components/VoicePlayer";
 import {
   filterGroups, groupReports, NO_FILTERS, type ReportedMessage, type ReportFilters, type ReportGroup, type ReportSort, type ReportType,
 } from "./groupReports";
@@ -270,6 +271,7 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
 
 /** Un mensaje reportado (o el mismo texto en varios mensajes), con el botón para borrarlo. */
 function MessageBlock({ m, has, act }: { m: ReportedMessage; has: (...need: StaffAccess[]) => boolean; act: (fn: () => Promise<unknown>) => void }) {
+  const audioReport = m.reports.find((r) => r.message?.audioEvidence && r.status !== "dismissed");
   // Un reporte abierto de cada mensaje: borrar el mensaje cierra todos sus reportes
   const toDelete = m.ids.flatMap((id) => {
     const r = m.reports.find((x) => x.messageId === id && x.status === "open");
@@ -290,13 +292,17 @@ function MessageBlock({ m, has, act }: { m: ReportedMessage; has: (...need: Staf
       </span>
       {m.message.body && <p>{m.message.body}</p>}
       {m.message.photo && <p className="muted">{m.message.hidden ? "Foto oculta. Revisá si corresponde suspender la cuenta." : "[foto]"}</p>}
+      {m.message.audio && <p className="muted">{m.message.hidden ? "Nota de voz oculta" : "Nota de voz reportada"}</p>}
+      {has("reports") && audioReport && <VoicePlayer key={audioReport.id} src={`/api/admin/reports/${audioReport.id}/audio-evidence`} label="Escuchar audio reportado" />}
       {m.message.deleted && m.message.body && <span className="muted small">Copia guardada al reportarlo</span>}
       {has("reports") && !m.message.deleted && toDelete.length > 0 && (
         <div className="rcard__actions">
           {m.message.hidden && toDelete.length === 1 && (urgentOpen && !has("sanctions") ? (
-            <p className="muted small">Tiene un reporte urgente: la puede restaurar alguien con Suspensiones.</p>
+            <p className="muted small">Tiene un reporte urgente. Hace falta el permiso Suspensiones para restaurar.</p>
           ) : (
-            <button className="btn btn--small" onClick={() => act(() => api(`/admin/reports/${toDelete[0]}/restore-group-photo`, { method: "POST" }))}>Restaurar foto</button>
+            <button className="btn btn--small" onClick={() => act(() => api(`/admin/reports/${toDelete[0]}/restore-group-${m.message.audio ? "audio" : "photo"}`, { method: "POST" }))}>
+              {m.message.audio ? "Restaurar nota de voz" : "Restaurar foto"}
+            </button>
           ))}
           <button className="btn btn--small" onClick={remove}>{toDelete.length > 1 ? `Borrar los ${toDelete.length} mensajes` : "Borrar este mensaje"}</button>
         </div>
