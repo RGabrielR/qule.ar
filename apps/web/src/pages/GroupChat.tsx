@@ -13,6 +13,8 @@ import { BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon, SendIcon } 
 import { JoinButton } from "../components/JoinButton";
 import { ReportDialog } from "../components/ReportDialog";
 import { GroupActions } from "../features/groups/GroupActions";
+import { GroupAudioComposer } from "../features/groups/GroupAudioComposer";
+import { VoicePlayer } from "../components/VoicePlayer";
 import { slowModeText } from "../features/groups/groupRules";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useDraft } from "../features/chat/useDraft";
@@ -42,6 +44,8 @@ function fmtCountdown(ms: number) {
 
 type HistoryPage = { messages: GroupMessage[]; hasMore: boolean };
 type QuoteWindow = HistoryPage & { hasNewer: boolean };
+
+const groupQuoteBody = (message: GroupMessage) => message.audio ? "Nota de voz" : message.photo ? "Foto" : message.body;
 
 export function GroupChat() {
   const { id = "general" } = useParams();
@@ -328,6 +332,15 @@ function GroupChatThread({ id }: { id: string }) {
     };
     s.on("group:photo-visibility", onPhotoVisibility);
     s.on("group:photo-pilot", onPhotoPilot);
+    const onAudioVisibility = (p: { id: string; groupId: string; hidden: boolean }) => {
+      if (p.groupId !== id) return;
+      livePublished((list) => list.map((m) => m.id === p.id && m.audio ? { ...m, audio: { ...m.audio, hidden: p.hidden } } : m), true);
+    };
+    const onAudioPilot = (p: { groupId: string; paused: boolean }) => {
+      if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, audioUploadsPaused: p.paused } : current);
+    };
+    s.on("group:audio-visibility", onAudioVisibility);
+    s.on("group:audio-pilot", onAudioPilot);
     const onReaction = (p: ReactionEvent) => {
       if (p.scope !== "group" || p.groupId !== id) return;
       livePublished((list) => list.map((x) => (x.id === p.messageId ? { ...x, reactions: p.reactions } : x)), true);
@@ -351,6 +364,8 @@ function GroupChatThread({ id }: { id: string }) {
       s.off("group:deleted", onDeleted);
       s.off("group:photo-visibility", onPhotoVisibility);
       s.off("group:photo-pilot", onPhotoPilot);
+      s.off("group:audio-visibility", onAudioVisibility);
+      s.off("group:audio-pilot", onAudioPilot);
       s.off("reaction", onReaction);
       s.off("group:poll", onPoll);
     };
@@ -455,7 +470,7 @@ function GroupChatThread({ id }: { id: string }) {
       message: {
         id: idempotencyKey, idempotencyKey, groupId: id, body, status: "published", scheduledAt: new Date().toISOString(),
         author: { id: me.user.id, name: me.profile?.displayName ?? me.user.name, photo: me.photos.find((p) => !p.isPrivate)?.thumb ?? null },
-        replyTo: quote ? { id: quote.id, authorName: quote.author.name, body: quote.body?.slice(0, 160) ?? null } : null,
+        replyTo: quote ? { id: quote.id, authorName: quote.author.name, body: groupQuoteBody(quote)?.slice(0, 160) ?? null } : null,
         reactions: [],
       },
       submit: async () => {
@@ -536,10 +551,25 @@ function GroupChatThread({ id }: { id: string }) {
     }
   }
 
-  async function setPhotoPause(paused: boolean) {
+  async function sendAudio(file: File, key: string) {
+    setNotice(null);
+    const { message } = await upload<{ message: GroupMessage }>(`/groups/${id}/messages/audio`, file,
+      replyTo ? { replyToId: replyTo.id } : {}, { "Idempotency-Key": key });
+    setReplyTo(null);
+    jumpToEnd();
+    if (message.status === "queued") {
+      setQueued((list) => list.some((m) => m.id === message.id) ? list : [...list, message]);
+      setNotice({ kind: "info", text: "Tu nota quedó en cola. Sale cuando te toque." });
+    } else if (message.status === "published") {
+      setMessages((list) => list.some((m) => m.id === message.id) ? list : [...list, message]);
+    }
+  }
+
+  async function setAttachmentPause(kind: "photo" | "audio", paused: boolean) {
     try {
-      await api(`/groups/${id}/photo-pilot`, { method: "PUT", json: { paused } });
-      setInfo((current) => current?.id === id ? { ...current, photoUploadsPaused: paused } : current);
+      await api(`/groups/${id}/${kind}-pilot`, { method: "PUT", json: { paused } });
+      const change = kind === "audio" ? { audioUploadsPaused: paused } : { photoUploadsPaused: paused };
+      setInfo((current) => current?.id === id ? { ...current, ...change } : current);
     } catch (error) {
       setNotice({ kind: "error", text: (error as Error).message });
     }
@@ -655,7 +685,8 @@ function GroupChatThread({ id }: { id: string }) {
           key={id}
           group={info}
           onMutedChange={(muted) => setInfo((current) => current?.id === id ? { ...current, muted } : current)}
-          onPhotoPause={info.photoPilot && isMod ? setPhotoPause : undefined}
+          onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
+          onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
           onError={(message) => setNotice({ kind: "error", text: message })}
         />
@@ -721,6 +752,14 @@ function GroupChatThread({ id }: { id: string }) {
                   </div>
                 )}
                 {m.photo === "hidden" && <p className="muted small">Foto oculta. Moderación la va a revisar.</p>}
+                {m.audio && (m.audio.hidden ? <p className="muted small">Nota de voz oculta. Moderación la va a revisar.</p>
+                  : info.audioPilot ? (
+                    <div className="voice-message">
+                      <span className="muted small">Nota de voz{m.audio.seconds ? ` · ${m.audio.seconds} s` : ""}</span>
+                      <VoicePlayer src={`/api/groups/${id}/messages/${m.id}/audio`} label={`Nota de voz de ${m.author.name}`} />
+                      {!mine && <button type="button" className="linkbtn small" onClick={() => setReporting(m)}>Reportar nota de voz</button>}
+                    </div>
+                  ) : <p className="muted small">Nota de voz no disponible.</p>)}
                 <ReactionBar reactions={m.reactions ?? []} myId={me?.user.id} onToggle={(k) => react(m, k)} />
               </div>
               {menuFor === m.id && (
@@ -755,12 +794,12 @@ function GroupChatThread({ id }: { id: string }) {
               {m.poll ? (
                 <PollCard question={m.body ?? ""} poll={m.poll} canVote={false} onVote={() => {}} />
               ) : (
-                <p className="queued__body">{m.photo ? "Foto en cola" : m.body}</p>
+                <p className="queued__body">{m.audio ? "Nota de voz en cola" : m.photo ? "Foto en cola" : m.body}</p>
               )}
               <div className="queued__footer">
                 <span className="queued__time"><ClockIcon /> Sale en {fmtCountdown(ms)}</span>
                 <div className="queued__actions">
-                  {!m.photo && <button className="linkbtn" onClick={() => { setReplyTo(null); setEditing(m.id); setText(m.body ?? ""); }}>Editar</button>}
+                  {!m.photo && !m.audio && <button className="linkbtn" onClick={() => { setReplyTo(null); setEditing(m.id); setText(m.body ?? ""); }}>Editar</button>}
                   <button className="linkbtn linkbtn--danger" onClick={() => cancel(m)}>Cancelar</button>
                 </div>
               </div>
@@ -797,7 +836,7 @@ function GroupChatThread({ id }: { id: string }) {
           <div className="composer__reply" key={replyTo.id}>
             <div className="quote quote--static">
               <span className="quote__name">Respondiendo a {replyTo.author.name}</span>
-              <span className="quote__body">{replyTo.body}</span>
+              <span className="quote__body">{groupQuoteBody(replyTo)}</span>
             </div>
             <button type="button" className="iconbtn" aria-label="Cancelar respuesta" onClick={() => setReplyTo(null)}>✕</button>
           </div>
@@ -805,45 +844,49 @@ function GroupChatThread({ id }: { id: string }) {
         {phrasesOpen && (
           <SavedPhrasesMenu text={text} onClose={() => setPhrasesOpen(false)} onPick={(p) => { setText(p); setPhrasesOpen(false); inputRef.current?.focus({ preventScroll: true }); }} />
         )}
-        <div className="composer__row">
-          {info.photoPilot && !info.photoUploadsPaused && (
+        <GroupAudioComposer key={String(Boolean(info.audioPilot && !info.audioUploadsPaused))}
+          enabled={Boolean(info.audioPilot && !info.audioUploadsPaused && !editing)} onSend={sendAudio}>
+          {(audioButton) => <div className="composer__row">
+            {info.photoPilot && !info.photoUploadsPaused && (
+              <div className="composer__action">
+                <input ref={groupPhotoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
+                  void sendPhoto(file);
+                }} />
+                <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={sendingPhoto} onClick={() => groupPhotoInput.current?.click()}><ImageIcon /></button>
+              </div>
+            )}
             <div className="composer__action">
-              <input ref={groupPhotoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = "";
-                void sendPhoto(file);
-              }} />
-              <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={sendingPhoto} onClick={() => groupPhotoInput.current?.click()}><ImageIcon /></button>
+              <SavedPhrasesButton open={phrasesOpen} onToggle={() => setPhrasesOpen((v) => !v)} />
             </div>
-          )}
-          <div className="composer__action">
-            <SavedPhrasesButton open={phrasesOpen} onToggle={() => setPhrasesOpen((v) => !v)} />
-          </div>
-          <div className="composer__action">
-            <CreatePollButton disabled={Boolean(editing)} onClick={() => { setPhrasesOpen(false); setPollOpen(true); }} />
-          </div>
-          <textarea
-            ref={inputRef}
-            className="composer__input"
-            aria-label={`Mensaje para #${info?.name ?? "el grupo"}`}
-            rows={1}
-            maxLength={1000}
-            placeholder={`Escribí en #${info?.name ?? ""}…`}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-          />
-          <div className="composer__action">
-            <button className="sendbtn" aria-label="Mandar" disabled={!text.trim()} onPointerDown={keyboard.onPointerDown} onMouseDown={(e) => e.preventDefault()}>
-              <SendIcon />
-            </button>
-          </div>
-        </div>
+            <div className="composer__action">
+              <CreatePollButton disabled={Boolean(editing)} onClick={() => { setPhrasesOpen(false); setPollOpen(true); }} />
+            </div>
+            {audioButton}
+            <textarea
+              ref={inputRef}
+              className="composer__input"
+              aria-label={`Mensaje para #${info?.name ?? "el grupo"}`}
+              rows={1}
+              maxLength={1000}
+              placeholder={`Escribí en #${info?.name ?? ""}…`}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+            <div className="composer__action">
+              <button className="sendbtn" aria-label="Mandar" disabled={!text.trim()} onPointerDown={keyboard.onPointerDown} onMouseDown={(e) => e.preventDefault()}>
+                <SendIcon />
+              </button>
+            </div>
+          </div>}
+        </GroupAudioComposer>
       </form>
 
       {info.photoPilot && viewingPhoto && visibleMessages.some((m) => m.id === viewingPhoto && m.photo === "available") && (

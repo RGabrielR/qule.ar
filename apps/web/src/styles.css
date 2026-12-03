@@ -1441,3 +1441,6 @@ html:has(.legal) { overscroll-behavior: none; }
 @media (min-width: 1440px) {
   .shell { --sidebar-w: 256px; --split-list-w: 400px; --people-grid-columns: 7; }
 }
+.voice-player { display: block; width: 100%; max-width: 300px; min-width: 0; color-scheme: dark; }
+.voice-message { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.composer-voice { display: grid; gap: 8px; padding: 8px 12px; min-width: 0; }
