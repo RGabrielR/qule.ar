@@ -19,7 +19,7 @@ import { AiChip } from "../features/photos/AiChip";
 export function GroupInfo() {
   const { id = "" } = useParams();
   const { me } = useMe();
-  const { refreshGroups } = useTabData();
+  const { refreshGroups, markGroupMuted } = useTabData();
   const nav = useNavigate();
   const location = useLocation();
   const enter = usePageTransition();
@@ -240,7 +240,12 @@ export function GroupInfo() {
             onClick={async () => {
               const muted = !info.muted;
               setInfo({ ...info, muted });
-              await setGroupMuted(id, muted).catch(() => setInfo({ ...info }));
+              // También en Mis grupos, así el número de la barra de abajo se entera en el momento
+              markGroupMuted(id, muted);
+              await setGroupMuted(id, muted).catch(() => {
+                setInfo({ ...info });
+                markGroupMuted(id, info.muted);
+              });
             }}
           >
             <span />
