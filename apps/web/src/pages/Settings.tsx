@@ -219,7 +219,7 @@ export function Settings() {
               disabled={busy}
               onChange={(e) => updatePrivacy({ hideExplicit: e.currentTarget.checked })}
             />
-            <span><b>Tapar fotos explícitas en la grilla.</b> Las fotos con genitales o culo al descubierto se ven borrosas en la grilla y en los perfiles, con un botón para verlas igual. Tus fotos las ves siempre normales.</span>
+            <span><b>Tapar fotos explícitas.</b> Las fotos con genitales o culo al descubierto se ven borrosas en la grilla y en los perfiles, con un botón para verlas igual. Tus fotos las ves siempre normales.</span>
           </label>
           <p className="muted small">Las reconoce un modelo que corre en nuestro servidor: ninguna foto sale a otra empresa. Puede equivocarse; no se usa para nada más que taparlas.</p>
         </div>

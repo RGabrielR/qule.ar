@@ -1,5 +1,5 @@
 {
-  "id": "687a22c9-46ad-40b3-995f-9f87322b0341",
+  "id": "a81efea4-accc-4668-8b28-b817afbafe5b",
   "prevId": "380e7f63-5582-48de-b3bc-3cd6f1d21cfa",
   "version": "7",
   "dialect": "postgresql",
@@ -1771,6 +1771,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "gm_due_idx": {
+          "name": "gm_due_idx",
+          "columns": [
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"group_message\".\"status\" = 'queued'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2469,13 +2485,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "online_status": {
-          "name": "online_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'connected'"
         },
         "hide_explicit": {
           "name": "hide_explicit",

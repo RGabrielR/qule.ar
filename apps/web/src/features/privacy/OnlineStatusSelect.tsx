@@ -2,7 +2,6 @@ import { DEFAULT_ONLINE_STATUS, ONLINE_STATUS_OPTIONS, type OnlineStatus } from 
 import { useId } from "react";
 
 const label: Record<OnlineStatus, string> = {
-  always: "Siempre",
   connected: "Solo cuando estás conectado",
   never: "Nunca",
 };
