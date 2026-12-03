@@ -31,6 +31,7 @@ import { useNewArrivals } from "../features/messages/useNewArrivals";
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
+import { useTabData } from "../features/navigation/tabData";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -50,6 +51,7 @@ export function GroupChat() {
 
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
+  const { markGroupMuted } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
@@ -654,7 +656,11 @@ function GroupChatThread({ id }: { id: string }) {
         <GroupActions
           key={id}
           group={info}
-          onMutedChange={(muted) => setInfo((current) => current?.id === id ? { ...current, muted } : current)}
+          onMutedChange={(muted) => {
+            setInfo((current) => current?.id === id ? { ...current, muted } : current);
+            // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
+            markGroupMuted(id, muted);
+          }}
           onPhotoPause={info.photoPilot && isMod ? setPhotoPause : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
           onError={(message) => setNotice({ kind: "error", text: message })}
