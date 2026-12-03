@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { aiOriginOf, aiOut, type AiOrigin } from "../aiOrigin.js";
 import { db, schema } from "../db/index.js";
 import {
   ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv, type ReactionSummary,
@@ -104,6 +105,7 @@ socialRoutes.get("/users/:id", async (c) => {
     lookingFor: p.lookingFor,
     relationship: p.relationship,
     pronouns: p.pronouns,
+    zodiacSign: p.zodiacSign,
     hasPlace: p.hasPlace,
     hivStatus: p.hivStatus,
     lastTested: p.lastTested,
@@ -112,10 +114,14 @@ socialRoutes.get("/users/:id", async (c) => {
     photoIds: photos.map((x) => x.id),
     // Cuáles se ven borrosas, en el mismo orden (si eligió tapar las fotos explícitas; las propias nunca)
     photosBlur: photos.map((x) => blurFor(mine, id, x.explicit)),
+    // Para cada foto de `photos`, si está hecha con IA ("generated", "edited" o null)
+    photosAi: photos.map((x) => aiOut(x.ai)),
     isMe: id === me.id,
     online: on,
     recent: !p.incognito && (on || Date.now() - p.lastSeenAt.getTime() < 15 * 60_000),
     favorite: Boolean(fav),
+    // Tu nota privada sobre esta persona, si es favorita (nadie más la ve)
+    favoriteNote: fav?.note ?? null,
     // Álbumes privados: cuántas fotos y videos hay en total y, de los que te compartieron, el contenido y hasta cuándo
     // los ves. Los nombres de los álbumes que no te compartieron no se muestran.
     // items junta lo de todos los álbumes que ves (null si no ves ninguno); expiresAt es el del primero.
@@ -253,6 +259,14 @@ async function albumNoticeStates(
   return states;
 }
 
+/** De estas personas, cuáles marcó `meId` como favoritas (para la estrellita de Mensajes). */
+async function favoritesAmong(meId: string, ids: string[]) {
+  if (!ids.length) return new Set<string>();
+  const rows = await db.select({ id: schema.favorite.favoriteId }).from(schema.favorite)
+    .where(and(eq(schema.favorite.userId, meId), inArray(schema.favorite.favoriteId, ids)));
+  return new Set(rows.map((r) => r.id));
+}
+
 /**
  * La bandeja, de a INBOX_LIMIT chats, del más reciente al más viejo. Con `before` y `beforeId` (la fecha y el id del
  * último chat de la página anterior) trae los que siguen. Los bloqueos y los chats sin mensajes se filtran en la
@@ -296,17 +310,19 @@ socialRoutes.get("/conversations", async (c) => {
   }));
   if (!visible.length) return c.json([]);
   const ids = visible.map((cv) => cv.id);
-  const [authors, unreadCounts] = await Promise.all([
+  const [authors, unreadCounts, favorites] = await Promise.all([
     authorsFor(visible.map((cv) => cv.otherId), { presence: true }),
     db.select({ id: directMessage.conversationId, unread: sql<number>`count(*)::int` }).from(directMessage)
       .where(and(inArray(directMessage.conversationId, ids), ne(directMessage.senderId, me.id), isNull(directMessage.readAt), visibleDm(me.id)))
       .groupBy(directMessage.conversationId),
+    favoritesAmong(me.id, visible.map((cv) => cv.otherId)),
   ]);
   const unreadById = new Map(unreadCounts.map((r) => [r.id, r.unread]));
   const states = await albumNoticeStates(me.id, visible.map((cv) => ({ message: cv.last, otherId: cv.otherId })));
   return c.json(visible.map((cv) => ({
     id: cv.id, lastMessageAt: cv.lastMessageAt.toISOString(), muted: cv.muted,
     other: authors.get(cv.otherId), last: { ...serializeDm(cv.last), ...states.get(cv.last.id) }, unread: unreadById.get(cv.id) ?? 0,
+    favorite: favorites.has(cv.otherId),
   })));
 });
 
@@ -397,13 +413,15 @@ socialRoutes.get("/conversations/:id/summary", async (c) => {
     .orderBy(desc(directMessage.createdAt), desc(directMessage.id))
     .limit(1);
   if (!last) return c.json(null);
-  const [states, authors] = await Promise.all([
+  const [states, authors, favorites] = await Promise.all([
     albumNoticeStates(me.id, [{ message: last.message, otherId }]),
     authorsFor([otherId], { presence: true }),
+    favoritesAmong(me.id, [otherId]),
   ]);
   return c.json({
     id: conv.id, lastMessageAt: new Date(Math.max(conv.lastMessageAt.getTime(), last.message.createdAt.getTime())).toISOString(),
     other: authors.get(otherId), last: { ...serializeDm(last.message), ...states.get(last.message.id) }, unread: last.unread, muted: last.muted ?? false,
+    favorite: favorites.has(otherId),
   });
 });
 
@@ -462,6 +480,7 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
   const multipart = (c.req.header("content-type") ?? "").includes("multipart/form-data");
   let body: string | null = null;
   let photoKey: string | null = null;
+  let photoAi: AiOrigin | null = null;
   let expiring = false;
   let replyToId: string | null = null;
   if (multipart) {
@@ -472,8 +491,10 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
     if (!(file instanceof File)) throw new HTTPException(400, { message: "Falta la foto" });
     if (file.size > MAX_UPLOAD_BYTES) throw new HTTPException(413, { message: "La foto pesa demasiado (máx. 12 MB)" });
     replyToId = await replyToIdFor(typeof form.replyToId === "string" ? form.replyToId.trim() : undefined, conv.id);
+    const bytes = await file.arrayBuffer();
+    photoAi = await aiOriginOf(bytes, form.ai);
     try {
-      photoKey = await saveImage(await file.arrayBuffer());
+      photoKey = await saveImage(bytes);
     } catch (error) {
       if (error instanceof InvalidImageError) throw new HTTPException(400, { message: error.message });
       throw error;
@@ -498,7 +519,7 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
       conversationId: conv.id,
       senderId: me.id,
       kind: photoKey ? "photo" : "text",
-      body, photoKey, expiring, replyToId, createdAt: now,
+      body, photoKey, photoAi, expiring, replyToId, createdAt: now,
     }).onConflictDoNothing({ target: [directMessage.senderId, directMessage.idempotencyKey] }).returning();
     if (!inserted) {
       const saved = await previous(tx);

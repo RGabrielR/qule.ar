@@ -23,7 +23,7 @@ const FILTERS: { id: Status; label: string }[] = [
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
-const fmt = (iso: string) => new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmt = (iso: string) => new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
  * Fotos tapadas (permiso Reportes): corregir al modelo de fotos explícitas. No es un reporte ni una medida: la

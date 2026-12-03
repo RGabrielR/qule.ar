@@ -23,6 +23,7 @@ const NOTICES: { kind: NotifyKind; label: string; hint?: string }[] = [
 
 /** Qué avisos le llegan. Se guarda en la cuenta, así vale para todos los dispositivos. */
 function NoticePrefs({ initial, staff, owner }: { initial: Partial<Record<NotifyKind, boolean>>; staff: boolean; owner: boolean }) {
+  const { reload } = useMe();
   const [prefs, setPrefs] = useState(initial);
   const [error, setError] = useState("");
 
@@ -34,6 +35,8 @@ function NoticePrefs({ initial, staff, owner }: { initial: Partial<Record<Notify
     try {
       const r = await api<{ notifyPrefs: Partial<Record<NotifyKind, boolean>> }>("/me/notificaciones", { method: "PUT", json: { [kind]: !on } });
       setPrefs(r.notifyPrefs);
+      // El número de Grupos en la barra mira esta opción: que se entere sin recargar
+      if (kind === "grupos") reload().catch(() => {});
     } catch {
       setPrefs(before);
       setError("No pudimos guardar el cambio. Probá de nuevo.");
@@ -217,7 +220,7 @@ export function Settings() {
               disabled={busy}
               onChange={(e) => updatePrivacy({ hideExplicit: e.currentTarget.checked })}
             />
-            <span><b>Tapar fotos explícitas en la grilla.</b> Las fotos con genitales o culo al descubierto se ven borrosas en la grilla y en los perfiles, con un botón para verlas igual. Tus fotos las ves siempre normales.</span>
+            <span><b>Tapar fotos explícitas.</b> Las fotos con genitales o culo al descubierto se ven borrosas en la grilla y en los perfiles, con un botón para verlas igual. Tus fotos las ves siempre normales.</span>
           </label>
           <p className="muted small">Las reconoce un modelo que corre en nuestro servidor: ninguna foto sale a otra empresa. Puede equivocarse; no se usa para nada más que taparlas.</p>
         </div>

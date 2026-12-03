@@ -1,15 +1,24 @@
+import { useNavigate } from "react-router";
+import { applyQuickFilter, QUICK_FILTER_LABEL, type QuickFilterKey } from "../features/nearby/quickFilter";
+import { zodiacLabel } from "../features/profile/zodiac";
 import { useState, type ReactNode } from "react";
-import type { PublicProfile } from "../api";
+import type { AiOrigin, PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
 import { ProfileCoverImage } from "../features/profile/ProfileCoverImage";
 import { ExplicitFlagButton, ExplicitVeil } from "../features/explicit/ExplicitVeil";
+import { usePreloadPhotos } from "../features/profile/usePreloadPhotos";
+import { AiChip } from "../features/photos/AiChip";
 
 type CoverProps = {
   photos?: string[];
+  /** Para cada foto de `photos`, si está hecha con IA. */
+  photosAi?: AiOrigin[];
   coverPhoto?: string | null;
   /** Cuáles de `photos` van borrosas (fotos explícitas, si eligió taparlas), y si va borrosa `coverPhoto`. */
   photosBlur?: boolean[];
   coverBlur?: boolean;
+  /** Si `coverPhoto` (la de la grilla, mientras carga el perfil) está hecha con IA. */
+  coverAi?: AiOrigin;
   displayName?: string;
   age?: number | null;
   status?: Pick<PublicProfile, "online" | "recent" | "distance">;
@@ -23,7 +32,7 @@ type CoverProps = {
   onFlag?: (index: number) => Promise<boolean>;
 };
 
-export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displayName, age, status, back, aside, onFlag }: CoverProps) {
+export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur, coverBlur, displayName, age, status, back, aside, onFlag }: CoverProps) {
   const [selected, setSelected] = useState(0);
   // Fotos tapadas que se destaparon con "Ver foto" (cada una por separado, hasta salir del perfil)
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(new Set());
@@ -36,6 +45,9 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
   const canFlag = Boolean(onFlag && photos && source && !photosBlur?.[index] && !flagged.has(index));
   const preview = source && source === coverPhoto ? `${source}?s=cover` : undefined;
   const fallback = displayName && <div className="profile__nophoto">{displayName.charAt(0).toUpperCase()}</div>;
+  // Las demás fotos se bajan por detrás cuando ya se ve la primera
+  const [coverReady, setCoverReady] = useState(false);
+  usePreloadPhotos(photos, index, coverReady);
   return (
     <div className="profile__photo">
       {source || !photos ? (
@@ -46,6 +58,7 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
           alt={displayName ? `Foto de ${displayName}` : ""}
           fallback={fallback}
           blur={blurred}
+          onReady={() => setCoverReady(true)}
         />
       ) : (
         fallback
@@ -57,6 +70,7 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
         }} />
       )}
       {back}
+      {source && <AiChip origin={photos ? photosAi?.[index] : coverAi} className="ai-chip--cover" />}
       {photos && count > 1 && (
         <div className={back ? "profile__dots profile__dots--with-back" : "profile__dots"}>
           {photos.map((_, i) => (
@@ -88,7 +102,25 @@ export function ProfileCover({ photos, coverPhoto, photosBlur, coverBlur, displa
   );
 }
 
-type StatsInput = Pick<PublicProfile, "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "hivStatus" | "lastTested" | "tribes" | "lookingFor">;
+type StatsInput = Pick<PublicProfile, "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "zodiacSign" | "hivStatus" | "lastTested" | "tribes" | "lookingFor">;
+
+function FilterBadges({ filterKey, values }: { filterKey: QuickFilterKey; values: string[] }) {
+  const navigate = useNavigate();
+  function openNearby(value: string) {
+    applyQuickFilter(filterKey, value);
+    navigate("/cerca");
+  }
+
+  return (
+    <div className="chips">
+      {values.map((value) => (
+        <button key={value} type="button" className="chip chip--link" aria-label={QUICK_FILTER_LABEL[filterKey](value)} onClick={() => openNearby(value)}>
+          {value}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: ReactNode }) {
   const rows: [string, string | null][] = [
@@ -99,6 +131,7 @@ export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: React
     ["Relación", p.relationship],
     ["Pronombres", p.pronouns],
     ["Lugar", hasPlaceLabel(p.hasPlace)],
+    ["Signo", p.zodiacSign ? zodiacLabel(p.zodiacSign) : null],
     ["Estado serológico", p.hivStatus],
     ["Último test", p.lastTested ? new Date(p.lastTested + "T12:00").toLocaleDateString("es-AR", { month: "long", year: "numeric" }) : null],
   ];
@@ -117,13 +150,13 @@ export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: React
       {p.tribes.length > 0 && (
         <section className="profile__section">
           <h3>Tribus</h3>
-          <div className="chips">{p.tribes.map((t) => <span key={t} className="chip chip--static">{t}</span>)}</div>
+          <FilterBadges filterKey="tribes" values={p.tribes} />
         </section>
       )}
       {p.lookingFor.length > 0 && (
         <section className="profile__section">
           <h3>Busca</h3>
-          <div className="chips">{p.lookingFor.map((t) => <span key={t} className="chip chip--static">{t}</span>)}</div>
+          <FilterBadges filterKey="lookingFor" values={p.lookingFor} />
         </section>
       )}
     </>

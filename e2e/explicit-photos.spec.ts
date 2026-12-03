@@ -72,7 +72,7 @@ for (const theme of ["oscuro", "penumbra"]) {
 
     // Apagándola en Configuración, la grilla se ve normal (y la misma gente)
     await page.goto("/yo/configuracion");
-    const option = page.getByRole("checkbox", { name: /Tapar fotos explícitas en la grilla/ });
+    const option = page.getByRole("checkbox", { name: /^Tapar fotos explícitas\./ });
     await expect(option).toBeChecked();
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/me/privacy") && r.request().method() === "PUT");
     await option.click();

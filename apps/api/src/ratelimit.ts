@@ -32,6 +32,8 @@ export const LIMITS = {
   /** Toques a cualquier persona (a una misma ya hay un límite de uno cada 12 horas) */
   toque: { max: 40, windowMs: HOUR, message: "Mandaste muchos toques. Probá de nuevo en un rato." },
   /** Votos en encuestas de grupos (cambiar de opción cuenta como otro voto) */
+  // Marcar un grupo como leído: la web lo manda como mucho cada pocos segundos por grupo
+  groupRead: { max: 120, windowMs: MIN, message: "Probá de nuevo en un momento." },
   pollVote: { max: 120, windowMs: HOUR, message: "Cambiaste muchas veces tu voto. Probá de nuevo en un rato." },
   /** Aceptar o rechazar solicitudes en lote (cada pedido resuelve hasta 200) */
   bulkRequests: { max: 60, windowMs: HOUR, message: "Resolviste muchas solicitudes de una. Probá de nuevo en un rato." },
