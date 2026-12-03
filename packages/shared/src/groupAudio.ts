@@ -1,0 +1,2 @@
+export const GROUP_AUDIO_MAX_SECONDS = 60;
+export const GROUP_AUDIO_MAX_BYTES = 2 * 1024 * 1024;

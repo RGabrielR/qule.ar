@@ -272,6 +272,7 @@ export const group = pgTable("group", {
   // Foto del grupo (la pone el dueño). El general no tiene: muestra el logo de la app.
   photoKey: text("photo_key"),
   photoUploadsPaused: boolean("photo_uploads_paused").notNull().default(false),
+  audioUploadsPaused: boolean("audio_uploads_paused").notNull().default(false),
   // Si la foto del grupo está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
@@ -344,6 +345,9 @@ export const groupMessage = pgTable("group_message", {
   // Si la foto está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
   photoHiddenAt: timestamp("photo_hidden_at", { withTimezone: true }),
+  audioKey: text("audio_key"),
+  audioSeconds: integer("audio_seconds"),
+  audioHiddenAt: timestamp("audio_hidden_at", { withTimezone: true }),
   // Mensaje citado al responder (del mismo grupo)
   replyToId: text("reply_to_id"),
   status: text("status").notNull(), // queued | published | cancelled | deleted
@@ -356,6 +360,7 @@ export const groupMessage = pgTable("group_message", {
   // Al borrar una cuenta se borran sus mensajes: sin esto había que recorrer la tabla entera
   index("gm_author_idx").on(t.userId),
   index("gm_photo_idx").on(t.photoKey).where(sql`${t.photoKey} is not null`),
+  index("gm_audio_idx").on(t.audioKey).where(sql`${t.audioKey} is not null`),
   // publishDue (realtime.ts) busca cada segundo los mensajes en cola que ya tienen que salir: sin esto recorría
   // la tabla entera
   index("gm_due_idx").on(t.scheduledAt).where(sql`${t.status} = 'queued'`),

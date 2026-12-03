@@ -1,4 +1,5 @@
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -12,13 +13,14 @@ import { distanceLabel, visibleKm } from "../geo.js";
 import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
 import { BULK_MAX, bulkInput, pendingConds, requestFilters, requestPage } from "../joinRequests.js";
 import { limit } from "../ratelimit.js";
-import { deleteImage, MAX_UPLOAD_BYTES, readImage, saveImage } from "../storage.js";
+import { AudioBusyError, deleteImage, groupAudioFile, MAX_UPLOAD_BYTES, readImage, saveGroupAudio, saveImage } from "../storage.js";
+import { serveRangedMedia } from "../rangedMedia.js";
 import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, isOnline, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
 import { broadcast, onBroadcast } from "../shared.js";
 import { pushTo } from "../push.js";
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
-import { canOpenGroupPhoto, groupPhotoPilot } from "../groupPhotos.js";
+import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../groupAttachments.js";
 import { burnViewerMark } from "../viewerMark.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
@@ -216,11 +218,14 @@ async function closeGroup(groupId: string, reason: string) {
   await kickAll(groupId);
   const files = await db.transaction(async (tx) => {
     await tx.select({ id: group.id }).from(group).where(eq(group.id, groupId)).for("update");
-    const files = await tx.select({ key: groupMessage.photoKey }).from(groupMessage).where(eq(groupMessage.groupId, groupId));
+    const files = await tx.select({ photo: groupMessage.photoKey, audio: groupMessage.audioKey }).from(groupMessage).where(eq(groupMessage.groupId, groupId));
     await tx.delete(group).where(eq(group.id, groupId));
     return files;
   });
-  for (const { key } of files) if (key) await deleteImageUnlessEvidence(key);
+  for (const { photo, audio } of files) {
+    if (photo) await deleteImageUnlessEvidence(photo);
+    if (audio) await deleteImageUnlessEvidence(audio);
+  }
 }
 
 // ---------- Listados ----------
@@ -346,6 +351,8 @@ groupRoutes.get("/groups/:id", async (c) => {
     pendingCount: pending,
     photoPilot: Boolean(member && groupPhotoPilot(g)),
     photoUploadsPaused: g.photoUploadsPaused,
+    audioPilot: Boolean(member && groupAudioPilot(g)),
+    audioUploadsPaused: g.audioUploadsPaused,
     muted: member?.muted ?? false,
   });
 });
@@ -1257,15 +1264,113 @@ groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
   if (!groupPhotoPilot({ id: groupId, isGeneral: false })) return c.notFound();
   const messageId = c.req.param("mid");
   const viewer = c.get("user").id;
-  const key = await canOpenGroupPhoto(groupId, messageId, viewer);
+  const key = await canOpenGroupAttachment("photo", groupId, messageId, viewer);
   if (!key) return c.notFound();
   const image = await readImage(key);
   // El estado puede cambiar mientras se obtiene el archivo del almacenamiento.
-  if (!image || await canOpenGroupPhoto(groupId, messageId, viewer) !== key) return c.notFound();
+  if (!image || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   // A quien no la mandó le llega con su nombre escrito en la foto (ver viewerMark.ts)
   const [sent] = await db.select({ userId: groupMessage.userId }).from(groupMessage).where(eq(groupMessage.id, messageId));
   const body = sent?.userId === viewer ? image : await burnViewerMark(image, await viewerLabel(viewer));
   return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp" });
+});
+
+groupRoutes.put("/groups/:id/audio-pilot", async (c) => {
+  const { group: g } = await requireMod(c.req.param("id"), c.get("user").id);
+  if (!groupAudioPilot(g)) return c.notFound();
+  const { paused } = parse(z.object({ paused: z.boolean() }), await c.req.json());
+  await db.update(group).set({ audioUploadsPaused: paused }).where(eq(group.id, g.id));
+  emitToGroupRoom(g.id, "group:audio-pilot", { groupId: g.id, paused });
+  return c.json({ ok: true });
+});
+
+groupRoutes.post("/groups/:id/messages/audio", async (c) => {
+  const u = c.get("user");
+  const groupId = c.req.param("id");
+  const { group: g, member } = await membership(groupId, u.id);
+  if (!member || !groupAudioPilot(g)) return c.notFound();
+  const idempotencyKey = messageKey(c.req.header("Idempotency-Key"));
+  if (!idempotencyKey) throw new HTTPException(400, { message: "Falta la clave de envío" });
+  const prior = and(eq(groupMessage.userId, u.id), eq(groupMessage.idempotencyKey, idempotencyKey));
+  const [existing] = await db.select().from(groupMessage).where(prior);
+  if (existing) {
+    if (existing.groupId !== groupId || !existing.audioKey) throw new HTTPException(409);
+    const [message] = await serializeGroupMessages([existing], u.id);
+    return c.json({ message });
+  }
+  if (g.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
+  const newAccountHours = Math.max(g.spamRules.newAccountHours, DEFAULT_SPAM_RULES.newAccountHours);
+  if (Date.now() - u.createdAt.getTime() < newAccountHours * 3_600_000) {
+    throw new HTTPException(403, { message: `Las cuentas nuevas pueden mandar audios después de ${newAccountHours} h` });
+  }
+  await limit(u.id, "upload");
+  const form = await c.req.parseBody();
+  const file = form.file;
+  if (!(file instanceof File) || !file.size) throw new HTTPException(400, { message: "Falta la nota de voz" });
+  if (file.size > GROUP_AUDIO_MAX_BYTES) throw new HTTPException(413, { message: "La nota de voz pesa demasiado" });
+  const replyToId = typeof form.replyToId === "string" && form.replyToId ? form.replyToId : null;
+  const early = await nextSlot({ groupId, userId: u.id, userCreatedAt: u.createdAt, rules: g.spamRules });
+  if (!early.ok) throw new HTTPException(429, { message: early.error });
+  const audio = await saveGroupAudio(Buffer.from(await file.arrayBuffer())).catch((error) => {
+    if (error instanceof AudioBusyError) throw new HTTPException(503, { message: error.message });
+    throw new HTTPException(400, { message: `No se pudo leer la nota. Probá grabar una de hasta ${GROUP_AUDIO_MAX_SECONDS} segundos.` });
+  });
+  const { row, fresh } = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(group).where(eq(group.id, groupId)).for("update");
+    const [currentMember] = await tx.select({ id: groupMember.userId }).from(groupMember)
+      .where(and(eq(groupMember.groupId, groupId), eq(groupMember.userId, u.id))).for("share");
+    const [sender] = await tx.select({ suspendedAt: profile.suspendedAt }).from(profile).where(eq(profile.userId, u.id)).for("share");
+    if (!current || current.removedAt || !groupAudioPilot(current) || !currentMember || !sender || sender.suspendedAt) {
+      throw new HTTPException(403);
+    }
+    const [retry] = await tx.select().from(groupMessage).where(prior);
+    if (retry) {
+      if (retry.groupId !== groupId || !retry.audioKey) throw new HTTPException(409);
+      return { row: retry, fresh: false };
+    }
+    if (current.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
+    if (replyToId) {
+      const [quoted] = await tx.select({ id: groupMessage.id }).from(groupMessage).where(and(
+        eq(groupMessage.id, replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"),
+      ));
+      if (!quoted) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
+    }
+    const slot = await nextSlot({ groupId, userId: u.id, userCreatedAt: u.createdAt, rules: current.spamRules }, tx);
+    if (!slot.ok) throw new HTTPException(429, { message: slot.error });
+    const now = new Date();
+    const publishNow = slot.at <= now;
+    const [row] = await tx.insert(groupMessage).values({
+      id: newId(), idempotencyKey, groupId, userId: u.id, body: "", replyToId,
+      audioKey: audio.key, audioSeconds: audio.seconds,
+      status: publishNow ? "published" : "queued", scheduledAt: publishNow ? now : slot.at,
+    }).onConflictDoNothing({ target: [groupMessage.userId, groupMessage.idempotencyKey] }).returning();
+    if (!row) throw new HTTPException(409);
+    if (publishNow) await markGroupPublished(row, tx);
+    return { row, fresh: true };
+  }).catch(async (error) => {
+    await deleteImage(audio.key);
+    throw error;
+  });
+  if (!fresh) await deleteImage(audio.key);
+  const [message] = await serializeGroupMessages([row], u.id);
+  if (fresh && row.status === "published") {
+    await emitPublishedMessage(message, row.idempotencyKey);
+    void notifyGroupMessage(row).catch((error) => console.error("notifyGroupMessage", error));
+  } else if (fresh) emitToUser(u.id, "group:queued", message);
+  return c.json({ message });
+});
+
+groupRoutes.get("/groups/:id/messages/:mid/audio", async (c) => {
+  c.header("Cache-Control", "private, no-store");
+  const groupId = c.req.param("id");
+  if (!groupAudioPilot({ id: groupId, isGeneral: groupId === "general" })) return c.notFound();
+  const messageId = c.req.param("mid");
+  const viewer = c.get("user").id;
+  const key = await canOpenGroupAttachment("audio", groupId, messageId, viewer);
+  if (!key) return c.notFound();
+  const source = await groupAudioFile(key);
+  if (!source || await canOpenGroupAttachment("audio", groupId, messageId, viewer) !== key) return c.notFound();
+  return serveRangedMedia(c.req.header("range"), source, "audio/mp4");
 });
 
 /** Editar un mensaje propio mientras está en cola. */
@@ -1283,6 +1388,7 @@ groupRoutes.patch("/groups/:id/messages/:mid", async (c) => {
       eq(groupMessage.id, c.req.param("mid")),
       eq(groupMessage.groupId, c.req.param("id")),
       isNull(groupMessage.photoKey),
+      isNull(groupMessage.audioKey),
       eq(groupMessage.userId, u.id),
       eq(groupMessage.status, "queued"),
     ))
@@ -1314,7 +1420,7 @@ groupRoutes.delete("/groups/:id/messages/:mid", async (c) => {
   if (cancelOnly && row.status === "published") throw new HTTPException(409, { message: "El mensaje ya se publicó." });
   if (row.status === "queued" && mine) {
     // Borrado de verdad: no queda el texto (si alguien lo había reportado, la copia está en el reporte)
-    const [cancelled] = await db.update(groupMessage).set({ status: "cancelled", body: "", photoKey: null })
+    const [cancelled] = await db.update(groupMessage).set({ status: "cancelled", body: "", photoKey: null, audioKey: null, audioSeconds: null })
       .where(and(eq(groupMessage.id, row.id), eq(groupMessage.status, "queued")))
       .returning({ id: groupMessage.id });
     if (!cancelled) {
@@ -1323,11 +1429,13 @@ groupRoutes.delete("/groups/:id/messages/:mid", async (c) => {
       return c.json({ ok: true });
     }
     if (row.photoKey) await deleteImageUnlessEvidence(row.photoKey);
+    if (row.audioKey) await deleteImageUnlessEvidence(row.audioKey);
     await dropPolls([row.id]);
     emitToUser(u.id, "group:cancelled", { id: row.id, groupId: row.groupId });
   } else if (row.status === "published") {
-    await db.update(groupMessage).set({ status: "deleted", body: "", photoKey: null }).where(eq(groupMessage.id, row.id));
+    await db.update(groupMessage).set({ status: "deleted", body: "", photoKey: null, audioKey: null, audioSeconds: null }).where(eq(groupMessage.id, row.id));
     if (row.photoKey) await deleteImageUnlessEvidence(row.photoKey);
+    if (row.audioKey) await deleteImageUnlessEvidence(row.audioKey);
     await db.delete(schema.reaction).where(eq(schema.reaction.messageId, row.id));
     await dropPolls([row.id]);
     await emitToGroup(row.groupId, row.userId, "group:deleted", { id: row.id, groupId: row.groupId });
