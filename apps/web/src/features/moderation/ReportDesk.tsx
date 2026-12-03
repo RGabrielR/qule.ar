@@ -8,7 +8,7 @@ import type { ReportGroup } from "./groupReports";
 import type { AccountHistory, Report } from "./types";
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
 
 /** "hace 5 min", "hace 3 h", o la fecha si pasó más de un día. */

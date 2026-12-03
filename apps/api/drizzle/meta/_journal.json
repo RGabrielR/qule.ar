@@ -229,8 +229,50 @@
     {
       "idx": 32,
       "version": "7",
-      "when": 1795800454781,
-      "tag": "0032_indices_historial_reportes",
+      "when": 1795784644001,
+      "tag": "0032_mensajes_en_cola_y_avisos",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796240470286,
+      "tag": "0033_fotos_hechas_con_ia",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796241001510,
+      "tag": "0034_etiquetas_de_grupos",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796241015632,
+      "tag": "0035_perfil_signo_zodiacal",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796241029456,
+      "tag": "0036_notas_favoritos",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796241059746,
+      "tag": "0037_grupos_como_chats",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796309266103,
+      "tag": "0038_indices_historial_reportes",
       "breakpoints": true
     }
   ]

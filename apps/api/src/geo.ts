@@ -52,9 +52,24 @@ export function distanceLabel(km: number): string {
   return "más de 100 km";
 }
 
-/** Caja de búsqueda alrededor de un punto. */
+/**
+ * Hasta dónde llega el filtro "hasta `max` km": el borde de arriba del tramo que dice `max` km. Así el filtro
+ * deja pasar exactamente a quienes se ven con un tramo de `max` km o menos, y no dice nada más fino que lo que ya
+ * muestra la ficha: "hasta 2 km" es lo mismo que mirar si la ficha dice "a menos de 1 km", "1 km" o "2 km".
+ */
+export function distanceFilterKm(max: number): number {
+  if (max < 10) return max + 0.5;
+  if (max < 100) return max + 2.5;
+  return Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Caja de búsqueda alrededor de un punto: contiene a todo lo que está a `km` o menos (un poco más grande, nunca más
+ * chica). Para el ancho se usa la latitud del borde más cercano al polo, donde un grado de longitud mide menos.
+ */
 export function boundingBox(lat: number, lng: number, km: number) {
-  const dLat = km / 111;
-  const dLng = km / (111 * Math.max(Math.cos((lat * Math.PI) / 180), 0.01));
+  const dLat = (km * 1.01) / 111;
+  const poleward = Math.min(Math.abs(lat) + dLat, 89.9);
+  const dLng = (km * 1.01) / (111 * Math.max(Math.cos((poleward * Math.PI) / 180), 0.01));
   return { minLat: lat - dLat, maxLat: lat + dLat, minLng: lng - dLng, maxLng: lng + dLng };
 }
