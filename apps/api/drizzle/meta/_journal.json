@@ -267,6 +267,13 @@
       "when": 1796241059746,
       "tag": "0037_grupos_como_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796308810889,
+      "tag": "0038_limpia_controles_bidi_en_nombres",
+      "breakpoints": true
     }
   ]
 }

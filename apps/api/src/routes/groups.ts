@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { aiOriginOf, aiOut } from "../aiOrigin.js";
+import { stripBidiControls } from "../names.js";
 import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
@@ -148,7 +149,9 @@ async function notifyMods(groupId: string, event: string, payload: unknown) {
 }
 
 const groupInput = z.object({
-  name: z.string().trim().min(3, "El nombre tiene que tener al menos 3 letras").max(40, "Máximo 40 caracteres"),
+  name: z.string().transform(stripBidiControls).pipe(
+    z.string().trim().min(3, "El nombre tiene que tener al menos 3 letras").max(40, "Máximo 40 caracteres"),
+  ),
   description: z.string().trim().max(300, "Máximo 300 caracteres").nullish(),
   tags: z.array(z.string().refine(isGroupTag, "Elegí una etiqueta de la lista"))
     .max(GROUP_TAG_COUNT).transform((tags) => [...new Set(tags)]).optional(),
