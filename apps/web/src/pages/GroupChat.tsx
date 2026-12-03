@@ -31,6 +31,7 @@ import { useNewArrivals } from "../features/messages/useNewArrivals";
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
+import { cachedGroup, forgetGroup, rememberGroup } from "../features/groups/groupCache";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -55,17 +56,19 @@ function GroupChatThread({ id }: { id: string }) {
   const nav = useNavigate();
   const goBack = useSectionBack("/grupos");
   const enter = usePageTransition();
-  const [info, setInfo] = useState<GroupInfo | null>(null);
+  // Si ya se abrió este grupo, se muestra lo último que se vio mientras llega lo nuevo
+  const [cached] = useState(() => cachedGroup(scope));
+  const [info, setInfo] = useState<GroupInfo | null>(cached?.info ?? null);
   const [infoTick, setInfoTick] = useState(0);
-  const [confirmed, setMessages] = useState<GroupMessage[]>([]);
+  const [confirmed, setMessages] = useState<GroupMessage[]>(cached?.history?.messages ?? []);
   const { messages, pendingByMessage, remember, forget } = useTimeline(confirmed, pending, me?.user.id);
   const [quoteWindow, setQuoteWindow] = useState<QuoteWindow | null>(null);
   const visibleMessages = quoteWindow?.messages ?? messages;
-  const [queued, setQueued] = useState<GroupMessage[]>([]);
-  const [historyReady, setHistoryReady] = useState(false);
+  const [queued, setQueued] = useState<GroupMessage[]>(cached?.history?.queued ?? []);
+  const [historyReady, setHistoryReady] = useState(Boolean(cached?.history));
   // Los mensajes que llegan después de abrir el chat entran animados (el historial y las páginas cargadas no)
   const { arrivals, settle } = useNewArrivals(visibleMessages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(cached?.history?.hasMore ?? false);
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useDraft(`group:${me?.user.id ?? ""}:${id}`, editing === null);
   const [phrasesOpen, setPhrasesOpen] = useState(false);
@@ -189,12 +192,27 @@ function GroupChatThread({ id }: { id: string }) {
   useEffect(() => {
     let alive = true;
     api<GroupInfo>(`/groups/${id}`)
-      .then((g) => alive && setInfo(g))
-      .catch(() => nav("/grupos", { replace: true }));
+      .then((g) => {
+        if (!alive) return;
+        setInfo(g);
+        rememberGroup(scope, { info: g });
+      })
+      .catch(() => {
+        forgetGroup(scope);
+        nav("/grupos", { replace: true });
+      });
     return () => {
       alive = false;
     };
-  }, [id, infoTick, nav]);
+  }, [id, infoTick, nav, scope]);
+
+  // Al volver a abrir el grupo, que esté lo último que se vio (también lo que llegó en vivo)
+  const latest = useRef({ messages: confirmed, queued, hasMore, ready: historyReady });
+  latest.current = { messages: confirmed, queued, hasMore, ready: historyReady };
+  useEffect(() => () => {
+    const { ready, ...history } = latest.current;
+    if (ready) rememberGroup(scope, { history });
+  }, [scope]);
 
   useEffect(() => {
     const s = getSocket();
@@ -213,8 +231,17 @@ function GroupChatThread({ id }: { id: string }) {
     };
   }, [id, nav]);
 
+  // El historial se pide junto con la info del grupo, sin esperarla: si no sos parte, el servidor dice que no
+  // y no se muestra nada. Al entrar al grupo (isMember pasa a true), se vuelve a pedir.
+  const refreshHistoryRef = useRef<() => Promise<void>>(async () => {});
+  const wasMember = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!isMember) return;
+    if (!info) return;
+    if (isMember && wasMember.current === false) void refreshHistoryRef.current();
+    wasMember.current = isMember;
+  }, [info, isMember]);
+
+  useEffect(() => {
     let request: AbortController | undefined;
     let firstLoad = true;
     type Update = (list: GroupMessage[]) => GroupMessage[];
@@ -230,12 +257,9 @@ function GroupChatThread({ id }: { id: string }) {
       queuedChanges?.push(change);
       setQueued(change);
     }
-    setHistoryReady(false);
     setFindingQuote(false);
     setQuoteWindow(null);
-    setMessages([]);
     setViewingPhoto(null);
-    setQueued([]);
 
     /** Pide el historial y la cola. */
     async function refreshHistory() {
@@ -265,8 +289,15 @@ function GroupChatThread({ id }: { id: string }) {
         });
         setQueued(queuedUpdates.reduce((list, change) => change(list), d.queued));
         setHasMore(d.hasMore);
+        rememberGroup(scope, { history: { messages: d.messages, queued: d.queued, hasMore: d.hasMore } });
       } catch (error) {
-        if (!controller.signal.aborted) setNotice({ kind: "error", text: (error as Error).message });
+        if (controller.signal.aborted) return;
+        // Todavía no sos parte: la pantalla muestra cómo unirte
+        if (error instanceof ApiError && error.status === 403) {
+          forgetGroup(scope);
+          return;
+        }
+        setNotice({ kind: "error", text: (error as Error).message });
       } finally {
         if (request === controller) {
           publishedChanges = null;
@@ -286,6 +317,7 @@ function GroupChatThread({ id }: { id: string }) {
     };
     s.on("disconnect", onDisconnect);
     s.on("connect", onReconnect);
+    refreshHistoryRef.current = refreshHistory;
     void refreshHistory();
     const onMessage = (m: GroupMessage) => {
       if (m.groupId !== id) return;
@@ -354,7 +386,7 @@ function GroupChatThread({ id }: { id: string }) {
       s.off("reaction", onReaction);
       s.off("group:poll", onPoll);
     };
-  }, [id, isMember, scope]);
+  }, [id, scope]);
 
   // Reloj para las cuentas regresivas de la cola
   useEffect(() => {
