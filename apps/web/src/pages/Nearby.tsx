@@ -1,3 +1,5 @@
+import { ZODIAC_SIGNS, type ZodiacSign } from "@mortero/shared/zodiac";
+import { zodiacLabel } from "../features/profile/zodiac";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from "react";
 import { NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { InstallBanner } from "../components/InstallBanner";
@@ -11,53 +13,32 @@ import { BODY_TYPES, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../opt
 import { DialogFocus } from "../components/DialogFocus";
 import { useSheetExit } from "../components/useSheetExit";
 import { getGridList, saveGridList, toGridPerson } from "../features/profileSwipe/gridList";
-import { HasPlaceChips, type HasPlace } from "../features/place/hasPlace";
+import { HasPlaceChips } from "../features/place/hasPlace";
 import { ExplicitTileMark } from "../features/explicit/ExplicitVeil";
 import { ExplicitNotice } from "../features/explicit/ExplicitNotice";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { photoAppear } from "../components/photoAppear";
 import { Skeleton, SkeletonGrid } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
+import { AiChip } from "../features/photos/AiChip";
+import { DistanceSlider, type DistanceAvailability } from "../features/distance/DistanceSlider";
 
-export type Filters = {
-  ageMin?: number; ageMax?: number;
-  heightMin?: number; heightMax?: number;
-  weightMin?: number; weightMax?: number;
-  bodyType: string[]; position: string[]; tribes: string[]; lookingFor: string[]; relationship: string[]; hasPlace: HasPlace[];
-  online: boolean; withPhoto: boolean; favorites: boolean;
-};
+import { EMPTY, loadFilters, saveFilters, type Filters } from "../features/nearby/filters";
 
-export const EMPTY: Filters = { bodyType: [], position: [], tribes: [], lookingFor: [], relationship: [], hasPlace: [], online: false, withPhoto: false, favorites: false };
-const STORE_KEY = "mortero:filtros";
-
-function loadFilters(): Filters {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    return raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY;
-  } catch {
-    return EMPTY;
-  }
-}
-
-function saveFilters(f: Filters) {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(f));
-  } catch {
-    /* sin almacenamiento: los filtros duran lo que dura la pestaña */
-  }
-}
+export { EMPTY, type Filters };
 
 export function toQuery(f: Filters) {
   const q = new URLSearchParams();
   for (const k of ["ageMin", "ageMax", "heightMin", "heightMax", "weightMin", "weightMax"] as const) {
     if (f[k] != null) q.set(k, String(f[k]));
   }
-  for (const k of ["bodyType", "position", "tribes", "lookingFor", "relationship", "hasPlace"] as const) {
+  for (const k of ["bodyType", "position", "tribes", "lookingFor", "relationship", "hasPlace", "zodiacSign"] as const) {
     if (f[k].length) q.set(k, f[k].join(","));
   }
   if (f.online) q.set("online", "1");
   if (f.withPhoto) q.set("withPhoto", "1");
   if (f.favorites) q.set("favorites", "1");
+  if (f.maxKm != null) q.set("maxKm", String(f.maxKm));
   return q.toString();
 }
 
@@ -66,10 +47,11 @@ export function countFilters(f: Filters) {
   if (f.ageMin != null || f.ageMax != null) n++;
   if (f.heightMin != null || f.heightMax != null) n++;
   if (f.weightMin != null || f.weightMax != null) n++;
-  n += [f.bodyType, f.position, f.tribes, f.lookingFor, f.relationship, f.hasPlace].filter((x) => x.length).length;
+  n += [f.bodyType, f.position, f.tribes, f.lookingFor, f.relationship, f.hasPlace, f.zodiacSign].filter((x) => x.length).length;
   if (f.online) n++;
   if (f.withPhoto) n++;
   if (f.favorites) n++;
+  if (f.maxKm != null) n++;
   return n;
 }
 
@@ -346,7 +328,9 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
     navigate(-1);
   }
 
-  const active = countFilters(filters);
+  // La distancia máxima solo filtra si tenés ubicación y mostrás la tuya (si no, el servidor la ignora)
+  const distance: DistanceAvailability = !me?.profile?.showDistance ? "hidden" : me.profile.hasLocation ? "ok" : "no-location";
+  const active = countFilters(distance === "ok" ? filters : { ...filters, maxKm: undefined });
   const refreshing = refreshDistance > 0;
   const refreshHeight = refreshing ? refreshDistance : pullDistance;
   const pullProgress = pullDistance / REFRESH_DISTANCE;
@@ -444,6 +428,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
                   {p.photo ? <img src={p.photo} alt="" {...(cachedIds.has(p.id) ? CACHED_PHOTO : { loading: "lazy" as const, ...photoAppear })} /> : <span className="tile__empty">{p.name.charAt(0).toUpperCase()}</span>}
                   {p.photo && p.blur && <ExplicitTileMark />}
                   {p.favorite && <span className="tile__fav" aria-label="Favorito"><StarIcon filled size={14} /></span>}
+                  {p.photo && <AiChip origin={p.photoAi} compact />}
                   <span className="tile__info">
                     <span className="tile__name">
                       {p.online ? <i className="dot dot--on" /> : p.recent ? <i className="dot dot--recent" /> : null}
@@ -465,7 +450,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
         </>
       )}
 
-      {showFilters && <FilterSheet initial={filters} onClose={closeFilters} onApply={(f) => {
+      {showFilters && <FilterSheet initial={filters} distance={distance} onClose={closeFilters} onApply={(f) => {
         applyFilters(f);
         closeFilters();
       }} />}
@@ -490,7 +475,9 @@ function RangeRow({ label, unit, min, max, onChange, lo, hi }: {
   );
 }
 
-function Chips({ label, options, value, onChange }: { label: string; options: string[]; value: string[]; onChange: (v: string[]) => void }) {
+function Chips<T extends string>({ label, options, value, onChange, getLabel = (option) => option }: {
+  label: string; options: readonly T[]; value: T[]; onChange: (value: T[]) => void; getLabel?: (option: T) => string;
+}) {
   return (
     <fieldset className="field">
       <legend>{label}</legend>
@@ -499,7 +486,7 @@ function Chips({ label, options, value, onChange }: { label: string; options: st
           const on = value.includes(o);
           return (
             <button type="button" key={o} className={`chip ${on ? "chip--on" : ""}`} aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}>
-              {o}
+              {getLabel(o)}
             </button>
           );
         })}
@@ -508,7 +495,10 @@ function Chips({ label, options, value, onChange }: { label: string; options: st
   );
 }
 
-export function FilterSheet({ initial, onApply, onClose }: { initial: Filters; onApply: (f: Filters) => void; onClose: () => void }) {
+/** `distance`: muestra la barrita de distancia máxima (solo en Gente; Mensajes no la usa). */
+export function FilterSheet({ initial, onApply, onClose, distance }: {
+  initial: Filters; onApply: (f: Filters) => void; onClose: () => void; distance?: DistanceAvailability;
+}) {
   const [f, setF] = useState<Filters>(initial);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF({ ...f, [k]: v });
   const { close, backdrop } = useSheetExit(onClose);
@@ -522,6 +512,7 @@ export function FilterSheet({ initial, onApply, onClose }: { initial: Filters; o
           <button className="linkbtn" onClick={() => setF(EMPTY)}>Limpiar</button>
         </div>
         <div className="sheet__body form">
+          {distance && <DistanceSlider value={f.maxKm} availability={distance} onChange={(km) => set("maxKm", km)} />}
           <label className="check">
             <input type="checkbox" checked={f.online} onChange={(e) => set("online", e.target.checked)} />
             <span>Solo en línea ahora</span>
@@ -543,6 +534,7 @@ export function FilterSheet({ initial, onApply, onClose }: { initial: Filters; o
           <Chips label="Busca" options={LOOKING_FOR} value={f.lookingFor} onChange={(v) => set("lookingFor", v)} />
           <Chips label="Relación" options={RELATIONSHIP} value={f.relationship} onChange={(v) => set("relationship", v)} />
           <HasPlaceChips value={f.hasPlace} onChange={(v) => set("hasPlace", v)} />
+          <Chips label="Signo" options={ZODIAC_SIGNS} getLabel={zodiacLabel} value={f.zodiacSign} onChange={(v) => set("zodiacSign", v)} />
           <p className="muted small">Los filtros de altura, peso y demás dejan afuera a quien no completó ese dato.</p>
         </div>
         <div className="row sheet__foot">

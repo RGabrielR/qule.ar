@@ -33,7 +33,9 @@ for (const theme of ["oscuro", "penumbra"]) {
       await openProfile(other, owner);
       await expect(other.getByText(instagram, { exact: true })).toBeVisible();
       await expect(other.getByText("@mi_perfil", { exact: true })).toBeVisible();
-      await expect(other.getByRole("link", { name: /miperfil|mi_perfil/ })).toHaveCount(0);
+      // Quien visita ve los mismos links, armados por la app hacia cada red
+      await expect(other.getByRole("link", { name: "@mi_perfil" })).toHaveAttribute("href", "https://x.com/mi_perfil");
+      await expect(other.getByRole("link", { name: instagram })).toHaveAttribute("href", `https://www.instagram.com/${instagram.slice(1)}/`);
 
       await page.goto("/yo/editar");
       await page.getByLabel("Usuario de X", { exact: true }).clear();

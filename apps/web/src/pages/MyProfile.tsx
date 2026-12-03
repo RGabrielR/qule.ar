@@ -1,3 +1,5 @@
+import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
+import { zodiacLabel } from "../features/profile/zodiac";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -15,18 +17,22 @@ import { useEditorKeyboard } from "../features/profile/useEditorKeyboard";
 import { EXPLICIT_PHOTOS_HELP, ExplicitPhotoNote } from "../features/explicit/ExplicitPhotoNote";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { BODY_TYPES, HIV_STATUS, LOOKING_FOR, POSITIONS, PRONOUNS, RELATIONSHIP, TRIBES } from "../options";
+import { AiChip } from "../features/photos/AiChip";
+import { aiFieldsFor } from "../features/photos/aiOrigin";
 
 import { SocialUsernameFields } from "../features/profile/SocialUsernames";
 
 type Form = Omit<Profile, "birthdate" | "age">;
 
-function Select({ label, value, options, onChange }: { label: string; value: string | null; options: string[]; onChange: (v: string | null) => void }) {
+function Select<T extends string>({ label, value, options, onChange, getLabel = (option) => option }: {
+  label: string; value: T | null; options: readonly T[]; onChange: (value: T | null) => void; getLabel?: (option: T) => string;
+}) {
   return (
     <label className="field">
       <span>{label}</span>
-      <select className="input" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+      <select className="input" value={value ?? ""} onChange={(e) => onChange(options.find((option) => option === e.target.value) ?? null)}>
         <option value="">Sin especificar</option>
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        {options.map((o) => <option key={o} value={o}>{getLabel(o)}</option>)}
       </select>
     </label>
   );
@@ -78,7 +84,8 @@ function profileForm(p: Profile): Form {
     instagramUsername: p.instagramUsername ?? null, xUsername: p.xUsername ?? null,
     displayName: p.displayName, about: p.about, heightCm: p.heightCm, weightKg: p.weightKg,
     bodyType: p.bodyType, position: p.position, tribes: p.tribes, lookingFor: p.lookingFor,
-    relationship: p.relationship, pronouns: p.pronouns, hasPlace: p.hasPlace, hivStatus: p.hivStatus, lastTested: p.lastTested,
+    relationship: p.relationship, pronouns: p.pronouns, zodiacSign: p.zodiacSign,
+    hasPlace: p.hasPlace, hivStatus: p.hivStatus, lastTested: p.lastTested,
   };
 }
 
@@ -276,7 +283,9 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   /** Sube la foto ya recortada y sigue con el resto de la tanda. */
   async function uploadCrop(batch: MediaBatch, file: File) {
     const { index, slots } = batch;
-    await upload("/me/photos", file, uploadFields(batch));
+    // El recorte pierde los metadatos: la marca de IA se lee del archivo original
+    const ai = await aiFieldsFor(batch.files[index]);
+    await upload("/me/photos", file, { ...uploadFields(batch), ...ai });
     await reload().catch(() => setMediaError("Recargá para ver las fotos que subiste."));
     await advanceBatch({ ...batch, index: index + 1, slots: slots - 1 });
   }
@@ -389,6 +398,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
             <div key={p.id}>
               <div className="photos__item">
                 <img src={p.thumb ?? p.url} alt={`Tu foto ${i + 1}`} />
+                <AiChip origin={p.ai} compact />
                 {i === 0 ? <span className="photos__main">Principal</span> : (
                   <button className="photos__action" disabled={mediaLocked} onClick={() => reorder(publicPhotos, i, 0)}>Hacer principal</button>
                 )}
@@ -531,6 +541,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
           <Select label="Relación" value={form.relationship} options={RELATIONSHIP} onChange={(v) => set("relationship", v)} />
           <Select label="Pronombres" value={form.pronouns} options={PRONOUNS} onChange={(v) => set("pronouns", v)} />
           <HasPlaceSelect value={form.hasPlace} onChange={(v) => set("hasPlace", v)} />
+          <Select label="Signo" value={form.zodiacSign} options={ZODIAC_SIGNS} getLabel={zodiacLabel} onChange={(v) => set("zodiacSign", v)} />
         </div>
         <MultiChips label="Tribus" value={form.tribes} options={TRIBES} onChange={(v) => set("tribes", v)} />
         <MultiChips label="Busco" value={form.lookingFor} options={LOOKING_FOR} onChange={(v) => set("lookingFor", v)} />

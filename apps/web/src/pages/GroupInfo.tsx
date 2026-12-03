@@ -1,3 +1,4 @@
+import { GroupTagList } from "../features/groups/GroupTags";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { api, getSocket, ROLE_LABEL, type GroupInfo as Info, type Member, type MemberPage } from "../api";
@@ -13,11 +14,12 @@ import { markBack, usePageTransition } from "../features/navigation/pageTransiti
 import { GroupAvatar } from "../components/GroupAvatar";
 import { Skeleton, SkeletonRows, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { useInstalledAndroidBack } from "../useSectionBack";
+import { AiChip } from "../features/photos/AiChip";
 
 export function GroupInfo() {
   const { id = "" } = useParams();
   const { me } = useMe();
-  const { refreshGroups } = useTabData();
+  const { refreshGroups, markGroupMuted } = useTabData();
   const nav = useNavigate();
   const location = useLocation();
   const enter = usePageTransition();
@@ -154,11 +156,13 @@ export function GroupInfo() {
 
       <section className="section group-head">
         <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+        {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
       </section>
 
       <section className="section">
         <h2 className="section__title">Sobre el grupo</h2>
         {info.description && <p className="profile__about group-description">{info.description}</p>}
+        <GroupTagList tags={info.tags} />
         <p className="muted small hint">
           {info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · Tu rol: {ROLE_LABEL[info.role!]}
         </p>
@@ -236,7 +240,12 @@ export function GroupInfo() {
             onClick={async () => {
               const muted = !info.muted;
               setInfo({ ...info, muted });
-              await setGroupMuted(id, muted).catch(() => setInfo({ ...info }));
+              // También en Mis grupos, así el número de la barra de abajo se entera en el momento
+              markGroupMuted(id, muted);
+              await setGroupMuted(id, muted).catch(() => {
+                setInfo({ ...info });
+                markGroupMuted(id, info.muted);
+              });
             }}
           >
             <span />

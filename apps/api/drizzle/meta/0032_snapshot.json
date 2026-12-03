@@ -1,5 +1,5 @@
 {
-  "id": "f5797bc4-1349-4400-b531-e17b834a9276",
+  "id": "a81efea4-accc-4668-8b28-b817afbafe5b",
   "prevId": "380e7f63-5582-48de-b3bc-3cd6f1d21cfa",
   "version": "7",
   "dialect": "postgresql",
@@ -1771,6 +1771,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "gm_due_idx": {
+          "name": "gm_due_idx",
+          "columns": [
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"group_message\".\"status\" = 'queued'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2367,18 +2383,6 @@
         "about": {
           "name": "about",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "instagram_username": {
-          "name": "instagram_username",
-          "type": "varchar(30)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "x_username": {
-          "name": "x_username",
-          "type": "varchar(15)",
           "primaryKey": false,
           "notNull": false
         },

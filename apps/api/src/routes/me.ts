@@ -1,18 +1,22 @@
+import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { mailEnabled } from "../mail.js";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
+import { aiOriginOf } from "../aiOrigin.js";
 import { ageFrom, mediaOut, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { syncGroupRoom } from "../realtime.js";
 import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, saveImage, saveVideo, videoEnabled, videoFile, type VideoSource } from "../storage.js";
 import { googleEnabled } from "../auth.js";
 import { env } from "../env.js";
 import { issueChallenge } from "../botCheck.js";
-import { isListed } from "../verification.js";
+import { needsEmailVerification } from "../verification.js";
 import { hasAlbumAccess } from "./premium.js";
 import { markAlbumImage, parseWatermarkKey, type Watermark } from "../albumWatermark.js";
+import { burnViewerMark } from "../viewerMark.js";
+import { viewerLabel } from "../viewerLabel.js";
 import { defaultAlbum, MAX_ALBUM_ITEMS, myAlbums, renumberPhotos } from "../albums.js";
 
 import { accessFor } from "../staff.js";
@@ -54,6 +58,7 @@ const profileInput = z.object({
   lookingFor: z.array(shortText).max(10).default([]),
   relationship: shortText.nullish(),
   pronouns: shortText.nullish(),
+  zodiacSign: z.enum(ZODIAC_SIGNS, { message: "Elegí un signo válido" }).nullish(),
   // Tengo lugar / No tengo lugar; null lo borra (sin decir)
   hasPlace: z.enum(HAS_PLACE, { message: "Elegí si tenés lugar o no" }).nullish(),
   hivStatus: shortText.nullish(),
@@ -116,18 +121,24 @@ meRoutes.get("/files/:key", requireUserForFiles, async (c) => {
   const watermark = albumWatermarkKey && ph?.isPrivate && ph.kind === "photo" && ph.userId !== viewer
     ? { secret: albumWatermarkKey, fileKey: key, viewerId: viewer, thumb: variant === "thumb" }
     : undefined;
+  // Foto privada ajena (de álbum, miniatura de un video, o que te mandaron por privado): lleva escrito quién la mira
+  const visibleMark = (ph?.isPrivate && ph.userId !== viewer) || (dm && dm.senderId !== viewer)
+    ? await viewerLabel(viewer)
+    : undefined;
   // La portada es para perfiles. En un álbum compartido servimos la variante completa
   // marcada para que la señal corresponda a una referencia que Moderación puede verificar.
-  return sendImage(c, key, watermark && variant === "cover" ? undefined : variant, noStore, watermark);
+  return sendImage(c, key, watermark && variant === "cover" ? undefined : variant, noStore || Boolean(visibleMark), watermark, visibleMark);
 });
 
 async function sendImage(
   c: Context<AppEnv>, key: string, variant: Parameters<typeof readImage>[1], noStore: boolean,
-  watermark?: Watermark,
+  watermark?: Watermark, visibleMark?: string,
 ) {
   const buf = await readImage(key, variant);
   if (!buf) return c.notFound();
-  const body = watermark ? await markAlbumImage(buf, watermark) : buf;
+  // Primero la marca visible con quién mira y después la invisible de Moderación (que tiene que quedar intacta)
+  const marked = visibleMark ? await burnViewerMark(buf, visibleMark) : buf;
+  const body = watermark ? await markAlbumImage(marked, watermark) : marked;
   return c.body(new Uint8Array(body), 200, {
     "Content-Type": "image/webp",
     "Cache-Control": noStore ? "no-store" : "private, max-age=31536000, immutable",
@@ -161,14 +172,22 @@ async function serveVideo(range: string | undefined, v: VideoSource) {
 
 meRoutes.get("/me", requireUser, async (c) => {
   const u = c.get("user");
+  const pending = needsEmailVerification(u);
+  const identity = { id: u.id, email: u.email, name: u.name, emailVerified: u.emailVerified, listed: !pending };
+  c.header("Cache-Control", "no-store");
+  if (pending) return c.json({
+    user: { ...identity, isAdmin: false, access: [] },
+    profile: null,
+    photos: [],
+    albums: [],
+  });
   const p = c.get("profile");
   const photos = await db.select().from(photo).where(eq(photo.userId, u.id)).orderBy(asc(photo.position));
   const albums = await myAlbums(u.id);
   const access = await accessFor(u);
   return c.json({
     // isAdmin: entra al panel de moderación. access: qué puede hacer ahí (ver staff.ts)
-    // emailVerified: si confirmó el mail. listed: si aparece en Gente (ver nearby.ts, cuentas nuevas sin confirmar no)
-    user: { id: u.id, email: u.email, name: u.name, isAdmin: access.length > 0, access, emailVerified: u.emailVerified, listed: isListed(u) },
+    user: { ...identity, isAdmin: access.length > 0, access },
     profile: p
       ? (() => {
           const { cellLat, cellLng, ...rest } = p;
@@ -294,17 +313,22 @@ meRoutes.post("/me/photos", requireUser, requireProfile, async (c) => {
   if (!isPrivate && same >= MAX_PHOTOS) throw new HTTPException(400, { message: `Podés tener hasta ${MAX_PHOTOS} fotos en tu perfil` });
   const albumId = isPrivate ? (albumField ? (await ownAlbumOr404(u.id, albumField)).id : (await defaultAlbum(u.id)).id) : null;
 
+  const bytes = await file.arrayBuffer();
+  // Antes de procesarla: al guardarla se le borran los metadatos. `ai` lo manda la web si el original (antes del
+  // recorte) traía la marca. En los videos se miran solo las cajas de metadatos, no el video entero (ver
+  // videoMetadata en packages/shared/src/aiProvenance.ts).
+  const ai = await aiOriginOf(bytes, body.ai);
   let saved: { key: string; posterKey: string | null; seconds: number | null };
   try {
-    saved = isVideo ? await saveVideo(await file.arrayBuffer()) : { key: await saveImage(await file.arrayBuffer()), posterKey: null, seconds: null };
+    saved = isVideo ? await saveVideo(bytes) : { key: await saveImage(bytes), posterKey: null, seconds: null };
   } catch {
     throw new HTTPException(400, { message: isVideo ? "No pudimos procesar ese video" : "No pudimos leer esa imagen" });
   }
   const id = newId();
   const kind = isVideo ? "video" : "photo";
   const position = mine.length;
-  await db.insert(photo).values({ id, userId: u.id, position, isPrivate, albumId, kind, ...saved });
-  return c.json({ id, position, isPrivate, albumId, ...mediaOut({ kind, ...saved }) });
+  await db.insert(photo).values({ id, userId: u.id, position, isPrivate, albumId, kind, ai, ...saved });
+  return c.json({ id, position, isPrivate, albumId, ...mediaOut({ kind, ai, ...saved }) });
 });
 
 /**
