@@ -1,7 +1,7 @@
-import { UserName } from "./UserName";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, type InvitableGroup, type InviteCandidate, type InviteCandidates, type InviteState, type MyInvite } from "../api";
+import { UserName } from "./UserName";
 import { Avatar } from "./Avatar";
 import { GroupAvatar } from "./GroupAvatar";
 import { GroupIcon } from "./Icons";

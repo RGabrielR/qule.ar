@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router";
+import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
 import { Admin } from "./pages/Admin";
 import { Suspended } from "./pages/Suspended";
@@ -7,11 +7,12 @@ import { Login } from "./pages/Login";
 import { NotifyBanner } from "./components/NotifyBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { TermsBanner } from "./components/TermsBanner";
-import { VerifyEmailBanner } from "./features/auth/VerifyEmailBanner";
+import { VerifyEmail } from "./pages/VerifyEmail";
 import { useHidePrivateMediaWhenAway } from "./features/photos/Watermark";
 import { Legal } from "./pages/Legal";
 import { Logo } from "./components/Logo";
 import { TAB_PATHS, useTabSwipe } from "./features/navigation/useTabSwipe";
+import { unreadGroups } from "./features/groups/useLiveGroups";
 import { useForgetPageIntent } from "./features/navigation/pageTransition";
 import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
@@ -33,7 +34,10 @@ import { MyReport, MyReports } from "./pages/MyReports";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
 import { Settings } from "./pages/Settings";
 import { BlockedPeople } from "./pages/BlockedPeople";
-import { ChatIcon, GridIcon, GroupIcon, UserIcon } from "./components/Icons";
+import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
+import { Wordmark } from "./components/Wordmark";
+import { SplitView, ThreadWithAside } from "./features/desktop/SplitView";
+import { useDesktop } from "./features/desktop/useDesktop";
 import { Nearby } from "./pages/Nearby";
 import { Favorites, Toques, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
@@ -84,14 +88,18 @@ export function App() {
           <Route path="/" element={<Navigate to="/cerca" replace />} />
           <Route path="/cerca" element={<PeopleView />} />
           <Route path="/cerca/toques" element={<PeopleView showToques />} />
-          <Route path="/grupos" element={<Groups />} />
-          <Route path="/grupos/:id" element={<GroupChat />} />
-          <Route path="/grupos/:id/info" element={<GroupInfo />} />
-          <Route path="/grupos/:id/editar" element={<GroupEdit />} />
-          <Route path="/grupos/:id/invitaciones" element={<GroupInvitations />} />
-          <Route path="/grupos/:id/solicitudes" element={<GroupRequests />} />
-          <Route path="/mensajes" element={<Inbox />} />
-          <Route path="/mensajes/:id" element={<Conversation />} />
+          {/* En compu, la lista queda a la izquierda y lo abierto a la derecha (ver features/desktop/SplitView.tsx) */}
+          <Route path="/grupos" element={<SplitView list={<Groups />} empty={GROUPS_EMPTY} />}>
+            <Route path=":id" element={<GroupRoute />}>
+              <Route path="info" element={<GroupInfo />} />
+              <Route path="editar" element={<GroupEdit />} />
+              <Route path="invitaciones" element={<GroupInvitations />} />
+              <Route path="solicitudes" element={<GroupRequests />} />
+            </Route>
+          </Route>
+          <Route path="/mensajes" element={<SplitView list={<Inbox />} empty={MESSAGES_EMPTY} />}>
+            <Route path=":id" element={<ConversationRoute />} />
+          </Route>
           <Route path="/perfil/:id" element={<ProfilePage />} />
           <Route path="/yo" element={<MyProfileOverview />} />
           <Route path="/yo/reportes" element={<MyReports />} />
@@ -134,6 +142,9 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   const onboarding = loc.pathname === "/bienvenida";
   const groupId = onboarding ? groupIdFromSearch(loc.search) : groupIdFromPath(loc.pathname);
   if (!me) return <Navigate to={groupAuthPath("/entrar", groupId)} replace state={{ from: loc.pathname }} />;
+  if (!me.user.listed) {
+    return <VerifyEmail key={me.user.id} email={me.user.email} callbackURL={groupId ? groupPath(groupId) : "/"} reload={reload} />;
+  }
   if (me.profile?.suspendedAt) return <Suspended me={me} onSignedOut={reload} />;
   if (needProfile && !me.profile) return <Navigate to={groupAuthPath("/bienvenida", groupId)} replace />;
   if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/yo/editar?nuevo=1"} replace />;
@@ -144,6 +155,20 @@ function RequirePermission({ allows }: { allows: (me: Me) => boolean }) {
   const { me } = useMe();
   if (!me || !allows(me)) return <Navigate to="/" replace />;
   return <Outlet />;
+}
+
+const MESSAGES_EMPTY = { title: "Elegí una charla", text: "Se abre acá, al lado de la lista, y podés pasar de una a otra sin volver." };
+const GROUPS_EMPTY = { title: "Elegí un grupo", text: "El chat se abre acá. Los detalles del grupo, a la derecha del chat." };
+
+// Cada charla y cada grupo arrancan de cero: en compu se pasa de uno a otro sin salir de la pantalla
+function ConversationRoute() {
+  const { id } = useParams();
+  return <Conversation key={id} />;
+}
+
+function GroupRoute() {
+  const { id } = useParams();
+  return <ThreadWithAside key={id} thread={<GroupChat />} />;
 }
 
 const UnseenToquesContext = createContext(0);
@@ -165,6 +190,8 @@ function ShellContent() {
   const { groups, invites, conversations } = useTabData();
   const unread = conversations?.reduce((n, c) => n + c.unread, 0) ?? 0;
   const pending = (groups?.reduce((n, g) => n + g.pendingCount, 0) ?? 0) + (invites?.length ?? 0);
+  // Como en los chats: cuántos grupos tienen algo nuevo, no cuántos mensajes. El general no cuenta.
+  const groupsUnread = unreadGroups(groups);
   const [toast, setToast] = useState<Toast | null>(null);
   const loc = useLocation();
   const { main, enabled: canSwipeTabs, ...swipeHandlers } = useTabSwipe();
@@ -204,21 +231,23 @@ function ShellContent() {
 
   // Contador en la pestaña del navegador y en el ícono de la app instalada
   useEffect(() => {
-    const n = unread + pending;
+    const n = unread + groupsUnread + pending;
     document.title = n ? `(${n}) ${APP_NAME}` : APP_NAME;
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     if (n) nav.setAppBadge?.(n).catch(() => {});
     else nav.clearAppBadge?.().catch(() => {});
-  }, [unread, pending]);
+  }, [unread, groupsUnread, pending]);
 
-  // En una conversación abierta, la barra de abajo se esconde para dejar lugar al teclado
-  const inThread = /^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname);
+  // En una conversación abierta, la barra de abajo se esconde para dejar lugar al teclado.
+  // En compu no: la barra va al costado y el chat comparte la pantalla con la lista.
+  const desktop = useDesktop();
+  const inThread = !desktop && (/^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname));
   const chatShell = useChatViewport(inThread);
   const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
   const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
 
   // Al tocar una pestaña, su ícono rebota (cada toque lo vuelve a montar con otra key); los contadores hacen "pop" al cambiar
-  const pendingLabel = pending > 99 ? "99+" : String(pending);
+  const groupsLabel = groupsUnread > 99 ? "99+" : String(groupsUnread);
   const unreadLabel = unread > 99 ? "99+" : String(unread);
 
   return (
@@ -227,7 +256,6 @@ function ShellContent() {
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
       {!inThread && <TermsBanner />}
-      {!inThread && <VerifyEmailBanner />}
       {!inThread && !inMyProfile && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
@@ -236,13 +264,16 @@ function ShellContent() {
       )}
       {!inThread && (
         <nav className="tabbar" aria-label="Secciones">
+          {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
           <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item">
             <GridIcon /> <span>Gente</span>
             {toques > 0 && <b className="badge" aria-label={toques === 1 ? "1 toque nuevo" : `${toques > 99 ? "99+" : toques} toques nuevos`}>{toques > 99 ? "99+" : toques}</b>}
           </NavLink>
           <NavLink to={TAB_PATHS[1]} className="tabbar__item">
             <GroupIcon /> <span>Grupos</span>
-            {pending > 0 && <b className="badge" key={pendingLabel}>{pendingLabel}</b>}
+            {groupsUnread > 0
+              ? <b className="badge" key={groupsLabel} aria-label={groupsUnread === 1 ? "1 grupo con mensajes nuevos" : `${groupsLabel} grupos con mensajes nuevos`}>{groupsLabel}</b>
+              : pending > 0 && <b className="badge badge--dot" aria-label="Solicitudes pendientes" />}
           </NavLink>
           <NavLink to={TAB_PATHS[2]} className="tabbar__item">
             <ChatIcon /> <span>Mensajes</span>
@@ -251,6 +282,12 @@ function ShellContent() {
           <NavLink to={TAB_PATHS[3]} className="tabbar__item">
             <UserIcon /> <span>Yo</span>
           </NavLink>
+          {/* En el celular, Moderación se abre desde Yo; en compu está a mano en la barra */}
+          {desktop && me?.user.isAdmin && (
+            <NavLink to="/admin" className="tabbar__item tabbar__item--end">
+              <ShieldIcon /> <span>Moderación</span>
+            </NavLink>
+          )}
         </nav>
       )}
     </div>

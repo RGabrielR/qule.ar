@@ -1,7 +1,7 @@
-import { UserName } from "../../components/UserName";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, type Author } from "../../api";
+import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
 import { StaffDialog } from "../../components/StaffDialog";
 import { PERMISSION_LABELS } from "../../staff";

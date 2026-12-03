@@ -1,7 +1,7 @@
-import { UserName } from "../components/UserName";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api, ApiError, getSocket, type GroupInfo, type SentInvite } from "../api";
+import { UserName } from "../components/UserName";
 import { Avatar } from "../components/Avatar";
 import { BackIcon, PlusIcon } from "../components/Icons";
 import { InvitePeopleSheet } from "../components/Invite";

@@ -1,7 +1,7 @@
-import { UserName } from "../../components/UserName";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, getSocket, type JoinRequest, type JoinRequestPage } from "../../api";
+import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
 
 type Filters = { foto: "" | "con" | "sin"; nueva: boolean; edadMin: string; edadMax: string };

@@ -1,6 +1,6 @@
-import { UserName } from "../../components/UserName";
 import { useState, type FormEvent } from "react";
 import { api } from "../../api";
+import { UserName } from "../../components/UserName";
 import { suspendReportAccount } from "./suspendReportAccount";
 import type { Report } from "./types";
 

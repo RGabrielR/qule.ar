@@ -1,6 +1,6 @@
-import { UserName } from "./UserName";
 import { useEffect, useState } from "react";
 import { api, type StaffAccess } from "../api";
+import { UserName } from "./UserName";
 import { PERMISSION_LABELS, toggleStaffPermission } from "../staff";
 import { DialogFocus } from "./DialogFocus";
 import { useSheetExit } from "./useSheetExit";

@@ -1,3 +1,4 @@
+import { GroupTagList } from "../features/groups/GroupTags";
 import { UserName } from "../components/UserName";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
@@ -14,6 +15,7 @@ import { markBack, usePageTransition } from "../features/navigation/pageTransiti
 import { GroupAvatar } from "../components/GroupAvatar";
 import { Skeleton, SkeletonRows, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { useInstalledAndroidBack } from "../useSectionBack";
+import { AiChip } from "../features/photos/AiChip";
 
 export function GroupInfo() {
   const { id = "" } = useParams();
@@ -155,11 +157,13 @@ export function GroupInfo() {
 
       <section className="section group-head">
         <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+        {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
       </section>
 
       <section className="section">
         <h2 className="section__title">Sobre el grupo</h2>
         {info.description && <p className="profile__about group-description">{info.description}</p>}
+        <GroupTagList tags={info.tags} />
         <p className="muted small hint">
           {info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · Tu rol: {ROLE_LABEL[info.role!]}
         </p>

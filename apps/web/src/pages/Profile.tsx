@@ -1,12 +1,14 @@
-import { UserName } from "../components/UserName";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Media, type PublicProfile } from "../api";
+import { UserName } from "../components/UserName";
 import { BackIcon, LockIcon, StarIcon } from "../components/Icons";
 import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
 import { InviteToGroups } from "../components/Invite";
 import { ReportDialog } from "../components/ReportDialog";
+import { FavoriteNote } from "../features/favorites/FavoriteNote";
+import { ConversationActionDialog } from "../features/messages/ConversationActionDialog";
 import { StaffDialog } from "../components/StaffDialog";
 import { albumCount, AlbumGrid, AlbumViewer, untilLabel } from "../components/AlbumViewer";
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
@@ -35,10 +37,12 @@ function ProfileView({ id }: { id: string }) {
   const [missing, setMissing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  // A quién se acaba de marcar como favorito (al pasar a otro perfil, ya no cuenta)
+  const [favAddedFor, setFavAddedFor] = useState<string | null>(null);
   const [staffing, setStaffing] = useState(false);
   const { me } = useMe();
   const isOwner = Boolean(me?.user.access?.includes("owner"));
-  const { refreshAfterBlock } = useTabData();
+  const { refreshAfterBlock, setConversationFavorite } = useTabData();
   const [params, setParams] = useSearchParams();
   const requestedAlbum = params.get("album");
   const [viewing, setViewing] = useState<{ items: Media[]; start: number; title: string; ownerName?: string; fromChat?: boolean } | null>(null);
@@ -78,8 +82,17 @@ function ProfileView({ id }: { id: string }) {
   async function toggleFavorite() {
     if (!p) return;
     const fav = !p.favorite;
-    setP({ ...p, favorite: fav });
-    await api(`/favorites/${id}`, { method: fav ? "PUT" : "DELETE" }).catch(() => setP({ ...p, favorite: !fav }));
+    // La pestaña y la nota se animan al marcarla, no cada vez que se abre el perfil de un favorito
+    setFavAddedFor(fav ? p.id : null);
+    // Sacarla de favoritos borra también su nota
+    setP({ ...p, favorite: fav, favoriteNote: fav ? p.favoriteNote : null });
+    try {
+      await api(`/favorites/${id}`, { method: fav ? "PUT" : "DELETE" });
+      // La estrellita de Mensajes: se cambia en la bandeja que ya está cargada, sin pedirla entera
+      setConversationFavorite(id, fav);
+    } catch {
+      setP(p);
+    }
   }
 
   /** Mandar un toque: a la otra persona le llega un aviso. Uno cada 12 horas por persona. */
@@ -129,7 +142,7 @@ function ProfileView({ id }: { id: string }) {
               {p.myToque ? <ReactionIcon kind={p.myToque.kind} size={24} /> : <img src="/reacciones/toque.svg" alt="" width={24} height={24} />}
             </button>
             <button
-              className={`btn btn--icon ${p.favorite ? "btn--fav" : ""}`}
+              className={`btn btn--icon ${p.favorite ? `btn--fav btn--fav-tab ${favAddedFor === p.id ? "btn--fav-tab-in" : ""}` : ""}`}
               onClick={toggleFavorite}
               aria-pressed={p.favorite}
               aria-label={p.favorite ? "Sacar de favoritos" : "Agregar a favoritos"}
@@ -138,6 +151,10 @@ function ProfileView({ id }: { id: string }) {
               <StarIcon filled={p.favorite} />
             </button>
           </div>
+        )}
+        {/* Pegada a la estrella: la nota es parte de tenerla en favoritos */}
+        {!p.isMe && p.favorite && (
+          <FavoriteNote userId={p.id} note={p.favoriteNote} appear={favAddedFor === p.id} onSaved={(favoriteNote) => setP({ ...p, favoriteNote })} />
         )}
         {toquePicker && (
           <div className="toque-picker">
@@ -179,37 +196,33 @@ function ProfileView({ id }: { id: string }) {
 
         {!p.isMe && (
           <div className="profile__safety">
-            {confirmBlock ? (
-              <div className="confirm">
-                <p>¿Bloquear a <UserName name={p.displayName} />? No van a poder verse ni escribirse, y dejás de ver sus mensajes en los grupos.</p>
-                <div className="row">
-                  <button className="btn" onClick={() => setConfirmBlock(false)}>Cancelar</button>
-                  <button className="btn btn--danger" onClick={doBlock}>Bloquear</button>
-                </div>
-              </div>
-            ) : (
-              <div className="row">
-                <button className="btn btn--ghost" onClick={() => setConfirmBlock(true)}>Bloquear</button>
-                <button className="btn btn--ghost" onClick={() => setReporting(true)}>Reportar</button>
-                {isOwner && <button className="btn btn--ghost" onClick={() => setStaffing(true)}>Moderación</button>}
-              </div>
-            )}
+            <div className="row">
+              <button className="btn btn--ghost" onClick={() => setConfirmBlock(true)}>Bloquear</button>
+              <button className="btn btn--ghost" onClick={() => setReporting(true)}>Reportar</button>
+              {isOwner && <button className="btn btn--ghost" onClick={() => setStaffing(true)}>Moderación</button>}
+            </div>
           </div>
         )}
       </div>
       {viewing && <AlbumViewer items={viewing.items} start={viewing.start} title={viewing.title} ownerName={viewing.ownerName} onClose={closeViewer} watermark={!p.isMe} />}
       {reporting && <ReportDialog userId={p.id} name={p.displayName} onClose={() => setReporting(false)} />}
+      {/* La misma hoja de abajo que al bloquear desde Mensajes */}
+      {confirmBlock && <ConversationActionDialog action="block" name={p.displayName} onConfirm={doBlock} onClose={() => setConfirmBlock(false)} />}
       {staffing && <StaffDialog userId={p.id} name={p.displayName} onClose={() => setStaffing(false)} />}
     </>
   );
 
   return (
     <div className={`page profile ${enter}${swipeClass}`} {...swipeProps}>
+      {/* Borde de arriba fijo, para que iOS 26 no desenfoque la parte de arriba de la foto (ver .profile__edge) */}
+      <div className="profile__edge" aria-hidden="true" />
       <ProfileCover
         photos={p?.photos}
         photosBlur={p?.photosBlur}
+        photosAi={p?.photosAi}
         coverPhoto={swipe.current?.coverPhoto}
         coverBlur={swipe.current?.blur}
+        coverAi={swipe.current?.photoAi}
         displayName={p?.displayName}
         age={p?.age}
         status={p ?? undefined}

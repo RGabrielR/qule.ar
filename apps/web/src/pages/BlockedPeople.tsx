@@ -1,6 +1,6 @@
-import { UserName } from "../components/UserName";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { api, type Author } from "../api";
+import { UserName } from "../components/UserName";
 import { motionMs } from "../motion";
 import { Avatar } from "../components/Avatar";
 import { BackIcon } from "../components/Icons";

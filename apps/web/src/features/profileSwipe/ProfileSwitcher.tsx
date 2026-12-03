@@ -1,6 +1,6 @@
-import { UserName } from "../../components/UserName";
 import { useEffect, useId, useRef } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "../../components/Icons";
+import { UserName } from "../../components/UserName";
 import type { ProfileSwipe } from "./useProfileSwipe";
 
 /** Botones para pasar al perfil anterior o siguiente de la grilla. También se puede deslizar o usar las flechas. */

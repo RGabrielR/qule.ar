@@ -1,6 +1,6 @@
-import { UserName } from "../../components/UserName";
 import { useState } from "react";
 import { api, type Author } from "../../api";
+import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
 
 /** Por qué una cuenta aparece acá (ver apps/api/src/reportSpam.ts). */

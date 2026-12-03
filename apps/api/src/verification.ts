@@ -2,12 +2,9 @@ import { and, eq, gte } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { env } from "./env.js";
 
-/**
- * ¿El perfil aparece en Gente? Las cuentas nuevas, recién cuando confirman el mail (las de Google ya vienen
- * confirmadas). Las creadas antes de EMAIL_VERIFY_SINCE siguen apareciendo aunque no lo hayan confirmado.
- */
-export const isListed = (u: { emailVerified: boolean; createdAt: Date }) =>
-  u.emailVerified || u.createdAt < env.EMAIL_VERIFY_SINCE;
+/** Las cuentas nuevas deben confirmar el mail para entrar y aparecer en Gente. */
+export const needsEmailVerification = (u: { emailVerified: boolean; createdAt: Date }) =>
+  !u.emailVerified && u.createdAt >= env.EMAIL_VERIFY_SINCE;
 
 /**
  * Cuentas que todavía no aparecen en Gente: nuevas y sin el mail confirmado. Son pocas (las de las últimas horas),
