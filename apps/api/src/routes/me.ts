@@ -12,7 +12,7 @@ import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, saveImage, s
 import { googleEnabled } from "../auth.js";
 import { env } from "../env.js";
 import { issueChallenge } from "../botCheck.js";
-import { isListed } from "../verification.js";
+import { needsEmailVerification } from "../verification.js";
 import { hasAlbumAccess } from "./premium.js";
 import { markAlbumImage, parseWatermarkKey, type Watermark } from "../albumWatermark.js";
 import { burnViewerMark } from "../viewerMark.js";
@@ -162,14 +162,22 @@ async function serveVideo(range: string | undefined, v: VideoSource) {
 
 meRoutes.get("/me", requireUser, async (c) => {
   const u = c.get("user");
+  const pending = needsEmailVerification(u);
+  const identity = { id: u.id, email: u.email, name: u.name, emailVerified: u.emailVerified, listed: !pending };
+  c.header("Cache-Control", "no-store");
+  if (pending) return c.json({
+    user: { ...identity, isAdmin: false, access: [] },
+    profile: null,
+    photos: [],
+    albums: [],
+  });
   const p = c.get("profile");
   const photos = await db.select().from(photo).where(eq(photo.userId, u.id)).orderBy(asc(photo.position));
   const albums = await myAlbums(u.id);
   const access = await accessFor(u);
   return c.json({
     // isAdmin: entra al panel de moderación. access: qué puede hacer ahí (ver staff.ts)
-    // emailVerified: si confirmó el mail. listed: si aparece en Gente (ver nearby.ts, cuentas nuevas sin confirmar no)
-    user: { id: u.id, email: u.email, name: u.name, isAdmin: access.length > 0, access, emailVerified: u.emailVerified, listed: isListed(u) },
+    user: { ...identity, isAdmin: access.length > 0, access },
     profile: p
       ? (() => {
           const { cellLat, cellLng, ...rest } = p;

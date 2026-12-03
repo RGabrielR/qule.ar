@@ -7,7 +7,7 @@ import { Login } from "./pages/Login";
 import { NotifyBanner } from "./components/NotifyBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { TermsBanner } from "./components/TermsBanner";
-import { VerifyEmailBanner } from "./features/auth/VerifyEmailBanner";
+import { VerifyEmail } from "./pages/VerifyEmail";
 import { useHidePrivateMediaWhenAway } from "./features/photos/Watermark";
 import { Legal } from "./pages/Legal";
 import { Logo } from "./components/Logo";
@@ -142,6 +142,9 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   const onboarding = loc.pathname === "/bienvenida";
   const groupId = onboarding ? groupIdFromSearch(loc.search) : groupIdFromPath(loc.pathname);
   if (!me) return <Navigate to={groupAuthPath("/entrar", groupId)} replace state={{ from: loc.pathname }} />;
+  if (!me.user.listed) {
+    return <VerifyEmail key={me.user.id} email={me.user.email} callbackURL={groupId ? groupPath(groupId) : "/"} reload={reload} />;
+  }
   if (me.profile?.suspendedAt) return <Suspended me={me} onSignedOut={reload} />;
   if (needProfile && !me.profile) return <Navigate to={groupAuthPath("/bienvenida", groupId)} replace />;
   if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/yo/editar?nuevo=1"} replace />;
@@ -253,7 +256,6 @@ function ShellContent() {
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
       {!inThread && <TermsBanner />}
-      {!inThread && <VerifyEmailBanner />}
       {!inThread && !inMyProfile && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>

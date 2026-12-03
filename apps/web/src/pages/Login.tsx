@@ -74,7 +74,7 @@ export function Login({ callbackURL }: { callbackURL: string }) {
     // Cada desafío sirve una vez: el próximo intento pide otro
     check.current = null;
     if (trap) headers = { ...headers, "x-qule-trampa": trap };
-    return authClient.signUp.email({ name: name || email.split("@")[0], email, password, callbackURL: "/" }, { headers });
+    return authClient.signUp.email({ name: name || email.split("@")[0], email, password, callbackURL }, { headers });
   }
 
   async function submit(e: React.FormEvent) {
