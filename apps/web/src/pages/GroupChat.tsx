@@ -32,6 +32,7 @@ import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { cachedGroup, forgetGroup, rememberGroup } from "../features/groups/groupCache";
+import { useTabData } from "../features/navigation/tabData";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -51,6 +52,7 @@ export function GroupChat() {
 
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
+  const { markGroupMuted } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
@@ -192,11 +194,7 @@ function GroupChatThread({ id }: { id: string }) {
   useEffect(() => {
     let alive = true;
     api<GroupInfo>(`/groups/${id}`)
-      .then((g) => {
-        if (!alive) return;
-        setInfo(g);
-        rememberGroup(scope, { info: g });
-      })
+      .then((g) => alive && setInfo(g))
       .catch(() => {
         forgetGroup(scope);
         nav("/grupos", { replace: true });
@@ -205,6 +203,11 @@ function GroupChatThread({ id }: { id: string }) {
       alive = false;
     };
   }, [id, infoTick, nav, scope]);
+
+  // La info queda en memoria con cada cambio (también al silenciar), para mostrarla enseguida al volver
+  useEffect(() => {
+    if (info?.id === id) rememberGroup(scope, { info });
+  }, [id, info, scope]);
 
   // Al volver a abrir el grupo, que esté lo último que se vio (también lo que llegó en vivo)
   const latest = useRef({ messages: confirmed, queued, hasMore, ready: historyReady });
@@ -686,7 +689,11 @@ function GroupChatThread({ id }: { id: string }) {
         <GroupActions
           key={id}
           group={info}
-          onMutedChange={(muted) => setInfo((current) => current?.id === id ? { ...current, muted } : current)}
+          onMutedChange={(muted) => {
+            setInfo((current) => current?.id === id ? { ...current, muted } : current);
+            // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
+            markGroupMuted(id, muted);
+          }}
           onPhotoPause={info.photoPilot && isMod ? setPhotoPause : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
           onError={(message) => setNotice({ kind: "error", text: message })}
