@@ -1,6 +1,6 @@
 # Piloto de notas de voz en grupos
 
-Las notas de voz solo están disponibles en grupos habilitados. En el chat, tocá el micrófono para grabar, detené la grabación y escuchala antes de mandarla o descartala. El límite inicial es de 60 segundos y 2 MiB por grabación. Las cuentas con menos de 24 horas de antigüedad esperan para enviar, y se aplica el mínimo más alto si el grupo configuró uno. Las notas siguen el modo lento y la cola del grupo.
+Las notas de voz solo están disponibles en grupos habilitados. Con el campo de mensaje vacío, tocá el micrófono para grabar. La onda responde a tu voz y el mismo botón cambia a **Mandar audio**. Para descartar la grabación, usá el tacho. Al llegar a los 60 segundos, la nota queda lista y se manda cuando tocás el botón. El límite inicial es de 60 segundos y 2 MiB por grabación. Las cuentas con menos de 24 horas de antigüedad esperan para enviar, y se aplica el mínimo más alto si el grupo configuró uno. Las notas siguen el modo lento y la cola del grupo.
 
 ## Activar o pausar
 
@@ -11,6 +11,8 @@ Las notas de voz solo están disponibles en grupos habilitados. En el chat, toc�
 ## Privacidad y reportes
 
 La app pide el micrófono cuando tocás grabar. El archivo se normaliza y se guarda cifrado. El chat comprueba membresía, bloqueos y visibilidad al servirlo. Las citas y las notificaciones identifican el tipo de mensaje sin incluir el audio.
+
+Cada nota publicada tiene su propia burbuja. Tocá **Reproducir audio** para escucharla, o movete por la onda para ir a otro punto. El color marca lo que ya se reprodujo. Para reportarla, abrí el menú del mensaje.
 
 En la beta se usan los umbrales de los adjuntos de grupos. Un reporte urgente que cuenta oculta la nota al instante. Para otros motivos hacen falta tres cuentas distintas con al menos 48 horas cuyos reportes cuenten. La nota se puede escuchar desde el reporte con permiso **Reportes**. Si hay un reporte urgente abierto, se necesita **Suspensiones** para restaurarla. El borrado libera el archivo cuando ya no es evidencia de un reporte.
 
