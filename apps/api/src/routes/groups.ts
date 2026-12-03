@@ -1,8 +1,10 @@
-import { activeSuspension, isSuspended } from "../suspensionStatus.js";
+import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { isSuspended } from "../suspensionStatus.js";
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { aiOriginOf, aiOut } from "../aiOrigin.js";
 import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
@@ -16,7 +18,10 @@ import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, isOnlin
 import { broadcast, onBroadcast } from "../shared.js";
 import { pushTo } from "../push.js";
 import { notifyGroupMessage } from "../groupNotify.js";
+import { markGroupPublished, markGroupRead } from "../groupActivity.js";
 import { canOpenGroupPhoto, groupPhotoPilot } from "../groupPhotos.js";
+import { burnViewerMark } from "../viewerMark.js";
+import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
 
@@ -146,6 +151,8 @@ async function notifyMods(groupId: string, event: string, payload: unknown) {
 const groupInput = z.object({
   name: z.string().trim().min(3, "El nombre tiene que tener al menos 3 letras").max(40, "Máximo 40 caracteres"),
   description: z.string().trim().max(300, "Máximo 300 caracteres").nullish(),
+  tags: z.array(z.string().refine(isGroupTag, "Elegí una etiqueta de la lista"))
+    .max(GROUP_TAG_COUNT).transform((tags) => [...new Set(tags)]).optional(),
 });
 
 /** Un número entero entre min y max, con un error que dice qué campo está mal. */
@@ -219,19 +226,33 @@ async function closeGroup(groupId: string, reason: string) {
 
 // ---------- Listados ----------
 
-/** Mis grupos (el general primero), con solicitudes pendientes si modero. */
+/**
+ * Mis grupos, como los chats: el general fijo arriba y después el del mensaje más nuevo. Con solicitudes
+ * pendientes si modero y si hay mensajes sin leer. Todo sale de la fila del grupo y la de la membresía
+ * (group.last_message_at y group_member.last_read_at), sin recorrer group_message.
+ */
 groupRoutes.get("/groups", async (c) => {
   const u = c.get("user");
   const rows = await db
-    .select({ id: group.id, name: group.name, description: group.description, isGeneral: group.isGeneral, photoKey: group.photoKey, role: groupMember.role })
+    .select({
+      id: group.id, name: group.name, description: group.description, tags: group.tags, isGeneral: group.isGeneral, photoKey: group.photoKey,
+      role: groupMember.role, muted: groupMember.muted, lastMessageAt: group.lastMessageAt, lastReadAt: groupMember.lastReadAt,
+    })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
     .where(and(eq(groupMember.userId, u.id), isNull(group.removedAt)))
-    .orderBy(desc(group.isGeneral), asc(group.name));
+    .orderBy(desc(group.isGeneral), sql`${group.lastMessageAt} desc nulls last`, asc(group.name));
   const ids = rows.map((r) => r.id);
   const counts = await memberCounts(ids);
   const pending = await pendingCounts(rows.filter((r) => canModerate(r.role)).map((r) => r.id));
-  return c.json(rows.map(({ photoKey, ...r }) => ({ ...r, photo: thumbUrl(photoKey), memberCount: counts.get(r.id) ?? 0, pendingCount: pending.get(r.id) ?? 0 })));
+  return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
+    ...r,
+    photo: thumbUrl(photoKey),
+    memberCount: counts.get(r.id) ?? 0,
+    pendingCount: pending.get(r.id) ?? 0,
+    lastMessageAt: lastMessageAt?.toISOString() ?? null,
+    unread: !r.isGeneral && lastMessageAt != null && lastMessageAt > lastReadAt,
+  })));
 });
 
 /** Grupos por página en Explorar. */
@@ -246,10 +267,12 @@ export const EXPLORE_PAGE = 60;
 groupRoutes.get("/groups/all", async (c) => {
   const u = c.get("user");
   const q = (c.req.query("q") ?? "").trim().slice(0, 40);
+  const tags = groupTagsFromQuery(c.req.query("tags"));
   const offset = Math.max(0, Math.min(10_000, Number(c.req.query("offset")) || 0));
   const pageSize = Math.max(1, Math.min(300, Number(c.req.query("limit")) || EXPLORE_PAGE));
   const conds = [eq(group.isGeneral, false), isNull(group.removedAt)];
   if (q) conds.push(or(ilike(group.name, `%${q}%`), ilike(group.description, `%${q}%`))!);
+  if (tags.length) conds.push(sql`${group.tags} @> ${JSON.stringify(tags)}::jsonb`);
   // Cuenta con el índice de la clave de group_member (group_id, user_id)
   const members = sql<number>`(select count(*)::int from ${groupMember} where ${groupMember.groupId} = ${group.id})`;
   const page = await db.select({ g: group, n: members }).from(group).where(and(...conds))
@@ -271,7 +294,9 @@ groupRoutes.get("/groups/all", async (c) => {
     id: g.id,
     name: g.name,
     description: g.description,
+    tags: g.tags,
     photo: thumbUrl(g.photoKey),
+    photoAi: aiOut(g.photoAi),
     memberCount: counts.get(g.id) ?? 0,
     role: roles.get(g.id) ?? null,
     pending: states.get(g.id)?.pending ?? false,
@@ -292,7 +317,7 @@ groupRoutes.post("/groups", async (c) => {
     .where(and(eq(groupMember.userId, u.id), eq(groupMember.role, "owner")));
   if (owned >= MAX_OWNED) throw new HTTPException(400, { message: `Podés ser dueño de hasta ${MAX_OWNED} grupos` });
   const id = newId();
-  await db.insert(group).values({ id, name: data.name, description: data.description ?? null, ownerId: u.id });
+  await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags: data.tags ?? [], ownerId: u.id });
   await db.insert(groupMember).values({ groupId: id, userId: u.id, role: "owner" });
   forgetMemberCount(id);
   syncGroupRoom(u.id, id, true);
@@ -309,7 +334,9 @@ groupRoutes.get("/groups/:id", async (c) => {
     id: g.id,
     name: g.name,
     description: g.description,
+    tags: g.tags,
     photo: thumbUrl(g.photoKey),
+    photoAi: aiOut(g.photoAi),
     isGeneral: g.isGeneral,
     rules: g.spamRules,
     role: member?.role ?? null,
@@ -347,6 +374,7 @@ groupRoutes.patch("/groups/:id", async (c) => {
     .set({
       ...(data.name !== undefined && { name: data.name }),
       ...(data.description !== undefined && { description: data.description ?? null }),
+      ...(data.tags !== undefined && { tags: data.tags }),
       ...(data.rules && { spamRules: { ...DEFAULT_SPAM_RULES, ...data.rules } }),
     })
     .where(eq(group.id, g.id));
@@ -360,19 +388,22 @@ groupRoutes.post("/groups/:id/photo", async (c) => {
   if (g.isGeneral) throw new HTTPException(400, { message: "El chat general usa el logo de la app" });
   if (member?.role !== "owner") throw new HTTPException(403, { message: "Solo el dueño puede cambiar la foto del grupo" });
   await limit(u.id, "upload");
-  const file = (await c.req.parseBody()).file;
+  const form = await c.req.parseBody();
+  const file = form.file;
   if (!(file instanceof File)) throw new HTTPException(400, { message: "Falta la foto" });
   if (file.type.startsWith("video/")) throw new HTTPException(400, { message: "La foto del grupo no puede ser un video" });
   if (file.size > MAX_UPLOAD_BYTES) throw new HTTPException(413, { message: "La foto pesa demasiado (máx. 12 MB)" });
+  const bytes = await file.arrayBuffer();
+  const photoAi = await aiOriginOf(bytes, form.ai);
   let key: string;
   try {
-    key = await saveImage(await file.arrayBuffer());
+    key = await saveImage(bytes);
   } catch {
     throw new HTTPException(400, { message: "No pudimos leer esa imagen" });
   }
-  await db.update(group).set({ photoKey: key }).where(eq(group.id, g.id));
+  await db.update(group).set({ photoKey: key, photoAi }).where(eq(group.id, g.id));
   if (g.photoKey) await deleteImageUnlessEvidence(g.photoKey);
-  return c.json({ photo: thumbUrl(key) });
+  return c.json({ photo: thumbUrl(key), photoAi });
 });
 
 /** Sacar la foto del grupo (vuelve a mostrar la inicial). */
@@ -381,7 +412,7 @@ groupRoutes.delete("/groups/:id/photo", async (c) => {
   const { group: g, member } = await membership(c.req.param("id"), u.id);
   if (member?.role !== "owner") throw new HTTPException(403, { message: "Solo el dueño puede cambiar la foto del grupo" });
   if (g.photoKey) {
-    await db.update(group).set({ photoKey: null }).where(eq(group.id, g.id));
+    await db.update(group).set({ photoKey: null, photoAi: null }).where(eq(group.id, g.id));
     await deleteImageUnlessEvidence(g.photoKey);
   }
   return c.json({ photo: null });
@@ -752,7 +783,7 @@ groupRoutes.get("/groups/:id/invite-candidates", async (c) => {
   const f = candidatesQuery.parse(c.req.query());
   const q = f.q ?? "";
 
-  const conds = [sql`${schema.profile.userId} <> ${u.id}`, sql`not ${activeSuspension()}`];
+  const conds = [sql`${schema.profile.userId} <> ${u.id}`, isNull(schema.profile.suspendedAt)];
   if (q) conds.push(ilike(schema.profile.displayName, `%${q.replace(/[%_\\]/g, "\\$&")}%`));
   else conds.push(eq(schema.profile.incognito, false));
   const rows = await db.select().from(schema.profile).where(and(...conds)).orderBy(desc(schema.profile.lastSeenAt)).limit(3000);
@@ -1005,6 +1036,14 @@ groupRoutes.post("/groups/:id/leave", async (c) => {
 
 // ---------- Mensajes ----------
 
+/** Leí el grupo (lo tengo abierto): deja de contar como no leído en Mis grupos y en la barra de abajo. */
+groupRoutes.put("/groups/:id/read", async (c) => {
+  const u = c.get("user");
+  await limit(u.id, "groupRead");
+  await markGroupRead(c.req.param("id"), u.id);
+  return c.body(null, 204);
+});
+
 /** Historial publicado (sin gente con bloqueo) + mis mensajes en cola. */
 groupRoutes.get("/groups/:id/messages", async (c) => {
   const u = c.get("user");
@@ -1132,6 +1171,7 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
       .onConflictDoNothing({ target: [groupMessage.userId, groupMessage.idempotencyKey] }).returning();
     if (!row) throw new HTTPException(409);
     if (options) await tx.insert(groupPoll).values({ messageId: row.id, options });
+    if (publishNow && !g.isGeneral) await markGroupPublished(row, tx);
     return { row, slot };
   });
   const [msg] = await serializeGroupMessages([row], u.id);
@@ -1165,7 +1205,8 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
     throw new HTTPException(403, { message: `Las cuentas nuevas no pueden mandar fotos en grupos durante las primeras ${newAccountHours} h` });
   }
   await limit(u.id, "upload");
-  const file = (await c.req.parseBody()).file;
+  const form = await c.req.parseBody();
+  const file = form.file;
   if (!(file instanceof File) || file.type.startsWith("video/")) {
     throw new HTTPException(400, { message: "Elegí una foto" });
   }
@@ -1173,9 +1214,12 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
   // Primero un control sin bloqueo, para no procesar la imagen si ya se sabe que no entra en la cola
   const early = await nextSlot({ groupId: g.id, userId: u.id, userCreatedAt: new Date(u.createdAt), rules: g.spamRules });
   if (!early.ok) throw new HTTPException(429, { message: early.error });
+  const bytes = await file.arrayBuffer();
+  // Antes de guardarla, que le borra los metadatos. `ai` lo manda la web si convirtió la foto (HEIC a JPG).
+  const photoAi = await aiOriginOf(bytes, form.ai);
   let photoKey: string;
   try {
-    photoKey = await saveImage(await file.arrayBuffer());
+    photoKey = await saveImage(bytes);
   } catch {
     throw new HTTPException(400, { message: "No pudimos leer esa imagen" });
   }
@@ -1193,9 +1237,10 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
     const now = new Date();
     const publishNow = slot.at.getTime() <= now.getTime();
     const [message] = await tx.insert(groupMessage).values({
-      id: newId(), groupId: g.id, userId: u.id, body: "", photoKey,
+      id: newId(), groupId: g.id, userId: u.id, body: "", photoKey, photoAi,
       status: publishNow ? "published" : "queued", scheduledAt: publishNow ? now : slot.at,
     }).returning();
+    if (publishNow && !current.isGeneral) await markGroupPublished(message, tx);
     return message;
   }).catch(async (error) => {
     await deleteImage(photoKey);
@@ -1218,7 +1263,10 @@ groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
   const image = await readImage(key);
   // El estado puede cambiar mientras se obtiene el archivo del almacenamiento.
   if (!image || await canOpenGroupPhoto(groupId, messageId, viewer) !== key) return c.notFound();
-  return c.body(new Uint8Array(image), 200, { "Content-Type": "image/webp" });
+  // A quien no la mandó le llega con su nombre escrito en la foto (ver viewerMark.ts)
+  const [sent] = await db.select({ userId: groupMessage.userId }).from(groupMessage).where(eq(groupMessage.id, messageId));
+  const body = sent?.userId === viewer ? image : await burnViewerMark(image, await viewerLabel(viewer));
+  return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp" });
 });
 
 /** Editar un mensaje propio mientras está en cola. */

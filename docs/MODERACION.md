@@ -90,6 +90,19 @@ Ninguna señal decide sola. Puede ser alguien que encontró varios problemas de 
 
 A quien reporta no se le dice nada, ni a quien reporta de buena fe ni a quien quedó marcado. Además hay un tope de 15 reportes por hora y 40 por día por persona. Todo queda en el registro de moderación. El nombre de quien reporta lo ve solo la administración general; el resto del equipo ve "Una cuenta" con los números y puede actuar igual (el panel no recibe el id de la cuenta: cada tarjeta tiene un identificador propio).
 
+## Fotos hechas con IA
+
+Las fotos que **dicen en su propio archivo** que las creó una inteligencia artificial muestran un aviso "Hecha con IA" donde se vean: la grilla, el perfil, los álbumes, el chat privado, las fotos del chat de grupo y la foto del grupo. **No se bloquean ni se esconden**: solo se avisa.
+
+- **Qué se mira:** las marcas que ponen los mismos generadores. Content Credentials (C2PA) de ChatGPT, Gemini, Firefly, Bing, Flux, Ideogram y otros; el campo IPTC `DigitalSourceType` (Midjourney, Meta AI, Apple); y los datos que guardan Stable Diffusion, ComfyUI o NovelAI. Se leen antes de borrar los metadatos y queda guardado solo el resultado.
+- **Qué no se mira:** el contenido de la imagen. No hay ningún modelo que "adivine" si una foto es de IA: los que existen se equivocan con muchas fotos reales, y marcar como falsa la foto de una persona real hace daño.
+- **En los videos** se miran solo los metadatos del archivo (las cajas chicas del MP4), nunca el video entero: así un video de 80 MB no traba el servidor.
+- **El límite:** una captura de pantalla o una foto reenviada por WhatsApp pierde la marca. Que una foto no tenga el aviso **no prueba que sea real**.
+- **Fotos reales retocadas con IA** (por ejemplo, con el borrador mágico del celu) quedan registradas como "retocada", pero no llevan el aviso.
+- Si alguien usa fotos hechas con IA para hacerse pasar por otra persona, se reporta como **perfil falso**.
+
+El código está en `packages/shared/src/aiProvenance.ts` (lo usan la web y el API) y `apps/api/src/aiOrigin.ts`.
+
 ## Qué hacer en cada caso
 
 ### Menor de edad
@@ -153,7 +166,7 @@ La consulta queda en **Registro** con el reporte y la acción. La captura que ad
 - **Mirá solo lo necesario** para resolver el reporte: el mensaje o el perfil reportado. Nada más. Son datos personales, y muchas veces sensibles (Ley 25.326).
 - **No compartas** fuera del equipo de moderación nada de lo que ves en un reporte.
 - **Escribí siempre el motivo** al suspender. Queda registrado y es lo que ve la persona suspendida.
-- **Elegí el plazo** cuando apliques una suspensión con el permiso Suspensiones. Puede durar horas, días, meses o ser permanente. La temporal conserva el contenido, pausa los mensajes en cola y devuelve el acceso al vencer. Las preventivas y automáticas se revisan desde Suspendidas.
+- **Elegí el plazo** cuando apliques una suspensión con el permiso Suspensiones. Puede durar horas, días, meses o ser permanente. La temporal conserva el contenido, pausa los mensajes en cola y devuelve el acceso al vencer. La cuenta vuelve a aparecer en Gente cuando el servidor registra el vencimiento, hasta 30 minutos después. Las preventivas y automáticas se revisan desde Suspendidas.
 - **Cuidado con los reportes falsos.** Si muchas cuentas nuevas reportan a la misma persona sin motivo, puede ser un ataque. Descartá esos reportes y, si hace falta, suspendé a quienes los mandan.
 - **Si te equivocaste**, la suspensión se puede levantar desde la pestaña Suspendidas. Lo que se borró al suspender (mensajes en grupos, fotos y álbumes) no vuelve.
 

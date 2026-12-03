@@ -4,14 +4,17 @@ import type { Server as HttpServer } from "node:http";
 import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { createAdapter } from "@socket.io/cluster-adapter";
 import { Server } from "socket.io";
+import { aiOut } from "./aiOrigin.js";
 import { auth } from "./auth.js";
 import { db, schema } from "./db/index.js";
 import { authorsFor, blockedWith, canOpenLinks, reactionsFor } from "./lib.js";
 import { notifyGroupMessage } from "./groupNotify.js";
+import { markGroupPublished } from "./groupActivity.js";
 import { pollsFor } from "./polls.js";
 import { clustered, reserveSocket } from "./shared.js";
 import { env } from "./env.js";
 import { limit } from "./ratelimit.js";
+import { needsEmailVerification } from "./verification.js";
 
 const { groupMember, groupMessage } = schema;
 
@@ -52,6 +55,7 @@ export function attachRealtime(server: HttpServer, opts: { publishQueued: boolea
     }
     const s = await auth.api.getSession({ headers });
     if (!s) return next(new Error(SOCKET_ERRORS.noSession));
+    if (needsEmailVerification(s.user)) return next(new Error("Confirmá tu mail primero"));
     try {
       await limit(s.user.id, "socket");
     } catch {
@@ -169,6 +173,7 @@ export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSe
       body: r.status === "deleted" ? null : r.body,
       status: r.status,
       photo: r.photoKey ? (r.photoHiddenAt ? "hidden" : "available") : null,
+      photoAi: r.photoKey ? aiOut(r.photoAi) : null,
       scheduledAt: r.scheduledAt.toISOString(),
       author: author(r.userId),
       reactions: reactions.get(r.id) ?? [],
@@ -208,5 +213,8 @@ async function publishDue() {
   for (const [index, message] of out.entries()) {
     await emitPublishedMessage(message, due[index].idempotencyKey);
   }
-  for (const row of due) notifyGroupMessage(row).catch((e) => console.error("notifyGroupMessage", e));
+  for (const row of due) {
+    await markGroupPublished(row).catch((e) => console.error("markGroupPublished", e));
+    notifyGroupMessage(row).catch((e) => console.error("notifyGroupMessage", e));
+  }
 }

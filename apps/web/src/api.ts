@@ -1,3 +1,4 @@
+import type { ZodiacSign } from "@mortero/shared/zodiac";
 import type { HasPlace } from "./features/place/hasPlace";
 import { createAuthClient } from "better-auth/react";
 import { io, type Socket } from "socket.io-client";
@@ -61,7 +62,14 @@ export function closeSocket() {
 
 // ---------- Tipos ----------
 
-export type Author = { id: string; name: string; age: number | null; photo: string | null };
+/**
+ * Si una foto está hecha con IA según sus propios metadatos (ver packages/shared/src/aiProvenance.ts):
+ * "generated" (creada por IA, lleva el chip), "edited" (foto real retocada con IA) o null (no trae señal).
+ */
+export type AiOrigin = "generated" | "edited" | null;
+
+/** `photoAi` solo viene si la foto principal está hecha con IA. */
+export type Author = { id: string; name: string; age: number | null; photo: string | null; photoAi?: AiOrigin };
 
 /** Un toque recibido. */
 export type Toque = Author & { kind: string; at: string; unseen: boolean };
@@ -70,7 +78,7 @@ export type Toque = Author & { kind: string; at: string; unseen: boolean };
 export type ReactionEvent = { scope: "dm" | "group"; messageId: string; conversationId?: string; groupId?: string; reactions: { kind: string; by: string[] }[] };
 
 /** Una foto o video del perfil o del álbum. `thumb` es la miniatura (en los videos, un fotograma). */
-export type Media = { url: string; kind: "photo" | "video"; thumb: string | null; seconds: number | null };
+export type Media = { url: string; kind: "photo" | "video"; thumb: string | null; seconds: number | null; ai: AiOrigin };
 
 /** Alguien con acceso a uno de mis álbumes (una fila por persona y álbum). expiresAt null = sin límite. */
 export type AlbumGrant = Author & { expiresAt: string | null; albumId: string; albumName: string };
@@ -94,6 +102,7 @@ export type Profile = {
   lookingFor: string[];
   relationship: string | null;
   pronouns: string | null;
+  zodiacSign: ZodiacSign | null;
   /** "si", "no" o null (sin decir). Ver features/place. */
   hasPlace: HasPlace | null;
   hivStatus: string | null;
@@ -150,11 +159,15 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   photos: string[];
   /** Cuáles de `photos` se ven borrosas, en el mismo orden. */
   photosBlur: boolean[];
+  /** Para cada foto de `photos`, si está hecha con IA. */
+  photosAi: AiOrigin[];
   isMe: boolean;
   online: boolean;
   recent: boolean;
   distance: string | null;
   favorite: boolean;
+  /** Tu nota privada sobre esta persona, si es favorita. */
+  favoriteNote: string | null;
   // count y videos suman todos sus álbumes; albums son solo los que te compartió (items junta su contenido, null si ninguno)
   privateAlbum: { count: number; videos: number; items: Media[] | null; expiresAt: string | null; albums: SharedAlbum[] } | null;
   iSharedAlbum: boolean;
@@ -173,6 +186,7 @@ export type NearbyPerson = {
   coverPhoto: string | null;
   /** La foto se ve borrosa: está marcada como explícita y elegiste taparlas. */
   blur: boolean;
+  photoAi: AiOrigin;
   online: boolean;
   recent: boolean;
   distance: string | null;
@@ -192,6 +206,8 @@ export type GroupMessage = {
   status: "queued" | "published" | "cancelled" | "deleted";
   scheduledAt: string;
   photo?: "available" | "hidden" | null;
+  /** Si la foto está hecha con IA. */
+  photoAi?: AiOrigin;
   // En los grupos solo se muestra nombre y foto, sin la edad
   author: Pick<Author, "id" | "name" | "photo">;
   replyTo: { id: string; authorName: string; body: string | null } | null;
@@ -214,6 +230,7 @@ export type Dm = {
   body: string | null;
   canOpenLinks?: boolean;
   photo: string | null;
+  photoAi: AiOrigin;
   expiring: boolean;
   opened: boolean;
   readAt: string | null;
@@ -237,19 +254,28 @@ export type MyGroup = {
   id: string;
   name: string;
   description: string | null;
+  tags: string[];
   isGeneral: boolean;
   /** Foto del grupo (miniatura). null: sin foto. */
   photo: string | null;
   role: Role;
   memberCount: number;
   pendingCount: number;
+  /** Silenciado: no suma en el contador de la barra de abajo. */
+  muted: boolean;
+  /** Último mensaje publicado. null: todavía no hay, o es el general (no se ordena). */
+  lastMessageAt: string | null;
+  /** Hay mensajes que no leí. El general nunca. */
+  unread: boolean;
 };
 
 export type GroupListing = {
   id: string;
   name: string;
   description: string | null;
+  tags: string[];
   photo: string | null;
+  photoAi?: AiOrigin;
   memberCount: number;
   role: Role | null;
   pending: boolean;
@@ -291,6 +317,10 @@ export type MyInvite = {
 export const ROLE_LABEL: Record<Role, string> = { owner: "Dueño", moderator: "Moderador", member: "Miembro" };
 
 export type ChatContact = Author & { presence?: "online" | "recent" };
-export type ConversationSummary = { id: string; lastMessageAt: string; other?: ChatContact; last: Dm; unread: number; muted: boolean };
+export type ConversationSummary = {
+  id: string; lastMessageAt: string; other?: ChatContact; last: Dm; unread: number; muted: boolean;
+  /** Si la otra persona está en tus favoritos (estrellita en la foto) */
+  favorite?: boolean;
+};
 
 export type Viewer = Author & { viewedAt: string };

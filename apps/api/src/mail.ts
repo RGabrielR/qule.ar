@@ -172,16 +172,16 @@ export function verifyMail(to: string, url: string): Mail {
   return {
     to,
     subject: "Confirmá tu mail",
-    text: `Creaste una cuenta en ${APP_NAME}. Entrá a este link para confirmar que este mail es tuyo (vence en 24 horas):\n\n${url}\n\nHasta que lo confirmes no aparecés en Gente. Si no fuiste vos, ignorá este mail.`,
+    text: `Abrí este link para confirmar que el mail es tuyo y entrar a tu cuenta en ${APP_NAME}. Vence en 24 horas:\n\n${url}\n\nSi no pediste este mail, podés ignorarlo.`,
     html: layout({
       title: "Confirmá tu mail",
-      preview: "Un toque y ya aparecés en Gente. El link vence en 24 horas.",
+      preview: "Confirmá tu mail para entrar a tu cuenta. El link vence en 24 horas.",
       paragraphs: [
-        "Creaste una cuenta. Tocá el botón para confirmar que este mail es tuyo: así aparecés en Gente y podés recuperar la cuenta si te olvidás la contraseña.",
-        "El link vence en 24 horas. Si no fuiste vos, ignorá este mail.",
+        "Tocá el botón para confirmar que este mail es tuyo y entrar a tu cuenta.",
+        "El link vence en 24 horas. Si no pediste este mail, podés ignorarlo.",
       ],
       button: { label: "Confirmar mi mail", url },
-      reason: "Te llega porque alguien creó una cuenta con esta dirección.",
+      reason: "Te llega porque alguien pidió confirmar esta dirección.",
     }),
   };
 }

@@ -220,6 +220,21 @@ test("suspender borra mensajes en grupos y archivos, y conserva la prueba de los
     const after = await request("/api/admin/suspended", mod);
     assert.ok(!(await after.json() as { id: string }[]).some((entry) => entry.id === target.id));
     assert.equal(await stored(key), true);
+
+    const appearsInNearby = async () => {
+      const res = await request("/api/nearby", ana);
+      assert.equal(res.status, 200);
+      return (await res.json() as { people: { id: string }[] }).people.some((entry) => entry.id === target.id);
+    };
+    assert.equal(await appearsInNearby(), false);
+    const { expireSuspensions } = await import("./expireSuspensions.js");
+    assert.equal(await expireSuspensions(), 1);
+    assert.equal(await expireSuspensions(), 0);
+    assert.equal(await appearsInNearby(), true);
+    const audit = (await db.select().from(schema.modAction).where(eq(schema.modAction.targetId, target.id)))
+      .filter((entry) => entry.action === "Venció la suspensión");
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].actorId, null);
   });
 
 });

@@ -24,11 +24,12 @@ import { premiumRoutes } from "./routes/premium.js";
 import { adminRoutes } from "./routes/admin.js";
 import { toqueRoutes } from "./routes/toques.js";
 import { appealRoutes } from "./routes/appeals.js";
-import { securityHeaders } from "./security.js";
+import { canonicalRedirect, securityHeaders } from "./security.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
+import { expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
 import { explicitMode, startExplicitQueue } from "./explicit/index.js";
 
@@ -66,6 +67,11 @@ if (leader) {
   await autoSuspend();
   setInterval(autoSuspend, 15 * 60_000).unref();
 
+  // El acceso vuelve al vencer el plazo. La grilla vuelve a mostrar la cuenta cuando se limpia la suspensión.
+  const clearExpired = () => expireSuspensions().catch((e) => console.error("expireSuspensions", e));
+  await clearExpired();
+  setInterval(clearExpired, 30 * 60_000).unref();
+
   // Fotos explícitas: en desarrollo y en las pruebas, el modelo corre acá. En producción, en su propio contenedor
   // (ver src/explicitWorker.ts y docs/DEPLOY.md). Nunca frena el arranque.
   const explicit = explicitMode();
@@ -99,20 +105,8 @@ app.use("/icon-*", async (c, next) => {
 });
 app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(indexPath, "utf8") : null));
 
-// Si entran por otra dirección (www, el túnel provisorio viejo), los mandamos al dominio principal.
-// Solo en producción (APP_URL con https) y nunca para localhost, así no molesta en desarrollo ni en los chequeos del server.
-const canonical = new URL(env.APP_URL);
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-if (canonical.protocol === "https:") {
-  app.use("*", async (c, next) => {
-    const host = (c.req.header("host") ?? "").replace(/:\d+$/, "").toLowerCase();
-    if (!host || host === canonical.hostname || LOCAL_HOSTS.has(host)) return next();
-    const { pathname, search } = new URL(c.req.url);
-    // 301 para GET; 308 para el resto, así un POST sigue siendo POST
-    const status = c.req.method === "GET" || c.req.method === "HEAD" ? 301 : 308;
-    return c.redirect(`${canonical.origin}${pathname}${search}`, status);
-  });
-}
+// Si entran por otra dirección (www, el túnel provisorio viejo) o por http, van al dominio principal con https (ver security.ts)
+app.use("*", canonicalRedirect(env.APP_URL));
 
 app.use("/api/*", limitApiBody);
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
