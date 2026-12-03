@@ -92,7 +92,13 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     await input.fill("Un mensaje por escrito");
     await expect(action).toHaveAccessibleName("Mandar");
     expect(await action.evaluate((element, original) => element === original, sameButton)).toBe(true);
-    await input.fill("");
+    await action.click();
+    const sentText = page.getByText("Un mensaje por escrito", { exact: true });
+    await expect(sentText).toBeVisible();
+    const log = await page.getByRole("log", { name: "Mensajes del grupo" }).boundingBox();
+    const message = await sentText.boundingBox();
+    expect(message!.x + message!.width).toBeGreaterThan(log!.x + log!.width * 0.88);
+    await expect(action).toHaveAccessibleName("Grabar nota de voz");
     await action.click();
     await expect(action).toHaveAccessibleName("Mandar audio");
     await expect(input).toHaveCount(0);
@@ -107,6 +113,8 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     await action.click();
     const voice = page.getByRole("group", { name: `Nota de voz de ${account.name}` });
     await expect(voice).toBeVisible();
+    const bubble = await voice.boundingBox();
+    expect(bubble!.x + bubble!.width).toBeGreaterThan(log!.x + log!.width * 0.88);
     await expect(action).toHaveAccessibleName("Grabar nota de voz");
     await expect(input).toBeVisible();
     expect(keys).toHaveLength(2);

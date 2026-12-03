@@ -340,6 +340,10 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .gmsg__name:hover { text-decoration: underline; }
 .gmsg__time { color: var(--muted); font-size: var(--text-xs); margin-left: auto; padding-left: 6px; }
 .gmsg__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.gmsg--mine .gmsg__content { grid-column: 2; display: flex; flex-direction: column; align-items: flex-end; }
+.gmsg--mine .gmsg__content > * { max-width: 100%; }
+.gmsg--mine .gmsg__meta { flex-direction: row-reverse; }
+.gmsg--mine .gmsg__time { margin-left: 0; padding-left: 0; }
 
 /* El menú crece desde la esquina del botón que lo abrió (arriba a la derecha salvo que diga otra cosa) */
 .menu { position: absolute; right: 8px; top: 34px; z-index: var(--z-menu); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 6px; min-width: 180px; display: flex; flex-direction: column; box-shadow: var(--shadow-pop); transform-origin: top right; animation: menu-in var(--dur-base) var(--ease-out) backwards; }

@@ -714,18 +714,18 @@ function GroupChatThread({ id }: { id: string }) {
           return (
             <div
               key={key} id={`gm-${m.id}`}
-              className={`gmsg ${entry ? "" : "message-gesture message-swipe"} ${grouped && !m.replyTo ? "gmsg--grouped" : ""} ${arrived ? "gmsg--new" : ""}`}
+              className={`gmsg${mine ? " gmsg--mine" : ""} ${entry ? "" : "message-gesture message-swipe"} ${grouped && !m.replyTo ? "gmsg--grouped" : ""} ${arrived ? "gmsg--new" : ""}`}
               onAnimationEnd={arrived ? (e) => e.target === e.currentTarget && settle(key) : undefined}
               {...(!entry && mergeGestures(messageActions(m.id), swipeToReply(m.status === "published" ? () => startReply(m) : undefined)))}
             >
               {!entry && m.status === "published" && <span className="swipe-reply" aria-hidden="true"><ReplyIcon /></span>}
-              <div className="gmsg__avatar">
+              {!mine && <div className="gmsg__avatar">
                 {!(grouped && !m.replyTo) && (
                   <Link to={`/perfil/${m.author.id}`} aria-label={`Ver perfil de ${m.author.name}`}>
                     <Avatar src={m.author.photo} name={m.author.name} size={36} />
                   </Link>
                 )}
-              </div>
+              </div>}
               <div className="gmsg__content">
                 {!(grouped && !m.replyTo) && (
                   <div className="gmsg__meta">
@@ -758,6 +758,7 @@ function GroupChatThread({ id }: { id: string }) {
                       label={`Nota de voz de ${m.author.name}`} seconds={m.audio.seconds} mine={mine} />
                   ) : <p className="muted small">Nota de voz no disponible.</p>)}
                 <ReactionBar reactions={m.reactions ?? []} myId={me?.user.id} onToggle={(k) => react(m, k)} />
+                {entry && <SendFailure failure={entry.failure} retry={() => groupOutbox.retry(entry)} dismiss={() => groupOutbox.dismiss(entry)} />}
               </div>
               {menuFor === m.id && (
                 <div className="menu" id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
@@ -778,7 +779,6 @@ function GroupChatThread({ id }: { id: string }) {
                   )}
                 </div>
               )}
-              {entry && <SendFailure failure={entry.failure} retry={() => groupOutbox.retry(entry)} dismiss={() => groupOutbox.dismiss(entry)} />}
             </div>
           );
         })}
