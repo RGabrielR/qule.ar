@@ -8,6 +8,9 @@ export const REACTIONS = [
   { kind: "ojitos", label: "Te miro" },
   { kind: "ganas", label: "Con ganas" },
   { kind: "gotas", label: "Gotitas" },
+  { kind: "cola", label: "Cola" },
+  { kind: "corazon", label: "Corazón" },
+  { kind: "bigote", label: "Bigote" },
 ] as const;
 
 /** Para reaccionar a mensajes: los mismos, más la risa (que no se manda como toque). */
