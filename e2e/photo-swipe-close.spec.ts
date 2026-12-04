@@ -52,3 +52,52 @@ test("una foto del chat se cierra deslizándola para abajo o para arriba; poquit
   await drag(0, -220);
   await expect(viewer).toHaveCount(0);
 });
+
+test("un álbum privado también se cierra deslizando para arriba o para abajo; de costado sigue pasando de foto", async ({ page, browser, baseURL }) => {
+  const owner = await createAccount(baseURL!, "Dueña Álbum");
+  const viewer = await createAccount(baseURL!, "Mira Álbum");
+  const headers = { Origin: baseURL! };
+  const ownerPage = await browser.newPage({ baseURL });
+  let ownerId: string;
+  try {
+    await signIn(ownerPage, owner);
+    ownerId = (await (await ownerPage.request.get("/api/me")).json()).user.id;
+    for (const r of [120, 200]) {
+      const photo = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r, g: 120, b: 140 } } }).png().toBuffer();
+      await expect(await ownerPage.request.post("/api/me/photos", {
+        headers, multipart: { file: { name: "foto.png", mimeType: "image/png", buffer: photo }, private: "1" },
+      })).toBeOK();
+    }
+    await signIn(page, viewer);
+    const viewerId = (await (await page.request.get("/api/me")).json()).user.id;
+    await expect(await ownerPage.request.put(`/api/album/grants/${viewerId}`, { headers, data: { hours: 24 } })).toBeOK();
+  } finally {
+    await ownerPage.close();
+  }
+
+  await page.goto(`/perfil/${ownerId}`);
+  const lightbox = page.getByRole("dialog");
+  const cdp = await page.context().newCDPSession(page);
+  const drag = async (dx: number, dy: number) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 180, y: 400 }] });
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 180 + (dx * i) / 10, y: 400 + (dy * i) / 10 }] });
+      await page.waitForTimeout(20);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  const open = async () => {
+    await page.getByRole("button", { name: "Foto 1" }).click();
+    await expect(lightbox.getByRole("img", { name: "Foto 1 de 2" })).toBeVisible();
+  };
+
+  await open();
+  await drag(-170, 5);
+  await expect(lightbox).toContainText("2 de 2");
+  await drag(0, 220);
+  await expect(lightbox).toHaveCount(0);
+
+  await open();
+  await drag(0, -220);
+  await expect(lightbox).toHaveCount(0);
+});

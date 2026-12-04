@@ -817,18 +817,20 @@ a.gcard:active { background: var(--surface); }
 .lightbox__nav--prev { left: 8px; }
 .lightbox__nav--next { right: 8px; }
 @media (prefers-reduced-motion: reduce) { .lightbox__stage { animation-name: fade-in; } }
-/* El fondo negro va en su propia capa (.lightbox__shade), que se aclara al deslizar la foto para cerrar */
-.chat-photo-viewer { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; }
+.chat-photo-viewer { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; }
 .chat-photo-viewer:not([open]) { display: none; }
 .chat-photo-viewer .iconbtn { color: var(--on-media); }
-/* Deslizar para cerrar (useSwipeToDismiss): la capa del fondo va primera y lo demás encima (posicionado). La foto
-   no se desplaza con el gesto del navegador (sí deja hacer zoom con dos dedos) */
+/* Deslizar para cerrar (useSwipeToDismiss, en las fotos del chat y los álbumes): el fondo negro va en su propia capa
+   (.lightbox__shade), primera y con lo demás encima, y se aclara mientras se tira la foto. La foto no se desplaza con
+   el gesto del navegador (sí deja hacer zoom con dos dedos) */
+.lightbox--swipe { background: none; }
 .lightbox__shade { position: absolute; inset: 0; background: var(--media-bg); }
+.lightbox--swipe .lightbox__bar { position: relative; }
+.lightbox--swipe .lightbox__stage { touch-action: pinch-zoom; }
 /* Abierto con el dedo, el foco queda en el visor (no en la cruz): no lleva anillo, porque no es algo que se elija */
 .chat-photo-viewer:focus { outline: none; }
-.chat-photo-viewer .lightbox__bar { position: relative; }
-.chat-photo-viewer .lightbox__stage { touch-action: pinch-zoom; }
-.chat-photo-viewer .lightbox__slide { will-change: translate, scale; }
+
+.chat-photo-viewer .lightbox__slide, .lightbox--swipe .lightbox__track { will-change: translate, scale; }
 @media (hover: none) { .lightbox__nav { display: none; } }
 @media (prefers-reduced-motion: reduce) { .lightbox__track--animate { transition: none; } }
 .photos__lock { position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; border-radius: var(--radius-pill); border: 0; background: var(--scrim); display: grid; place-items: center; }

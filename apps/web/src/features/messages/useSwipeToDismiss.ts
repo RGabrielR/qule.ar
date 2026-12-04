@@ -14,6 +14,8 @@ type Parts = {
   /** Lo que se va aclarando mientras se tira: el fondo y la barra de arriba. */
   fade: RefObject<HTMLElement | null>[];
   onDismiss: () => void;
+  /** Lugares donde el arrastre no es para cerrar (por ejemplo, la barra de controles de un video). */
+  skip?: (target: Element, y: number) => boolean;
 };
 
 /**
@@ -21,7 +23,7 @@ type Parts = {
  * y en Android): la foto sigue al dedo y se achica un poco, el fondo se aclara, y al soltar se va (si se tiró lo
  * suficiente o rápido) o vuelve a su lugar. Con el mouse no: ahí está el botón de cerrar.
  */
-export function useSwipeToDismiss({ stage, photo, fade, onDismiss }: Parts) {
+export function useSwipeToDismiss({ stage, photo, fade, onDismiss, skip }: Parts) {
   useEffect(() => {
     const area = stage.current;
     if (!area) return;
@@ -63,7 +65,8 @@ export function useSwipeToDismiss({ stage, photo, fade, onDismiss }: Parts) {
     };
 
     const down = (e: PointerEvent) => {
-      if (!e.isPrimary || e.pointerType === "mouse" || (e.target instanceof Element && e.target.closest("button, a"))) return;
+      if (!e.isPrimary || e.pointerType === "mouse" || !(e.target instanceof Element)) return;
+      if (e.target.closest("button, a") || skip?.(e.target, e.clientY)) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false, samples: [{ t: e.timeStamp, y: e.clientY }] };
     };
     const move = (e: PointerEvent) => {

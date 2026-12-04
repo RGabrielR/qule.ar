@@ -32,7 +32,7 @@ export function ChatPhotoViewer({ src, onClose, watermark = false, ai }: { src: 
   }
 
   return (
-    <dialog ref={dialogRef} className={`lightbox chat-photo-viewer${watermark ? " private-media" : ""}`} aria-label="Foto del chat" tabIndex={-1} onClose={closed}>
+    <dialog ref={dialogRef} className={`lightbox lightbox--swipe chat-photo-viewer${watermark ? " private-media" : ""}`} aria-label="Foto del chat" tabIndex={-1} onClose={closed}>
       <div className="lightbox__shade" ref={shadeRef} aria-hidden="true" />
       <header className="lightbox__bar" ref={barRef}>
         <span>Foto del chat</span>
