@@ -66,7 +66,7 @@ const positions = new Map<string, NearbyPosition>();
 const POSITION_LIMIT = 20;
 
 // Lo último que mostró la grilla. Al volver a la pestaña aparece al instante, sin esqueleto ni la entrada completa,
-// y se revalida por detrás: solo las personas nuevas entran animadas (como Instagram y las apps nativas).
+// y se revalida por detrás: solo las personas nuevas entran animadas (como en las apps nativas).
 type GridCache = { userId: string; query: string; people: NearbyPerson[]; nextOffset: number | null };
 let gridCache: GridCache | null = null;
 // Cuándo se pidió la grilla al servidor por última vez. Si volvés antes de este tiempo (de un perfil o de otra

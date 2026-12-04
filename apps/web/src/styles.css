@@ -851,6 +851,17 @@ a.gcard:active { background: var(--surface); }
 .chat-photo-viewer { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; }
 .chat-photo-viewer:not([open]) { display: none; }
 .chat-photo-viewer .iconbtn { color: var(--on-media); }
+/* Deslizar para cerrar (useSwipeToDismiss, en las fotos del chat y los álbumes): el fondo negro va en su propia capa
+   (.lightbox__shade), primera y con lo demás encima, y se aclara mientras se tira la foto. La foto no se desplaza con
+   el gesto del navegador (sí deja hacer zoom con dos dedos) */
+.lightbox--swipe { background: none; }
+.lightbox__shade { position: absolute; inset: 0; background: var(--media-bg); }
+.lightbox--swipe .lightbox__bar { position: relative; }
+.lightbox--swipe .lightbox__stage { touch-action: pinch-zoom; }
+/* Abierto con el dedo, el foco queda en el visor (no en la cruz): no lleva anillo, porque no es algo que se elija */
+.chat-photo-viewer:focus { outline: none; }
+
+.chat-photo-viewer .lightbox__slide, .lightbox--swipe .lightbox__track { will-change: translate, scale; }
 @media (hover: none) { .lightbox__nav { display: none; } }
 @media (prefers-reduced-motion: reduce) { .lightbox__track--animate { transition: none; } }
 .photos__lock { position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; border-radius: var(--radius-pill); border: 0; background: var(--scrim); display: grid; place-items: center; }
@@ -925,6 +936,9 @@ a.gcard:active { background: var(--surface); }
 .viewer__bar { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; height: 3px; background: var(--on-media-track); border-radius: var(--radius-hair); overflow: hidden; }
 .viewer__bar span { display: block; height: 100%; background: var(--queue); transition: width 1s linear; }
 .viewer__note { color: var(--muted); font-size: var(--text-sm); text-align: center; }
+/* Deslizar para cerrar también en la temporal: el fondo va en .lightbox__shade (que se aclara) y lo demás encima */
+.viewer--swipe { background: none; touch-action: pinch-zoom; }
+.viewer--swipe .viewer__note { position: relative; }
 @media (prefers-reduced-motion: reduce) { .viewer__photo { animation-name: fade-in; } }
 
 /* ---------- Notificaciones y moderación ---------- */
