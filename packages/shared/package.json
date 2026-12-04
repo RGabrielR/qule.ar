@@ -8,6 +8,7 @@
     "./peopleFilters": "./src/peopleFilters.ts",
     "./realtime": "./src/realtime.ts",
     "./aiProvenance": "./src/aiProvenance.ts",
-    "./zodiac": "./src/zodiac.ts"
+    "./zodiac": "./src/zodiac.ts",
+    "./suspension": "./src/suspension.ts"
   }
 }

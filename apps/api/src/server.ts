@@ -29,6 +29,7 @@ import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
+import { expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
 import { explicitMode, startExplicitQueue } from "./explicit/index.js";
 
@@ -65,6 +66,11 @@ if (leader) {
     .catch((e) => console.error("runAutoSuspensions", e));
   await autoSuspend();
   setInterval(autoSuspend, 15 * 60_000).unref();
+
+  // El acceso vuelve al vencer el plazo. La grilla vuelve a mostrar la cuenta cuando se limpia la suspensión.
+  const clearExpired = () => expireSuspensions().catch((e) => console.error("expireSuspensions", e));
+  await clearExpired();
+  setInterval(clearExpired, 30 * 60_000).unref();
 
   // Fotos explícitas: en desarrollo y en las pruebas, el modelo corre acá. En producción, en su propio contenedor
   // (ver src/explicitWorker.ts y docs/DEPLOY.md). Nunca frena el arranque.
