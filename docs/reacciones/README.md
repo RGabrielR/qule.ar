@@ -15,6 +15,9 @@ Los que usa la app están en `apps/web/public/reacciones/` (estilo 1, Degradé).
 | `ojitos` | Te miro | Te estoy mirando |
 | `ganas` | Con ganas | El diablito |
 | `gotas` | Gotitas | Lo dejamos a tu imaginación |
+| `cola` | Cola | El culito de la marca: un piropo directo |
+| `corazon` | Corazón | Me gustás |
+| `bigote` | Bigote | Coqueto, con bigote |
 | `risa` | Jaja | Me hiciste reír. Solo para mensajes: no se manda como toque |
 
 ## Estilos explorados

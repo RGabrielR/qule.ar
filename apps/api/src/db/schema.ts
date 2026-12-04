@@ -436,7 +436,7 @@ export const directMessage = pgTable("direct_message", {
 // ---------- Toques y reacciones ----------
 
 /** Las reacciones que existen (los íconos están en apps/web/public/reacciones). */
-export const REACTIONS = ["hola", "fuego", "rayo", "lengua", "chispa", "ojitos", "ganas", "gotas"] as const;
+export const REACTIONS = ["hola", "fuego", "rayo", "lengua", "chispa", "ojitos", "ganas", "gotas", "cola", "corazon", "bigote"] as const;
 /** A los mensajes también se les puede reaccionar con risa (no es un toque). */
 export const MESSAGE_REACTIONS = [...REACTIONS, "risa"] as const;
 
