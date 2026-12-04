@@ -14,11 +14,13 @@ import { markBack, usePageTransition } from "../features/navigation/pageTransiti
 import { GroupAvatar } from "../components/GroupAvatar";
 import { Skeleton, SkeletonRows, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { useInstalledAndroidBack } from "../useSectionBack";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 import { AiChip } from "../features/photos/AiChip";
 
 export function GroupInfo() {
   const { id = "" } = useParams();
   const { me } = useMe();
+  const blurOf = useExplicitBlur();
   const { refreshGroups, markGroupMuted } = useTabData();
   const nav = useNavigate();
   const location = useLocation();
@@ -183,7 +185,7 @@ export function GroupInfo() {
               return (
                 <li key={m.id} className="member">
                   <Link to={`/perfil/${m.id}`} className="member__who">
-                    <Avatar src={m.photo} name={m.name} size={40} appear />
+                    <Avatar src={m.photo} name={m.name} size={40} appear blur={blurOf(m)} />
                     <span>
                       <b>{m.name}</b>{isMe && <span className="muted"> (vos)</span>}
                       {m.role !== "member" && <span className="pill pill--role">{ROLE_LABEL[m.role]}</span>}

@@ -28,6 +28,7 @@ import { preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { useSectionBack } from "../useSectionBack";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { useNewArrivals } from "../features/messages/useNewArrivals";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
@@ -51,6 +52,7 @@ export function GroupChat() {
 
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
+  const blurOf = useExplicitBlur();
   const { markGroupMuted } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
@@ -697,7 +699,7 @@ function GroupChatThread({ id }: { id: string }) {
               <div className="gmsg__avatar">
                 {!(grouped && !m.replyTo) && (
                   <Link to={`/perfil/${m.author.id}`} aria-label={`Ver perfil de ${m.author.name}`}>
-                    <Avatar src={m.author.photo} name={m.author.name} size={36} />
+                    <Avatar src={m.author.photo} name={m.author.name} size={36} blur={blurOf(m.author)} />
                   </Link>
                 )}
               </div>

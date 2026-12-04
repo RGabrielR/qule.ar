@@ -68,8 +68,12 @@ export const mediaOut = (x: { key: string; kind: string; posterKey: string | nul
   ai: aiOut(x.ai),
 });
 
-/** `photoAi` solo viaja si la foto principal está hecha con IA. */
-export type Author = { id: string; name: string; age: number | null; photo: string | null; photoAi?: AiOrigin };
+/**
+ * explicit: la foto principal está marcada como explícita (ver src/explicit/). Va solo cuando es true. Cada cliente
+ * decide si taparla según la configuración de quien mira (hideExplicit), así sirve también para lo que se manda a
+ * todo un grupo en vivo. `photoAi` solo viaja si la foto principal está hecha con IA.
+ */
+export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: true; photoAi?: AiOrigin };
 
 /** Primera foto pública por persona: la clave, si está marcada como explícita (ver src/explicit/) y si está hecha con IA. */
 export async function firstPublicPhotos(ids: string[]): Promise<Map<string, { key: string; explicit: boolean; ai: AiOrigin | null }>> {
@@ -129,6 +133,7 @@ export async function authorsFor(ids: string[], options: { presence?: boolean; r
       name: p.displayName,
       age: p.showAge || options.realAge ? ageFrom(p.birthdate) : null,
       photo: thumbUrl(firstPhoto.get(p.userId)?.key),
+      ...(firstPhoto.get(p.userId)?.explicit && { explicit: true as const }),
       ...(firstPhoto.get(p.userId)?.ai && { photoAi: firstPhoto.get(p.userId)!.ai! }),
     });
   }
