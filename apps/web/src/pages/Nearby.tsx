@@ -432,7 +432,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
                   <span className="tile__info">
                     <span className="tile__name">
                       {p.online ? <i className="dot dot--on" /> : p.recent ? <i className="dot dot--recent" /> : null}
-                      {p.name}
+                      <span className="tile__name-text">{p.name}</span>
                     </span>
                     {p.distance && <span className="tile__dist">{p.distance}</span>}
                   </span>
