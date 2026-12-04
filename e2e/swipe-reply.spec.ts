@@ -25,7 +25,7 @@ test("deslizar la fila de un mensaje para la derecha lo responde (ajeno o propio
 
   await page.goto(`/mensajes/${chatId}`);
   const cdp = await page.context().newCDPSession(page);
-  // `fromEmpty`: arranca en el espacio vacío de la fila, no en el globo (se arrastra la fila entera, como en WhatsApp)
+  // `fromEmpty`: arranca en el espacio vacío de la fila, no en el globo (se arrastra la fila entera, como en las apps de mensajería)
   const drag = async (text: string, dx: number, dy = 0, fromEmpty = false) => {
     const box = (await page.locator(".bubble", { hasText: text }).boundingBox())!;
     const x = fromEmpty ? 40 : box.x + 30;

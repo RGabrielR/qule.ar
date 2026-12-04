@@ -27,6 +27,7 @@ import { useNewArrivals } from "../features/messages/useNewArrivals";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { useConversationActions } from "../features/messages/ConversationActions";
 import { ConversationHeaderMenu } from "../features/messages/ConversationHeaderMenu";
+import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 
@@ -614,10 +615,20 @@ function ExpiringViewer({ src, seconds, ai, onClose }: { src: string; seconds: n
   useEffect(() => {
     if (left <= 0) onClose();
   }, [left, onClose]);
+  // Además de tocar, deslizar la foto para arriba o para abajo la cierra, como las demás fotos
+  const stageRef = useRef<HTMLDivElement>(null);
+  const photoRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useSwipeToDismiss({ stage: stageRef, photo: photoRef, fade: [shadeRef, barRef, noteRef], onDismiss: () => closeRef.current() });
   return (
-    <div className="viewer private-media" role="dialog" aria-modal aria-label="Foto temporal" onClick={onClose}>
-      <div className="viewer__bar"><span style={{ width: `${(left / seconds) * 100}%` }} /></div>
-      <div className="viewer__photo">
+    <div className="viewer viewer--swipe private-media" ref={stageRef} role="dialog" aria-modal aria-label="Foto temporal" onClick={onClose}>
+      <div className="lightbox__shade" ref={shadeRef} aria-hidden="true" />
+      <div className="viewer__bar" ref={barRef}><span style={{ width: `${(left / seconds) * 100}%` }} /></div>
+      <div className="viewer__photo" ref={photoRef}>
         <img
           ref={photo} src={src} alt="Foto temporal" onContextMenu={(e) => e.preventDefault()} draggable={false}
           onLoad={(e) => void e.currentTarget.decode().catch(() => undefined).then(() => setShown("ready"))}
@@ -625,9 +636,9 @@ function ExpiringViewer({ src, seconds, ai, onClose }: { src: string; seconds: n
         />
         <AiChip origin={ai} />
       </div>
-      <p className="viewer__note" role="status">
-        {shown === "loading" ? "Cargando la foto…" : shown === "failed" ? "No se pudo cargar la foto. Tocá para cerrar."
-          : `Se cierra en ${Math.max(left, 0)} s y no se puede volver a abrir. Tocá para cerrar.`}
+      <p className="viewer__note" ref={noteRef} role="status">
+        {shown === "loading" ? "Cargando la foto…" : shown === "failed" ? "No se pudo cargar la foto. Tocá o deslizá para cerrar."
+          : `Se cierra en ${Math.max(left, 0)} s y no se puede volver a abrir. Tocá o deslizá para cerrar.`}
       </p>
     </div>
   );
