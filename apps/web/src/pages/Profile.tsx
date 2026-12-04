@@ -116,7 +116,7 @@ function ProfileView({ id }: { id: string }) {
   if (missing) {
     return (
       <div className={`page ${enter}${swipeClass}`} {...swipeProps}>
-        <header className="topbar">
+        <header className="topbar topbar--thread">
           <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
           {swipe.active && <ProfileSwitcher swipe={swipe} className="topbar__actions" />}
         </header>
