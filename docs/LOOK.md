@@ -59,7 +59,7 @@ Las controla `npm run lint` (stylelint + `scripts/check-brand.mjs`) y corre en c
 
 | Variable | Valor | Para qué |
 |---|---|---|
-| `--accent` | `#ff6a3d` | Brasa: botones principales, el logo en texto, lo activo. **Se usa poco**: si todo es naranja, nada se destaca. |
+| `--accent` | `#ff6a3d` | Brasa: botones principales, lo activo. **Se usa poco**: si todo es naranja, nada se destaca. |
 | `--accent-2` | `#ff8a63` | Hover del botón principal, links, texto sobre brasa suave |
 | `--accent-ink` | `#1a0d08` | Texto sobre brasa |
 | `--quote-line` | `#ffffff` | Borde de citas sobre burbujas propias, para que se distinga del fondo brasa |
@@ -102,6 +102,7 @@ Tamaños (`font-size: var(--…)`):
 
 - **Radios** (`border-radius: var(--radius-…)`): `hair` 3 · `xs` 6 · `sm` 8 · `md` 10 · `lg` 12 · `xl` 14 · `2xl` 18 · `3xl` 20 · `4xl` 22 · `pill` 999. Tarjetas en `xl`; botones, chips y contadores en `pill`; hojas modales en `4xl`.
 - **Sombras**: `--shadow-pop` (menús, toasts, carteles flotantes), `--shadow-icon` (íconos sobre fotos, con `filter: drop-shadow()`), `--shadow-ring-ok` (el puntito de en línea).
+- **Logo en texto** (`Wordmark`): `--logo-cream` (`#f9eee2`) para el nombre y `--logo-gradient` (el degradé del mate) para ".ar", igual que en [`docs/marca`](marca/README.md). Solo para el logo: no se usan en botones ni en textos.
 - **Desenfoque de fotos explícitas** (`filter: blur(var(--…))`): `--explicit-blur-tile` 16 px en la grilla, `--explicit-blur-cover` 28 px en la portada del perfil. Es el único `blur` permitido en `filter`; la foto se agranda un poco (`scale(1.2)`) para que no se vean los bordes.
 - **Capas** (`z-index: var(--z-…)`), de abajo hacia arriba: `raised` · `sticky` · `menu` · `sheet` · `toast` · `viewer` · `lightbox`.
 - La grilla de gente es de fotos cuadradas, sin espacio entre ellas, con el nombre y el estado encima.
