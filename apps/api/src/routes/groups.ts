@@ -326,9 +326,14 @@ groupRoutes.post("/groups", async (c) => {
 groupRoutes.get("/groups/:id", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
-  const counts = await memberCounts([g.id]);
-  const state = (await requestStateFor(u.id, [g.id])).get(g.id);
-  const pending = canModerate(member?.role) ? (await pendingCounts([g.id])).get(g.id) ?? 0 : 0;
+  // Las tres consultas no dependen entre sí: van juntas para que el grupo abra antes
+  const [counts, states, pendings] = await Promise.all([
+    memberCounts([g.id]),
+    requestStateFor(u.id, [g.id]),
+    canModerate(member?.role) ? pendingCounts([g.id]) : Promise.resolve(new Map<string, number>()),
+  ]);
+  const state = states.get(g.id);
+  const pending = pendings.get(g.id) ?? 0;
   return c.json({
     id: g.id,
     name: g.name,
@@ -1047,14 +1052,14 @@ groupRoutes.put("/groups/:id/read", async (c) => {
 groupRoutes.get("/groups/:id/messages", async (c) => {
   const u = c.get("user");
   const groupId = c.req.param("id");
-  const { member } = await membership(groupId, u.id);
+  const [{ member }, blockedSet] = await Promise.all([membership(groupId, u.id), blockedWith(u.id)]);
   if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
 
   const before = c.req.query("before");
   const after = c.req.query("after");
   const around = c.req.query("around");
   const cursorId = c.req.query("cursorId");
-  const blocked = [...(await blockedWith(u.id))];
+  const blocked = [...blockedSet];
   const conds = [eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published")];
   if (blocked.length) conds.push(notInArray(groupMessage.userId, blocked));
 
@@ -1092,25 +1097,25 @@ groupRoutes.get("/groups/:id/messages", async (c) => {
     }
   }
   const order = after ? asc : desc;
-  const rows = await db.select().from(groupMessage).where(and(...conds))
-    .orderBy(order(groupMessage.scheduledAt), order(groupMessage.id)).limit(51);
+  // Los publicados y mi cola, a la vez
+  const [rows, queued] = await Promise.all([
+    db.select().from(groupMessage).where(and(...conds))
+      .orderBy(order(groupMessage.scheduledAt), order(groupMessage.id)).limit(51),
+    before || after
+      ? Promise.resolve([] as (typeof groupMessage.$inferSelect)[])
+      : db.select().from(groupMessage)
+          .where(and(eq(groupMessage.groupId, groupId), eq(groupMessage.userId, u.id), eq(groupMessage.status, "queued")))
+          .orderBy(asc(groupMessage.scheduledAt)),
+  ]);
   const published = rows.slice(0, 50);
   const hasMore = rows.length > 50;
   if (after) return c.json({ messages: await serializeGroupMessages(published, u.id), hasMore, hasNewer: hasMore });
 
-  const queued = before
-    ? []
-    : await db
-        .select()
-        .from(groupMessage)
-        .where(and(eq(groupMessage.groupId, groupId), eq(groupMessage.userId, u.id), eq(groupMessage.status, "queued")))
-        .orderBy(asc(groupMessage.scheduledAt));
-
-  return c.json({
-    messages: await serializeGroupMessages(published.reverse(), u.id),
-    queued: await serializeGroupMessages(queued, u.id),
-    hasMore,
-  });
+  const [messages, queuedOut] = await Promise.all([
+    serializeGroupMessages(published.reverse(), u.id),
+    queued.length ? serializeGroupMessages(queued, u.id) : Promise.resolve([]),
+  ]);
+  return c.json({ messages, queued: queuedOut, hasMore });
 });
 
 const bodySchema = z.object({ body: z.string().trim().min(1, "Mensaje vacío").max(1000, "Máximo 1000 caracteres") });
