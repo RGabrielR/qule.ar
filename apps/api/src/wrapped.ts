@@ -1,8 +1,8 @@
 // Los Wrapped de qule.ar: una votación de 24 horas con categorías elegidas por la comunidad (ver @mortero/shared/wrapped).
 //
-// Privacidad: el voto es secreto. wrapped_ballot guarda que votaste en una categoría (para que nadie vote dos veces)
-// y wrapped_tally suma el voto a la opción, sin quién lo dio. No hay ninguna tabla que una a una persona con lo que
-// votó, ni siquiera para quien tenga acceso a la base. Por eso tampoco se puede cambiar el voto.
+// El voto es secreto para la app y para el equipo: wrapped_ballot guarda que votaste en una categoría (para que nadie
+// vote dos veces) y wrapped_tally suma el voto a la opción, sin quién lo dio. Ninguna pantalla, ruta ni consulta de la
+// app une a una persona con lo que votó. Por eso tampoco se puede cambiar el voto.
 import { and, eq, sql } from "drizzle-orm";
 import { WRAPPED, wrappedPhase, wrappedReady, type WrappedEdition } from "@mortero/shared/wrapped";
 import { db, schema } from "./db/index.js";
@@ -11,31 +11,24 @@ const { wrappedBallot, wrappedTally } = schema;
 
 export type WrappedState = {
   edition: string;
-  phase: "soon" | "open" | "closed";
-  startsAt: string;
   endsAt: string;
   categories: WrappedEdition["categories"];
   /** Las categorías en las que ya votaste (no qué votaste: eso no se guarda). */
   voted: string[];
-  /** Solo cuando terminó la votación: los votos de cada opción. */
-  results?: Record<string, Record<string, number>>;
 };
 
-/** Lo que ve cada persona, o null si no hay votación armada. */
+/**
+ * Lo que ve cada persona mientras se vota. Fuera de esas 24 horas (o si faltan las opciones) es null y no se
+ * consulta la base: así el resto del año no cuesta nada.
+ */
 export async function wrappedState(userId: string, now = Date.now(), edition: WrappedEdition = WRAPPED): Promise<WrappedState | null> {
-  if (!wrappedReady(edition)) return null;
-  const phase = wrappedPhase(edition, now);
+  if (!wrappedReady(edition) || wrappedPhase(edition, now) !== "open") return null;
   const voted = await db.select({ categoryId: wrappedBallot.categoryId }).from(wrappedBallot)
     .where(and(eq(wrappedBallot.edition, edition.id), eq(wrappedBallot.userId, userId)));
-  const state: WrappedState = {
-    edition: edition.id, phase, startsAt: edition.startsAt, endsAt: edition.endsAt,
-    categories: edition.categories, voted: voted.map((v) => v.categoryId),
-  };
-  // Los resultados, recién al cerrar: así nadie vota mirando quién va ganando
-  if (phase === "closed") state.results = await wrappedResults(edition);
-  return state;
+  return { edition: edition.id, endsAt: edition.endsAt, categories: edition.categories, voted: voted.map((v) => v.categoryId) };
 }
 
+/** Los votos de cada opción, para anunciar los resultados. Solo para administración (ver routes/wrapped.ts). */
 export async function wrappedResults(edition: WrappedEdition = WRAPPED) {
   const rows = await db.select().from(wrappedTally).where(eq(wrappedTally.edition, edition.id));
   const results: Record<string, Record<string, number>> = {};

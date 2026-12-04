@@ -18,7 +18,7 @@ const BEFORE = Date.parse("2026-12-17T12:00:00Z");
 const DURING = Date.parse("2026-12-18T15:00:00Z");
 const AFTER = Date.parse("2026-12-19T03:00:01Z");
 
-test("Wrapped: un voto por categoría, secreto, y resultados recién al cerrar", async (t) => {
+test("Wrapped: un voto por categoría, secreto, y solo durante las 24 horas", async (t) => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "qule-wrapped-"));
   Object.assign(process.env, { DATABASE_URL: "", DATA_DIR: dataDir, NODE_ENV: "test", APP_URL: "http://localhost:3001", SMTP_URL: "" });
   const { db, schema, runMigrations, closeDb } = await import("./db/index.js");
@@ -31,7 +31,7 @@ test("Wrapped: un voto por categoría, secreto, y resultados recién al cerrar",
   });
   t.mock.method(console, "log", () => {});
   await runMigrations();
-  const { voteWrapped, wrappedState } = await import("./wrapped.js");
+  const { voteWrapped, wrappedResults, wrappedState } = await import("./wrapped.js");
   await db.insert(schema.user).values(["ana", "beto", "caro"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
 
   // Sin opciones elegidas todavía no hay votación
@@ -51,11 +51,13 @@ test("Wrapped: un voto por categoría, secreto, y resultados recién al cerrar",
   assert.equal(await voteWrapped("caro", "mama-del-pop", "b", DURING, EDITION), "ok");
   assert.equal(await voteWrapped("caro", "temazo", "y", DURING, EDITION), "ok");
 
-  // Mientras está abierta: cada quien ve en qué categorías votó, pero no hay resultados
+  // Mientras está abierta: cada quien ve en qué categorías votó, y nada de resultados
   const open = await wrappedState("ana", DURING, EDITION);
-  assert.equal(open?.phase, "open");
   assert.deepEqual(open?.voted, ["mama-del-pop"]);
-  assert.equal(open?.results, undefined);
+  assert.equal("results" in (open ?? {}), false);
+  // Antes y después de las 24 horas no hay nada que mostrar (y no se consulta la base)
+  assert.equal(await wrappedState("ana", BEFORE, EDITION), null);
+  assert.equal(await wrappedState("ana", AFTER, EDITION), null);
 
   // El voto es secreto: lo que guarda quién votó no dice qué votó
   const ballotColumns = Object.keys((await db.select().from(schema.wrappedBallot))[0]!).sort();
@@ -63,12 +65,10 @@ test("Wrapped: un voto por categoría, secreto, y resultados recién al cerrar",
   const tallyColumns = Object.keys((await db.select().from(schema.wrappedTally))[0]!).sort();
   assert.deepEqual(tallyColumns, ["categoryId", "edition", "optionId", "votes"]);
 
-  // Al cerrar, los resultados para todos
-  const closed = await wrappedState("beto", AFTER, EDITION);
-  assert.equal(closed?.phase, "closed");
-  assert.deepEqual(closed?.results, { "mama-del-pop": { a: 2, b: 1 }, temazo: { y: 1 } });
+  // Los resultados, para anunciarlos (la ruta es solo para administración)
+  assert.deepEqual(await wrappedResults(EDITION), { "mama-del-pop": { a: 2, b: 1 }, temazo: { y: 1 } });
 
   // Si alguien borra su cuenta, se va su marca de "ya votó" pero su voto sigue contado (no se sabe cuál fue)
   await db.delete(schema.user).where((await import("drizzle-orm")).eq(schema.user.id, "caro"));
-  assert.deepEqual((await wrappedState("ana", AFTER, EDITION))?.results, { "mama-del-pop": { a: 2, b: 1 }, temazo: { y: 1 } });
+  assert.deepEqual(await wrappedResults(EDITION), { "mama-del-pop": { a: 2, b: 1 }, temazo: { y: 1 } });
 });

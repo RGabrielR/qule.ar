@@ -1,5 +1,5 @@
 {
-  "id": "a2bb1301-5d18-4af8-8e51-171871b60482",
+  "id": "1f886c2b-2246-479c-ae1b-6d77eb9b25e9",
   "prevId": "482e23dc-8d84-4abe-94ac-dcba544852c8",
   "version": "7",
   "dialect": "postgresql",
@@ -3697,12 +3697,12 @@
         }
       },
       "compositePrimaryKeys": {
-        "wrapped_ballot_edition_category_id_user_id_pk": {
-          "name": "wrapped_ballot_edition_category_id_user_id_pk",
+        "wrapped_ballot_edition_user_id_category_id_pk": {
+          "name": "wrapped_ballot_edition_user_id_category_id_pk",
           "columns": [
             "edition",
-            "category_id",
-            "user_id"
+            "user_id",
+            "category_id"
           ]
         }
       },

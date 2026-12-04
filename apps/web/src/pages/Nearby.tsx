@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TouchEv
 import { NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { InstallBanner } from "../components/InstallBanner";
 import { HivDayNotice } from "../features/awareness/HivDayNotice";
-import { WrappedPoll } from "../features/wrapped/WrappedPoll";
 import { Link, useLocation, useNavigate } from "react-router";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
@@ -364,7 +363,6 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
 
       {tabs}
       <HivDayNotice />
-      <WrappedPoll />
       <InstallBanner />
       {me?.profile && <ExplicitNotice hideExplicit={me.profile.hideExplicit} onChange={async () => {
         await reload();

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import type { WrappedCategory } from "@mortero/shared/wrapped";
+import { WRAPPED, wrappedPhase, type WrappedCategory } from "@mortero/shared/wrapped";
 import { api } from "../../api";
 
 /**
- * Los Wrapped de qule.ar, arriba de Gente: una categoría por vez y un toque para votar.
+ * Los Wrapped de qule.ar, arriba del chat general: una categoría por vez y un toque para votar.
+ * Va en el general y no en Gente para no meterse en la navegación de quien no lo usa.
  * Dura 24 horas; los resultados se anuncian en las redes de qule.ar. Se cierra con un toque y no vuelve.
  * El voto es secreto: el servidor guarda que votaste en una categoría, no qué votaste (ver apps/api/src/wrapped.ts).
  */
-type State = { edition: string; phase: "soon" | "open" | "closed"; categories: WrappedCategory[]; voted: string[] };
+type State = { edition: string; categories: WrappedCategory[]; voted: string[] };
 
 const closedKey = (edition: string) => `qule:wrapped-${edition}`;
 
@@ -27,10 +28,12 @@ export function WrappedPoll() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    // Solo durante las 24 horas de la votación: el resto del año ni se pregunta
+    if (wrappedPhase(WRAPPED) !== "open" || wasClosed(WRAPPED.id)) return;
     let alive = true;
     api<Partial<State>>("/wrapped")
       .then((s) => {
-        if (!alive || !s.edition || s.phase !== "open" || wasClosed(s.edition)) return;
+        if (!alive || !s.edition || wasClosed(s.edition)) return;
         setState(s as State);
       })
       .catch(() => {});

@@ -3,13 +3,14 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { limit } from "../ratelimit.js";
-import { voteWrapped, wrappedState } from "../wrapped.js";
+import { isOwner } from "../staff.js";
+import { voteWrapped, wrappedResults, wrappedState } from "../wrapped.js";
 
 export const wrappedRoutes = new Hono<AppEnv>();
 wrappedRoutes.use("/wrapped", requireUser, requireProfile);
 wrappedRoutes.use("/wrapped/*", requireUser, requireProfile);
 
-/** La votación de los Wrapped: categorías, en cuáles ya votaste y, al cerrar, los resultados. 204 si no hay. */
+/** La votación de los Wrapped mientras está abierta: categorías y en cuáles ya votaste. 204 el resto del año. */
 wrappedRoutes.get("/wrapped", async (c) => {
   c.header("Cache-Control", "no-store");
   const state = await wrappedState(c.get("user").id);
@@ -26,4 +27,11 @@ wrappedRoutes.post("/wrapped/vote", async (c) => {
   if (result === "closed") throw new HTTPException(403, { message: "La votación no está abierta" });
   // "already": ya habías votado en esa categoría; el primer voto es el que cuenta
   return c.json({ ok: true, already: result === "already" });
+});
+
+/** Los resultados, para anunciarlos en las redes. Solo administración general: son totales, sin quién votó. */
+wrappedRoutes.get("/wrapped/results", async (c) => {
+  if (!isOwner(c.get("user"))) throw new HTTPException(403, { message: "No tenés permiso" });
+  c.header("Cache-Control", "no-store");
+  return c.json(await wrappedResults());
 });

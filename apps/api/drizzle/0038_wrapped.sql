@@ -2,7 +2,7 @@ CREATE TABLE "wrapped_ballot" (
 	"edition" text NOT NULL,
 	"category_id" text NOT NULL,
 	"user_id" text NOT NULL,
-	CONSTRAINT "wrapped_ballot_edition_category_id_user_id_pk" PRIMARY KEY("edition","category_id","user_id")
+	CONSTRAINT "wrapped_ballot_edition_user_id_category_id_pk" PRIMARY KEY("edition","user_id","category_id")
 );
 --> statement-breakpoint
 CREATE TABLE "wrapped_tally" (
