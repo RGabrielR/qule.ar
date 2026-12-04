@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { ExternalLinkDialog } from "./ExternalLinkDialog";
 
 // Sin "lookbehind" (?<=…): Safari lo soporta recién desde iOS 16.4, y en versiones anteriores una expresión así rompe
@@ -29,6 +30,15 @@ function toExternalUrl(value: string) {
   return null;
 }
 
+// Links a la propia app (un grupo compartido, un perfil): se abren adentro, sin el aviso de "Vas a salir"
+const APP_HOSTS = new Set(["qule.ar", "www.qule.ar"]);
+
+function appPath(url: URL) {
+  const ours = url.host === window.location.host || (url.protocol === "https:" && APP_HOSTS.has(url.hostname) && !url.port);
+  if (!ours || url.pathname.startsWith("/api/")) return null;
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 export function MessageText({ text }: { text: string | null }) {
   const [destination, setDestination] = useState<URL | null>(null);
   if (!text) return null;
@@ -42,7 +52,10 @@ export function MessageText({ text }: { text: string | null }) {
     if (!url) continue;
 
     parts.push(text.slice(cursor, start));
-    parts.push(
+    const inside = appPath(url);
+    parts.push(inside ? (
+      <Link key={start} className="message-link" to={inside}>{label}</Link>
+    ) : (
       <button
         key={start}
         type="button"
@@ -54,8 +67,8 @@ export function MessageText({ text }: { text: string | null }) {
         }}
       >
         {label}
-      </button>,
-    );
+      </button>
+    ));
     cursor = start + label.length;
   }
 
