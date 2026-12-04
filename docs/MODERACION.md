@@ -138,9 +138,29 @@ Un modelo que corre en nuestro servidor marca las fotos del perfil con genitales
 En la pestaña **Fotos tapadas** (permiso Reportes) se corrige al modelo cuando se equivoca:
 
 - **Revisión pedida:** fotos que quien las subió pidió revisar desde Editar perfil.
+- **Avisos de la gente:** fotos que el modelo no tapó y alguien que tiene las fotos explícitas tapadas avisó que deberían estarlo (el ojito tachado arriba a la derecha de la foto, en el perfil). Primero las que más gente avisó. A quien avisa se le tapa en el momento; a los demás, recién cuando moderación confirma con **Sí, taparla**. Avisa solo quien tiene prendido **Tapar fotos explícitas** (es a quien le tendría que haber llegado tapada). Avisar dos veces de la misma foto no suma, y un aviso sobre una foto que ya está tapada o que moderación ya decidió no se guarda. Cuando moderación decide, se borran los avisos de esa foto: ya no hace falta saber quién avisó.
+- **Cuando taparla no alcanza** (parece menor de edad, contenido íntimo sin consentimiento, un deepfake): **Es más grave: reportar la cuenta** abre un reporte con la foto anotada, que entra a la cola como cualquier reporte urgente. En esto, mejor moderar de más.
 - **Marcadas por el modelo:** las últimas marcadas que nadie revisó, para corregir sin esperar un pedido.
 - **No es explícita** la destapa; **Sí, dejarla tapada** la deja como está. El modelo no vuelve a tocar lo que decidió moderación. Queda en el registro, con la foto como destino (no la cuenta).
 - Cuenta como explícito solo genitales o culo al descubierto. Torsos sin remera, malla o ropa interior, no.
+
+### Calibrar el modelo
+
+Cada decisión de esta pestaña es un ejemplo con la respuesta correcta. Arriba de la lista, **Calibración del modelo** muestra:
+
+- cuántas decisiones hay, y la meta: 150;
+- con el puntaje mínimo de ahora (50 %), cuántas tapó de más y cuántas se escaparon;
+- qué puntaje se equivocaría menos;
+- qué creyó ver el modelo en las que se escaparon. Por ejemplo, `BUTTOCKS_COVERED` en una foto con el culo al descubierto.
+
+Cuando se llega a la meta:
+
+1. Alguien con acceso a la base corre `GET /api/admin/explicit/calibration` (o mira el resumen en la pestaña) y abre un PR que cambia `DEFAULT_MIN_SCORE` en `apps/api/src/explicit/queue.ts`, con esos números en la descripción.
+2. Las fotos que el modelo ya revisó se pueden volver a marcar con el puntaje nuevo sin pasarlas otra vez por el modelo, porque cada foto guarda su puntaje. Las que decidió moderación no se tocan:
+   `update photo set explicit = explicit_score >= <nuevo> where explicit_reviewed_at is null and explicit_score is not null;`
+3. Ojo con la muestra: no es al azar. Son las fotos que el modelo marcó, las que pidieron revisar y las que la gente avisó. Sirve para mover el puntaje mínimo, no para medir qué tan bueno es el modelo en general.
+
+**Compartir con NudeNet** (github.com/notAI-tech/NudeNet): se comparten solo números. Por ejemplo, el puntaje que mejor funciona para fotos de perfil o qué clases confunde (culo cubierto contra descubierto). **Las fotos nunca salen del servidor**, ni siquiera para mejorar el modelo.
 
 ## Las pruebas
 

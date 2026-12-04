@@ -22,11 +22,34 @@ function fakeOutput(boxes: Record<string, number>[]) {
 
 test("solo cuentan genitales o culo al descubierto, y solo si es lo más probable de cada caja", () => {
   const none = fakeOutput([{ MALE_BREAST_EXPOSED: 0.95 }, { BELLY_EXPOSED: 0.9 }, { BUTTOCKS_COVERED: 0.9 }, { FACE_MALE: 0.8 }]);
-  assert.deepEqual(bestExplicit(none.data, none.dims), { score: 0, label: null });
+  const pick = ({ score, label }: { score: number; label: string | null }) => ({ score, label });
+  assert.deepEqual(pick(bestExplicit(none.data, none.dims)), { score: 0, label: null });
+  // Lo que vio en cada clase queda para calibrar (redondeado; las cajas de menos de 5% no cuentan)
+  assert.deepEqual(bestExplicit(none.data, none.dims).labels, { MALE_BREAST_EXPOSED: 0.95, BELLY_EXPOSED: 0.9, BUTTOCKS_COVERED: 0.9, FACE_MALE: 0.8 });
 
   // En la primera caja gana la cara: el culo en segundo lugar no cuenta (igual que NudeNet)
   const some = fakeOutput([{ FACE_MALE: 0.9, BUTTOCKS_EXPOSED: 0.6 }, { MALE_GENITALIA_EXPOSED: 0.7 }, { BUTTOCKS_EXPOSED: 0.4 }]);
-  assert.deepEqual(bestExplicit(some.data, some.dims), { score: some.data[(4 + 14) * 3 + 1], label: "MALE_GENITALIA_EXPOSED" });
+  assert.deepEqual(pick(bestExplicit(some.data, some.dims)), { score: some.data[(4 + 14) * 3 + 1], label: "MALE_GENITALIA_EXPOSED" });
+});
+
+test("calibración: cuántas tapa de más, cuántas se escapan y qué puntaje mínimo se equivoca menos", async () => {
+  const { summarize } = await import("./explicit/calibration.js");
+  const rows: import("./explicit/calibration.js").Decision[] = [
+    { score: 0.9, explicit: true, labels: { MALE_GENITALIA_EXPOSED: 0.9 } },
+    { score: 0.6, explicit: false, labels: { BUTTOCKS_EXPOSED: 0.6 } },
+    { score: 0.4, explicit: true, labels: { BUTTOCKS_EXPOSED: 0.4 } },
+    { score: 0.35, explicit: true, labels: { BUTTOCKS_COVERED: 0.8, BUTTOCKS_EXPOSED: 0.35 } },
+    { score: 0, explicit: true, labels: { BUTTOCKS_COVERED: 0.7 } },
+    { score: 0.1, explicit: false, labels: { FACE_MALE: 0.9, BUTTOCKS_EXPOSED: 0.1 } },
+  ];
+  const s = summarize(rows, 0.5);
+  assert.equal(s.decisions, 6);
+  assert.deepEqual(s.current, { threshold: 0.5, tappedWrongly: 1, missed: 3 });
+  // Con 35% se escapa solo la que no tiene nada explícito y sigue una de más: 2 errores en vez de 4
+  assert.deepEqual(s.suggested, { threshold: 0.35, tappedWrongly: 1, missed: 1 });
+  // En las que se escaparon, el modelo vio sobre todo "culo cubierto"
+  assert.deepEqual(s.missedLabels, [{ label: "BUTTOCKS_COVERED", count: 2 }, { label: "BUTTOCKS_EXPOSED", count: 1 }]);
+  assert.deepEqual(s.wronglyLabels, [{ label: "BUTTOCKS_EXPOSED", count: 1 }]);
 });
 
 test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", async (t) => {
@@ -147,6 +170,39 @@ test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", 
   assert.equal((await db.select().from(schema.modAction).where(eq(schema.modAction.targetId, autor.id))).length, 0);
   // Ningún reporte por la marca
   assert.equal((await db.select().from(schema.report)).length, 0);
+
+  // "Debería estar tapada": quien las tapa avisa de la naranja, que el modelo no marcó
+  const flag = (cookie: string, owner: string, id: string) => json(cookie, `/users/${owner}/photos/${id}/explicit-flag`, { method: "POST" });
+  assert.equal((await flag(autor.cookie, autor.id, naranja)).status, 400); // la propia no
+  assert.equal((await flag(tapa.cookie, autor.id, privada)).status, 404); // la del álbum privado no
+  assert.equal((await flag(mira.cookie, autor.id, naranja)).status, 403); // avisa solo quien eligió taparlas
+  assert.equal((await flag(tapa.cookie, autor.id, naranja)).status, 200);
+  assert.equal((await flag(tapa.cookie, autor.id, naranja)).status, 200); // avisar dos veces no suma
+  type Flagged = { id: string; flags: number; flaggedAt: string | null };
+  const flagged = (await (await json(mod.cookie, "/admin/explicit?status=flagged")).json()) as Flagged[];
+  assert.deepEqual(flagged.map((r) => [r.id, r.flags]), [[naranja, 1]]);
+  // Hasta que moderación decide, sigue sin tapar para los demás
+  assert.deepEqual(await blurOf(tapa.cookie), [false, false]);
+  // Moderación confirma: queda tapada para quien eligió taparlas, sale de los avisos
+  assert.equal((await json(mod.cookie, `/admin/explicit/${naranja}`, { method: "POST", body: { explicit: true } })).status, 200);
+  assert.deepEqual(await blurOf(tapa.cookie), [false, true]);
+  assert.deepEqual(await blurOf(mira.cookie), [false, false]);
+  assert.deepEqual(await (await json(mod.cookie, "/admin/explicit?status=flagged")).json(), []);
+  // Al decidir se borran los avisos: ya no hace falta saber quién avisó
+  assert.equal((await db.select().from(schema.explicitFlag)).length, 0);
+  // Un aviso sobre una foto ya decidida no se guarda ni la vuelve a abrir
+  assert.equal((await flag(tapa.cookie, autor.id, roja)).status, 200);
+  assert.equal((await db.select().from(schema.explicitFlag)).length, 0);
+  assert.deepEqual(await (await json(mod.cookie, "/admin/explicit?status=flagged")).json(), []);
+  // No es un reporte
+  assert.equal((await db.select().from(schema.report)).length, 0);
+
+  // Calibración: la roja (99%) no era explícita y la naranja (0%) sí. Con 50%, una de más y una que se escapó.
+  type Calibration = { decisions: number; current: { threshold: number; tappedWrongly: number; missed: number } };
+  assert.equal((await json(tapa.cookie, "/admin/explicit/calibration")).status, 403);
+  const cal = (await (await json(mod.cookie, "/admin/explicit/calibration")).json()) as Calibration;
+  assert.equal(cal.decisions, 2);
+  assert.deepEqual(cal.current, { threshold: 0.5, tappedWrongly: 1, missed: 1 });
 
   // La decisión de moderación no la pisa el modelo
   await db.update(schema.photo).set({ explicitCheckedAt: null }).where(eq(schema.photo.id, roja));
