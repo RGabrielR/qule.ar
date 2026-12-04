@@ -140,3 +140,43 @@ test("los enlaces privados de una cuenta nueva se muestran como texto al llegar 
     await recipientContext.close();
   }
 });
+
+test("los enlaces a qule.ar abren la pantalla adentro de la app, sin el aviso de salir", async ({ page, baseURL }) => {
+  const sender = await createAccount(baseURL!, "Ana Internos");
+  await signIn(page, sender);
+  const headers = { Origin: baseURL! };
+  const created = await page.request.post("/api/groups", { data: { name: "Grupo de internos" }, headers });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  const group = await page.request.get(`/api/groups/${id}`);
+  const { rules } = await group.json();
+  await expect(await page.request.patch(`/api/groups/${id}`, {
+    data: { rules: { ...rules, newAccountHours: 0 } }, headers,
+  })).toBeOK();
+
+  const info = new URL(`/grupos/${id}/info`, baseURL!).href;
+  const body = `Pasá por ${info} o por https://qule.ar/grupos/general.`;
+  await expect(await page.request.post(`/api/groups/${id}/messages`, { data: { body }, headers })).toBeOK();
+  await page.route(`**/api/groups/${id}/messages`, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const history = await response.json();
+    for (const m of history.messages) m.canOpenLinks = true;
+    await route.fulfill({ response, json: history });
+  });
+
+  const path = `/grupos/${id}`;
+  await page.goto(path);
+  const message = page.getByRole("log").getByText("Pasá por", { exact: false });
+  await expect(message.getByRole("link")).toHaveCount(2);
+  await expect(message.getByRole("button")).toHaveCount(0);
+
+  await message.getByRole("link", { name: info, exact: true }).click();
+  await expect(page).toHaveURL(info);
+  await expect(page.getByRole("dialog", { name: "Abrir enlace externo" })).toHaveCount(0);
+
+  await page.goto(path);
+  await message.getByRole("link", { name: "https://qule.ar/grupos/general", exact: true }).click();
+  await expect(page).toHaveURL(new URL("/grupos/general", baseURL!).href);
+  await expect(page.getByRole("dialog", { name: "Abrir enlace externo" })).toHaveCount(0);
+});
