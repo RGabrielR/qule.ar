@@ -25,9 +25,9 @@ export const WRAPPED: WrappedEdition = {
     { id: "mama-del-pop", title: "Mamá del pop", options: [] },
     { id: "discazo", title: "Discazo del año", options: [] },
     { id: "temazo", title: "Temazo del año", options: [] },
-    { id: "himno-de-la-previa", title: "Himno de la previa", options: [] },
-    { id: "icono", title: "Ícono del año", options: [] },
-    { id: "serie", title: "La serie que nos partió", options: [] },
+    { id: "chongo", title: "Chongo del año", options: [] },
+    { id: "tema-para-llorar", title: "Tema para llorar en el bondi", options: [] },
+    { id: "fiesta", title: "Fiesta del año", options: [] },
   ],
 };
 
