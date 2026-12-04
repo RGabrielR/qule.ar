@@ -28,6 +28,7 @@ export const WRAPPED: WrappedEdition = {
     { id: "chongo", title: "Chongo del año", options: [] },
     { id: "tema-para-llorar", title: "Tema para llorar en el bondi", options: [] },
     { id: "fiesta", title: "Fiesta del año", options: [] },
+    { id: "icono-gay-revelacion", title: "Ícono gay revelación", options: [] },
   ],
 };
 
