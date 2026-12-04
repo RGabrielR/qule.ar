@@ -397,7 +397,8 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .inbox__item--unread .inbox__preview { color: var(--text); font-weight: 500; }
 
 .chat__list--dm { display: flex; flex-direction: column; gap: 4px; padding: 12px; }
-.chat__date { align-self: center; margin-block: 8px; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+/* En el privado la lista es flex (align-self); en los grupos, bloque (width + margin auto) */
+.chat__date { display: block; width: fit-content; align-self: center; margin: 8px auto; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
 .bubble { position: relative; align-self: flex-start; max-width: min(78%, 440px); background: var(--surface-2); border-radius: var(--radius-2xl) var(--radius-2xl) var(--radius-2xl) var(--radius-xs); padding: 8px 12px 6px; }
 .send-failure { display: flex; align-items: center; gap: 4px; color: var(--muted); overflow-wrap: anywhere; }
 .chat__list--dm > .send-failure { align-self: flex-end; max-width: 85%; text-align: right; }
