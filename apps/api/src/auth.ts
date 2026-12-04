@@ -66,8 +66,7 @@ export const auth = betterAuth({
       void sendMail(resetMail(user.email, url), "reset");
     },
   },
-  // Al crear una cuenta con mail se manda un link para confirmarlo. Se puede entrar y armar el perfil igual, pero
-  // hasta confirmarlo no se aparece en Gente (ver routes/nearby.ts). Las cuentas de Google ya vienen verificadas.
+  // La sesión permite mostrar la pantalla de espera. La app exige confirmar el mail antes de usarla.
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,

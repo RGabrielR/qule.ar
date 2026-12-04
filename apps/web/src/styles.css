@@ -129,7 +129,8 @@ input[type="date"].input { width: auto; min-width: 0; height: 48px; appearance: 
 /* Prender o apagar un chip: el color cambia con transición (desde donde esté, si se toca seguido) y se hunde al tocar */
 button.chip:active:not(:disabled) { scale: 0.97; }
 .chip--on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
-.chip--static { cursor: default; }
+.chip--link { cursor: pointer; color: inherit; font-family: inherit; }
+.chip--link:hover, .chip--link:focus-visible { border-color: var(--accent); color: var(--accent-2); }
 /* Con movimiento reducido, el toque atenúa en vez de achicar */
 @media (prefers-reduced-motion: reduce) {
   .btn:active:not(:disabled), .iconbtn:active:not(:disabled), button.chip:active:not(:disabled), .check input:active:not(:disabled) { scale: none; opacity: 0.7; }
@@ -142,6 +143,9 @@ button.chip:active:not(:disabled) { scale: 0.97; }
 }
 @media (prefers-reduced-motion: reduce) { .badge { animation-name: fade-in; } }
 .badge--inline { flex: none; }
+/* Sin número: hay algo pendiente que no es un mensaje (solicitudes en Grupos) */
+.badge--dot { min-width: 10px; width: 10px; height: 10px; padding: 0; }
+.tabbar__item .badge--dot { top: 10px; }
 
 /* Los avisos dentro de la página llegan subiendo, como el contenido */
 .notice { margin: 8px 12px; padding: 10px 14px; border-radius: var(--radius-lg); font-size: var(--text-md); display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; animation: rise-in var(--dur-base) var(--ease-out) backwards; }
@@ -177,6 +181,7 @@ button.chip:active:not(:disabled) { scale: 0.97; }
 .auth__slogan { font-family: var(--display); font-weight: 600; font-size: var(--title-xs); color: var(--text); margin-top: 8px; }
 .auth__tag { color: var(--muted); margin-top: 10px; max-width: 30ch; font-size: var(--text-lg); }
 .auth__card { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-4xl); padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.auth__card--verify { overflow-wrap: anywhere; }
 .segmented { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: var(--radius-pill); padding: 4px; }
 /* La marca de la opción elegida es una sola pieza que se desliza de una opción a la otra */
 .segmented::before {
@@ -601,6 +606,12 @@ button.photos__add:hover:not(:disabled) { border-color: var(--accent); color: va
 .people-tabs a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .tabs :is(button[aria-selected="true"], a[aria-current="page"]) { color: var(--text); border-bottom-color: var(--accent); }
 .searchbar { padding: 12px 16px 4px; }
+.group-search { display: flex; gap: 8px; }
+.group-search .input { flex: 1; min-width: 0; }
+.group-search .btn { flex: none; }
+.group-tags { overflow-wrap: anywhere; }
+.group-tags-editor > summary { cursor: pointer; }
+.group-tags-editor > .form { margin-top: 12px; }
 /* Atajos de filtros en Mensajes: una fila que se desliza de costado si no entra */
 .inbox-filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
 .inbox-filters::-webkit-scrollbar { display: none; }
@@ -638,6 +649,16 @@ a.gcard:active { background: var(--surface); }
 .group-actions__menu .group-actions__requests { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .group-actions__menu[hidden] { display: none; }
 .gcard__top { display: flex; align-items: center; gap: 8px; }
+.gcard__top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcard__time { margin-inline-start: auto; flex: none; color: var(--muted); font-size: var(--text-xs); }
+/* Grupo con mensajes sin leer: la hora en brasa y un punto, como en los chats */
+.gcard--unread .gcard__time { color: var(--accent-2); font-weight: 600; }
+.gcard--unread .gcard__desc { color: var(--text); }
+.gcard__unread { flex: none; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); }
+/* Solapas de Mis grupos (Grupos y Solicitudes) */
+.gsubtabs { display: flex; gap: 8px; padding: 12px 16px 4px; }
+.gsubtabs .badge { margin-inline-start: 6px; }
+.section .glist { margin-inline: -16px; padding-bottom: 0; }
 .gcard__desc { color: var(--muted); font-size: var(--text-md); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .gcard__meta { color: var(--muted); font-size: var(--text-xs); margin-top: 2px; }
 .gcard__action { flex: none; display: flex; flex-direction: column; align-items: flex-end; max-width: 45%; }
@@ -747,6 +768,15 @@ a.gcard:active { background: var(--surface); }
 .album__cell img { height: 100%; }
 .album__nothumb { display: block; width: 100%; height: 100%; background: var(--surface-2); }
 .album__play { position: absolute; left: 6px; bottom: 6px; font-size: var(--text-2xs); font-weight: 700; padding: 3px 7px; border-radius: var(--radius-pill); background: var(--scrim); color: var(--on-media); pointer-events: none; }
+
+/* Aviso "Hecha con IA" sobre fotos (features/photos/AiChip.tsx). Por encima de la marca de agua, sin tapar los toques. */
+.ai-chip { position: absolute; top: 8px; left: 8px; z-index: var(--z-sticky); display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: var(--radius-pill); border: 1px solid var(--queue-strong); background: var(--scrim-fade); color: var(--queue); font-size: var(--text-xs); font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+.ai-chip--compact { top: 6px; left: 6px; gap: 3px; padding: 2px 6px 2px 5px; font-size: var(--text-2xs); }
+.ai-chip--cover { top: calc(28px + env(safe-area-inset-top, 0px)); left: auto; right: 16px; }
+.ai-chip--viewer { top: 12px; left: 16px; }
+.ai-chip--inline { position: static; margin-top: 8px; }
+.ai-chip--row { position: static; align-self: center; }
+.photos__item .ai-chip { top: 46px; }
 .album__until { margin-bottom: 8px; }
 .photos__open { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .photos__open img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1051,6 +1081,44 @@ button.quote:hover { background: var(--surface-3); }
 .btn--toque-sent { border-color: var(--accent-line); background: var(--accent-soft); }
 .toque-picker { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .toque-picker .reaction-picker { grid-template-columns: repeat(4, 1fr); justify-items: center; }
+/* Favorito y su nota privada, como un solo grupo (features/favorites/FavoriteNote): la estrella se vuelve una pestaña
+   que baja y se funde con el recuadro de la nota, con el mismo borde y fondo amarillos */
+/* El amarillo suave es translúcido: va sobre el fondo de la pantalla para que, donde se juntan, no se note una raya */
+.btn--fav-tab, .btn--fav-tab::after, .fav-card { background: linear-gradient(var(--queue-soft), var(--queue-soft)) var(--bg); }
+.btn--fav-tab { position: relative; z-index: var(--z-raised); border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-bottom-color: transparent; }
+/* Baja hasta tapar el borde de arriba del recuadro (1 px del botón + 10 px de separación + 1 px del recuadro). El
+   lado izquierdo lo dibuja la curva de abajo (::before) */
+.btn--fav-tab::after {
+  content: ""; position: absolute; top: 100%; left: 0; right: -1px; height: 12px;
+  border-right: 1px solid var(--queue-strong);
+}
+/* La esquina de adentro, donde la pestaña se junta con el borde de arriba del recuadro: curva hacia adentro (11 px),
+   como las pestañas de un navegador. Cuadrado de 11 px a la izquierda de la pestaña, apoyado en ese borde: el arco
+   es el borde, adentro del arco queda el fondo de la pantalla y afuera, el amarillo */
+.btn--fav-tab::before {
+  content: ""; position: absolute; top: calc(100% + 1px); right: 100%; width: 11px; height: 11px;
+  background:
+    radial-gradient(circle at 0 0, transparent 10px, var(--queue-strong) 10px, var(--queue-strong) 11px, transparent 11px),
+    radial-gradient(circle at 0 0, transparent 11px, var(--queue-soft) 11px),
+    var(--bg);
+}
+/* Recién marcada como favorita: la pestaña aparece con un fundido (al abrir el perfil de un favorito, ya está) */
+.btn--fav-tab-in::before, .btn--fav-tab-in::after { animation: fade-in var(--dur-base) var(--ease-out); }
+.btn--fav-tab:active:not(:disabled) { scale: none; }
+.fav-card {
+  display: grid; gap: 6px; margin-top: -8px; padding: 10px 12px 12px 14px;
+  border-radius: var(--radius-lg) 0 var(--radius-lg) var(--radius-lg); border: 1px solid var(--queue-strong);
+  overflow: hidden;
+}
+/* La nota guardada, con el lápiz para editarla a la derecha */
+.fav-card__noted { display: flex; align-items: flex-start; gap: 8px; }
+.fav-card__edit { flex: none; margin: -8px -6px -8px auto; }
+.fav-card__note { margin: 0; padding-block: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fav-card__form { display: grid; gap: 6px; }
+.fav-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+/* Al aparecer crece desde la estrella (lo anima FavoriteNote); con movimiento reducido, solo un fundido */
+@media (prefers-reduced-motion: reduce) { .fav-card--in { animation: fade-in var(--dur-base) var(--ease-out); } }
+.fav-card__add { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; text-align: left; color: var(--text); font: inherit; background: none; border: 0; cursor: pointer; }
 .tile__reaction { position: absolute; top: 6px; right: 6px; z-index: var(--z-raised); width: 38px; height: 38px; border-radius: var(--radius-pill); background: var(--scrim); display: grid; place-items: center; }
 .tile__reaction--new { outline: 2px solid var(--accent); }
 

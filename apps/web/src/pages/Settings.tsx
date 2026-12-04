@@ -23,6 +23,7 @@ const NOTICES: { kind: NotifyKind; label: string; hint?: string }[] = [
 
 /** Qué avisos le llegan. Se guarda en la cuenta, así vale para todos los dispositivos. */
 function NoticePrefs({ initial, staff, owner }: { initial: Partial<Record<NotifyKind, boolean>>; staff: boolean; owner: boolean }) {
+  const { reload } = useMe();
   const [prefs, setPrefs] = useState(initial);
   const [error, setError] = useState("");
 
@@ -34,6 +35,8 @@ function NoticePrefs({ initial, staff, owner }: { initial: Partial<Record<Notify
     try {
       const r = await api<{ notifyPrefs: Partial<Record<NotifyKind, boolean>> }>("/me/notificaciones", { method: "PUT", json: { [kind]: !on } });
       setPrefs(r.notifyPrefs);
+      // El número de Grupos en la barra mira esta opción: que se entere sin recargar
+      if (kind === "grupos") reload().catch(() => {});
     } catch {
       setPrefs(before);
       setError("No pudimos guardar el cambio. Probá de nuevo.");

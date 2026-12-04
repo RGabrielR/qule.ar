@@ -7,11 +7,12 @@ import { Login } from "./pages/Login";
 import { NotifyBanner } from "./components/NotifyBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { TermsBanner } from "./components/TermsBanner";
-import { VerifyEmailBanner } from "./features/auth/VerifyEmailBanner";
+import { VerifyEmail } from "./pages/VerifyEmail";
 import { useHidePrivateMediaWhenAway } from "./features/photos/Watermark";
 import { Legal } from "./pages/Legal";
 import { Logo } from "./components/Logo";
 import { TAB_PATHS, useTabSwipe } from "./features/navigation/useTabSwipe";
+import { unreadGroups } from "./features/groups/useLiveGroups";
 import { useForgetPageIntent } from "./features/navigation/pageTransition";
 import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
@@ -142,6 +143,9 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   const onboarding = loc.pathname === "/bienvenida";
   const groupId = onboarding ? groupIdFromSearch(loc.search) : groupIdFromPath(loc.pathname);
   if (!me) return <Navigate to={groupAuthPath("/entrar", groupId)} replace state={{ from: loc.pathname }} />;
+  if (!me.user.listed) {
+    return <VerifyEmail key={me.user.id} email={me.user.email} callbackURL={groupId ? groupPath(groupId) : "/"} reload={reload} />;
+  }
   if (me.profile?.suspendedAt) return <Suspended me={me} onSignedOut={reload} />;
   if (needProfile && !me.profile) return <Navigate to={groupAuthPath("/bienvenida", groupId)} replace />;
   if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/yo/editar?nuevo=1"} replace />;
@@ -187,12 +191,15 @@ function Shell() {
 
 function ShellContent() {
   const { groups, invites, conversations } = useTabData();
+  const { me } = useMe();
   const unread = conversations?.reduce((n, c) => n + c.unread, 0) ?? 0;
   const pending = (groups?.reduce((n, g) => n + g.pendingCount, 0) ?? 0) + (invites?.length ?? 0);
+  // Como en los chats: cuántos grupos tienen algo nuevo, no cuántos mensajes. El general no cuenta.
+  // Si apagaste los avisos de grupos (Configuración), tampoco aparece el número: es otra forma de avisar.
+  const groupsUnread = me?.profile?.notifyPrefs?.grupos === false ? 0 : unreadGroups(groups);
   const [toast, setToast] = useState<Toast | null>(null);
   const loc = useLocation();
   const { main, enabled: canSwipeTabs, ...swipeHandlers } = useTabSwipe();
-  const { me } = useMe();
   const toques = useUnseenToques(!!me?.profile);
 
   // Si compartiste tu ubicación, se mantiene al día mientras usás la app (por si te moviste o te fuiste de viaje)
@@ -228,12 +235,12 @@ function ShellContent() {
 
   // Contador en la pestaña del navegador y en el ícono de la app instalada
   useEffect(() => {
-    const n = unread + pending;
+    const n = unread + groupsUnread + pending;
     document.title = n ? `(${n}) ${APP_NAME}` : APP_NAME;
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     if (n) nav.setAppBadge?.(n).catch(() => {});
     else nav.clearAppBadge?.().catch(() => {});
-  }, [unread, pending]);
+  }, [unread, groupsUnread, pending]);
 
   // En una conversación abierta, la barra de abajo se esconde para dejar lugar al teclado.
   // En compu no: la barra va al costado y el chat comparte la pantalla con la lista.
@@ -244,7 +251,7 @@ function ShellContent() {
   const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
 
   // Al tocar una pestaña, su ícono rebota (cada toque lo vuelve a montar con otra key); los contadores hacen "pop" al cambiar
-  const pendingLabel = pending > 99 ? "99+" : String(pending);
+  const groupsLabel = groupsUnread > 99 ? "99+" : String(groupsUnread);
   const unreadLabel = unread > 99 ? "99+" : String(unread);
 
   return (
@@ -253,7 +260,6 @@ function ShellContent() {
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
       {!inThread && <TermsBanner />}
-      {!inThread && <VerifyEmailBanner />}
       {!inThread && !inMyProfile && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
@@ -269,7 +275,9 @@ function ShellContent() {
           </NavLink>
           <NavLink to={TAB_PATHS[1]} className="tabbar__item">
             <GroupIcon /> <span>Grupos</span>
-            {pending > 0 && <b className="badge" key={pendingLabel}>{pendingLabel}</b>}
+            {groupsUnread > 0
+              ? <b className="badge" key={groupsLabel} aria-label={groupsUnread === 1 ? "1 grupo con mensajes nuevos" : `${groupsLabel} grupos con mensajes nuevos`}>{groupsLabel}</b>
+              : pending > 0 && <b className="badge badge--dot" aria-label="Solicitudes pendientes" />}
           </NavLink>
           <NavLink to={TAB_PATHS[2]} className="tabbar__item">
             <ChatIcon /> <span>Mensajes</span>

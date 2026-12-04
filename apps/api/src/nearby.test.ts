@@ -59,6 +59,7 @@ before(async () => {
         bodyType: maybe(pick(BODY)),
         position: maybe(pick(POS)),
         relationship: maybe(pick(REL)),
+        zodiacSign: (["geminis", "piscis", null] as const)[i % 3],
         hasPlace: maybe(pick(["si", "no"]), 0.6),
         tribes: some(TRIBES),
         lookingFor: some(LOOKING),
@@ -77,8 +78,9 @@ before(async () => {
     if (r < 0.2) return []; // sin fotos
     if (r < 0.3) return [{ id: `${id}-p`, userId: id, key: `${id}-privada.jpg`, position: 0, isPrivate: true }];
     return [
-      { id: `${id}-a`, userId: id, key: `${id}-a.jpg`, position: 1, isPrivate: false },
-      { id: `${id}-b`, userId: id, key: `${id}-b.jpg`, position: 0, isPrivate: rand() < 0.3 },
+      // Algunas hechas con IA, para que la grilla tenga que mandar la marca de la primera foto pública
+      { id: `${id}-a`, userId: id, key: `${id}-a.jpg`, position: 1, isPrivate: false, ai: r < 0.45 ? "generated" : null },
+      { id: `${id}-b`, userId: id, key: `${id}-b.jpg`, position: 0, isPrivate: rand() < 0.3, ai: r > 0.85 ? "generated" : r > 0.75 ? "edited" : null },
     ];
   });
   await db.insert(schema.photo).values(photos);
@@ -111,7 +113,8 @@ async function reference(me: { userId: string; cellLat: number | null; cellLng: 
   const favs = new Set((await db.select().from(schema.favorite)).filter((x) => x.userId === me.userId).map((x) => x.favoriteId));
   const photos = (await db.select().from(schema.photo)).filter((p) => !p.isPrivate).sort((a, b) => a.position - b.position);
   const first = new Map<string, string>();
-  for (const p of photos) if (!first.has(p.userId)) first.set(p.userId, p.key);
+  const firstAi = new Map<string, string | null>();
+  for (const p of photos) if (!first.has(p.userId)) first.set(p.userId, p.key), firstAi.set(p.userId, p.ai);
   const anyOf = (w: string[], v: string | null) => !w.length || (v != null && w.includes(v));
   const overlap = (w: string[], vs: string[]) => !w.length || vs.some((v) => w.includes(v));
   const inRange = (v: number | null, min?: number, max?: number) =>
@@ -125,7 +128,7 @@ async function reference(me: { userId: string; cellLat: number | null; cellLng: 
     .filter(({ p, age }) =>
       inRange(age, f.ageMin, f.ageMax) && inRange(p.heightCm, f.heightMin, f.heightMax) && inRange(p.weightKg, f.weightMin, f.weightMax) &&
       anyOf(f.bodyType, p.bodyType) && anyOf(f.position, p.position) && anyOf(f.relationship, p.relationship) &&
-      anyOf(f.hasPlace, p.hasPlace) &&
+      anyOf(f.hasPlace, p.hasPlace) && anyOf(f.zodiacSign, p.zodiacSign) &&
       overlap(f.tribes, p.tribes) && overlap(f.lookingFor, p.lookingFor) && (!f.withPhoto || first.has(p.userId)) && !f.online)
     .sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || b.p.lastSeenAt.getTime() - a.p.lastSeenAt.getTime());
   const page = list.slice(f.offset, f.offset + 60);
@@ -133,7 +136,7 @@ async function reference(me: { userId: string; cellLat: number | null; cellLng: 
     hasMore: list.length > f.offset + 60,
     total: list.length,
     people: page.map(({ p, km, age }) => ({
-      id: p.userId, name: p.displayName, age, photo: thumbUrl(first.get(p.userId)), coverPhoto: imageUrl(first.get(p.userId)), blur: false, online: false,
+      id: p.userId, name: p.displayName, age, photo: thumbUrl(first.get(p.userId)), coverPhoto: imageUrl(first.get(p.userId)), blur: false, photoAi: firstAi.get(p.userId) ?? null, online: false,
       recent: Date.now() - p.lastSeenAt.getTime() < 15 * 60_000, favorite: favs.has(p.userId),
       distance: km != null ? distanceLabel(km) : null,
     })),
@@ -150,6 +153,8 @@ const CASES: Record<string, string>[] = [
   { ageMax: "40", heightMin: "170", weightMax: "80" },
   { bodyType: "atletico,grande", position: "versatil" },
   { relationship: "soltero" },
+  { zodiacSign: "geminis" },
+  { zodiacSign: "geminis,piscis", ageMin: "30", offset: "60" },
   { hasPlace: "si" },
   { hasPlace: "no", offset: "60" },
   { hasPlace: "si,no" },
@@ -193,6 +198,7 @@ test("acomoda los filtros raros en vez de rechazarlos y conserva el texto como v
   assert.deepEqual(parseNearbyFilters({ tribes: `oso,${"a".repeat(61)},nutria` }).tribes, ["oso", "nutria"]);
   assert.equal(parseNearbyFilters({ position: Array(25).fill("versatil").join(",") }).position.length, 20);
   assert.equal(parseNearbyFilters({ lookingFor: "x,".repeat(100_000) }).lookingFor.length, 20);
+  assert.deepEqual(parseNearbyFilters({ zodiacSign: "inventado,geminis" }).zodiacSign, ["geminis"]);
   // Lo que no es un número sí da error
   const notNumbers: Record<string, string>[] = [{ ageMin: "abc" }, { heightMax: "Infinity" }, { offset: "-1" }];
   for (const q of notNumbers) assert.throws(() => parseNearbyFilters(q));
@@ -340,7 +346,7 @@ test("Mensajes: de las personas con chat, solo las que cumplen los filtros de pe
       return (!f.favorites || favs.has(id)) && (!f.withPhoto || withPhoto.has(id)) &&
         inRange(ageFrom(p.birthdate), f.ageMin, f.ageMax) && inRange(p.heightCm, f.heightMin, f.heightMax) &&
         inRange(p.weightKg, f.weightMin, f.weightMax) && anyOf(f.bodyType, p.bodyType) && anyOf(f.position, p.position) &&
-        anyOf(f.relationship, p.relationship) && anyOf(f.hasPlace, p.hasPlace) &&
+        anyOf(f.relationship, p.relationship) && anyOf(f.hasPlace, p.hasPlace) && anyOf(f.zodiacSign, p.zodiacSign) &&
         overlap(f.tribes, p.tribes) && overlap(f.lookingFor, p.lookingFor);
     });
     // null es "sin filtros de perfil": se ven todos los chats (pasa con un valor que no existe, como hasPlace inventado)

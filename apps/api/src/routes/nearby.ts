@@ -1,3 +1,4 @@
+import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { eq, inArray, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -94,6 +95,7 @@ const range = (min: number, max: number) => z.preprocess(
 const age = range(18, 99);
 const height = range(120, 230);
 const weight = range(35, 250);
+const zodiacSign = z.enum(ZODIAC_SIGNS);
 /**
  * Distancia máxima en km: se lleva a la parada de la barrita que la contiene (3 → 5). Más allá de la última, o
  * vacía, es "sin límite".
@@ -114,6 +116,7 @@ const filtersSchema = z.object({
   heightMin: height, heightMax: height,
   weightMin: weight, weightMax: weight,
   bodyType: list, position: list, tribes: list, lookingFor: list, relationship: list,
+  zodiacSign: list.transform((values) => values.filter((value) => zodiacSign.safeParse(value).success)),
   // "si", "no" o los dos; quien no lo dijo solo aparece sin este filtro
   hasPlace: list.transform((xs) => xs.filter((x): x is (typeof HAS_PLACE)[number] => (HAS_PLACE as readonly string[]).includes(x))),
   // Solo en Gente (Mensajes no lo usa) y solo si se ven las distancias de los dos lados: ver nearbyPage
@@ -155,6 +158,7 @@ export function profileFilterConds(meId: string, f: NearbyFilters) {
   if (f.bodyType.length) conds.push(sql`p.body_type = any(${textArray(f.bodyType)})`);
   if (f.position.length) conds.push(sql`p.position = any(${textArray(f.position)})`);
   if (f.relationship.length) conds.push(sql`p.relationship = any(${textArray(f.relationship)})`);
+  if (f.zodiacSign.length) conds.push(sql`p.zodiac_sign = any(${textArray(f.zodiacSign)})`);
   if (f.hasPlace.length) conds.push(sql`p.has_place = any(${textArray(f.hasPlace)})`);
   if (f.tribes.length) conds.push(sql`jsonb_exists_any(p.tribes, ${textArray(f.tribes)})`);
   if (f.lookingFor.length) conds.push(sql`jsonb_exists_any(p.looking_for, ${textArray(f.lookingFor)})`);
@@ -298,6 +302,7 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
         name: d.displayName,
         age: d.showAge ? ageFrom(d.birthdate) : null,
         photo: thumbUrl(cover?.key),
+        photoAi: cover?.ai ?? null,
         coverPhoto: imageUrl(cover?.key),
         // La foto se ve borrosa (eligió tapar las explícitas). No cambia el orden ni quién aparece.
         blur: blurFor({ userId: me.userId, hideExplicit: me.hideExplicit ?? false }, id, cover?.explicit ?? false),

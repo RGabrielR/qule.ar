@@ -1,3 +1,4 @@
+import { GroupTagList } from "../features/groups/GroupTags";
 import { groupOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -27,7 +28,10 @@ import { preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { useSectionBack } from "../useSectionBack";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { useNewArrivals } from "../features/messages/useNewArrivals";
+import { AiChip } from "../features/photos/AiChip";
+import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
+import { useTabData } from "../features/navigation/tabData";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -47,6 +51,7 @@ export function GroupChat() {
 
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
+  const { markGroupMuted } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
@@ -517,7 +522,8 @@ function GroupChatThread({ id }: { id: string }) {
     setSendingPhoto(true);
     setNotice(null);
     try {
-      const { message } = await upload<{ message: GroupMessage }>(`/groups/${id}/messages/photo`, await preparePhotoForUpload(file));
+      // Si la convierte (HEIC a JPG) se pierden los metadatos: la marca de IA se lee del original
+      const { message } = await upload<{ message: GroupMessage }>(`/groups/${id}/messages/photo`, await preparePhotoForUpload(file), await aiFieldsFor(file));
       jumpToEnd();
       if (message.status === "queued") {
         setQueued((list) => list.some((m) => m.id === message.id) ? list : [...list, message]);
@@ -610,8 +616,10 @@ function GroupChatThread({ id }: { id: string }) {
         </header>
         <div className="preview">
           <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+          {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
           <h2>{info.name}</h2>
           {info.description && <p className="muted group-description">{info.description}</p>}
+          <GroupTagList tags={info.tags} />
           <p className="muted small">{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · {rulesText}</p>
           <div className="preview__request">
             {info.pending && info.pendingMessage && (
@@ -648,7 +656,11 @@ function GroupChatThread({ id }: { id: string }) {
         <GroupActions
           key={id}
           group={info}
-          onMutedChange={(muted) => setInfo((current) => current?.id === id ? { ...current, muted } : current)}
+          onMutedChange={(muted) => {
+            setInfo((current) => current?.id === id ? { ...current, muted } : current);
+            // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
+            markGroupMuted(id, muted);
+          }}
           onPhotoPause={info.photoPilot && isMod ? setPhotoPause : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
           onError={(message) => setNotice({ kind: "error", text: message })}
@@ -709,6 +721,7 @@ function GroupChatThread({ id }: { id: string }) {
                 )}
                 {info.photoPilot && m.photo === "available" && (
                   <div className="row">
+                    <AiChip origin={m.photoAi} className="ai-chip--row" />
                     <button type="button" className="btn btn--small" onClick={() => setViewingPhoto(m.id)}>Ver foto</button>
                     {!mine && <button type="button" className="btn btn--small btn--ghost" onClick={() => setReporting(m)}>Reportar foto</button>}
                   </div>
@@ -840,7 +853,12 @@ function GroupChatThread({ id }: { id: string }) {
       </form>
 
       {info.photoPilot && viewingPhoto && visibleMessages.some((m) => m.id === viewingPhoto && m.photo === "available") && (
-        <ChatPhotoViewer src={`/api/groups/${id}/messages/${viewingPhoto}/photo`} onClose={() => setViewingPhoto(null)} watermark />
+        <ChatPhotoViewer
+          src={`/api/groups/${id}/messages/${viewingPhoto}/photo`}
+          ai={visibleMessages.find((m) => m.id === viewingPhoto)?.photoAi}
+          onClose={() => setViewingPhoto(null)}
+          watermark
+        />
       )}
       {pollOpen && (
         <CreatePollDialog groupName={info.name} onCreate={createPoll} onClose={() => setPollOpen(false)} />

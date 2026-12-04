@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 import { CloseIcon } from "../../components/Icons";
+import type { AiOrigin } from "../../api";
+import { AiChip } from "../photos/AiChip";
 
 /** Visor de una foto del chat. `watermark`: la foto te la mandaron (el servidor ya le escribió quién la mira). */
-export function ChatPhotoViewer({ src, onClose, watermark = false }: { src: string; onClose: () => void; watermark?: boolean }) {
+export function ChatPhotoViewer({ src, onClose, watermark = false, ai }: { src: string; onClose: () => void; watermark?: boolean; ai?: AiOrigin }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useLayoutEffect(() => {
@@ -23,6 +25,7 @@ export function ChatPhotoViewer({ src, onClose, watermark = false }: { src: stri
           {/* La foto ajena ya trae escrito quién la mira (lo hace el servidor) */}
           <img src={src} alt="Foto del chat" draggable={false} onContextMenu={watermark ? (e) => e.preventDefault() : undefined} />
         </div>
+        <AiChip origin={ai} className="ai-chip--viewer" />
       </div>
     </dialog>
   );
