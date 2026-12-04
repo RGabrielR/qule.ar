@@ -527,3 +527,21 @@ export const mailLog = pgTable("mail_log", {
   kind: text("kind").notNull(), // reset | account
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("mail_log_created_idx").on(t.createdAt), index("mail_log_to_idx").on(t.toHash, t.createdAt)]);
+
+/**
+ * Wrapped (ver wrapped.ts): quién ya votó en cada categoría, **sin qué votó**. Sirve para que nadie vote dos veces.
+ * El voto se suma en wrappedTally, que no guarda quién lo dio. La clave empieza por edición y persona: es como se busca.
+ */
+export const wrappedBallot = pgTable("wrapped_ballot", {
+  edition: text("edition").notNull(),
+  categoryId: text("category_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.edition, t.userId, t.categoryId] })]);
+
+/** Wrapped: los votos contados por opción, sin quién los dio. */
+export const wrappedTally = pgTable("wrapped_tally", {
+  edition: text("edition").notNull(),
+  categoryId: text("category_id").notNull(),
+  optionId: text("option_id").notNull(),
+  votes: integer("votes").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.edition, t.categoryId, t.optionId] })]);

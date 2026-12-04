@@ -33,6 +33,7 @@ import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
 import { useTabData } from "../features/navigation/tabData";
+import { WrappedPoll } from "../features/wrapped/WrappedPoll";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -668,6 +669,8 @@ function GroupChatThread({ id }: { id: string }) {
           onError={(message) => setNotice({ kind: "error", text: message })}
         />
       </header>
+
+      {info.isGeneral && <WrappedPoll />}
 
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (
