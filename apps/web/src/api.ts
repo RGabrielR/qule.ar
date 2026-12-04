@@ -68,8 +68,11 @@ export function closeSocket() {
  */
 export type AiOrigin = "generated" | "edited" | null;
 
-/** `photoAi` solo viene si la foto principal está hecha con IA. */
-export type Author = { id: string; name: string; age: number | null; photo: string | null; photoAi?: AiOrigin };
+/**
+ * explicit: su foto principal está marcada como explícita; se tapa según quien mira (ver features/explicit).
+ * `photoAi` solo viene si la foto principal está hecha con IA.
+ */
+export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: boolean; photoAi?: AiOrigin };
 
 /** Un toque recibido. */
 export type Toque = Author & { kind: string; at: string; unseen: boolean };
@@ -208,7 +211,7 @@ export type GroupMessage = {
   /** Si la foto está hecha con IA. */
   photoAi?: AiOrigin;
   // En los grupos solo se muestra nombre y foto, sin la edad
-  author: Pick<Author, "id" | "name" | "photo">;
+  author: Pick<Author, "id" | "name" | "photo" | "explicit">;
   replyTo: { id: string; authorName: string; body: string | null } | null;
   reactions: { kind: string; by: string[] }[];
   /** Si es una encuesta: el texto (body) es la pregunta. Ver features/polls. */

@@ -28,6 +28,7 @@ import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { useConversationActions } from "../features/messages/ConversationActions";
 import { ConversationHeaderMenu } from "../features/messages/ConversationHeaderMenu";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 
 function addMessage(list: Dm[], message: Dm) {
   return list.some((m) => m.id === message.id) ? list : [...list, message].sort(compareDmOrder);
@@ -49,6 +50,7 @@ export function Conversation() {
 
 function ConversationThread({ id }: { id: string }) {
   const { me } = useMe();
+  const blurOf = useExplicitBlur();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(privateOutbox, scope);
   const nav = useNavigate();
@@ -358,7 +360,7 @@ function ConversationThread({ id }: { id: string }) {
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         {other && (
           <Link to={`/perfil/${other.id}`} className="topbar__who topbar__link">
-            <Avatar src={other.photo} name={other.name} size={36} />
+            <Avatar src={other.photo} name={other.name} size={36} blur={blurOf(other)} />
             <span>
               <span className="chat-contact-name">
                 <ChatPresenceDot state={other.presence} />

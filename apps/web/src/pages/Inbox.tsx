@@ -17,6 +17,7 @@ import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { useRememberScroll } from "../features/navigation/viewMemory";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { useOlderChats } from "../features/messages/useOlderChats";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 import { ago } from "../ago";
 
 // Los filtros de Mensajes duran lo que dura la pestaña: al volver a abrir la app se ven todos los chats
@@ -54,6 +55,7 @@ function useMatchingPeople(filters: Filters, people: string) {
 
 export function Inbox() {
   const { me } = useMe();
+  const blurOf = useExplicitBlur();
   const { conversations: live, refreshConversations } = useTabData();
   // Los 100 más recientes vienen en vivo; los anteriores se cargan a pedido
   const { chats: list, hasMore, loading: loadingMore, error: moreError, loadMore } = useOlderChats(live);
@@ -152,7 +154,7 @@ export function Inbox() {
                 avatar={c.other ? (
                   <Link to={`/perfil/${c.other.id}`} className="inbox__avatar" aria-label={`Ver perfil de ${c.other.name}${c.favorite ? ", en favoritos" : ""}`}>
                     <span className="inbox__photo">
-                      <Avatar src={c.other.photo ?? null} name={c.other.name} size={52} appear />
+                      <Avatar src={c.other.photo ?? null} name={c.other.name} size={52} appear blur={blurOf(c.other)} />
                       {c.favorite && <span className="inbox__fav" aria-hidden="true"><StarIcon filled size={18} /></span>}
                     </span>
                   </Link>

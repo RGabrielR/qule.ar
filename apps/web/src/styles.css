@@ -269,6 +269,9 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 /* Fotos que entran con un fundido al terminar de cargar (components/photoAppear.ts); las de caché ya vienen marcadas */
 .photo-appear { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .photo-appear[data-loaded] { opacity: 1; }
+/* Foto explícita tapada en una fotito (chat, toques, mensajes; ver features/explicit) */
+.avatar--blur { position: relative; overflow: hidden; }
+.avatar--blur img { width: 100%; height: 100%; object-fit: cover; display: block; filter: blur(var(--explicit-blur-avatar)); transform: scale(1.2); }
 .avatar--empty { display: grid; place-items: center; font-weight: 700; color: var(--accent-2); background: var(--accent-soft); }
 
 /* Esqueletos (components/Skeleton.tsx): aparecen si la espera pasa de un instante y laten despacio */
