@@ -101,3 +101,38 @@ test("un álbum privado también se cierra deslizando para arriba o para abajo; 
   await drag(0, -220);
   await expect(lightbox).toHaveCount(0);
 });
+
+test("una foto temporal también se cierra deslizando, además de tocando", async ({ page, browser, baseURL }) => {
+  const me = await createAccount(baseURL!, "Mira Temporal");
+  const other = await createAccount(baseURL!, "Manda Temporal");
+  await signIn(page, me);
+  const myId = (await (await page.request.get("/api/me")).json()).user.id as string;
+  const otherPage = await browser.newPage({ baseURL });
+  let chatId: string;
+  try {
+    await signIn(otherPage, other);
+    const headers = { Origin: baseURL! };
+    chatId = (await (await otherPage.request.post("/api/conversations", { headers, data: { userId: myId } })).json()).id;
+    const photo = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 160, g: 90, b: 120 } } }).png().toBuffer();
+    await expect(await otherPage.request.post(`/api/conversations/${chatId}/messages`, {
+      headers, multipart: { file: { name: "foto.png", mimeType: "image/png", buffer: photo }, expiring: "1" },
+    })).toBeOK();
+  } finally {
+    await otherPage.close();
+  }
+
+  await page.goto(`/mensajes/${chatId}`);
+  await page.getByRole("button", { name: /tocá para ver/ }).click();
+  const temporal = page.getByRole("dialog", { name: "Foto temporal" });
+  await expect(temporal).toBeVisible();
+  await expect(temporal).toContainText("Tocá o deslizá para cerrar");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 180, y: 400 }] });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 180, y: 400 + i * 22 }] });
+    await page.waitForTimeout(20);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(temporal).toHaveCount(0);
+  await expect(page.getByText("Foto temporal · ya la viste")).toBeVisible();
+});

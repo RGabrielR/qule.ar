@@ -899,6 +899,9 @@ a.gcard:active { background: var(--surface); }
 .viewer__bar { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; height: 3px; background: var(--on-media-track); border-radius: var(--radius-hair); overflow: hidden; }
 .viewer__bar span { display: block; height: 100%; background: var(--queue); transition: width 1s linear; }
 .viewer__note { color: var(--muted); font-size: var(--text-sm); text-align: center; }
+/* Deslizar para cerrar también en la temporal: el fondo va en .lightbox__shade (que se aclara) y lo demás encima */
+.viewer--swipe { background: none; touch-action: pinch-zoom; }
+.viewer--swipe .viewer__note { position: relative; }
 @media (prefers-reduced-motion: reduce) { .viewer__photo { animation-name: fade-in; } }
 
 /* ---------- Notificaciones y moderación ---------- */
