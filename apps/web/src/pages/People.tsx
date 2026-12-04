@@ -13,6 +13,7 @@ import { SkeletonGrid } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
 import { ExplicitTileMark } from "../features/explicit/ExplicitVeil";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
+import { AiChip } from "../features/photos/AiChip";
 
 function ago(iso: string) {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -51,6 +52,7 @@ function PeopleGrid({ title, people, empty, note, tabs }: { title: string; peopl
               <Link to={`/perfil/${p.id}`} className={blur ? "tile tile--blur" : "tile"} aria-label={blur ? `${p.name}, foto tapada` : p.name}>
                 {p.photo ? <img src={p.photo} alt="" loading="lazy" {...photoAppear} /> : <span className="tile__empty">{p.name.charAt(0).toUpperCase()}</span>}
                 {blur && <ExplicitTileMark />}
+                {p.photo && <AiChip origin={p.photoAi} compact />}
                 {p.reaction && (
                   <span className={`tile__reaction ${p.isNew ? "tile__reaction--new" : ""}`} title={reactionLabel(p.reaction)}>
                     <ReactionIcon kind={p.reaction} size={26} />

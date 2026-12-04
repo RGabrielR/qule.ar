@@ -5,6 +5,7 @@ import { auth, type AuthUser } from "./auth.js";
 import { db, schema } from "./db/index.js";
 import type { AppEnv } from "./lib.js";
 import { remember, sessionCookie } from "./fileCache.js";
+import { needsEmailVerification } from "./verification.js";
 
 /**
  * Atajos para /api/files, el pedido más repetido de la app: una grilla de Gente son 60 fotos.
@@ -33,6 +34,7 @@ export const requireUserForFiles = createMiddleware<AppEnv>(async (c, next) => {
       if (token) sessions.delete(token);
       throw new HTTPException(401, { message: "Tenés que iniciar sesión" });
     }
+    if (needsEmailVerification(found.user)) throw new HTTPException(403, { message: "Confirmá tu mail primero" });
     const [p] = await db.select({ suspendedAt: schema.profile.suspendedAt }).from(schema.profile)
       .where(eq(schema.profile.userId, found.user.id));
     s = { user: found.user, suspended: Boolean(p?.suspendedAt), until: now + SESSION_MS };

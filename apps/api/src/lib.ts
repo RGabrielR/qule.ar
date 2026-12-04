@@ -1,10 +1,12 @@
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
+import { aiOut, type AiOrigin } from "./aiOrigin.js";
 import { auth, type AuthUser } from "./auth.js";
 import { db, schema } from "./db/index.js";
 
 import { isOnline } from "./shared.js";
+import { needsEmailVerification } from "./verification.js";
 
 const { profile, photo, block } = schema;
 
@@ -15,6 +17,17 @@ export type AppEnv = { Variables: { user: AuthUser; profile: Profile | null } };
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   const s = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!s) throw new HTTPException(401, { message: "Tenés que iniciar sesión" });
+  if (needsEmailVerification(s.user)) {
+    // Conservamos la sesión para confirmar el mail y el acceso al borrado de la propia cuenta.
+    if (c.req.path !== "/api/me" || !["GET", "DELETE"].includes(c.req.method)) {
+      throw new HTTPException(403, { message: "Confirmá tu mail primero" });
+    }
+    if (c.req.method === "GET") {
+      c.set("user", s.user);
+      c.set("profile", null);
+      return next();
+    }
+  }
   const [p] = await db.select().from(profile).where(eq(profile.userId, s.user.id));
   // Cuenta suspendida: solo puede ver su estado (GET /api/me), borrar su cuenta (DELETE /api/me) y pedir que
   // se revise la suspensión (/api/appeal, ver routes/appeals.ts)
@@ -45,28 +58,30 @@ export const imageUrl = (key: string | null | undefined) => (key ? `/api/files/$
 export const thumbUrl = (key: string | null | undefined) => (key ? `/api/files/${key}?s=thumb` : null);
 
 /** Una foto o video del perfil/álbum, tal como lo ve la web. */
-export const mediaOut = (x: { key: string; kind: string; posterKey: string | null; seconds: number | null }) => ({
+export const mediaOut = (x: { key: string; kind: string; posterKey: string | null; seconds: number | null; ai?: string | null }) => ({
   url: imageUrl(x.key)!,
   kind: x.kind === "video" ? ("video" as const) : ("photo" as const),
   // Miniatura: de las fotos, la versión chica; de los videos, el fotograma
   thumb: thumbUrl(x.kind === "video" ? x.posterKey : x.key),
   seconds: x.seconds ?? null,
+  // Hecha con IA según sus metadatos ("generated" o "edited"); null si no trae señal
+  ai: aiOut(x.ai),
 });
 
 /**
  * explicit: la foto principal está marcada como explícita (ver src/explicit/). Va solo cuando es true. Cada cliente
  * decide si taparla según la configuración de quien mira (hideExplicit), así sirve también para lo que se manda a
- * todo un grupo en vivo.
+ * todo un grupo en vivo. `photoAi` solo viaja si la foto principal está hecha con IA.
  */
-export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: true };
+export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: true; photoAi?: AiOrigin };
 
-/** Primera foto pública por persona: la clave y si está marcada como explícita (ver src/explicit/). */
-export async function firstPublicPhotos(ids: string[]): Promise<Map<string, { key: string; explicit: boolean }>> {
+/** Primera foto pública por persona: la clave, si está marcada como explícita (ver src/explicit/) y si está hecha con IA. */
+export async function firstPublicPhotos(ids: string[]): Promise<Map<string, { key: string; explicit: boolean; ai: AiOrigin | null }>> {
   if (!ids.length) return new Map();
-  const photos = await db.selectDistinctOn([photo.userId], { userId: photo.userId, key: photo.key, explicit: photo.explicit }).from(photo)
+  const photos = await db.selectDistinctOn([photo.userId], { userId: photo.userId, key: photo.key, explicit: photo.explicit, ai: photo.ai }).from(photo)
     .where(and(inArray(photo.userId, ids), eq(photo.isPrivate, false)))
     .orderBy(asc(photo.userId), asc(photo.position));
-  return new Map(photos.map((p) => [p.userId, { key: p.key, explicit: p.explicit }]));
+  return new Map(photos.map((p) => [p.userId, { key: p.key, explicit: p.explicit, ai: aiOut(p.ai) }]));
 }
 
 /** Clave de la primera foto pública, por persona. */
@@ -119,6 +134,7 @@ export async function authorsFor(ids: string[], options: { presence?: boolean; r
       age: p.showAge || options.realAge ? ageFrom(p.birthdate) : null,
       photo: thumbUrl(firstPhoto.get(p.userId)?.key),
       ...(firstPhoto.get(p.userId)?.explicit && { explicit: true as const }),
+      ...(firstPhoto.get(p.userId)?.ai && { photoAi: firstPhoto.get(p.userId)!.ai! }),
     });
   }
   return map;
@@ -166,8 +182,11 @@ export function serializeDm(
     kind: m.kind === "text" && m.photoKey ? "photo" : m.kind,
     body: m.body,
     ...(m.albumId ? { albumId: m.albumId } : {}),
-    // Las fotos temporales nunca viajan en la lista: se piden una sola vez con /open
-    photo: m.expiring ? null : imageUrl(m.photoKey),
+    // Las fotos temporales nunca viajan en la lista: se piden una sola vez con /open.
+    // `?m=1`: antes de que el servidor escribiera la marca con quién mira (viewerMark.ts), estas fotos se guardaban
+    // un año en el celu sin volver a pedirse; con otra dirección se piden de nuevo y llegan marcadas
+    photo: m.expiring || !m.photoKey ? null : `${imageUrl(m.photoKey)}?m=1`,
+    photoAi: m.photoKey ? aiOut(m.photoAi) : null,
     expiring: m.expiring,
     opened: Boolean(m.openedAt),
     readAt: m.readAt?.toISOString() ?? null,
