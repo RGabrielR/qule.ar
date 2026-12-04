@@ -267,6 +267,13 @@
       "when": 1796241059746,
       "tag": "0037_grupos_como_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796309079414,
+      "tag": "0038_preferencia_de_estado_en_linea",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,8 @@ import { db, schema } from "../db/index.js";
 import {
   ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv, type ReactionSummary,
 } from "../lib.js";
-import { emitToGroupRoom, emitToUser, isOnline } from "../realtime.js";
+import { emitToGroupRoom, emitToUser } from "../realtime.js";
+import { publicPresence } from "../onlineStatus.js";
 import { distanceLabel, visibleKm } from "../geo.js";
 import { deleteImage, deleteReportCapture, InvalidImageError, MAX_UPLOAD_BYTES, saveImage, saveReportCapture } from "../storage.js";
 import { albumAccess, markAlbumNoticesRevoked, recordView } from "./premium.js";
@@ -58,8 +59,7 @@ socialRoutes.get("/users/:id", async (c) => {
   const mine = c.get("profile")!;
   await recordView(me.id, mine.incognito, id);
   const km = id === me.id ? null : visibleKm(mine, p);
-  // En incógnito no se muestra si estás en línea
-  const on = !p.incognito && isOnline(id);
+  const presence = publicPresence(p);
   const [fav] = await db.select().from(schema.favorite)
     .where(and(eq(schema.favorite.userId, me.id), eq(schema.favorite.favoriteId, id)));
   // Qué álbumes míos le compartí y hasta cuándo
@@ -87,8 +87,8 @@ socialRoutes.get("/users/:id", async (c) => {
     // Para cada foto de `photos`, si está hecha con IA ("generated", "edited" o null)
     photosAi: photos.map((x) => aiOut(x.ai)),
     isMe: id === me.id,
-    online: on,
-    recent: !p.incognito && (on || Date.now() - p.lastSeenAt.getTime() < 15 * 60_000),
+    online: presence === "online",
+    recent: presence !== undefined,
     favorite: Boolean(fav),
     // Tu nota privada sobre esta persona, si es favorita (nadie más la ve)
     favoriteNote: fav?.note ?? null,

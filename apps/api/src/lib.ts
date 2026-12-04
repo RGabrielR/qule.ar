@@ -5,7 +5,7 @@ import { aiOut, type AiOrigin } from "./aiOrigin.js";
 import { auth, type AuthUser } from "./auth.js";
 import { db, schema } from "./db/index.js";
 
-import { isOnline } from "./shared.js";
+import { publicPresence } from "./onlineStatus.js";
 import { needsEmailVerification } from "./verification.js";
 
 const { profile, photo, block } = schema;
@@ -112,17 +112,13 @@ export async function authorsFor(ids: string[], options: { presence?: boolean; r
   const [profiles, firstPhoto] = await Promise.all([
     db.select({
       userId: profile.userId, displayName: profile.displayName, birthdate: profile.birthdate, showAge: profile.showAge,
-      ...(options.presence && { incognito: profile.incognito, suspendedAt: profile.suspendedAt, lastSeenAt: profile.lastSeenAt }),
+      ...(options.presence && { incognito: profile.incognito, suspendedAt: profile.suspendedAt, onlineStatus: profile.onlineStatus, lastSeenAt: profile.lastSeenAt }),
     })
       .from(profile).where(inArray(profile.userId, unique)),
     firstPublicPhotos(unique),
   ]);
   for (const p of profiles) {
-    let presence: "online" | "recent" | undefined;
-    if (options.presence && p.incognito === false && !p.suspendedAt && p.lastSeenAt) {
-      if (isOnline(p.userId)) presence = "online";
-      else if (Date.now() - p.lastSeenAt.getTime() < 15 * 60_000) presence = "recent";
-    }
+    const presence = p.onlineStatus && publicPresence({ ...p, onlineStatus: p.onlineStatus });
     map.set(p.userId, {
       ...(presence && { presence }),
       id: p.userId,

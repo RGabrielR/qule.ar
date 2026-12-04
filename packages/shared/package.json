@@ -5,6 +5,7 @@
   "exports": {
     "./groupTags": "./src/groupTags.ts",
     "./nearby": "./src/nearby.ts",
+    "./onlineStatus": "./src/onlineStatus.ts",
     "./peopleFilters": "./src/peopleFilters.ts",
     "./realtime": "./src/realtime.ts",
     "./aiProvenance": "./src/aiProvenance.ts",
