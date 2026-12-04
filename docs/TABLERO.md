@@ -1,6 +1,6 @@
 # El tablero
 
-Los issues de qule.ar están en un tablero público de GitHub Projects, estilo Kanban: no hay sprints, cada tarea avanza de columna en columna.
+Los issues, los PRs y las ideas de qule.ar están en un tablero público de GitHub Projects, estilo Kanban: no hay sprints, cada tarea avanza de columna en columna.
 
 ## Las columnas
 
@@ -14,6 +14,15 @@ Los issues de qule.ar están en un tablero público de GitHub Projects, estilo K
 | **Reabierto** | Se cerró pero volvió a fallar o quedó algo pendiente. Pasa solo cuando se reabre el issue. |
 
 Las ideas siguen arrancando en [Discusiones](https://github.com/RGabrielR/qule.ar/discussions). Cuando una idea se acuerda, se abre un issue (se puede hacer desde la discusión, con "Create issue from discussion") y entra al tablero como **Propuesta**.
+
+## Épicas
+
+Cada tarjeta tiene una **Épica**, el tema grande al que pertenece: Grupos, Chat y mensajes, Gente y perfiles, Fotos y privacidad, Moderación y seguridad, Diseño y compu, Base técnica, y Comunidad y forma de trabajo. En el tablero se puede filtrar o agrupar por épica. A las tarjetas nuevas la épica se la pone el equipo.
+
+## PRs y discusiones
+
+- **PRs:** cada PR abierto entra solo en **En curso**. Cuando se mergea, pasa solo a **Listo para deploy**. Los PRs de tanda (rama `tanda-…` o `despliegue-…`) no tienen tarjeta propia: al mergear la tanda, GitHub da por mergeados los PRs que junta, y cada uno pasa a **Listo para deploy**.
+- **Discusiones:** GitHub no deja meter discusiones en un tablero. Las ideas abiertas están como notas en **Propuesta**, con el link a su discusión. Cuando una idea se vuelve issue o PR, se borra su nota.
 
 ## Cómo se mueve un issue
 

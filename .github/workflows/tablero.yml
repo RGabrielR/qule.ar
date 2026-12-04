@@ -3,6 +3,9 @@
 # - Cada issue nuevo entra al tablero en «Propuesta».
 # - Si se cierra como hecho (por ejemplo, al mergear el PR que lo arregla), pasa a «Listo para deploy».
 # - Si se reabre, pasa a «Reabierto».
+# - Cada PR abierto entra en «En curso», y al mergearse pasa a «Listo para deploy». Los PRs de tanda (rama
+#   tanda-… o despliegue-…) no entran: al mergear la tanda, GitHub da por mergeados los PRs que junta, y cada uno
+#   pasa solo a «Listo para deploy».
 # - Para moverlo a mano se comenta en el issue, por ejemplo: /estado en curso
 #   · El equipo (EQUIPO) mueve cualquier issue a cualquier columna.
 #   · Quien abrió el issue mueve el suyo de a un paso (a la columna de al lado) y nunca a «Agregado».
@@ -18,17 +21,20 @@ on:
     types: [opened, reopened, closed]
   issue_comment:
     types: [created]
+  # pull_request_target para que también ande con PRs que vienen de forks. No se baja ni se corre el código del PR.
+  pull_request_target:
+    types: [opened, reopened, closed]
 
 permissions:
   issues: write
 
 concurrency:
-  group: tablero-${{ github.event.issue.number }}
+  group: tablero-${{ github.event.issue.number || github.event.pull_request.number }}
 
 jobs:
   tablero:
     # Los comentarios en PRs no cuentan: en el tablero van los issues
-    if: github.event_name == 'issues' || (!github.event.issue.pull_request && startsWith(github.event.comment.body, '/estado'))
+    if: github.event_name == 'issues' || (github.event_name == 'issue_comment' && !github.event.issue.pull_request && startsWith(github.event.comment.body, '/estado'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
@@ -112,3 +118,54 @@ jobs:
               await github.rest.reactions.createForIssueComment({ ...context.repo, comment_id: context.payload.comment.id, content: "+1" });
             }
             core.info(`#${issue.number}: ${actual ?? "(fuera del tablero)"} → ${destino}`);
+
+  pr:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          TABLERO_TOKEN: ${{ secrets.TABLERO_TOKEN }}
+          TABLERO_PROYECTO: ${{ vars.TABLERO_PROYECTO }}
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const a = context.payload.action;
+            // Las tandas juntan PRs que ya están en el tablero: la tanda no lleva tarjeta propia
+            if (/^(tanda|super-despliegue|despliegue)/i.test(pr.head.ref)) return core.info(`#${pr.number} es una tanda: no entra al tablero`);
+            let destino;
+            if (a === "opened" || a === "reopened") destino = "En curso";
+            else if (a === "closed" && pr.merged) destino = "Listo para deploy";
+            else return; // cerrado sin mergear: queda donde estaba
+
+            const number = Number(process.env.TABLERO_PROYECTO);
+            // Sin token (por ejemplo, PRs de Dependabot) no se corta nada: el PR se carga a mano
+            if (!process.env.TABLERO_TOKEN || !number) return core.warning("Falta TABLERO_TOKEN o TABLERO_PROYECTO");
+            const gql = getOctokit(process.env.TABLERO_TOKEN).graphql;
+
+            const { user } = await gql(`query($owner: String!, $number: Int!) {
+              user(login: $owner) { projectV2(number: $number) { id
+                field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } } } } }`, { owner: context.repo.owner, number });
+            const proyecto = user.projectV2;
+            const opcion = proyecto.field.options.find((o) => o.name === destino);
+            if (!opcion) return core.setFailed(`El tablero no tiene la columna «${destino}»`);
+
+            const { node } = await gql(`query($id: ID!) { node(id: $id) { ... on PullRequest {
+              projectItems(first: 20) { nodes { id project { id }
+                fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } }`, { id: pr.node_id });
+            let item = node.projectItems.nodes.find((n) => n.project.id === proyecto.id);
+            const actual = item?.fieldValueByName?.name ?? null;
+            // Si el equipo ya lo pasó a «Agregado», mergearlo no lo hace volver atrás
+            if (actual === "Agregado") return;
+
+            if (!item) {
+              const r = await gql(`mutation($p: ID!, $c: ID!) { addProjectV2ItemById(input: { projectId: $p, contentId: $c }) { item { id } } }`,
+                { p: proyecto.id, c: pr.node_id });
+              item = r.addProjectV2ItemById.item;
+            }
+            if (actual !== destino) {
+              await gql(`mutation($p: ID!, $i: ID!, $f: ID!, $o: String!) {
+                updateProjectV2ItemFieldValue(input: { projectId: $p, itemId: $i, fieldId: $f, value: { singleSelectOptionId: $o } }) { projectV2Item { id } } }`,
+                { p: proyecto.id, i: item.id, f: proyecto.field.id, o: opcion.id });
+            }
+            core.info(`PR #${pr.number}: ${actual ?? "(fuera del tablero)"} → ${destino}`);
