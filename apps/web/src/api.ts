@@ -94,6 +94,8 @@ export type Profile = {
   birthdate: string;
   age: number;
   about: string | null;
+  instagramUsername?: string | null;
+  xUsername?: string | null;
   heightCm: number | null;
   weightKg: number | null;
   bodyType: string | null;

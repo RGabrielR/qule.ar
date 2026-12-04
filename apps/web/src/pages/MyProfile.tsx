@@ -20,6 +20,8 @@ import { BODY_TYPES, HIV_STATUS, LOOKING_FOR, POSITIONS, PRONOUNS, RELATIONSHIP,
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 
+import { SocialUsernameFields } from "../features/profile/SocialUsernames";
+
 type Form = Omit<Profile, "birthdate" | "age">;
 
 function Select<T extends string>({ label, value, options, onChange, getLabel = (option) => option }: {
@@ -79,6 +81,7 @@ const batchSpot = (b: { isPrivate: boolean; albumId: string | null }) => (b.isPr
 
 function profileForm(p: Profile): Form {
   return {
+    instagramUsername: p.instagramUsername ?? null, xUsername: p.xUsername ?? null,
     displayName: p.displayName, about: p.about, heightCm: p.heightCm, weightKg: p.weightKg,
     bodyType: p.bodyType, position: p.position, tribes: p.tribes, lookingFor: p.lookingFor,
     relationship: p.relationship, pronouns: p.pronouns, zodiacSign: p.zodiacSign,
@@ -523,6 +526,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
           <span>Sobre mí</span>
           <textarea className="input" rows={3} maxLength={500} value={form.about ?? ""} onChange={(e) => set("about", e.target.value || null)} />
         </label>
+        <SocialUsernameFields values={form} onChange={set} />
         <div className="grid2">
           <label className="field">
             <span>Altura (cm)</span>

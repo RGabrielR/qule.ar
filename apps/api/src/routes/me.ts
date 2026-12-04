@@ -36,10 +36,20 @@ const albumWatermarkKey = parseWatermarkKey(process.env.ALBUM_WATERMARK_KEY);
 const albumFullMessage = `Entre todos tus álbumes podés tener hasta ${MAX_ALBUM_ITEMS} fotos y videos`;
 
 const shortText = z.string().trim().max(60);
+function socialUsername(max: number, format: RegExp, network: string) {
+  const message = `Poné un nombre de usuario válido de ${network}.`;
+  return z.string().trim().transform((value) => value.replace(/^@/, ""))
+    .pipe(z.union([z.literal(""), z.string().max(max, message).regex(format, message)]))
+    .transform((value) => value || null)
+    .nullish();
+}
+
 const profileInput = z.object({
   displayName: z.string().trim().min(1, "Poné un nombre").max(40),
   birthdate: z.iso.date().optional(),
   about: z.string().trim().max(500).nullish(),
+  instagramUsername: socialUsername(30, /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/, "Instagram"),
+  xUsername: socialUsername(15, /^[A-Za-z0-9_]+$/, "X"),
   heightCm: z.number().int().min(120).max(230).nullish(),
   weightKg: z.number().int().min(35).max(250).nullish(),
   bodyType: shortText.nullish(),

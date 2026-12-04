@@ -482,6 +482,7 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .stats > div:last-child:nth-child(odd) { grid-column: span 2; }
 .stats dt { font-size: var(--text-xs); color: var(--muted); }
 .stats dd { margin: 2px 0 0; font-weight: 600; }
+.profile__social-usernames dd { overflow-wrap: anywhere; }
 /* Esqueleto de la tabla de datos del perfil mientras llega (pages/Profile.tsx): unas tres filas */
 .skeleton--stats { height: 186px; border-radius: var(--radius-xl); }
 
