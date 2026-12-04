@@ -37,6 +37,8 @@ export const LIMITS = {
   pollVote: { max: 120, windowMs: HOUR, message: "Cambiaste muchas veces tu voto. Probá de nuevo en un rato." },
   /** Aceptar o rechazar solicitudes en lote (cada pedido resuelve hasta 200) */
   bulkRequests: { max: 60, windowMs: HOUR, message: "Resolviste muchas solicitudes de una. Probá de nuevo en un rato." },
+  /** Votos de los Wrapped (uno por categoría; el límite frena scripts) */
+  wrappedVote: { max: 30, windowMs: MIN, message: "Votaste muy rápido. Probá de nuevo en un momento." },
   /** Pedidos de revisión de una suspensión (igual hay uno por suspensión y una sola ampliación) */
   appeal: { max: 5, windowMs: HOUR, message: "Probá de nuevo en un rato." },
 } satisfies Record<string, Rule>;
