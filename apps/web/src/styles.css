@@ -1022,6 +1022,11 @@ a.gcard:active { background: var(--surface); }
 .external-link-dialog::backdrop { background: var(--backdrop); }
 .external-link-dialog h2 { font-size: var(--text-xl); }
 .external-link-dialog strong { overflow-wrap: anywhere; }
+.external-link-dialog__danger {
+  padding: 10px 14px; border-radius: var(--radius-lg); font-size: var(--text-md);
+  background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line);
+}
+.external-link-dialog__hints { display: grid; gap: 6px; margin: 0; padding-inline-start: 18px; color: var(--muted); font-size: var(--text-md); }
 @media (min-width: 600px) {
   .sheet-backdrop { align-items: center; }
   /* En la compu la hoja va centrada: aparece creciendo un poco y al cerrar se desvanece con el fondo */
