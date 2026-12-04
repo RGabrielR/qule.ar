@@ -10,6 +10,9 @@ export const env = {
   DATABASE_URL: process.env.DATABASE_URL,
   MIGRATE_ON_STARTUP: process.env.MIGRATE_ON_STARTUP !== "false",
   DATA_DIR: process.env.DATA_DIR ?? path.join(root, "data"),
+  // Listas públicas de sitios de phishing y estafas para avisar en los links de los chats (ver linkSafety.ts).
+  // Prendido en producción. LINK_LISTS=off lo apaga; LINK_LISTS=on lo prende en desarrollo (baja de internet).
+  LINK_LISTS: (process.env.LINK_LISTS ?? (process.env.NODE_ENV === "production" ? "on" : "off")) === "on",
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "solo-para-desarrollo-cambiar-en-produccion",
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,

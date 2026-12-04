@@ -180,3 +180,50 @@ test("los enlaces a qule.ar abren la pantalla adentro de la app, sin el aviso de
   await expect(page).toHaveURL(new URL("/grupos/general", baseURL!).href);
   await expect(page.getByRole("dialog", { name: "Abrir enlace externo" })).toHaveCount(0);
 });
+
+test("un enlace que figura en las listas de phishing no se abre, y los acortados avisan", async ({ page, context, baseURL }) => {
+  const sender = await createAccount(baseURL!, "Ana Peligros");
+  await signIn(page, sender);
+  const headers = { Origin: baseURL! };
+  const created = await page.request.post("/api/groups", { data: { name: "Grupo de peligros" }, headers });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  const { rules } = await (await page.request.get(`/api/groups/${id}`)).json();
+  await expect(await page.request.patch(`/api/groups/${id}`, {
+    data: { rules: { ...rules, newAccountHours: 0 } }, headers,
+  })).toBeOK();
+
+  const body = "Entrá a https://banco.estafa.test/login o a https://bit.ly/abc";
+  await expect(await page.request.post(`/api/groups/${id}/messages`, { data: { body }, headers })).toBeOK();
+  await page.route(`**/api/groups/${id}/messages`, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const history = await response.json();
+    for (const m of history.messages) m.canOpenLinks = true;
+    await route.fulfill({ response, json: history });
+  });
+  // Las listas reales no se bajan en las pruebas: el servidor contesta como si el dominio figurara
+  const checked: string[] = [];
+  await page.route("**/api/links/check", async (route) => {
+    const { url } = route.request().postDataJSON() as { url: string };
+    checked.push(url);
+    await route.fulfill({ json: { dangerous: url.includes("estafa.test") } });
+  });
+
+  await page.goto(`/grupos/${id}`);
+  const message = page.getByRole("log").getByText("Entrá a", { exact: false });
+  const dialog = page.getByRole("dialog", { name: "Abrir enlace externo" });
+
+  await message.getByRole("button", { name: "https://banco.estafa.test/login", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(/figura en listas de sitios de estafas/);
+  await expect(dialog.getByRole("button", { name: "Continuar" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Volver", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(context.pages()).toHaveLength(1);
+
+  await message.getByRole("button", { name: "https://bit.ly/abc", exact: true }).click();
+  await expect(dialog.getByText("Es un link acortado: no se ve adónde lleva de verdad.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Continuar", exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  expect(checked).toEqual(["https://banco.estafa.test/login", "https://bit.ly/abc"]);
+});

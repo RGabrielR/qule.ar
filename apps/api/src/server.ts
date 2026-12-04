@@ -24,6 +24,8 @@ import { premiumRoutes } from "./routes/premium.js";
 import { adminRoutes } from "./routes/admin.js";
 import { toqueRoutes } from "./routes/toques.js";
 import { appealRoutes } from "./routes/appeals.js";
+import { linkRoutes } from "./routes/links.js";
+import { startLinkLists } from "./linkSafety.js";
 import { canonicalRedirect, securityHeaders } from "./security.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
@@ -85,6 +87,9 @@ if (leader) {
   }
 }
 
+// Listas de sitios de phishing para los links de los chats: el líder las baja, todos las leen (ver linkSafety.ts)
+startLinkLists(leader);
+
 const app = new Hono<AppEnv>();
 
 // Encabezados de seguridad en todas las respuestas (ver security.ts). La CSP necesita el index.html compilado
@@ -112,6 +117,7 @@ app.route("/api", premiumRoutes);
 app.route("/api", adminRoutes);
 app.route("/api", toqueRoutes);
 app.route("/api", appealRoutes);
+app.route("/api", linkRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)
