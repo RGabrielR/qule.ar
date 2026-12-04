@@ -3,13 +3,14 @@ import { DM_EVENTS } from "@mortero/shared/realtime";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import sharp from "sharp";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
 import { env } from "../env.js";
 import { authorsFor, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { pushEnabled, pushTo, vapidPublicKey } from "../push.js";
 import { disconnectUser, emitToGroup, emitToGroupRoom, emitToUser } from "../realtime.js";
-import { deleteImage } from "../storage.js";
+import { deleteImage, readImage } from "../storage.js";
 import { AUTO_DETAILS_PREFIX, autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, isUrgent, releaseEvidence, REMOVED_GROUP_DAYS } from "../moderation.js";
 import { canVerifyReportPhoto, reportPhotoRoutes, requireVerifiedPhotoAction } from "./reportPhotos.js";
 import { removeGroup } from "./groups.js";
@@ -200,6 +201,8 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
       targetSuspendedAt: suspended.get(tid) ?? null,
       targetReportCount: totalBy.get(tid) ?? 0,
       evidenceFiles: r.evidenceKeys.length + Number(Boolean(r.captureKey)),
+      // Cuántas fotos se pueden mirar pixeladas (ver /admin/reports/:id/photos/:n). Las de menores no se muestran.
+      photos: reportPhotoKeys(r, r.messageKind === "group" ? groupMsgs.get(r.messageId ?? "")?.photoKey : r.messageKind === "dm" ? directMsgs.get(r.messageId ?? "")?.photoKey : null).length,
       photoVerification: canVerifyPhotos && canVerifyReportPhoto(r, actor),
       photoEvidence: Boolean(r.captureKey || r.photoMatch),
       urgent: isUrgent(r.reason) || Boolean(message?.hidden && r.status === "open"),
@@ -212,8 +215,54 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
   return c.json(out);
 });
 
+// ---------- Fotos reportadas, pixeladas ----------
+// Para decidir hace falta ver de qué foto se trata, pero sin que quien modera se encuentre de golpe con algo fuerte
+// (gore, violencia). Cada toque pide el nivel siguiente: el servidor manda la foto cada vez menos pixelada y la
+// nítida recién llega en el último paso, así nunca está en el celu antes de que la pidan. Mirarla nítida queda en el
+// Registro. Las de reportes por menores no se muestran ni pixeladas: ahí se suspende y se denuncia (MODERACION.md).
+
+/** Bloques de ancho de cada nivel pixelado; el nivel siguiente al último es la foto nítida. */
+const PIXEL_LEVELS = [8, 16, 36];
+const MAX_REPORT_PHOTOS = 12;
+const NO_PHOTOS_REASON = "menor de edad";
+const VIEWED_CLEAR = "Vio sin pixelar una foto de un reporte";
+
+/** Las fotos de un reporte: las que guardó como prueba y, si el mensaje sigue, la suya. */
+function reportPhotoKeys(r: typeof report.$inferSelect, messagePhoto?: string | null) {
+  if (r.reason === NO_PHOTOS_REASON) return [];
+  const keys = [...r.evidenceKeys];
+  if (messagePhoto && !keys.includes(messagePhoto)) keys.unshift(messagePhoto);
+  return keys.slice(0, MAX_REPORT_PHOTOS);
+}
+
+adminRoutes.get("/admin/reports/:id/photos/:n", requireAccess("reports"), async (c) => {
+  c.header("Cache-Control", "no-store");
+  const [r] = await db.select().from(report).where(eq(report.id, c.req.param("id")));
+  if (!r) throw new HTTPException(404, { message: "Ese reporte ya no está" });
+  if (r.reason === NO_PHOTOS_REASON) throw new HTTPException(403, { message: "Las fotos de este reporte no se muestran" });
+  const [m] = r.messageId && r.messageKind === "group"
+    ? await db.select({ key: groupMessage.photoKey }).from(groupMessage).where(eq(groupMessage.id, r.messageId))
+    : r.messageId && r.messageKind === "dm"
+      ? await db.select({ key: directMessage.photoKey }).from(directMessage).where(eq(directMessage.id, r.messageId))
+      : [];
+  const key = reportPhotoKeys(r, m?.key)[Number(c.req.param("n"))];
+  const original = key ? await readImage(key) : null;
+  if (!original) throw new HTTPException(404, { message: "Esa foto ya no está" });
+  const level = Math.min(Math.max(Math.trunc(Number(c.req.query("nivel")) || 0), 0), PIXEL_LEVELS.length);
+  let out: Buffer;
+  if (level < PIXEL_LEVELS.length) {
+    const blocks = PIXEL_LEVELS[level];
+    const small = await sharp(original).rotate().resize(blocks, blocks, { fit: "inside" }).toBuffer();
+    out = await sharp(small).resize(480, 480, { fit: "inside", kernel: "nearest" }).webp({ quality: 70 }).toBuffer();
+  } else {
+    out = await sharp(original).rotate().resize(1080, 1080, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    await logAction(c.get("user").id, VIEWED_CLEAR, r.id);
+  }
+  return c.body(new Uint8Array(out), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
+});
+
 // Lo que el Registro anota cuando alguien de moderación mira las fotos de un reporte: es sobre moderación, no sobre la cuenta
-const NOT_ACCOUNT_HISTORY = ["Consultó las fotos para verificar un reporte", "Vio la captura adjunta a un reporte", "Vio una foto original para verificar un reporte"];
+const NOT_ACCOUNT_HISTORY = ["Consultó las fotos para verificar un reporte", "Vio la captura adjunta a un reporte", "Vio una foto original para verificar un reporte", VIEWED_CLEAR];
 // Los permisos del equipo los ve solo la administración general (como en Equipo)
 const TEAM_ACTIONS = ["Cambió permisos", "Sacó todos los permisos"];
 const HISTORY_LIMIT = 100;
