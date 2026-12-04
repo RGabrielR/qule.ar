@@ -144,20 +144,25 @@ export async function emitToGroup(groupId: string, authorId: string, event: stri
 /** viewerId: para quién es (suma su voto en las encuestas). Sin viewerId, como en los eventos en vivo, no va ningún voto. */
 export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSelect)[], viewerId?: string) {
   // Mensajes citados (respuestas)
+  if (!rows.length) return [];
   const replyIds = [...new Set(rows.map((r) => r.replyToId).filter((x): x is string => Boolean(x)))];
-  const quoted = replyIds.length
-    ? await db.select().from(groupMessage).where(inArray(groupMessage.id, replyIds))
-    : [];
-  const quotedById = new Map(quoted.map((q) => [q.id, q]));
-  const authors = await authorsFor([...rows.map((r) => r.userId), ...quoted.map((q) => q.userId)]);
-  const reactions = await reactionsFor(rows.filter((r) => r.status === "published").map((r) => r.id));
-  const polls = await pollsFor(rows.filter((r) => r.status === "published" || r.status === "queued").map((r) => r.id), viewerId);
-  // Cuándo se creó cada cuenta, para saber si sus links se pueden tocar (ver canOpenLinks en lib.ts)
   const senderIds = [...new Set(rows.map((r) => r.userId))];
-  const created = senderIds.length
-    ? new Map((await db.select({ id: schema.user.id, createdAt: schema.user.createdAt }).from(schema.user)
-        .where(inArray(schema.user.id, senderIds))).map((u) => [u.id, u.createdAt]))
-    : new Map<string, Date>();
+  // Lo que no depende de nada va todo junto: abrir un grupo eran varias consultas en fila
+  const [{ quoted, authors }, reactions, polls, created] = await Promise.all([
+    (async () => {
+      const quoted = replyIds.length
+        ? await db.select().from(groupMessage).where(inArray(groupMessage.id, replyIds))
+        : [];
+      return { quoted, authors: await authorsFor([...senderIds, ...quoted.map((q) => q.userId)]) };
+    })(),
+    reactionsFor(rows.filter((r) => r.status === "published").map((r) => r.id)),
+    pollsFor(rows.filter((r) => r.status === "published" || r.status === "queued").map((r) => r.id), viewerId),
+    // Cuándo se creó cada cuenta, para saber si sus links se pueden tocar (ver canOpenLinks en lib.ts)
+    db.select({ id: schema.user.id, createdAt: schema.user.createdAt }).from(schema.user)
+      .where(inArray(schema.user.id, senderIds))
+      .then((us) => new Map(us.map((u) => [u.id, u.createdAt]))),
+  ]);
+  const quotedById = new Map(quoted.map((q) => [q.id, q]));
   // En los grupos se muestra solo el nombre y la foto, sin la edad
   const author = (id: string) => {
     const a = authors.get(id);
