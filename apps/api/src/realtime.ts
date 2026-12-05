@@ -170,6 +170,8 @@ export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSe
       idempotencyKey: r.userId === viewerId ? r.idempotencyKey : undefined,
       groupId: r.groupId,
       body: r.status === "deleted" ? null : r.body,
+      mentions: r.mentions.length ? r.mentions.map(({ start, end }) => ({ start, end })) : undefined,
+      editableMentions: r.status === "queued" && r.userId === viewerId && r.mentions.length ? r.mentions : undefined,
       status: r.status,
       photo: r.photoKey ? (r.photoHiddenAt ? "hidden" : "available") : null,
       photoAi: r.photoKey ? aiOut(r.photoAi) : null,

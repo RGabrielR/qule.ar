@@ -1,6 +1,7 @@
 import {
   pgTable, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
+import type { GroupMention } from "@mortero/shared/groupMentions";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
 import { encryptedMessageText, encryptedText } from "../crypt.js";
@@ -340,6 +341,7 @@ export const groupMessage = pgTable("group_message", {
   groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
+  mentions: jsonb("mentions").$type<GroupMention[]>().notNull().default([]),
   photoKey: text("photo_key"),
   // Si la foto está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),

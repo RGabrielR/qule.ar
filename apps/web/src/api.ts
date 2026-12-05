@@ -1,3 +1,4 @@
+import type { GroupMention, MentionRange } from "@mortero/shared/groupMentions";
 import type { ZodiacSign } from "@mortero/shared/zodiac";
 import type { HasPlace } from "./features/place/hasPlace";
 import { createAuthClient } from "better-auth/react";
@@ -202,6 +203,8 @@ export type GroupMessage = {
   id: string;
   groupId: string;
   body: string | null;
+  mentions?: MentionRange[];
+  editableMentions?: GroupMention[];
   status: "queued" | "published" | "cancelled" | "deleted";
   scheduledAt: string;
   photo?: "available" | "hidden" | null;
