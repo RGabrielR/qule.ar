@@ -205,6 +205,7 @@ export type GroupMessage = {
   status: "queued" | "published" | "cancelled" | "deleted";
   scheduledAt: string;
   photo?: "available" | "hidden" | null;
+  audio?: { seconds: number | null; hidden: boolean };
   /** Si la foto está hecha con IA. */
   photoAi?: AiOrigin;
   // En los grupos solo se muestra nombre y foto, sin la edad
@@ -284,6 +285,8 @@ export type GroupListing = {
 export type GroupInfo = GroupListing & {
   photoPilot?: boolean;
   photoUploadsPaused?: boolean;
+  audioPilot?: boolean;
+  audioUploadsPaused?: boolean;
   isGeneral: boolean;
   pendingMessage: string | null;
   muted: boolean;

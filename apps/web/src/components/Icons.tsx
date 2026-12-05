@@ -25,6 +25,15 @@ export const SendIcon = () => (
 export const ImageIcon = () => (
   <svg {...base}><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
 );
+export const MicrophoneIcon = () => (
+  <svg {...base}><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6" /></svg>
+);
+export const PlayIcon = () => (
+  <svg {...base}><path d="m8 5 12 7-12 7z" /></svg>
+);
+export const PauseIcon = () => (
+  <svg {...base}><path d="M9 5v14M15 5v14" /></svg>
+);
 export const ClockIcon = () => (
   <svg {...base} width={14} height={14}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
 );
