@@ -155,7 +155,7 @@ test("los enlaces a qule.ar abren la pantalla adentro de la app, sin el aviso de
   })).toBeOK();
 
   const info = new URL(`/grupos/${id}/info`, baseURL!).href;
-  const body = `Pasá por ${info} o por https://qule.ar/grupos/general.`;
+  const body = `Pasá por ${info} o por https://qule.ar/grupos/general/info.`;
   await expect(await page.request.post(`/api/groups/${id}/messages`, { data: { body }, headers })).toBeOK();
   await page.route(`**/api/groups/${id}/messages`, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
@@ -176,8 +176,8 @@ test("los enlaces a qule.ar abren la pantalla adentro de la app, sin el aviso de
   await expect(page.getByRole("dialog", { name: "Abrir enlace externo" })).toHaveCount(0);
 
   await page.goto(path);
-  await message.getByRole("link", { name: "https://qule.ar/grupos/general", exact: true }).click();
-  await expect(page).toHaveURL(new URL("/grupos/general", baseURL!).href);
+  await message.getByRole("link", { name: "https://qule.ar/grupos/general/info", exact: true }).click();
+  await expect(page).toHaveURL(new URL("/grupos/general/info", baseURL!).href);
   await expect(page.getByRole("dialog", { name: "Abrir enlace externo" })).toHaveCount(0);
 });
 
