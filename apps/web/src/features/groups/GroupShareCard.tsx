@@ -5,18 +5,37 @@ import { GroupAvatar } from "../../components/GroupAvatar";
 import { Skeleton } from "../../components/Skeleton";
 import { groupPath } from "./groupLink";
 
+type ShareInfo = Pick<GroupInfo, "id" | "name" | "description" | "photo" | "isGeneral">;
+
+/**
+ * Cada grupo se pide una sola vez por sesión, aunque su link aparezca en muchos mensajes o se vuelva a abrir el chat:
+ * en el general se comparten muchos links y cada pedido son varias consultas a la base. Si falla, se reintenta la próxima vez.
+ */
+const shareInfo = new Map<string, Promise<ShareInfo>>();
+
+function loadShareInfo(groupId: string) {
+  let pending = shareInfo.get(groupId);
+  if (!pending) {
+    pending = api<GroupInfo>(`/groups/${groupId}`)
+      .then(({ id, name, description, photo, isGeneral }) => ({ id, name, description, photo, isGeneral }));
+    pending.catch(() => shareInfo.delete(groupId));
+    shareInfo.set(groupId, pending);
+  }
+  return pending;
+}
+
 /**
  * El link de un grupo se muestra como una tarjeta con su foto, nombre y descripción. Toda la tarjeta es un link:
  * el grupo decide si muestra el chat o la pantalla para pedir ingreso. Los datos se piden al abrir el mensaje,
  * así también funcionan los links viejos y los que llegan en vivo.
  */
 export function GroupShareCard({ groupId }: { groupId: string }) {
-  const [group, setGroup] = useState<GroupInfo | null | undefined>(undefined);
+  const [group, setGroup] = useState<ShareInfo | null | undefined>(undefined);
 
   useEffect(() => {
     let alive = true;
     setGroup(undefined);
-    api<GroupInfo>(`/groups/${groupId}`)
+    loadShareInfo(groupId)
       .then((data) => { if (alive) setGroup(data); })
       .catch(() => { if (alive) setGroup(null); });
     return () => { alive = false; };
