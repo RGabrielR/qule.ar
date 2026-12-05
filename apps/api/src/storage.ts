@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import path from "node:path";
 import sharp from "sharp";
+import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
 import { env } from "./env.js";
 import { decryptBlob, decryptRange, encryptBlob, HEADER, isEncryptedBlob, plainSize } from "./fileCrypt.js";
 import { createS3 } from "./s3.js";
@@ -23,6 +24,7 @@ const dir = path.join(env.DATA_DIR, "uploads");
 await Promise.all([
   mkdir(path.join(dir, "thumbs"), { recursive: true }),
   mkdir(path.join(dir, "report-captures"), { recursive: true }),
+  mkdir(path.join(dir, "group-audio"), { recursive: true }),
 ]);
 const THUMB_PX = 480;
 
@@ -131,6 +133,8 @@ export async function deleteReportCapture(key: string) {
 }
 
 const VIDEO_RE = /^[0-9a-f-]{36}\.mp4$/;
+const GROUP_AUDIO_RE = /^group-audio\/[0-9a-f-]{36}\.m4a$/;
+export const isGroupAudioKey = (key: string) => GROUP_AUDIO_RE.test(key);
 
 export async function readImage(key: string, size?: "thumb" | "cover"): Promise<Buffer | null> {
   if (!KEY_RE.test(key)) return null;
@@ -156,7 +160,7 @@ export async function readImage(key: string, size?: "thumb" | "cover"): Promise<
 }
 
 export async function deleteImage(key: string) {
-  if (VIDEO_RE.test(key)) {
+  if (VIDEO_RE.test(key) || isGroupAudioKey(key)) {
     await deleteBlob(key);
     return;
   }
@@ -170,11 +174,52 @@ export async function deleteImage(key: string) {
 
 const run = promisify(execFile);
 const FFMPEG = process.env.FFMPEG_PATH ?? "ffmpeg";
+const FFPROBE = process.env.FFPROBE_PATH ?? "ffprobe";
 export const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 export const MAX_VIDEO_SECONDS = 60;
 
 /** ¿Hay ffmpeg en el servidor? Sin ffmpeg no se aceptan videos. */
 export const videoEnabled = await run(FFMPEG, ["-version"]).then(() => true, () => false);
+export const audioEnabled = env.GROUP_AUDIO_PILOT_IDS.length > 0 && videoEnabled &&
+  await run(FFPROBE, ["-version"], { timeout: 2_000 }).then(() => true, () => false);
+
+export class AudioBusyError extends Error {}
+let audioJobs = 0;
+
+/** Convierte grabaciones MP4 y WebM a AAC mono, sin metadatos, antes de cifrarlas. */
+export async function saveGroupAudio(input: Buffer) {
+  if (!audioEnabled) throw new AudioBusyError("Por ahora no se pueden mandar audios");
+  if (audioJobs >= (clustered ? 1 : 2)) throw new AudioBusyError("Hay varios audios procesándose. Probá de nuevo.");
+  const format = input.length >= 8 && input.toString("ascii", 4, 8) === "ftyp" ? "mov"
+    : input.length >= 4 && input.readUInt32BE(0) === 0x1a45dfa3 ? "matroska" : null;
+  if (!format || input.length > GROUP_AUDIO_MAX_BYTES) throw new Error("Formato de audio inválido");
+  audioJobs++;
+  let work: string | undefined;
+  try {
+    work = await mkdtemp(path.join(tmpdir(), "qule-audio-"));
+    const source = path.join(work, "input");
+    const output = path.join(work, "output.m4a");
+    await writeFile(source, input);
+    await run(FFMPEG, [
+      "-nostdin", "-v", "error", "-threads", "1", "-protocol_whitelist", "file",
+      "-f", format, "-i", source, "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1",
+      "-t", String(GROUP_AUDIO_MAX_SECONDS + 1), "-threads", "1", "-ac", "1", "-ar", "24000",
+      "-c:a", "aac", "-b:a", "48k", "-movflags", "+faststart", output,
+    ], { timeout: 8_000, maxBuffer: 64 * 1024 });
+    const { stdout } = await run(FFPROBE, [
+      "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", output,
+    ], { timeout: 2_000, maxBuffer: 4096 });
+    const seconds = Number(stdout.trim());
+    // El contenedor puede agregar una fracción de segundo al cerrar la grabación.
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds > GROUP_AUDIO_MAX_SECONDS + 0.25) throw new Error("Duración inválida");
+    const key = `group-audio/${crypto.randomUUID()}.m4a`;
+    await putBlob(key, await readFile(output), "audio/mp4");
+    return { key, seconds: Math.min(GROUP_AUDIO_MAX_SECONDS, Math.ceil(seconds)) };
+  } finally {
+    audioJobs--;
+    if (work) await rm(work, { recursive: true, force: true }).catch(() => {});
+  }
+}
 
 /**
  * Normaliza el video: lo corta a 60 s, lo achica a 720 px del lado más largo y lo pasa a H.264 + AAC en MP4,
@@ -242,6 +287,14 @@ export type VideoSource = { size: number; open: (start: number, end: number) => 
 /** Tamaño de un video guardado y cómo leer un pedazo, para servirlo por partes (Safari lo exige para reproducir). */
 export async function videoFile(key: string): Promise<VideoSource | null> {
   if (!VIDEO_RE.test(key)) return null;
+  return rangedMediaFile(key);
+}
+
+export function groupAudioFile(key: string) {
+  return isGroupAudioKey(key) ? rangedMediaFile(key) : null;
+}
+
+async function rangedMediaFile(key: string): Promise<VideoSource | null> {
   let raw: { size: number; read: (from: number, to: number) => Promise<AsyncIterable<Uint8Array>> } | null = null;
   if (s3) {
     const size = await s3.size(key).catch(() => null);

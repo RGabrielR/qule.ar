@@ -10,9 +10,9 @@ import { secureHeaders } from "hono/secure-headers";
  *   El único script en línea es el del tema en index.html: se permite por su hash, calculado al arrancar.
  * - Nadie puede meter la app dentro de un iframe (clickjacking).
  * - En producción (https), HSTS: el navegador no vuelve a entrar nunca por http.
- * - Permisos del navegador: solo la ubicación (para "Cerca"), y solo para la propia app.
+ * - Permisos del navegador: ubicación y, durante el piloto de audios, micrófono. Solo para la propia app.
  */
-export function securityHeaders(appUrl: string, indexHtml: string | null) {
+export function securityHeaders(appUrl: string, indexHtml: string | null, groupAudioEnabled = false) {
   const url = new URL(appUrl);
   const https = url.protocol === "https:";
   // El chat en vivo usa WebSocket en el mismo dominio
@@ -50,7 +50,7 @@ export function securityHeaders(appUrl: string, indexHtml: string | null) {
     permissionsPolicy: {
       geolocation: ["self"],
       camera: [],
-      microphone: [],
+      microphone: groupAudioEnabled ? ["self"] : [],
       payment: [],
       usb: [],
     },

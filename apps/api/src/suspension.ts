@@ -3,7 +3,7 @@ import { DM_EVENTS } from "@mortero/shared/realtime";
 import { db, schema } from "./db/index.js";
 import { reactionsFor, serializeDm } from "./lib.js";
 import { deleteImageUnlessEvidence, URGENT_REASONS } from "./moderation.js";
-import { releaseGroupPhotos } from "./groupPhotos.js";
+import { releaseGroupAttachments } from "./groupAttachments.js";
 import { emitToGroupRoom, emitToUser } from "./realtime.js";
 import { dropPolls } from "./polls.js";
 
@@ -53,7 +53,7 @@ export async function purgeSuspendedContent(userId: string) {
     .set({ status: sql`case when ${groupMessage.status} = 'queued' then 'cancelled' else 'deleted' end`, body: "" })
     .where(and(eq(groupMessage.userId, userId), inArray(groupMessage.status, ["published", "queued"])))
     .returning({ id: groupMessage.id, groupId: groupMessage.groupId, status: groupMessage.status });
-  await releaseGroupPhotos(userId);
+  await releaseGroupAttachments(userId);
   // Sus encuestas (publicadas o en cola) se van con sus votos, igual que el texto de sus mensajes
   await dropPolls(msgs.map((m) => m.id));
   const deleted = msgs.filter((m) => m.status === "deleted");
