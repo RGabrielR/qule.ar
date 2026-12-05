@@ -9,6 +9,9 @@ import { Link } from "react-router";
 export function GoogleSignInError({ code, canReset }: { code: string; canReset: boolean }) {
   // Si canceló en Google no hace falta decir nada
   if (code === "access_denied") return null;
+  if (code === "DISPOSABLE_EMAIL") {
+    return <p className="notice notice--error auth__notice" role="alert">Ese correo es temporal. Usá tu correo habitual.</p>;
+  }
   if (code !== "account_not_linked") {
     return <p className="notice notice--error auth__notice" role="alert">No se pudo entrar con Google. Probá de nuevo.</p>;
   }
