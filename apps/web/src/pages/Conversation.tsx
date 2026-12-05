@@ -17,7 +17,7 @@ import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
-import { MessageText } from "../features/chat/MessageText";
+import { hasGroupLink, MessageText } from "../features/chat/MessageText";
 import { batchReadReceipts } from "../features/messages/readReceipts";
 import { albumExpiryLabel, albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
 import { ShareAlbumMenu } from "../features/chat/ShareAlbumMenu";
@@ -399,10 +399,12 @@ function ConversationThread({ id }: { id: string }) {
           const arrived = arrivals.has(key);
           // Mantener apretado (o clic derecho) abre las acciones. Los avisos de álbum y lo que todavía se está mandando no.
           const gesture = !albumNotice && !entry;
+          // La tarjeta de un grupo necesita el ancho del chat, no el de una burbuja corta.
+          const share = Boolean(m.body && m.canOpenLinks && hasGroupLink(m.body));
           const bubble = (
             <div
               id={`dm-${m.id}`}
-              className={`bubble ${mine ? "bubble--mine" : ""} ${albumNotice ? "bubble--album" : ""} ${gesture ? "message-gesture" : ""} ${arrived ? "bubble--new" : ""}`}
+              className={`bubble ${mine ? "bubble--mine" : ""} ${albumNotice ? "bubble--album" : ""} ${share ? "bubble--share" : ""} ${gesture ? "message-gesture" : ""} ${arrived ? "bubble--new" : ""}`}
               onAnimationEnd={arrived ? (e) => e.target === e.currentTarget && settle(key) : undefined}
               {...(gesture && messageActions(m.id))}
             >
