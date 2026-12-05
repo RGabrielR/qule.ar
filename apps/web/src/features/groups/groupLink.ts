@@ -16,6 +16,12 @@ export function groupPath(id: string) {
   return `/grupos/${id}`;
 }
 
+/** El grupo de un link de esta app (`https://…/grupos/<id>`). Los de otro sitio no cuentan. */
+export function groupIdFromUrl(url: URL) {
+  if (url.origin !== window.location.origin) return null;
+  return groupIdFromPath(url.pathname);
+}
+
 export function groupAuthPath(path: "/entrar" | "/bienvenida", id: string | null) {
   return id ? `${path}?${new URLSearchParams({ grupo: id })}` : path;
 }
