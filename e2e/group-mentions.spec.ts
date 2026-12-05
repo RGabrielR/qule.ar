@@ -47,7 +47,7 @@ for (const theme of ["oscuro", "penumbra"]) {
       await page.keyboard.insertText("¿todo bien?");
       await input.press("Enter");
 
-      const mention = other.locator(".group-mention").filter({ hasText: `@${member.name}` });
+      const mention = other.getByRole("link", { name: `@${member.name}`, exact: true });
       await expect(mention).toBeVisible();
       await expect(mention.locator("..")).toHaveText(`Ey   Hola @${member.name} ¿todo bien?`);
       await other.reload();
@@ -56,6 +56,9 @@ for (const theme of ["oscuro", "penumbra"]) {
       const { messages } = await history.json();
       expect(messages[0].mentions).toEqual([{ start: 10, end: 11 + member.name.length }]);
       expect(messages[0].editableMentions).toBeUndefined();
+      const { user: { id: memberId } } = await (await other.request.get("/api/me")).json();
+      const mentionPath = `/grupos/${id}/menciones/${messages[0].id}/10`;
+      await expect(mention).toHaveAttribute("href", mentionPath);
 
       await input.fill("Correo correo@Álex");
       await expect(list).toBeHidden();
@@ -77,6 +80,14 @@ for (const theme of ["oscuro", "penumbra"]) {
         await expect(other.locator(".gmsg__body").filter({ hasText: "en cola editado" }).locator(".group-mention"))
           .toHaveText(`@${member.name}`, { timeout: 15_000 });
       }
+      const link = page.getByRole("link", { name: `@${member.name}`, exact: true }).first();
+      await link.click();
+      await expect(page).toHaveURL(`/perfil/${memberId}`);
+      await expect(page.getByRole("heading", { name: member.name, exact: true })).toBeVisible();
+
+      await expect(await page.request.post("/api/blocks", { headers, data: { userId: memberId } })).toBeOK();
+      const resolved = await page.request.get(`/api/groups/${id}/messages/${messages[0].id}/mentions/10`);
+      expect(resolved.status()).toBe(404);
     } finally {
       await other.close();
     }

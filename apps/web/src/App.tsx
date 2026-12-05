@@ -19,6 +19,7 @@ import { APP_NAME } from "./brand";
 import { ForgotPassword, ResetPassword } from "./pages/Password";
 import { Onboarding } from "./pages/Onboarding";
 import { useChatViewport } from "./features/messages/useChatViewport";
+import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
 import { Groups } from "./pages/Groups";
 import { GroupInfo } from "./pages/GroupInfo";
@@ -100,6 +101,7 @@ export function App() {
           <Route path="/mensajes" element={<SplitView list={<Inbox />} empty={MESSAGES_EMPTY} />}>
             <Route path=":id" element={<ConversationRoute />} />
           </Route>
+          <Route path="/grupos/:id/menciones/:mid/:start" element={<GroupMentionProfile />} />
           <Route path="/perfil/:id" element={<ProfilePage />} />
           <Route path="/yo" element={<MyProfileOverview />} />
           <Route path="/yo/reportes" element={<MyReports />} />

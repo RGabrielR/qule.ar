@@ -734,7 +734,7 @@ function GroupChatThread({ id }: { id: string }) {
                 {m.poll ? (
                   <PollCard question={m.body ?? ""} poll={m.poll} canVote={m.status === "published"} onVote={(option) => vote(m, option)} />
                 ) : m.body && (
-                  <p className="gmsg__body"><GroupMessageText text={m.body} mentions={m.mentions} canOpenLinks={m.canOpenLinks} /></p>
+                  <p className="gmsg__body"><GroupMessageText text={m.body} mentions={m.mentions} canOpenLinks={m.canOpenLinks} mentionPath={entry ? undefined : `/grupos/${id}/menciones/${m.id}`} /></p>
                 )}
                 {info.photoPilot && m.photo === "available" && (
                   <div className="row">
@@ -779,7 +779,7 @@ function GroupChatThread({ id }: { id: string }) {
               {m.poll ? (
                 <PollCard question={m.body ?? ""} poll={m.poll} canVote={false} onVote={() => {}} />
               ) : (
-                <p className="queued__body">{m.photo ? "Foto en cola" : <GroupMessageText text={m.body ?? ""} mentions={m.mentions} />}</p>
+                <p className="queued__body">{m.photo ? "Foto en cola" : <GroupMessageText text={m.body ?? ""} mentions={m.mentions} mentionPath={`/grupos/${id}/menciones/${m.id}`} />}</p>
               )}
               <div className="queued__footer">
                 <span className="queued__time"><ClockIcon /> Sale en {fmtCountdown(ms)}</span>

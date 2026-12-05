@@ -1123,6 +1123,34 @@ groupRoutes.get("/groups/:id/messages", async (c) => {
   });
 });
 
+/** Resuelve el perfil mencionado para quien puede ver el mensaje. */
+groupRoutes.get("/groups/:id/messages/:mid/mentions/:start", async (c) => {
+  const u = c.get("user");
+  const groupId = c.req.param("id");
+  const { member } = await membership(groupId, u.id);
+  if (!member) return c.notFound();
+  const start = Number(c.req.param("start"));
+  const [message] = await db.select({
+    userId: groupMessage.userId, mentions: groupMessage.mentions,
+  }).from(groupMessage).where(and(
+    eq(groupMessage.id, c.req.param("mid")),
+    eq(groupMessage.groupId, groupId),
+    or(
+      eq(groupMessage.status, "published"),
+      and(eq(groupMessage.status, "queued"), eq(groupMessage.userId, u.id)),
+    ),
+  ));
+  const mention = message?.mentions.find((entry) => entry.start === start);
+  if (!mention) return c.notFound();
+  const blocked = await blockedWith(u.id);
+  if (blocked.has(message.userId) || blocked.has(mention.userId)) return c.notFound();
+  const [target] = await db.select({ id: profile.userId }).from(profile)
+    .where(and(eq(profile.userId, mention.userId), isNull(profile.suspendedAt)));
+  if (!target) return c.notFound();
+  c.header("Cache-Control", "no-store");
+  return c.json(target);
+});
+
 const bodySchema = z.object({ body: z.string().trim().min(1, "Mensaje vacío").max(1000, "Máximo 1000 caracteres"), mentions: groupMentionsInput });
 
 groupRoutes.post("/groups/:id/messages", async (c) => {
