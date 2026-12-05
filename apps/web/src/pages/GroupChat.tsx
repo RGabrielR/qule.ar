@@ -1,6 +1,6 @@
 import { GroupTagList } from "../features/groups/GroupTags";
 import { groupOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, ApiError, getSocket, upload, type GroupInfo, type GroupMessage, type PollEvent, type ReactionEvent } from "../api";
@@ -33,6 +33,8 @@ import { useNewArrivals } from "../features/messages/useNewArrivals";
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
+import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
+import { useTabData } from "../features/navigation/tabData";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -54,6 +56,7 @@ export function GroupChat() {
 
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
+  const { markGroupMuted } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
@@ -79,6 +82,7 @@ function GroupChatThread({ id }: { id: string }) {
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardAfterSend(inputRef);
+  const today = useChatToday();
 
   function startReply(m: GroupMessage) {
     setMenuFor(null);
@@ -684,7 +688,11 @@ function GroupChatThread({ id }: { id: string }) {
         <GroupActions
           key={id}
           group={info}
-          onMutedChange={(muted) => setInfo((current) => current?.id === id ? { ...current, muted } : current)}
+          onMutedChange={(muted) => {
+            setInfo((current) => current?.id === id ? { ...current, muted } : current);
+            // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
+            markGroupMuted(id, muted);
+          }}
           onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
           onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
@@ -705,15 +713,22 @@ function GroupChatThread({ id }: { id: string }) {
         {visibleMessages.map((m, i) => {
           const entry = pendingByMessage.get(m);
           const prev = visibleMessages[i - 1];
-          const grouped =
+          // Separador de fecha cuando empieza un día, como en el chat privado
+          const sentAt = new Date(m.scheduledAt);
+          const day = chatDay(sentAt);
+          const startsDay = !prev || chatDay(new Date(prev.scheduledAt)) !== day;
+          // El primero de un día nuevo no se junta con el anterior: vuelve a mostrar quién lo mandó
+          const grouped = !startsDay &&
             prev && prev.author.id === m.author.id &&
-            new Date(m.scheduledAt).getTime() - new Date(prev.scheduledAt).getTime() < 5 * 60_000;
+            sentAt.getTime() - new Date(prev.scheduledAt).getTime() < 5 * 60_000;
           const mine = m.author.id === me?.user.id;
           const key = m.idempotencyKey ?? m.id;
           const arrived = arrivals.has(key);
           return (
+            <Fragment key={key}>
+            {startsDay && <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(sentAt)}</time>}
             <div
-              key={key} id={`gm-${m.id}`}
+              id={`gm-${m.id}`}
               className={`gmsg${mine ? " gmsg--mine" : ""} ${entry ? "" : "message-gesture message-swipe"} ${grouped && !m.replyTo ? "gmsg--grouped" : ""} ${arrived ? "gmsg--new" : ""}`}
               onAnimationEnd={arrived ? (e) => e.target === e.currentTarget && settle(key) : undefined}
               {...(!entry && mergeGestures(messageActions(m.id), swipeToReply(m.status === "published" ? () => startReply(m) : undefined)))}
@@ -780,6 +795,7 @@ function GroupChatThread({ id }: { id: string }) {
                 </div>
               )}
             </div>
+            </Fragment>
           );
         })}
 

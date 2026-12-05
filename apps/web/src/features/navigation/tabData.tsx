@@ -89,6 +89,8 @@ type TabData = {
   refreshConversations: (mode?: Refresh) => Promise<void>;
   /** Cambia la estrellita del chat con esa persona en la bandeja ya cargada, sin pedirla de nuevo. */
   setConversationFavorite: (userId: string, favorite: boolean) => void;
+  /** Silenciar o activar un grupo en la lista ya cargada, así el número de la barra se entera en el momento. */
+  markGroupMuted: (groupId: string, muted: boolean) => void;
   refreshAfterBlock: () => void;
 };
 
@@ -145,13 +147,21 @@ export function TabDataProvider({ children, onUnauthorized, userId }: { children
     inbox.update(list.map((chat) => (chat.other?.id === userId ? { ...chat, favorite } : chat)));
   }
 
+  function markGroupMuted(groupId: string, muted: boolean) {
+    // Si justo estaba llegando la lista, puede traer el valor de antes: que se vuelva a pedir al terminar
+    groupsResource.invalidatePendingLoad();
+    const list = groupsResource.currentData.current;
+    if (!list?.some((g) => g.id === groupId && g.muted !== muted)) return;
+    groupsResource.update(list.map((g) => (g.id === groupId ? { ...g, muted } : g)));
+  }
+
   function refreshAfterBlock() {
     loadInvites("clear");
     resetInbox();
   }
 
   return (
-    <TabDataContext.Provider value={{ groups, invites, conversations, refreshGroups, refreshConversations: loadConversations, setConversationFavorite, refreshAfterBlock }}>
+    <TabDataContext.Provider value={{ groups, invites, conversations, refreshGroups, refreshConversations: loadConversations, setConversationFavorite, markGroupMuted, refreshAfterBlock }}>
       {children}
     </TabDataContext.Provider>
   );

@@ -188,14 +188,15 @@ function Shell() {
 
 function ShellContent() {
   const { groups, invites, conversations } = useTabData();
+  const { me } = useMe();
   const unread = conversations?.reduce((n, c) => n + c.unread, 0) ?? 0;
   const pending = (groups?.reduce((n, g) => n + g.pendingCount, 0) ?? 0) + (invites?.length ?? 0);
   // Como en los chats: cuántos grupos tienen algo nuevo, no cuántos mensajes. El general no cuenta.
-  const groupsUnread = unreadGroups(groups);
+  // Si apagaste los avisos de grupos (Configuración), tampoco aparece el número: es otra forma de avisar.
+  const groupsUnread = me?.profile?.notifyPrefs?.grupos === false ? 0 : unreadGroups(groups);
   const [toast, setToast] = useState<Toast | null>(null);
   const loc = useLocation();
   const { main, enabled: canSwipeTabs, ...swipeHandlers } = useTabSwipe();
-  const { me } = useMe();
   const toques = useUnseenToques(!!me?.profile);
 
   // Si compartiste tu ubicación, se mantiene al día mientras usás la app (por si te moviste o te fuiste de viaje)
