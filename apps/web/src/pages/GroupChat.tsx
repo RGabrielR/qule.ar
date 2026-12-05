@@ -9,12 +9,12 @@ import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
 import { MessageText } from "../features/chat/MessageText";
 import { GroupAvatar } from "../components/GroupAvatar";
-import { BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon, SendIcon } from "../components/Icons";
+import { BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon } from "../components/Icons";
 import { JoinButton } from "../components/JoinButton";
 import { ReportDialog } from "../components/ReportDialog";
 import { GroupActions } from "../features/groups/GroupActions";
 import { GroupAudioComposer } from "../features/groups/GroupAudioComposer";
-import { VoicePlayer } from "../components/VoicePlayer";
+import { GroupVoiceMessage } from "../features/groups/GroupVoiceMessage";
 import { slowModeText } from "../features/groups/groupRules";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useDraft } from "../features/chat/useDraft";
@@ -714,18 +714,18 @@ function GroupChatThread({ id }: { id: string }) {
           return (
             <div
               key={key} id={`gm-${m.id}`}
-              className={`gmsg ${entry ? "" : "message-gesture message-swipe"} ${grouped && !m.replyTo ? "gmsg--grouped" : ""} ${arrived ? "gmsg--new" : ""}`}
+              className={`gmsg${mine ? " gmsg--mine" : ""} ${entry ? "" : "message-gesture message-swipe"} ${grouped && !m.replyTo ? "gmsg--grouped" : ""} ${arrived ? "gmsg--new" : ""}`}
               onAnimationEnd={arrived ? (e) => e.target === e.currentTarget && settle(key) : undefined}
               {...(!entry && mergeGestures(messageActions(m.id), swipeToReply(m.status === "published" ? () => startReply(m) : undefined)))}
             >
               {!entry && m.status === "published" && <span className="swipe-reply" aria-hidden="true"><ReplyIcon /></span>}
-              <div className="gmsg__avatar">
+              {!mine && <div className="gmsg__avatar">
                 {!(grouped && !m.replyTo) && (
                   <Link to={`/perfil/${m.author.id}`} aria-label={`Ver perfil de ${m.author.name}`}>
                     <Avatar src={m.author.photo} name={m.author.name} size={36} />
                   </Link>
                 )}
-              </div>
+              </div>}
               <div className="gmsg__content">
                 {!(grouped && !m.replyTo) && (
                   <div className="gmsg__meta">
@@ -754,13 +754,11 @@ function GroupChatThread({ id }: { id: string }) {
                 {m.photo === "hidden" && <p className="muted small">Foto oculta. Moderación la va a revisar.</p>}
                 {m.audio && (m.audio.hidden ? <p className="muted small">Nota de voz oculta. Moderación la va a revisar.</p>
                   : info.audioPilot ? (
-                    <div className="voice-message">
-                      <span className="muted small">Nota de voz{m.audio.seconds ? ` · ${m.audio.seconds} s` : ""}</span>
-                      <VoicePlayer src={`/api/groups/${id}/messages/${m.id}/audio`} label={`Nota de voz de ${m.author.name}`} />
-                      {!mine && <button type="button" className="linkbtn small" onClick={() => setReporting(m)}>Reportar nota de voz</button>}
-                    </div>
+                    <GroupVoiceMessage src={`/api/groups/${id}/messages/${m.id}/audio`}
+                      label={`Nota de voz de ${m.author.name}`} seconds={m.audio.seconds} mine={mine} />
                   ) : <p className="muted small">Nota de voz no disponible.</p>)}
                 <ReactionBar reactions={m.reactions ?? []} myId={me?.user.id} onToggle={(k) => react(m, k)} />
+                {entry && <SendFailure failure={entry.failure} retry={() => groupOutbox.retry(entry)} dismiss={() => groupOutbox.dismiss(entry)} />}
               </div>
               {menuFor === m.id && (
                 <div className="menu" id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
@@ -772,14 +770,15 @@ function GroupChatThread({ id }: { id: string }) {
                     <>
                       <button role="menuitem" onClick={() => writePrivately(m.author.id)}>Escribir por privado</button>
                       <Link role="menuitem" to={`/perfil/${m.author.id}`}>Ver perfil</Link>
-                      <button role="menuitem" onClick={() => { setMenuFor(null); setReporting(m); }}>Reportar mensaje</button>
+                      <button role="menuitem" onClick={() => { setMenuFor(null); setReporting(m); }}>
+                        {m.audio ? "Reportar nota de voz" : "Reportar mensaje"}
+                      </button>
                       {isMod && <button role="menuitem" className="danger" onClick={() => remove(m)}>Borrar (moderación)</button>}
                       {isMod && !info.isGeneral && <button role="menuitem" className="danger" onClick={() => void kick(m)}>Expulsar del grupo</button>}
                     </>
                   )}
                 </div>
               )}
-              {entry && <SendFailure failure={entry.failure} retry={() => groupOutbox.retry(entry)} dismiss={() => groupOutbox.dismiss(entry)} />}
             </div>
           );
         })}
@@ -845,47 +844,40 @@ function GroupChatThread({ id }: { id: string }) {
           <SavedPhrasesMenu text={text} onClose={() => setPhrasesOpen(false)} onPick={(p) => { setText(p); setPhrasesOpen(false); inputRef.current?.focus({ preventScroll: true }); }} />
         )}
         <GroupAudioComposer key={String(Boolean(info.audioPilot && !info.audioUploadsPaused))}
-          enabled={Boolean(info.audioPilot && !info.audioUploadsPaused && !editing)} onSend={sendAudio}>
-          {(audioButton) => <div className="composer__row">
-            {info.photoPilot && !info.photoUploadsPaused && (
-              <div className="composer__action">
-                <input ref={groupPhotoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => {
-                  const file = e.currentTarget.files?.[0];
-                  e.currentTarget.value = "";
-                  void sendPhoto(file);
-                }} />
-                <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={sendingPhoto} onClick={() => groupPhotoInput.current?.click()}><ImageIcon /></button>
-              </div>
-            )}
+          enabled={Boolean(info.audioPilot && !info.audioUploadsPaused && !editing)}
+          hasText={Boolean(text.trim())} onTextPointerDown={keyboard.onPointerDown} onSend={sendAudio}>
+          {info.photoPilot && !info.photoUploadsPaused && (
             <div className="composer__action">
-              <SavedPhrasesButton open={phrasesOpen} onToggle={() => setPhrasesOpen((v) => !v)} />
+              <input ref={groupPhotoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                e.currentTarget.value = "";
+                void sendPhoto(file);
+              }} />
+              <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={sendingPhoto} onClick={() => groupPhotoInput.current?.click()}><ImageIcon /></button>
             </div>
-            <div className="composer__action">
-              <CreatePollButton disabled={Boolean(editing)} onClick={() => { setPhrasesOpen(false); setPollOpen(true); }} />
-            </div>
-            {audioButton}
-            <textarea
-              ref={inputRef}
-              className="composer__input"
-              aria-label={`Mensaje para #${info?.name ?? "el grupo"}`}
-              rows={1}
-              maxLength={1000}
-              placeholder={`Escribí en #${info?.name ?? ""}…`}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  send();
-                }
-              }}
-            />
-            <div className="composer__action">
-              <button className="sendbtn" aria-label="Mandar" disabled={!text.trim()} onPointerDown={keyboard.onPointerDown} onMouseDown={(e) => e.preventDefault()}>
-                <SendIcon />
-              </button>
-            </div>
-          </div>}
+          )}
+          <div className="composer__action">
+            <SavedPhrasesButton open={phrasesOpen} onToggle={() => setPhrasesOpen((v) => !v)} />
+          </div>
+          <div className="composer__action">
+            <CreatePollButton disabled={Boolean(editing)} onClick={() => { setPhrasesOpen(false); setPollOpen(true); }} />
+          </div>
+          <textarea
+            ref={inputRef}
+            className="composer__input"
+            aria-label={`Mensaje para #${info?.name ?? "el grupo"}`}
+            rows={1}
+            maxLength={1000}
+            placeholder={`Escribí en #${info?.name ?? ""}…`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
         </GroupAudioComposer>
       </form>
 

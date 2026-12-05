@@ -5,8 +5,28 @@ test.use({
   serviceWorkers: "block",
 });
 
+function twoSecondsOfAudio() {
+  const rate = 8000;
+  const samples = rate * 2;
+  const wav = Buffer.alloc(44 + samples * 2);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++) wav.writeInt16LE(Math.round(Math.sin(i * 440 * 2 * Math.PI / rate) * 1000), 44 + i * 2);
+  return wav;
+}
+
 for (const theme of ["oscuro", "penumbra"] as const) {
-  test(`graba, previsualiza y reintenta la misma nota de voz en ${theme}`, async ({ page, baseURL }) => {
+  test(`el botón del compositor escribe, graba y manda audio en ${theme}`, async ({ page, baseURL }) => {
     await page.addInitScript((value) => {
       localStorage.setItem("mortero:tema", value);
       navigator.mediaDevices.getUserMedia = async (constraints) => {
@@ -49,24 +69,66 @@ for (const theme of ["oscuro", "penumbra"] as const) {
       expect(route.request().postDataBuffer()?.length ?? 0).toBeGreaterThan(500);
       if (keys.length === 1) return route.fulfill({ status: 503, json: { error: "Probá de nuevo." } });
       return route.fulfill({ json: { message: {
-        id: "nota-de-prueba", audio: { seconds: 1, hidden: false },
+        id: "nota-de-prueba", audio: { seconds: 2, hidden: false },
         groupId: id, status: "published", body: "", scheduledAt: new Date().toISOString(),
         author: { id: user.id, name: account.name, photo: null }, reactions: [], replyTo: null,
       } } });
     });
+    await page.route(`**/api/groups/${id}/messages/nota-de-prueba/audio`, (route) => {
+      const wav = twoSecondsOfAudio();
+      const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? "");
+      const headers = { "accept-ranges": "bytes", "content-type": "audio/wav" };
+      if (!range) return route.fulfill({ headers, body: wav });
+      const start = Number(range[1]);
+      const end = range[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
+      return route.fulfill({ status: 206, headers: { ...headers, "content-range": `bytes ${start}-${end}/${wav.length}` },
+        body: wav.subarray(start, end + 1) });
+    });
     await page.goto(`/grupos/${id}`);
-    await page.getByRole("button", { name: "Grabar nota de voz" }).click();
-    await expect(page.getByText(/Grabando/)).toBeVisible();
+    const input = page.getByRole("textbox", { name: /Mensaje para/ });
+    const action = page.locator(".composer .sendbtn");
+    await expect(action).toHaveAccessibleName("Grabar nota de voz");
+    const sameButton = await action.elementHandle();
+    await input.fill("Un mensaje por escrito");
+    await expect(action).toHaveAccessibleName("Mandar");
+    expect(await action.evaluate((element, original) => element === original, sameButton)).toBe(true);
+    await action.click();
+    const sentText = page.getByText("Un mensaje por escrito", { exact: true });
+    await expect(sentText).toBeVisible();
+    const log = await page.getByRole("log", { name: "Mensajes del grupo" }).boundingBox();
+    const message = await sentText.boundingBox();
+    expect(message!.x + message!.width).toBeGreaterThan(log!.x + log!.width * 0.88);
+    await expect(action).toHaveAccessibleName("Grabar nota de voz");
+    await action.click();
+    await expect(action).toHaveAccessibleName("Mandar audio");
+    await expect(input).toHaveCount(0);
+    await expect(page.getByLabel("Tiempo de grabación")).toBeVisible();
+    await expect.poll(() => page.locator(".composer-voice__wave line").evaluateAll((lines) =>
+      lines.some((line) => Number(line.getAttribute("y1")) < 10))).toBe(true);
     await expect(page.locator("html")).toHaveAttribute("data-voice-recorded", "1");
-    await page.getByRole("button", { name: "Detener" }).click();
-    await expect(page.getByLabel("Escuchar antes de mandar")).toBeVisible();
-    await page.getByRole("button", { name: "Mandar audio" }).click();
+    expect(await action.evaluate((element, original) => element === original, sameButton)).toBe(true);
+    await action.click();
     await expect(page.getByRole("alert")).toHaveText("Probá de nuevo.");
-    await page.getByRole("button", { name: "Mandar audio" }).click();
-    await expect(page.getByLabel(`Nota de voz de ${account.name}`)).toBeVisible();
+    await expect(action).toHaveAccessibleName("Mandar audio");
+    await action.click();
+    const voice = page.getByRole("group", { name: `Nota de voz de ${account.name}` });
+    await expect(voice).toBeVisible();
+    const bubble = await voice.boundingBox();
+    expect(bubble!.x + bubble!.width).toBeGreaterThan(log!.x + log!.width * 0.88);
+    await expect(action).toHaveAccessibleName("Grabar nota de voz");
+    await expect(input).toBeVisible();
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBeTruthy();
     expect(keys[0]).toBe(keys[1]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await voice.getByRole("button", { name: "Reproducir audio" }).click();
+    await expect.poll(() => voice.locator("line[data-played]").count()).toBeGreaterThan(0);
+    await voice.getByRole("button", { name: "Pausar audio" }).click();
+    await expect(voice.getByRole("button", { name: "Reproducir audio" })).toBeVisible();
+    const slider = voice.getByRole("slider", { name: "Posición del audio" });
+    const bounds = await slider.boundingBox();
+    expect(bounds).not.toBeNull();
+    await slider.click({ position: { x: bounds!.width * 0.7, y: bounds!.height / 2 } });
+    await expect.poll(() => voice.locator("line[data-played]").count()).toBeGreaterThan(15);
   });
 }
