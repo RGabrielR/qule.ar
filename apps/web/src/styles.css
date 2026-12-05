@@ -437,7 +437,7 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
-  align-items: center;
+  align-items: stretch;
   width: 100%;
   max-width: 100%;
   margin: 4px 0 2px;
@@ -450,14 +450,16 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
   white-space: normal;
 }
 .group-share--fallback { grid-template-columns: minmax(0, 1fr); }
-.group-share__text { display: grid; gap: 1px; min-width: 0; }
+.group-share__photo { display: flex; width: 56px; min-height: 48px; }
+.group-share__photo .gcard__icon { width: 100%; height: 100%; border-radius: var(--radius-lg); }
+.group-share__text { display: grid; gap: 1px; min-width: 0; align-content: center; }
 .group-share__title { font-size: var(--text-md); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .group-share__description {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere;
 }
 .group-share__meta { color: var(--muted); font-size: var(--text-xs); }
-.group-share__skeleton-photo { width: 36px; height: 36px; border-radius: var(--radius-lg); }
+.group-share__skeleton-photo { width: 100%; height: 100%; border-radius: var(--radius-lg); }
 .group-share__skeleton-title { width: 45%; height: 14px; }
 .group-share__skeleton-line { width: 70%; height: 10px; }
 .bubble--share { width: min(100%, 520px); max-width: 100%; }

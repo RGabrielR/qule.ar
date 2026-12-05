@@ -25,9 +25,10 @@ export function GroupShareCard({ groupId }: { groupId: string }) {
   if (group === undefined) {
     return (
       <span className="group-share group-share--loading" aria-hidden="true">
-        <Skeleton className="group-share__skeleton-photo" />
+        <span className="group-share__photo"><Skeleton className="group-share__skeleton-photo" /></span>
         <span className="group-share__text">
           <Skeleton className="group-share__skeleton-title" />
+          <Skeleton className="group-share__skeleton-line" />
           <Skeleton className="group-share__skeleton-line" />
         </span>
       </span>
@@ -47,7 +48,9 @@ export function GroupShareCard({ groupId }: { groupId: string }) {
 
   return (
     <Link className="group-share" to={groupPath(group.id)}>
-      <GroupAvatar name={group.name} photo={group.photo} general={group.isGeneral} size="sm" />
+      <span className="group-share__photo">
+        <GroupAvatar name={group.name} photo={group.photo} general={group.isGeneral} />
+      </span>
       <span className="group-share__text">
         <span className="group-share__title">{group.name}</span>
         {group.description && <span className="group-share__description">{group.description}</span>}
