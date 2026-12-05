@@ -52,7 +52,8 @@ test("el link de un grupo se ve como tarjeta en el chat grupal y en el privado",
   await expect(groupCard).toContainText(name);
   await expect(groupCard).toContainText(description);
   await expect(groupLog).toContainText("Sumate:");
-  await expect(groupCard.getByRole("link", { name: `Abrir grupo: ${name}`, exact: true })).toBeVisible();
+  await expect(groupCard).toHaveAttribute("href", `/grupos/${groupId}`);
+  await expect(groupCard.getByRole("button")).toHaveCount(0);
   await expect(groupLog.getByText(url, { exact: false })).toHaveCount(0);
 
   // En el chat privado, para quien todavía no es miembro: tarjeta y botón para unirse.
@@ -75,13 +76,18 @@ test("el link de un grupo se ve como tarjeta en el chat grupal y en el privado",
     await expect(privateCard.locator("img.gcard__icon--photo")).toBeVisible();
     await expect(privateCard).toContainText(name);
     await expect(privateCard).toContainText(description);
-    await expect(privateCard.getByRole("link", { name: `Unirse: ${name}`, exact: true })).toBeVisible();
+    await expect(privateCard).toHaveAttribute("href", `/grupos/${groupId}`);
+    await expect(privateCard.getByRole("button")).toHaveCount(0);
     await expect(privateLog.getByText(url, { exact: false })).toHaveCount(0);
+    // Tocar la tarjeta lleva al grupo; como todavía no es miembro, aparece la pantalla para pedir ingreso.
+    await privateCard.click();
+    await expect(memberPage).toHaveURL(new URL(`/grupos/${groupId}`, origin).href);
+    await expect(memberPage.getByRole("button", { name: "Pedir ingreso", exact: true })).toBeVisible();
 
     await unlockLinks(page, `/api/conversations/${conversationId}/messages`);
     await page.goto(`/mensajes/${conversationId}`);
     const ownerCard = page.getByRole("log", { name: "Mensajes" }).locator(".group-share");
-    await expect(ownerCard.getByRole("link", { name: `Abrir grupo: ${name}`, exact: true })).toBeVisible();
+    await expect(ownerCard).toHaveAttribute("href", `/grupos/${groupId}`);
   } finally {
     await memberPage.close();
   }
