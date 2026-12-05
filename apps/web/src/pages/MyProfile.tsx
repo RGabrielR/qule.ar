@@ -10,7 +10,7 @@ import { AlbumViewer, duration, untilLabel } from "../components/AlbumViewer";
 import { Avatar } from "../components/Avatar";
 import { BackIcon, ChevronRightIcon, LockIcon, PlusIcon } from "../components/Icons";
 import { PhotoCrop } from "../components/PhotoCrop";
-import { preparePhotoForCrop } from "../features/photos/preparePhoto";
+import { PHOTO_ACCEPT, preparePhotoForCrop } from "../features/photos/preparePhoto";
 import { HasPlaceSelect } from "../features/place/hasPlace";
 import { AlbumHeader, MoveTo, NewAlbum } from "../features/photos/AlbumHeader";
 import { useEditorKeyboard } from "../features/profile/useEditorKeyboard";
@@ -414,7 +414,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
             )
           )}
         </div>
-        <input ref={publicFileRef} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => selectFiles(e, false)} />
+        <input ref={publicFileRef} type="file" accept={PHOTO_ACCEPT} multiple hidden onChange={(e) => selectFiles(e, false)} />
         <p className="muted small">Al subir una foto le borramos los metadatos, incluida la ubicación GPS.</p>
       </section>
 
@@ -492,7 +492,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
             </ul>
           </>
         )}
-        <input ref={privateFileRef} type="file" accept="image/*,.heic,.heif,video/*" multiple hidden onChange={(e) => selectFiles(e, true)} />
+        <input ref={privateFileRef} type="file" accept={`${PHOTO_ACCEPT},video/*`} multiple hidden onChange={(e) => selectFiles(e, true)} />
         {cropBatch && (
           <PhotoCrop
             key={`${cropBatch.isPrivate}-${cropBatch.index}`}
