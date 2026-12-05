@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./groupMentions": "./src/groupMentions.ts",
     "./groupTags": "./src/groupTags.ts",
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",

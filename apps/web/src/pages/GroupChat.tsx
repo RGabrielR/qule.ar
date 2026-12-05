@@ -7,7 +7,8 @@ import { api, ApiError, getSocket, upload, type GroupInfo, type GroupMessage, ty
 import { myReaction, ReactionBar, ReactionPicker } from "../components/Reactions";
 import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
-import { MessageText } from "../features/chat/MessageText";
+import { GroupMessageText } from "../features/groups/GroupMessageText";
+import { editGroupDraft, emptyGroupDraft, trimGroupDraft, useGroupMentionSuggestions } from "../features/groups/GroupMentionSuggestions";
 import { GroupAvatar } from "../components/GroupAvatar";
 import { BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon, SendIcon } from "../components/Icons";
 import { JoinButton } from "../components/JoinButton";
@@ -15,7 +16,7 @@ import { ReportDialog } from "../components/ReportDialog";
 import { GroupActions } from "../features/groups/GroupActions";
 import { slowModeText } from "../features/groups/groupRules";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
-import { useDraft } from "../features/chat/useDraft";
+import { useMemoryDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
 import { useMessageActions } from "../features/chat/useMessageActions";
 import { mergeGestures, useSwipeToReply } from "../features/chat/useSwipeToReply";
@@ -70,7 +71,8 @@ function GroupChatThread({ id }: { id: string }) {
   const { arrivals, settle } = useNewArrivals(visibleMessages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
   const [hasMore, setHasMore] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [text, setText] = useDraft(`group:${me?.user.id ?? ""}:${id}`, editing === null);
+  const [draft, setDraft] = useMemoryDraft(`group:${me?.user.id ?? ""}:${id}`, emptyGroupDraft, editing === null);
+  const { text } = draft;
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
@@ -78,6 +80,11 @@ function GroupChatThread({ id }: { id: string }) {
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardAfterSend(inputRef);
+  const mentionPicker = useGroupMentionSuggestions(id, draft, (next, caret) => {
+    flushSync(() => setDraft(next));
+    inputRef.current?.focus({ preventScroll: true });
+    inputRef.current?.setSelectionRange(caret, caret);
+  });
   const today = useChatToday();
 
   function startReply(m: GroupMessage) {
@@ -423,7 +430,7 @@ function GroupChatThread({ id }: { id: string }) {
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
-    const body = text.trim();
+    const { body, mentions } = trimGroupDraft(draft);
     if (!body || !me) return;
     // Mandar con el botón le saca el foco al campo y cierra el teclado. Se lo devolvemos.
     keyboard.restore();
@@ -432,15 +439,16 @@ function GroupChatThread({ id }: { id: string }) {
       return;
     }
     setNotice(null);
-    setText("");
+    setDraft(emptyGroupDraft);
+    mentionPicker.close();
     const quote = replyTo;
     setReplyTo(null);
     if (editing) {
       setEditing(null);
       try {
-        await api(`/groups/${id}/messages/${editing}`, { method: "PATCH", json: { body } });
+        await api(`/groups/${id}/messages/${editing}`, { method: "PATCH", json: { body, mentions } });
       } catch (err) {
-        setText((draft) => draft || body);
+        setDraft((current) => current.text ? current : draft);
         setEditing(editing);
         setReplyTo(quote);
         setNotice({ kind: "error", text: (err as Error).message });
@@ -457,7 +465,7 @@ function GroupChatThread({ id }: { id: string }) {
       scope,
       waitForConfirmation: !historyReady || !info || queued.length + inFlight >= info.rules.maxQueued,
       message: {
-        id: idempotencyKey, idempotencyKey, groupId: id, body, status: "published", scheduledAt: new Date().toISOString(),
+        id: idempotencyKey, idempotencyKey, groupId: id, body, mentions, status: "published", scheduledAt: new Date().toISOString(),
         author: { id: me.user.id, name: me.profile?.displayName ?? me.user.name, photo: me.photos.find((p) => !p.isPrivate)?.thumb ?? null },
         replyTo: quote ? { id: quote.id, authorName: quote.author.name, body: quote.body?.slice(0, 160) ?? null } : null,
         reactions: [],
@@ -465,7 +473,7 @@ function GroupChatThread({ id }: { id: string }) {
       submit: async () => {
         try {
           const result = await api<{ message: GroupMessage; reasons: string[] }>(`/groups/${id}/messages`, {
-            method: "POST", headers: { "Idempotency-Key": idempotencyKey }, json: { body, replyToId: quote?.id },
+            method: "POST", headers: { "Idempotency-Key": idempotencyKey }, json: { body, mentions, replyToId: quote?.id },
           });
           if (result.message.status === "queued") {
             const why = result.reasons.length ? ` (${result.reasons.join(", ")})` : "";
@@ -475,7 +483,7 @@ function GroupChatThread({ id }: { id: string }) {
         } catch (error) {
           if (!(error instanceof ApiError && error.status === 429)) throw error;
           setNotice({ kind: "info", text: error.message });
-          setText((draft) => draft || body);
+          setDraft((current) => current.text ? current : draft);
           return null;
         }
       },
@@ -565,7 +573,7 @@ function GroupChatThread({ id }: { id: string }) {
     setQueued((q) => q.filter((x) => x.id !== m.id));
     if (editing === m.id) {
       setEditing(null);
-      setText("");
+      setDraft(emptyGroupDraft);
     }
   }
 
@@ -726,7 +734,7 @@ function GroupChatThread({ id }: { id: string }) {
                 {m.poll ? (
                   <PollCard question={m.body ?? ""} poll={m.poll} canVote={m.status === "published"} onVote={(option) => vote(m, option)} />
                 ) : m.body && (
-                  <p className="gmsg__body">{m.canOpenLinks ? <MessageText text={m.body} /> : m.body}</p>
+                  <p className="gmsg__body"><GroupMessageText text={m.body} mentions={m.mentions} canOpenLinks={m.canOpenLinks} mentionPath={entry ? undefined : `/grupos/${id}/menciones/${m.id}`} /></p>
                 )}
                 {info.photoPilot && m.photo === "available" && (
                   <div className="row">
@@ -771,12 +779,12 @@ function GroupChatThread({ id }: { id: string }) {
               {m.poll ? (
                 <PollCard question={m.body ?? ""} poll={m.poll} canVote={false} onVote={() => {}} />
               ) : (
-                <p className="queued__body">{m.photo ? "Foto en cola" : m.body}</p>
+                <p className="queued__body">{m.photo ? "Foto en cola" : <GroupMessageText text={m.body ?? ""} mentions={m.mentions} mentionPath={`/grupos/${id}/menciones/${m.id}`} />}</p>
               )}
               <div className="queued__footer">
                 <span className="queued__time"><ClockIcon /> Sale en {fmtCountdown(ms)}</span>
                 <div className="queued__actions">
-                  {!m.photo && <button className="linkbtn" onClick={() => { setReplyTo(null); setEditing(m.id); setText(m.body ?? ""); }}>Editar</button>}
+                  {!m.photo && <button className="linkbtn" onClick={() => { setReplyTo(null); setEditing(m.id); setDraft({ text: m.body ?? "", mentions: m.editableMentions ?? [] }); }}>Editar</button>}
                   <button className="linkbtn linkbtn--danger" onClick={() => cancel(m)}>Cancelar</button>
                 </div>
               </div>
@@ -806,7 +814,7 @@ function GroupChatThread({ id }: { id: string }) {
         {editing && (
           <div className="composer__editing">
             Editando un mensaje en cola
-            <button type="button" className="linkbtn" onClick={() => { setEditing(null); setText(""); }}>Cancelar</button>
+            <button type="button" className="linkbtn" onClick={() => { setEditing(null); setDraft(emptyGroupDraft); }}>Cancelar</button>
           </div>
         )}
         {replyTo && !editing && (
@@ -819,8 +827,9 @@ function GroupChatThread({ id }: { id: string }) {
           </div>
         )}
         {phrasesOpen && (
-          <SavedPhrasesMenu text={text} onClose={() => setPhrasesOpen(false)} onPick={(p) => { setText(p); setPhrasesOpen(false); inputRef.current?.focus({ preventScroll: true }); }} />
+          <SavedPhrasesMenu text={text} onClose={() => setPhrasesOpen(false)} onPick={(p) => { setDraft(editGroupDraft(draft, p, p.length)); setPhrasesOpen(false); inputRef.current?.focus({ preventScroll: true }); }} />
         )}
+        {mentionPicker.suggestions}
         <div className="composer__row">
           {info.photoPilot && !info.photoUploadsPaused && (
             <div className="composer__action">
@@ -846,8 +855,18 @@ function GroupChatThread({ id }: { id: string }) {
             maxLength={1000}
             placeholder={`Escribí en #${info?.name ?? ""}…`}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            aria-autocomplete="list"
+            aria-controls={mentionPicker.controls}
+            aria-activedescendant={mentionPicker.activeOption}
+            onBlur={mentionPicker.close}
+            onSelect={(e) => mentionPicker.trackSelection(e.currentTarget)}
+            onChange={(e) => {
+              const input = e.currentTarget;
+              setDraft(editGroupDraft(draft, input.value, input.selectionStart));
+              mentionPicker.onChange(input);
+            }}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || mentionPicker.onKeyDown(e)) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 send();

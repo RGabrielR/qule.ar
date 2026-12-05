@@ -50,7 +50,7 @@ export async function keepEvidence(userId: string) {
 export async function purgeSuspendedContent(userId: string) {
   // ---- Mensajes en grupos ----
   const msgs = await db.update(groupMessage)
-    .set({ status: sql`case when ${groupMessage.status} = 'queued' then 'cancelled' else 'deleted' end`, body: "" })
+    .set({ status: sql`case when ${groupMessage.status} = 'queued' then 'cancelled' else 'deleted' end`, body: "", mentions: [] })
     .where(and(eq(groupMessage.userId, userId), inArray(groupMessage.status, ["published", "queued"])))
     .returning({ id: groupMessage.id, groupId: groupMessage.groupId, status: groupMessage.status });
   await releaseGroupPhotos(userId);
