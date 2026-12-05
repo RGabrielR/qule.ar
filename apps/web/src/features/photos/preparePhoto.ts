@@ -1,7 +1,9 @@
 /**
  * Prepara una foto antes de subirla: controla el peso y convierte HEIC/HEIF (iPhone y algunos Android) a JPG en el navegador.
- * La usan el perfil, el álbum y la foto de grupo.
+ * La usan el perfil, los álbumes, los grupos y los chats.
  */
+
+export const PHOTO_ACCEPT = "image/*,image/heic,image/heif,.heic,.heif";
 
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
 

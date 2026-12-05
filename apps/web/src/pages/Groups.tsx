@@ -4,9 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { loadedCount, useRememberScroll } from "../features/navigation/viewMemory";
 import { api, getSocket, ROLE_LABEL, upload, type GroupListing, type MyGroup } from "../api";
 import { GroupAvatar } from "../components/GroupAvatar";
-import { PhotoPicker } from "../components/GroupPhoto";
-import { aiFieldsFor } from "../features/photos/aiOrigin";
-import { preparePhotoForUpload } from "../features/photos/preparePhoto";
+import { PhotoPicker, type PreparedGroupPhoto } from "../components/GroupPhoto";
 import { GROUP_EVENTS, useTabData } from "../features/navigation/tabData";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
 import { BellOffIcon, HashIcon, PlusIcon } from "../components/Icons";
@@ -267,18 +265,20 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<PreparedGroupPhoto | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (preparingPhoto || busy) return;
     setBusy(true);
     setError("");
     try {
       const { id } = await api<{ id: string }>("/groups", { method: "POST", json: { name, description: description || null, tags } });
       // El grupo ya está creado: si la foto falla, se puede volver a poner desde la info del grupo
-      if (photo) await upload(`/groups/${id}/photo`, await preparePhotoForUpload(photo), await aiFieldsFor(photo)).catch(() => {});
+      if (photo) await upload(`/groups/${id}/photo`, photo.file, photo.aiFields).catch(() => {});
       refreshGroups("refresh");
       nav(`/grupos/${id}`);
     } catch (err) {
@@ -295,7 +295,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
           <h2 id="create-title">Crear un grupo</h2>
         </div>
         <div className="sheet__body form">
-          <PhotoPicker name={name || "?"} file={photo} onPick={setPhoto} />
+          <PhotoPicker name={name || "?"} file={photo?.file ?? null} onPick={setPhoto} preparing={preparingPhoto} onPreparing={setPreparingPhoto} />
           <label className="field">
             <span>Nombre</span>
             <input className="input" required minLength={3} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -310,7 +310,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
         </div>
         <div className="row sheet__foot">
           <button type="button" className="btn" onClick={onClose}>Cancelar</button>
-          <button className="btn btn--primary" disabled={busy || name.trim().length < 3}>{busy ? "Creando…" : "Crear grupo"}</button>
+          <button className="btn btn--primary" disabled={busy || preparingPhoto || name.trim().length < 3}>{busy ? "Creando…" : "Crear grupo"}</button>
         </div>
       </form>
     </div>

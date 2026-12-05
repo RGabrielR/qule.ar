@@ -1,3 +1,5 @@
+import { aiFieldsFor } from "../features/photos/aiOrigin";
+import { PHOTO_ACCEPT, preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { ChatPresenceDot } from "../features/messages/chatPresence";
 import { compareDmOrder, DM_EVENTS, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { privateOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
@@ -70,6 +72,7 @@ function ConversationThread({ id }: { id: string }) {
   const [text, setText] = useDraft(`dm:${me?.user.id ?? ""}:${id}`);
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [error, setError] = useState("");
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [typing, setTyping] = useState(false);
   const [photoMenu, setPhotoMenu] = useState<false | "options" | "album">(false);
   const [msgMenu, setMsgMenu] = useState<string | null>(null);
@@ -287,23 +290,23 @@ function ConversationThread({ id }: { id: string }) {
     enqueue(body);
   }
 
-  function enqueue(body: string | null, file?: File) {
+  function enqueue(body: string | null, attachment?: { file: File; expiring: boolean; aiFields: Record<string, string> }, quote = replyTo) {
     if (!myId) return;
-    const quote = replyTo;
-    setReplyTo(null);
+    const { file, expiring = false } = attachment ?? {};
+    setReplyTo((current) => current === quote ? null : current);
     stickToBottom.current = true;
     const idempotencyKey = newMessageKey();
     remember(idempotencyKey);
     const headers = { "Idempotency-Key": idempotencyKey };
-    const expiring = Boolean(file && expiringNext.current);
     const photo = file && !expiring ? URL.createObjectURL(file) : null;
     const path = `/conversations/${id}/messages`;
-    const extra: Record<string, string> = expiring ? { expiring: "1" } : {};
+    const extra = { ...attachment?.aiFields };
+    if (expiring) extra.expiring = "1";
     if (quote) extra.replyToId = quote.id;
     privateOutbox.add({
       scope,
       message: {
-        // Si la foto está hecha con IA lo dice el servidor al leer el archivo: hasta que confirma, sin chip
+        // El servidor confirma el origen de la foto antes de mostrar el chip
         id: idempotencyKey, idempotencyKey, conversationId: id, senderId: myId, body, photo, photoAi: null,
         replyTo: quote ? { id: quote.id, authorName: quote.senderId === myId ? me?.profile?.displayName ?? me?.user.name ?? null : other?.name ?? null, body: quote.body ?? (quote.photo ? "Foto" : null) } : null,
         kind: file ? "photo" : "text", expiring, opened: false, readAt: null, createdAt: new Date().toISOString(), reactions: [],
@@ -312,6 +315,21 @@ function ConversationThread({ id }: { id: string }) {
         : api<Dm>(path, { method: "POST", headers, json: { body, replyToId: quote?.id } }),
       release: photo ? () => URL.revokeObjectURL(photo) : undefined,
     });
+  }
+
+  async function sendPhoto(file: File) {
+    const expiring = expiringNext.current;
+    const quote = replyTo;
+    setPreparingPhoto(true);
+    setError("");
+    try {
+      const prepared = await preparePhotoForUpload(file);
+      enqueue(null, { file: prepared, expiring, aiFields: await aiFieldsFor(file) }, quote);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPreparingPhoto(false);
+    }
   }
 
   function pickPhoto(expiring: boolean) {
@@ -508,6 +526,7 @@ function ConversationThread({ id }: { id: string }) {
       </div>
 
       {error && <div className="notice notice--error" role="alert">{error}</div>}
+      {preparingPhoto && <p className="notice muted small" role="status">Preparando foto…</p>}
 
       <form className="composer" onSubmit={send}>
         {photoMenu === "album" && other && (
@@ -546,7 +565,7 @@ function ConversationThread({ id }: { id: string }) {
         )}
         <div className="composer__row">
           <div className="composer__action">
-            <button type="button" className="iconbtn" aria-label="Mandar foto" aria-expanded={Boolean(photoMenu)} onClick={() => { setPhotoMenu((v) => (v ? false : "options")); setPhrasesOpen(false); }}>
+            <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={preparingPhoto} aria-expanded={Boolean(photoMenu)} onClick={() => { setPhotoMenu((v) => (v ? false : "options")); setPhrasesOpen(false); }}>
               <ImageIcon />
             </button>
           </div>
@@ -556,11 +575,11 @@ function ConversationThread({ id }: { id: string }) {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={PHOTO_ACCEPT}
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) enqueue(null, f);
+              if (f) void sendPhoto(f);
               e.target.value = "";
             }}
           />
