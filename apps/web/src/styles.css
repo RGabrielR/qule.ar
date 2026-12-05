@@ -857,7 +857,7 @@ a.gcard:active { background: var(--surface); }
 .lightbox__stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: pan-y; animation: photo-in var(--dur-base) var(--ease-out) backwards; }
 .lightbox__track { position: absolute; inset: 0; }
 .lightbox__track--animate { transition: transform 190ms ease-out; }
-.lightbox__slide { position: absolute; top: 0; bottom: 0; width: 100%; display: grid; place-items: center; padding-bottom: env(safe-area-inset-bottom); }
+.lightbox__slide { position: absolute; top: 0; bottom: 0; width: 100%; height: 100%; display: grid; grid-template: 100% / 100%; place-items: center; padding-bottom: env(safe-area-inset-bottom); }
 .lightbox__stage img, .lightbox__stage video { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .lightbox__nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: var(--radius-lg); background: var(--on-media-faint); color: var(--on-media); font-size: var(--title-3xl); line-height: 1; }
 .lightbox__nav--prev { left: 8px; }
