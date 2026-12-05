@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { isDisposableEmail } from "disposable-email-domains-js";
 import { verifySolution } from "./botCheck.js";
 import { forgetUnlisted } from "./verification.js";
 import { db, schema } from "./db/index.js";
@@ -55,6 +56,21 @@ export const auth = betterAuth({
       verification: schema.verification,
     },
   }),
+  // Se aplica al alta por correo y por Google. Las cuentas existentes siguen entrando.
+  databaseHooks: {
+    user: {
+      create: {
+        before: async ({ email }) => {
+          if (isDisposableEmail(email)) {
+            throw new APIError("BAD_REQUEST", {
+              code: "DISPOSABLE_EMAIL",
+              message: "Ese correo es temporal. Usá tu correo habitual.",
+            });
+          }
+        },
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
