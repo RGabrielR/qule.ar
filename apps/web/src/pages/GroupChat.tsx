@@ -24,7 +24,7 @@ import { PollCard } from "../features/polls/PollCard";
 import { applyMyVote, applyPollTotals } from "../features/polls/polls";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { ChatPhotoViewer } from "../features/messages/ChatPhotoViewer";
-import { preparePhotoForUpload } from "../features/photos/preparePhoto";
+import { PHOTO_ACCEPT, preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { useSectionBack } from "../useSectionBack";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { useNewArrivals } from "../features/messages/useNewArrivals";
@@ -824,7 +824,7 @@ function GroupChatThread({ id }: { id: string }) {
         <div className="composer__row">
           {info.photoPilot && !info.photoUploadsPaused && (
             <div className="composer__action">
-              <input ref={groupPhotoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => {
+              <input ref={groupPhotoInput} type="file" accept={PHOTO_ACCEPT} hidden onChange={(e) => {
                 const file = e.currentTarget.files?.[0];
                 e.currentTarget.value = "";
                 void sendPhoto(file);
