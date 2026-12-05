@@ -96,3 +96,48 @@ test("las solicitudes e invitaciones van en su propia solapa", async ({ page, br
   await expect(page.getByRole("heading", { name: "Solicitudes", exact: true })).toBeVisible();
   await expect(page.getByText(applicant.name)).toBeVisible();
 });
+
+test("silenciar un grupo lo saca del número de la barra en el momento, y sin avisos de grupos no hay número", async ({ page, browser, baseURL }) => {
+  const headers = { Origin: baseURL! };
+  const owner = await createAccount(baseURL!, "Ivo Silencio");
+  const member = await createAccount(baseURL!, "Uma Silencio");
+  await signIn(page, owner);
+  const ids: string[] = [];
+  for (const name of ["Grupo ruidoso", "Grupo tranqui"]) {
+    const created = await page.request.post("/api/groups", { data: { name }, headers });
+    await expect(created).toBeOK();
+    ids.push((await created.json()).id);
+  }
+
+  const memberPage = await browser.newPage({ baseURL, viewport: { width: 375, height: 812 } });
+  try {
+    await signIn(memberPage, member);
+    for (const id of ids) await join(page, memberPage, id, headers);
+    const badge = memberPage.locator(".tabbar").getByRole("link", { name: /Grupos/ }).locator(".badge");
+    const say = (id: string, body: string) => page.request.post(`/api/groups/${id}/messages`, { data: { body }, headers });
+
+    for (const id of ids) await expect(await say(id, "Hola")).toBeOK();
+    await memberPage.goto("/mensajes");
+    await expect(badge).toHaveText("2");
+
+    // Silencia el ruidoso desde Info y vuelve a Mensajes, sin pasar por la lista de grupos
+    await memberPage.goto(`/grupos/${ids[0]}/info`);
+    await memberPage.getByRole("switch", { name: "Avisos de este grupo" }).click();
+    await expect(memberPage.getByRole("switch", { name: "Avisos de este grupo" })).toHaveAttribute("aria-checked", "false");
+    await memberPage.getByRole("link", { name: "Mensajes", exact: true }).click();
+    await expect(badge).toHaveText("1");
+    // Los mensajes nuevos del grupo silenciado no vuelven a sumarlo
+    await expect(await say(ids[0], "¿Hay alguien?")).toBeOK();
+    await expect(await say(ids[0], "Holaaa")).toBeOK();
+    await memberPage.waitForTimeout(500);
+    await expect(badge).toHaveText("1");
+
+    // Con los avisos de grupos apagados en Configuración, la barra no muestra número
+    await expect(await memberPage.request.put("/api/me/notificaciones", { data: { grupos: false }, headers })).toBeOK();
+    await memberPage.reload();
+    await expect(memberPage.locator(".tabbar").getByRole("link", { name: /Grupos/ })).toBeVisible();
+    await expect(badge).toHaveCount(0);
+  } finally {
+    await memberPage.close();
+  }
+});
