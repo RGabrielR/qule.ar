@@ -39,6 +39,8 @@ export const LIMITS = {
   bulkRequests: { max: 60, windowMs: HOUR, message: "Resolviste muchas solicitudes de una. Probá de nuevo en un rato." },
   /** Chequear un link antes de abrirlo (se hace al tocarlo, no al leer el chat) */
   linkCheck: { max: 60, windowMs: MIN, message: "Probá de nuevo en un momento." },
+  /** Votos de los Wrapped (uno por categoría; el límite frena scripts) */
+  wrappedVote: { max: 30, windowMs: MIN, message: "Votaste muy rápido. Probá de nuevo en un momento." },
   /** Pedidos de revisión de una suspensión (igual hay uno por suspensión y una sola ampliación) */
   appeal: { max: 5, windowMs: HOUR, message: "Probá de nuevo en un rato." },
 } satisfies Record<string, Rule>;

@@ -26,6 +26,7 @@ import { toqueRoutes } from "./routes/toques.js";
 import { appealRoutes } from "./routes/appeals.js";
 import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
+import { wrappedRoutes } from "./routes/wrapped.js";
 import { canonicalRedirect, securityHeaders } from "./security.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
@@ -118,6 +119,7 @@ app.route("/api", adminRoutes);
 app.route("/api", toqueRoutes);
 app.route("/api", appealRoutes);
 app.route("/api", linkRoutes);
+app.route("/api", wrappedRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)

@@ -1081,6 +1081,12 @@ a.gcard:active { background: var(--surface); }
 .hiv-day__list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .hiv-day__list b { color: var(--text); }
 .hiv-day__actions { display: flex; gap: 12px; align-items: center; margin-top: 2px; }
+/* Los Wrapped de qule.ar (features/wrapped): votación de 24 horas arriba del chat general, con el mismo marco que el aviso de salud */
+.wrapped { background: var(--surface); border: 1px solid var(--accent-line); margin: 8px 12px 0; }
+.wrapped__text { flex: 1; display: grid; gap: 8px; min-width: 0; }
+.wrapped__category { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.wrapped__category legend { padding: 0; margin-bottom: 8px; font-family: var(--display); font-weight: 600; font-size: var(--text-lg); color: var(--text); }
+.wrapped__actions { display: flex; gap: 16px; align-items: center; }
 .auth__title { font-family: var(--display); font-size: var(--title-sm); margin-bottom: 4px; }
 .center-link { display: block; text-align: center; margin-top: 4px; }
 .forgot { justify-self: end; align-self: flex-end; }
