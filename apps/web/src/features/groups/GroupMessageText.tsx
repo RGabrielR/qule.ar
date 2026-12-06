@@ -1,11 +1,11 @@
 import { Fragment } from "react";
 import { Link } from "react-router";
-import type { MentionRange } from "@mortero/shared/groupMentions";
+import type { VisibleGroupMention } from "@mortero/shared/groupMentions";
 import { MessageText } from "../chat/MessageText";
 
 export function GroupMessageText({ text, mentions = [], canOpenLinks, mentionPath }: {
   text: string;
-  mentions?: MentionRange[];
+  mentions?: VisibleGroupMention[];
   canOpenLinks?: boolean;
   mentionPath?: string;
 }) {
@@ -20,7 +20,7 @@ export function GroupMessageText({ text, mentions = [], canOpenLinks, mentionPat
         return (
           <Fragment key={mention.start}>
             {renderText(before)}
-            {mentionPath ? (
+            {mentionPath && !mention.everyone ? (
               <Link className="group-mention message-link" to={`${mentionPath}/${mention.start}`}>{label}</Link>
             ) : (
               <span className="group-mention">{label}</span>

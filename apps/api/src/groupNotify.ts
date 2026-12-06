@@ -1,6 +1,6 @@
 import { and, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
-import { hasGroupMembership, noGroupMemberBlock } from "./groupMentions.js";
+import { groupIsSmallEnoughForEveryone, hasGroupMembership, noGroupMemberBlock } from "./groupMentions.js";
 import { pushTo, wantsNotice } from "./push.js";
 import { hit } from "./shared.js";
 
@@ -8,6 +8,20 @@ const { group, groupMember, groupMessage, profile, pushSubscription } = schema;
 
 /** Como mucho un aviso de "mensajes nuevos" por grupo y persona cada este tiempo, para no saturar. */
 const GROUP_PUSH_EVERY_MS = 10 * 60_000;
+
+const GROUP_MENTION_PUSH_EVERY_MS = 10 * 60_000;
+
+export function takeGroupMentionNotice(groupId: string, authorId: string, recipientId: string) {
+  return hit(`grpmention:${groupId}:${authorId}:${recipientId}`, 1, GROUP_MENTION_PUSH_EVERY_MS);
+}
+
+export async function takeGroupEveryoneNotice(groupId: string, authorId: string) {
+  const [eligible] = await db.select({ id: group.id }).from(group).where(and(
+    eq(group.id, groupId), eq(group.isGeneral, false), isNull(group.removedAt),
+    hasGroupMembership(groupId, authorId), groupIsSmallEnoughForEveryone(groupId),
+  ));
+  return Boolean(eligible) && await hit(`grpeveryone:${groupId}`, 1, GROUP_MENTION_PUSH_EVERY_MS);
+}
 
 /**
  * Avisa por push que hay un mensaje nuevo en un grupo (ya publicado, no en cola).
@@ -23,7 +37,10 @@ export async function notifyGroupMessage(msg: typeof groupMessage.$inferSelect) 
     repliedTo = orig?.userId ?? null;
   }
 
-  const members = await groupPushRecipients(msg, repliedTo, msg.mentions.map(({ userId }) => userId));
+  const everyone = msg.mentions.some((mention) => "everyone" in mention)
+    && await takeGroupEveryoneNotice(msg.groupId, msg.userId);
+  const mentionedIds = msg.mentions.flatMap((mention) => "userId" in mention ? [mention.userId] : []);
+  const members = await groupPushRecipients(msg, repliedTo, mentionedIds, everyone);
 
   const url = `/grupos/${msg.groupId}`;
   for (const m of members) {
@@ -35,6 +52,7 @@ export async function notifyGroupMessage(msg: typeof groupMessage.$inferSelect) 
       continue;
     }
     if (m.mentioned) {
+      if (!(await takeGroupMentionNotice(msg.groupId, msg.userId, m.userId))) continue;
       await hit(key, 1, GROUP_PUSH_EVERY_MS, true);
       pushTo(m.userId, { title: "Te mencionaron en un grupo", body: "Abrí el grupo para ver el mensaje.", url, kind: "grupos", tag: `mention-${msg.groupId}` }).catch(() => {});
       continue;
@@ -51,10 +69,14 @@ export async function notifyGroupMessage(msg: typeof groupMessage.$inferSelect) 
  * Quedan quienes tienen alguna suscripción, no silenciaron el grupo (salvo a quien le respondieron)
  * y no tienen un bloqueo con quien escribió, en ningún sentido.
  */
-export function groupPushRecipients(msg: { groupId: string; userId: string }, repliedTo: string | null, mentionedIds: string[] = []) {
-  const mentioned = mentionedIds.length ? and(
+export function groupPushRecipients(msg: { groupId: string; userId: string }, repliedTo: string | null, mentionedIds: string[] = [], everyone = false) {
+  const targets = or(
+    mentionedIds.length ? inArray(groupMember.userId, [...new Set(mentionedIds)]) : undefined,
+    everyone ? groupIsSmallEnoughForEveryone(msg.groupId) : undefined,
+  );
+  const mentioned = targets ? and(
     eq(groupMember.muted, false),
-    inArray(groupMember.userId, [...new Set(mentionedIds)]),
+    targets,
     hasGroupMembership(msg.groupId, msg.userId),
     exists(db.select({ one: sql`1` }).from(profile)
       .where(and(eq(profile.userId, groupMember.userId), isNull(profile.suspendedAt)))),

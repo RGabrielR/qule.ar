@@ -967,7 +967,7 @@ groupRoutes.get("/groups/:id/mention-candidates", async (c) => {
   if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
   const query = parse(z.string().trim().max(40), c.req.query("q") ?? "");
   await limit(u.id, "groupMentionSearch");
-  return c.json({ members: await searchGroupMentions(g.id, u.id, query) });
+  return c.json(await searchGroupMentions(g, u.id, query));
 });
 
 /** Nombrar o sacar moderadores (solo el dueño). */
@@ -1141,7 +1141,7 @@ groupRoutes.get("/groups/:id/messages/:mid/mentions/:start", async (c) => {
     ),
   ));
   const mention = message?.mentions.find((entry) => entry.start === start);
-  if (!mention) return c.notFound();
+  if (!mention || "everyone" in mention) return c.notFound();
   const blocked = await blockedWith(u.id);
   if (blocked.has(message.userId) || blocked.has(mention.userId)) return c.notFound();
   const [target] = await db.select({ id: profile.userId }).from(profile)
@@ -1165,7 +1165,7 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
   if (options && body.length > POLL_QUESTION_MAX) {
     throw new HTTPException(400, { message: `La pregunta puede tener hasta ${POLL_QUESTION_MAX} caracteres` });
   }
-  const validMentions = options ? [] : await validateGroupMentions(groupId, u.id, body, mentions);
+  const validMentions = options ? [] : await validateGroupMentions(g, u.id, body, mentions);
   const idempotencyKey = messageKey(c.req.header("Idempotency-Key"));
   const { row, slot } = await db.transaction(async (tx) => {
     await tx.select({ id: group.id }).from(group).where(eq(group.id, groupId)).for("update");
@@ -1316,7 +1316,11 @@ groupRoutes.patch("/groups/:id/messages/:mid", async (c) => {
   if (poll && body.length > POLL_QUESTION_MAX) {
     throw new HTTPException(400, { message: `La pregunta puede tener hasta ${POLL_QUESTION_MAX} caracteres` });
   }
-  const validMentions = poll ? [] : await validateGroupMentions(c.req.param("id"), u.id, body, mentions);
+  let validMentions: NonNullable<typeof mentions> = [];
+  if (!poll && mentions?.length) {
+    const { group: g, member } = await membership(c.req.param("id"), u.id);
+    if (member) validMentions = await validateGroupMentions(g, u.id, body, mentions);
+  }
   const [row] = await db
     .update(groupMessage)
     .set({ body, mentions: validMentions })

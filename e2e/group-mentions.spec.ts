@@ -80,6 +80,16 @@ for (const theme of ["oscuro", "penumbra"]) {
         await expect(other.locator(".gmsg__body").filter({ hasText: "en cola editado" }).locator(".group-mention"))
           .toHaveText(`@${member.name}`, { timeout: 15_000 });
       }
+      if (theme === "oscuro") {
+        await input.fill("@tod");
+        await list.getByRole("option", { name: "@todos", exact: true }).click();
+        await expect(input).toHaveValue("@todos ");
+        await input.press("Enter");
+        const everyone = other.locator(".group-mention").filter({ hasText: "@todos" });
+        await expect(everyone).toBeVisible();
+        await expect(other.getByRole("link", { name: "@todos", exact: true })).toHaveCount(0);
+      }
+
       const link = page.getByRole("link", { name: `@${member.name}`, exact: true }).first();
       await link.click();
       await expect(page).toHaveURL(`/perfil/${memberId}`);
