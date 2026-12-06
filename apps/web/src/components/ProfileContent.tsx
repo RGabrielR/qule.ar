@@ -1,8 +1,8 @@
 import { useNavigate } from "react-router";
 import { applyQuickFilter, QUICK_FILTER_LABEL, type QuickFilterKey } from "../features/nearby/quickFilter";
 import { zodiacLabel } from "../features/profile/zodiac";
-import { UserName } from "./UserName";
 import { useState, type ReactNode } from "react";
+import { UserName } from "./UserName";
 import type { AiOrigin, PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
 import { ProfileCoverImage } from "../features/profile/ProfileCoverImage";

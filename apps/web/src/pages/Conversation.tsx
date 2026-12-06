@@ -1,10 +1,10 @@
 import { ChatPresenceDot } from "../features/messages/chatPresence";
-import { UserName } from "../components/UserName";
 import { compareDmOrder, DM_EVENTS, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { privateOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, getSocket, upload, type AiOrigin, type ChatContact, type Dm, type ReactionEvent } from "../api";
 import { myReaction, ReactionBar, ReactionPicker } from "../components/Reactions";
 import { useMe } from "../App";
@@ -597,10 +597,19 @@ function ConversationThread({ id }: { id: string }) {
 
 function ExpiringViewer({ src, seconds, ai, onClose }: { src: string; seconds: number; ai?: AiOrigin; onClose: () => void }) {
   const [left, setLeft] = useState(seconds);
+  // El tiempo corre desde que la foto ya se ve, no desde que se abre: con una conexión lenta no se pierden segundos
+  // mirando la pantalla vacía. Si no se puede cargar, se avisa y se cierra tocando.
+  const [shown, setShown] = useState<"loading" | "ready" | "failed">("loading");
+  const photo = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const img = photo.current;
+    if (img?.complete && img.naturalWidth) setShown("ready");
+  }, []);
   useEffect(() => {
+    if (shown !== "ready") return;
     const t = setInterval(() => setLeft((l) => l - 1), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [shown]);
   useEffect(() => {
     if (left <= 0) onClose();
   }, [left, onClose]);
@@ -608,10 +617,17 @@ function ExpiringViewer({ src, seconds, ai, onClose }: { src: string; seconds: n
     <div className="viewer private-media" role="dialog" aria-modal aria-label="Foto temporal" onClick={onClose}>
       <div className="viewer__bar"><span style={{ width: `${(left / seconds) * 100}%` }} /></div>
       <div className="viewer__photo">
-        <img src={src} alt="Foto temporal" onContextMenu={(e) => e.preventDefault()} draggable={false} />
+        <img
+          ref={photo} src={src} alt="Foto temporal" onContextMenu={(e) => e.preventDefault()} draggable={false}
+          onLoad={(e) => void e.currentTarget.decode().catch(() => undefined).then(() => setShown("ready"))}
+          onError={() => setShown("failed")}
+        />
         <AiChip origin={ai} />
       </div>
-      <p className="viewer__note">Se cierra en {Math.max(left, 0)} s y no se puede volver a abrir. Tocá para cerrar.</p>
+      <p className="viewer__note" role="status">
+        {shown === "loading" ? "Cargando la foto…" : shown === "failed" ? "No se pudo cargar la foto. Tocá para cerrar."
+          : `Se cierra en ${Math.max(left, 0)} s y no se puede volver a abrir. Tocá para cerrar.`}
+      </p>
     </div>
   );
 }

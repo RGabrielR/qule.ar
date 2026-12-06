@@ -1,7 +1,7 @@
 import { ChatPresenceDot } from "../features/messages/chatPresence";
-import { UserName } from "../components/UserName";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { UserName } from "../components/UserName";
 import { api } from "../api";
 import { useMe } from "../App";
 import { BellOffIcon, FilterIcon, StarIcon } from "../components/Icons";
@@ -84,7 +84,8 @@ export function Inbox() {
   const enter = useTabTransition();
   const { act, dialog, errorNotice } = useConversationActions();
   const pageRef = useRef<HTMLDivElement>(null);
-  const positionMenu = useMessageMenuPosition(pageRef);
+  // El menú de un chat se abre para arriba siempre que entre
+  const positionMenu = useMessageMenuPosition(pageRef, undefined, true);
   useRememberScroll(pageRef, list != null);
   // Las filas entran escalonadas cuando llegan; las que ya estaban guardadas al volver a la pestaña, no
   const arrival = useArrival(filtered?.map((c) => c.id));

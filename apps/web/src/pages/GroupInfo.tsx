@@ -1,7 +1,7 @@
 import { GroupTagList } from "../features/groups/GroupTags";
-import { UserName } from "../components/UserName";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, getSocket, ROLE_LABEL, type GroupInfo as Info, type Member, type MemberPage } from "../api";
 import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
@@ -20,7 +20,7 @@ import { AiChip } from "../features/photos/AiChip";
 export function GroupInfo() {
   const { id = "" } = useParams();
   const { me } = useMe();
-  const { refreshGroups } = useTabData();
+  const { refreshGroups, markGroupMuted } = useTabData();
   const nav = useNavigate();
   const location = useLocation();
   const enter = usePageTransition();
@@ -241,7 +241,12 @@ export function GroupInfo() {
             onClick={async () => {
               const muted = !info.muted;
               setInfo({ ...info, muted });
-              await setGroupMuted(id, muted).catch(() => setInfo({ ...info }));
+              // También en Mis grupos, así el número de la barra de abajo se entera en el momento
+              markGroupMuted(id, muted);
+              await setGroupMuted(id, muted).catch(() => {
+                setInfo({ ...info });
+                markGroupMuted(id, info.muted);
+              });
             }}
           >
             <span />

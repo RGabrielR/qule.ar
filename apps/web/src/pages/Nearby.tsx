@@ -1,11 +1,11 @@
 import { ZODIAC_SIGNS, type ZodiacSign } from "@mortero/shared/zodiac";
 import { zodiacLabel } from "../features/profile/zodiac";
-import { UserName } from "../components/UserName";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from "react";
 import { NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { InstallBanner } from "../components/InstallBanner";
 import { HivDayNotice } from "../features/awareness/HivDayNotice";
 import { Link, useLocation, useNavigate } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
@@ -433,7 +433,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
                   <span className="tile__info">
                     <span className="tile__name">
                       {p.online ? <i className="dot dot--on" /> : p.recent ? <i className="dot dot--recent" /> : null}
-                      <UserName name={p.name} />
+                      <UserName name={p.name} className="tile__name-text" />
                     </span>
                     {p.distance && <span className="tile__dist">{p.distance}</span>}
                   </span>

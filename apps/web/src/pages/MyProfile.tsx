@@ -1,10 +1,10 @@
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { zodiacLabel } from "../features/profile/zodiac";
-import { UserName } from "../components/UserName";
 import { isolateText } from "../bidi";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, ApiError, upload, type AlbumGrant, type Me, type MyAlbum, type Profile } from "../api";
 import { useMe } from "../App";
 import { APP_NAME } from "../brand";
