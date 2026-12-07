@@ -5,6 +5,7 @@ import { NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { InstallBanner } from "../components/InstallBanner";
 import { HivDayNotice } from "../features/awareness/HivDayNotice";
 import { Link, useLocation, useNavigate } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
@@ -444,7 +445,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
                   <span className="tile__info">
                     <span className="tile__name">
                       {p.online ? <i className="dot dot--on" /> : p.recent ? <i className="dot dot--recent" /> : null}
-                      <span className="tile__name-text">{p.name}</span>
+                      <UserName name={p.name} className="tile__name-text" />
                     </span>
                     {p.distance && <span className="tile__dist">{p.distance}</span>}
                   </span>
