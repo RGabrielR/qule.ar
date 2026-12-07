@@ -1010,6 +1010,9 @@ a.gcard:active { background: var(--surface); }
 .wrapped__category { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
 .wrapped__category legend { padding: 0; margin-bottom: 8px; font-family: var(--display); font-weight: 600; font-size: var(--text-lg); color: var(--text); }
 .wrapped__actions { display: flex; gap: 16px; align-items: center; }
+/* Los títulos largos ("hate that i made you love me") pasan de renglón en vez de salirse de la pantalla */
+.wrapped__option { height: auto; min-height: 34px; padding: 6px 14px; gap: 6px; flex-wrap: wrap; text-align: start; max-width: 100%; }
+.wrapped__by { color: var(--muted); font-size: var(--text-sm); }
 .auth__title { font-family: var(--display); font-size: var(--title-sm); margin-bottom: 4px; }
 .center-link { display: block; text-align: center; margin-top: 4px; }
 .forgot { justify-self: end; align-self: flex-end; }
