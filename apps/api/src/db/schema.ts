@@ -93,6 +93,7 @@ export const profile = pgTable("profile", {
   notifyPrefs: jsonb("notify_prefs").$type<Partial<Record<string, boolean>>>().notNull().default({}),
   // Moderación: una cuenta suspendida no puede usar la app y no aparece en ningún lado
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspendedUntil: timestamp("suspended_until", { withTimezone: true }),
   suspendReason: text("suspend_reason"),
   // Quién suspendió (para que la apelación la revise, si se puede, otra persona). null en las suspensiones viejas.
   suspendedBy: text("suspended_by"),
@@ -106,6 +107,7 @@ export const profile = pgTable("profile", {
   index("profile_cell_idx").on(t.cellLat, t.cellLng),
   // La grilla de Cerca: solo quienes se muestran, de la última vez vista hacia atrás (ver routes/nearby.ts)
   index("profile_grid_idx").on(t.lastSeenAt.desc()).where(sql`${t.incognito} = false and ${t.suspendedAt} is null`),
+  index("profile_suspension_expiry_idx").on(t.suspendedUntil).where(sql`${t.suspendedUntil} is not null`),
 ]);
 
 /**

@@ -43,6 +43,7 @@ export type Report = {
   /** Fotos que se pueden mirar pixeladas (0 en los reportes por menores, que no se muestran) */
   photos: number;
   targetSuspendedAt: string | null;
+  targetSuspendedUntil?: string | null;
   targetReportCount: number;
 };
 

@@ -1,3 +1,4 @@
+import { SuspensionTiming } from "./SuspensionTiming";
 import { useMemo, useState } from "react";
 import { ReportPhotos } from "./ReportPhotos";
 import { Link } from "react-router";
@@ -208,6 +209,11 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
               {r.targetAutoHidden && !r.targetSuspendedAt && " · oculta de la grilla hasta revisar"}
               {r.targetAutoSuspendAt && !r.targetSuspendedAt && <b>{` · se suspende sola el ${fmt(r.targetAutoSuspendAt)} si nadie lo revisa`}</b>}
             </span>
+            {r.targetSuspendedAt && (
+              <span className="muted small rcard__count">
+                <SuspensionTiming suspendedAt={r.targetSuspendedAt} suspendedUntil={r.targetSuspendedUntil} />
+              </span>
+            )}
           </span>
         </Link>
       )}

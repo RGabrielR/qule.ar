@@ -67,8 +67,8 @@ export const requireAccess = (...need: Access[]) =>
   });
 
 /** Deja constancia de una acción de moderación. */
-export async function logAction(actorId: string, action: string, targetId: string | null, details?: string | null) {
-  await db.insert(modAction).values({ id: crypto.randomUUID(), actorId, action, targetId, details: details ?? null });
+export async function logAction(actorId: string | null, action: string, targetId: string | null, details?: string | null, writer: Pick<typeof db, "insert"> = db) {
+  await writer.insert(modAction).values({ id: crypto.randomUUID(), actorId, action, targetId, details: details ?? null });
 }
 
 export async function grant(userId: string, perms: StaffPermission[], by: string) {

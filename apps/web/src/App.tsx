@@ -148,7 +148,7 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   if (!me.user.listed) {
     return <VerifyEmail key={me.user.id} email={me.user.email} callbackURL={groupId ? groupPath(groupId) : "/"} reload={reload} />;
   }
-  if (me.profile?.suspendedAt) return <Suspended me={me} onSignedOut={reload} />;
+  if (me.profile?.suspendedAt) return <Suspended me={me} onReload={reload} />;
   if (needProfile && !me.profile) return <Navigate to={groupAuthPath("/bienvenida", groupId)} replace />;
   if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/yo/editar?nuevo=1"} replace />;
   return <>{children}</>;

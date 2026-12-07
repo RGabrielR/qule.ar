@@ -11,6 +11,7 @@
     "./realtime": "./src/realtime.ts",
     "./aiProvenance": "./src/aiProvenance.ts",
     "./zodiac": "./src/zodiac.ts",
-    "./wrapped": "./src/wrapped.ts"
+    "./wrapped": "./src/wrapped.ts",
+    "./suspension": "./src/suspension.ts"
   }
 }
