@@ -365,7 +365,7 @@ groupRoutes.put("/groups/:id/notifications", async (c) => {
   return c.json({ muted });
 });
 
-/** Editar nombre, descripción y reglas antispam (solo el dueño; el general solo se puede ajustar en código). */
+/** Editar nombre, descripción y reglas antispam (solo el dueño; el ritmo del general se cambia en /admin/general/pace). */
 groupRoutes.patch("/groups/:id", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);

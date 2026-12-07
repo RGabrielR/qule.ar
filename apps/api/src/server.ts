@@ -82,7 +82,7 @@ if (leader) {
     await db.insert(schema.group).values({
       id: "general",
       name: "General",
-      description: "El chat de toda la app. Modo lento activado: un mensaje por minuto, ráfagas de dos.",
+      description: "El chat de toda la app, en modo lento para que nadie lo acapare.",
       isGeneral: true,
     });
   }
