@@ -23,8 +23,9 @@ export function GeneralPace({ rules, onChange }: { rules: SpamRules; onChange: (
 
   return (
     <section className="section">
+      <div className="stack">
       <h2 className="section__title" id="ritmo-general">Ritmo del general</h2>
-      <p className="muted small hint">Mensajes por persona cada 2 minutos. El cambio vale para todo el mundo, en el momento.</p>
+      <p className="muted small">Mensajes por persona cada 2 minutos. El cambio vale para todo el mundo, en el momento.</p>
       <div className="chips" role="group" aria-labelledby="ritmo-general">
         {GENERAL_PACES.map((n) => {
           const on = inWindow && rules.burst === n;
@@ -39,6 +40,7 @@ export function GeneralPace({ rules, onChange }: { rules: SpamRules; onChange: (
         })}
       </div>
       {error && <p className="error small" role="alert">{error}</p>}
+      </div>
     </section>
   );
 }
