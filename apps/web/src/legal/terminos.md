@@ -1,6 +1,6 @@
 # Términos y condiciones
 
-**Versión beta · 27 de noviembre de 2026**
+**Versión beta · 9 de diciembre de 2026**
 
 Te damos la bienvenida a qule.ar. Al crear tu cuenta aceptás estos términos y la [Política de privacidad](/privacidad). Los escribimos en criollo para que se entiendan.
 
@@ -30,6 +30,7 @@ En estos términos, **el Usuario** es toda persona que se registra en qule.ar o 
 
 - **Solo personas mayores de 18 años.** Si hay indicios de que una cuenta es de una persona menor, la suspendemos enseguida, guardamos la prueba y, si corresponde, lo denunciamos a las autoridades.
 - Una cuenta por persona, y con tu edad real. No hace falta usar tu nombre real: podés usar el nombre con el que quieras que te vean.
+- Si creás la cuenta con un mail, tenés que confirmarlo con el link que te mandamos antes de usar la app.
 - No podés usarla si te suspendimos antes por romper estas reglas.
 
 ## 4. Cómo nos tratamos

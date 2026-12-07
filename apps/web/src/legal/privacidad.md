@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 27 de noviembre de 2026**
+**Versión beta · 9 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -26,14 +26,14 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 
 - Descripción, altura, peso, tipo de cuerpo, posición, tribus, qué buscás, situación sentimental y pronombres.
 - **Estado serológico y fecha del último test.** Es un dato de salud: mirá el punto 3.
-- Fotos y videos. Al subirlos les borramos los metadatos, incluida la ubicación GPS.
+- Fotos y videos. Al subirlos les borramos los metadatos, incluida la ubicación GPS. Antes de borrarlos nos fijamos si el archivo dice que fue creado con inteligencia artificial (como hacen ChatGPT, Gemini o Firefly) y, si es así, guardamos solo eso para mostrar el aviso "Hecha con IA". No se analiza el contenido de la imagen ni se manda a nadie.
 
 **Tu ubicación:** para mostrarte gente cerca, el celu nos manda tu ubicación, pero **nunca guardamos la posición exacta**: la redondeamos al centro de una zona de unos 500 metros. Mientras tenés la app abierta, esa zona se actualiza cada unos minutos para que la grilla siga donde estás; con la app cerrada no nos llega nada. Podés ocultar la distancia o usar el modo incógnito. Si la ocultás, no se usa para nada: ni para mostrarla, ni para ordenar la grilla, ni para filtrar por kilómetros.
 
 **Lo que hacés en la app:**
 
 - Tus mensajes privados y en grupos, las fotos que mandás y tus álbumes privados, con la lista de quién los puede ver.
-- Favoritos, bloqueos, reportes y quién vio tu perfil.
+- Favoritos (con la nota que les dejes, que solo ves vos y se borra si lo sacás de favoritos), bloqueos, reportes y quién vio tu perfil.
 
 **Datos técnicos:**
 
@@ -99,11 +99,11 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - El texto de los mensajes privados, y la copia que se guarda si alguien los reporta, se guardan cifrados.
 - Las fotos y los videos se guardan cifrados: quien copie la carpeta de fotos o un backup sin la clave no los puede ver.
 - Los backups se cifran en el servidor antes de salir y se guardan afuera, así que si el servidor se pierde o lo vulneran, los backups siguen a salvo.
-- Las cuentas nuevas tienen que confirmar el mail antes de aparecer en Gente, y al crearlas hay un chequeo contra bots que no usa servicios de terceros.
+- Las cuentas nuevas con mail tienen que confirmarlo antes de usar la app, y al crearlas hay un chequeo contra bots que no usa servicios de terceros.
 - La base de datos no es accesible desde internet: solo la ve la app.
 - Al servidor solo se entra con clave SSH, con bloqueo de intentos fallidos y actualizaciones de seguridad automáticas.
 - A las fotos y los videos les borramos los metadatos y la ubicación.
-- No podemos impedir capturas de pantalla. Por eso, las fotos de los álbumes privados, las que te mandan por privado y las temporales se muestran con el nombre de quien las mira encima, y se esconden cuando salís de la app. Esa marca se dibuja en tu pantalla: no se guarda ni se le manda a nadie.
+- No podemos impedir capturas de pantalla. Por eso, las fotos privadas (álbumes, chats, temporales y grupos) llevan escrito el nombre de quien las mira, también si se guardan. Las de los álbumes llevan además una marca invisible, para saber de qué cuenta salió una copia filtrada.
 - Las notificaciones no dicen quién te escribió ni qué.
 
 Lo que todavía no hacemos: cifrar el resto de los datos guardados en el servidor (por ejemplo, los mensajes de los grupos) ni los mensajes de punta a punta. La clave que cifra los mensajes privados, las fotos y los videos está en el mismo servidor: protege las copias y los backups, pero no a alguien que tome el control del servidor entero. Ningún sistema es 100 % seguro, y menos uno en beta. Si pasa algo que afecte tus datos, te vamos a avisar.

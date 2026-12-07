@@ -20,6 +20,9 @@ export function Login({ callbackURL }: { callbackURL: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [google, setGoogle] = useState(false);
+  // Mientras se va a Google el botón queda trabado: con dos toques salían dos intentos y el segundo pisaba la cookie
+  // del primero, así que al volver de Google fallaba ("State not persisted correctly")
+  const [toGoogle, setToGoogle] = useState(false);
   const [canReset, setCanReset] = useState(false);
   // Al volver de Google con un error, Better Auth trae a esta pantalla con ?error=<código> (ver errorCallbackURL)
   const [params, setParams] = useSearchParams();
@@ -37,6 +40,21 @@ export function Login({ callbackURL }: { callbackURL: string }) {
   useEffect(() => {
     if (params.has("error")) setParams({}, { replace: true });
   }, [params, setParams]);
+
+  // Si vuelve con el botón de atrás, la página sale del caché tal como quedó: se destraba
+  useEffect(() => {
+    const unlock = (e: PageTransitionEvent) => { if (e.persisted) setToGoogle(false); };
+    window.addEventListener("pageshow", unlock);
+    return () => window.removeEventListener("pageshow", unlock);
+  }, []);
+
+  async function continueWithGoogle() {
+    if (toGoogle) return;
+    setToGoogle(true);
+    const res = await authClient.signIn.social({ provider: "google", callbackURL, errorCallbackURL: "/entrar" }).catch(() => null);
+    // Si salió bien, el navegador ya está yendo a Google; si no, se puede probar de nuevo
+    if (!res || res.error) setToGoogle(false);
+  }
 
   function selectMode(next: "in" | "up") {
     if (next === mode) return;
@@ -56,7 +74,7 @@ export function Login({ callbackURL }: { callbackURL: string }) {
     // Cada desafío sirve una vez: el próximo intento pide otro
     check.current = null;
     if (trap) headers = { ...headers, "x-qule-trampa": trap };
-    return authClient.signUp.email({ name: name || email.split("@")[0], email, password, callbackURL: "/" }, { headers });
+    return authClient.signUp.email({ name: name || email.split("@")[0], email, password, callbackURL }, { headers });
   }
 
   async function submit(e: React.FormEvent) {
@@ -91,9 +109,10 @@ export function Login({ callbackURL }: { callbackURL: string }) {
           <>
             <button
               className="btn btn--google"
-              onClick={() => authClient.signIn.social({ provider: "google", callbackURL, errorCallbackURL: "/entrar" })}
+              disabled={toGoogle}
+              onClick={continueWithGoogle}
             >
-              <GoogleMark /> Seguir con Google
+              <GoogleMark /> {toGoogle ? "Abriendo Google…" : "Seguir con Google"}
             </button>
             <div className="divider"><span>o con tu email</span></div>
           </>

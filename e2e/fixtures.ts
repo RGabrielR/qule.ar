@@ -23,6 +23,14 @@ export async function createAccount(baseURL: string, name: string) {
 }
 
 export async function signIn(page: Page, account: Awaited<ReturnType<typeof createAccount>>) {
+  // El aviso del Día del VIH (solo el 1/12/2026) corre la grilla hacia abajo: en el resto de las pruebas va cerrado.
+  // Tiene sus propias pruebas en e2e/hiv-day.spec.ts.
+  await page.addInitScript(() => localStorage.setItem("qule:aviso-dia-vih-2026", "1"));
+  await logIn(page, account);
+}
+
+/** Entra sin tocar los avisos que se cierran una vez. */
+export async function logIn(page: Page, account: Awaited<ReturnType<typeof createAccount>>) {
   await page.goto("/");
   await page.getByRole("textbox", { name: "Email" }).fill(account.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(account.password);
