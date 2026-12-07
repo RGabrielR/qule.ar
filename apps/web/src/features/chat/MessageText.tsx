@@ -31,11 +31,17 @@ function toExternalUrl(value: string) {
 }
 
 // Links a la propia app (un grupo compartido, un perfil): se abren adentro, sin el aviso de "Vas a salir"
+const ACCOUNT_PAGES = /^\/(entrar|recuperar|nueva-clave)(\/|$)/i;
 const APP_HOSTS = new Set(["qule.ar", "www.qule.ar"]);
 
 function appPath(url: URL) {
   const ours = url.host === window.location.host || (url.protocol === "https:" && APP_HOSTS.has(url.hostname) && !url.port);
-  if (!ours || url.pathname.startsWith("/api/")) return null;
+  // "//otro-sitio.com" es una dirección de afuera para el navegador y para el router, aunque cuelgue de qule.ar
+  if (!ours || url.pathname.startsWith("//") || url.pathname.startsWith("/api/")) return null;
+  // Las pantallas de la cuenta van con el aviso de siempre, para que nadie use un link a ellas para confundir
+  let path = url.pathname;
+  try { path = decodeURIComponent(path); } catch { return null; }
+  if (ACCOUNT_PAGES.test(path)) return null;
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

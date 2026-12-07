@@ -180,3 +180,30 @@ test("los enlaces a qule.ar abren la pantalla adentro de la app, sin el aviso de
   await expect(page).toHaveURL(new URL("/grupos/general", baseURL!).href);
   await expect(page.getByRole("dialog", { name: "Abrir enlace externo" })).toHaveCount(0);
 });
+
+test("los enlaces a las pantallas de la cuenta, o que salen con doble barra, llevan el aviso", async ({ page, baseURL }) => {
+  const sender = await createAccount(baseURL!, "Ana Cuenta");
+  await signIn(page, sender);
+  const headers = { Origin: baseURL! };
+  const created = await page.request.post("/api/groups", { data: { name: "Grupo de cuenta" }, headers });
+  const { id } = await created.json();
+  const { rules } = await (await page.request.get(`/api/groups/${id}`)).json();
+  await expect(await page.request.patch(`/api/groups/${id}`, {
+    data: { rules: { ...rules, newAccountHours: 0 } }, headers,
+  })).toBeOK();
+  const urls = ["https://qule.ar//otro.example/hola", "https://qule.ar/entrar", "https://qule.ar/Nueva-Clave?token=1", "https://qule.ar/%65ntrar"];
+  await expect(await page.request.post(`/api/groups/${id}/messages`, { data: { body: `Mirá ${urls.join(" y ")}` }, headers })).toBeOK();
+  await page.route(`**/api/groups/${id}/messages`, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const history = await response.json();
+    for (const m of history.messages) m.canOpenLinks = true;
+    await route.fulfill({ response, json: history });
+  });
+  await page.goto(`/grupos/${id}`);
+  const message = page.getByRole("log").getByText("Mirá", { exact: false });
+  await expect(message.getByRole("button")).toHaveCount(urls.length);
+  await expect(message.getByRole("link")).toHaveCount(0);
+  await message.getByRole("button", { name: urls[1], exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Abrir enlace externo" })).toBeVisible();
+});
