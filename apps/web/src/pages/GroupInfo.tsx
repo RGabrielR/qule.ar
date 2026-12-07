@@ -5,6 +5,7 @@ import { api, getSocket, ROLE_LABEL, type GroupInfo as Info, type Member, type M
 import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
 import { BackIcon } from "../components/Icons";
+import { GeneralPace } from "../features/groups/GeneralPace";
 import { GroupActionMenu } from "../features/groups/GroupActionMenu";
 import { setGroupMuted } from "../features/groups/groupNotifications";
 import { ReportDialog } from "../components/ReportDialog";
@@ -168,6 +169,10 @@ export function GroupInfo() {
         </p>
         <p className="muted small">{slowModeText(info.rules)}</p>
       </section>
+
+      {info.isGeneral && me?.user.access.includes("owner") && (
+        <GeneralPace rules={info.rules} onChange={(rules) => setInfo((current) => current && { ...current, rules })} />
+      )}
 
       {error && <div className="notice notice--error" role="alert">{error}</div>}
 

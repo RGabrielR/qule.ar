@@ -332,6 +332,10 @@ function GroupChatThread({ id }: { id: string }) {
     };
     s.on("group:photo-visibility", onPhotoVisibility);
     s.on("group:photo-pilot", onPhotoPilot);
+    const onRules = (p: { groupId: string; rules: GroupInfo["rules"] }) => {
+      if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, rules: p.rules } : current);
+    };
+    s.on("group:rules", onRules);
     const onReaction = (p: ReactionEvent) => {
       if (p.scope !== "group" || p.groupId !== id) return;
       livePublished((list) => list.map((x) => (x.id === p.messageId ? { ...x, reactions: p.reactions } : x)), true);
@@ -355,6 +359,7 @@ function GroupChatThread({ id }: { id: string }) {
       s.off("group:deleted", onDeleted);
       s.off("group:photo-visibility", onPhotoVisibility);
       s.off("group:photo-pilot", onPhotoPilot);
+      s.off("group:rules", onRules);
       s.off("reaction", onReaction);
       s.off("group:poll", onPoll);
     };

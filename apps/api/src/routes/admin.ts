@@ -1,3 +1,4 @@
+import { GENERAL_PACE_SECONDS, GENERAL_PACES } from "@mortero/shared/generalPace";
 import { DM_EVENTS } from "@mortero/shared/realtime";
 // Notificaciones push y panel de moderación.
 import { and, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
@@ -5,6 +6,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
+import { DEFAULT_SPAM_RULES } from "../db/schema.js";
 import { env } from "../env.js";
 import { authorsFor, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { pushEnabled, pushTo, vapidPublicKey } from "../push.js";
@@ -695,6 +697,29 @@ adminRoutes.post("/admin/groups/:id/remove", requireAccess("owner"), async (c) =
   await closeReports(open.map((r) => r.id), admin.id, "actioned", `Grupo dado de baja: ${reason}`);
   await logAction(admin.id, "Dio de baja un grupo", g.id, reason);
   return c.json({ ok: true });
+});
+
+/**
+ * Ritmo del chat general: cuántos mensajes por persona cada 2 minutos. El resto de las reglas queda igual, salvo la
+ * rotación: se corre para que duplicar la espera no empiece antes de llegar a lo que se permite. Lo que ya está en
+ * cola sale a la hora que tenía.
+ */
+adminRoutes.put("/admin/general/pace", requireAccess("owner"), async (c) => {
+  const r = z.object({ messages: z.literal(GENERAL_PACES) }).safeParse(await c.req.json().catch(() => null));
+  if (!r.success) throw new HTTPException(400, { message: `Elegí entre ${GENERAL_PACES[0]} y ${GENERAL_PACES.at(-1)} mensajes` });
+  const { messages } = r.data;
+  const [g] = await db.select().from(group).where(eq(group.isGeneral, true));
+  if (!g) throw new HTTPException(404, { message: "Ese grupo no existe" });
+  const rules = {
+    ...g.spamRules,
+    burst: messages,
+    intervalSeconds: GENERAL_PACE_SECONDS / messages,
+    rotationMax: Math.max(DEFAULT_SPAM_RULES.rotationMax, messages + 1),
+  };
+  await db.update(group).set({ spamRules: rules }).where(eq(group.id, g.id));
+  await logAction(c.get("user").id, "Cambió el ritmo del chat general", g.id, `${messages} cada 2 minutos`);
+  emitToGroupRoom(g.id, "group:rules", { groupId: g.id, rules });
+  return c.json({ rules });
 });
 
 /** Volver a activar un grupo dado de baja (si fue un error). Los miembros siguen siendo los mismos. */
