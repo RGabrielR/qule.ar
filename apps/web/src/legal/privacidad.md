@@ -58,6 +58,8 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 **Fotos explícitas:** para que quien no quiera verlas pueda taparlas (Configuración → Fotos), un modelo abierto (NudeNet) revisa las fotos de tu perfil y marca las que muestran genitales o culo al descubierto. Corre en nuestro servidor: **ninguna foto sale a otra empresa ni a una IA externa**. La marca solo sirve para mostrar esa foto borrosa a quien eligió taparlas: no baja la foto, no cambia dónde aparecés en la grilla y no es una sanción. No se revisan los álbumes privados ni las fotos de los mensajes. Si el modelo se equivoca, podés pedir que moderación lo revise desde Editar perfil.
 
+**Links en los chats:** al tocar un link, nuestro servidor lo compara con listas públicas de sitios de estafas ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)). El link no se guarda ni se le manda a nadie.
+
 **No** vendemos datos, **no** mostramos publicidad y **no** armamos perfiles para terceros.
 
 ## 5. Dónde están y quién más los ve
