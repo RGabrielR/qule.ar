@@ -187,6 +187,11 @@ test("un enlace que figura en las listas de phishing no se abre, y los acortados
   const headers = { Origin: baseURL! };
   const created = await page.request.post("/api/groups", { data: { name: "Grupo de peligros" }, headers });
   await expect(created).toBeOK();
+test("los enlaces a las pantallas de la cuenta, o que salen con doble barra, llevan el aviso", async ({ page, baseURL }) => {
+  const sender = await createAccount(baseURL!, "Ana Cuenta");
+  await signIn(page, sender);
+  const headers = { Origin: baseURL! };
+  const created = await page.request.post("/api/groups", { data: { name: "Grupo de cuenta" }, headers });
   const { id } = await created.json();
   const { rules } = await (await page.request.get(`/api/groups/${id}`)).json();
   await expect(await page.request.patch(`/api/groups/${id}`, {
@@ -195,6 +200,8 @@ test("un enlace que figura en las listas de phishing no se abre, y los acortados
 
   const body = "Entrá a https://banco.estafa.test/login o a https://bit.ly/abc";
   await expect(await page.request.post(`/api/groups/${id}/messages`, { data: { body }, headers })).toBeOK();
+  const urls = ["https://qule.ar//otro.example/hola", "https://qule.ar/entrar", "https://qule.ar/Nueva-Clave?token=1", "https://qule.ar/%65ntrar"];
+  await expect(await page.request.post(`/api/groups/${id}/messages`, { data: { body: `Mirá ${urls.join(" y ")}` }, headers })).toBeOK();
   await page.route(`**/api/groups/${id}/messages`, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const response = await route.fetch();
@@ -226,4 +233,10 @@ test("un enlace que figura en las listas de phishing no se abre, y los acortados
   await expect(dialog.getByRole("button", { name: "Continuar", exact: true })).toBeEnabled();
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
   expect(checked).toEqual(["https://banco.estafa.test/login", "https://bit.ly/abc"]);
+  await page.goto(`/grupos/${id}`);
+  const message = page.getByRole("log").getByText("Mirá", { exact: false });
+  await expect(message.getByRole("button")).toHaveCount(urls.length);
+  await expect(message.getByRole("link")).toHaveCount(0);
+  await message.getByRole("button", { name: urls[1], exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Abrir enlace externo" })).toBeVisible();
 });

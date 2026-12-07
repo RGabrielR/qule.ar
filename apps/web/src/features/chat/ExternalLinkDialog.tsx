@@ -54,6 +54,7 @@ export function ExternalLinkDialog({ destination, onClose }: { destination: URL;
         {dangerous ? (
           <p className="external-link-dialog__danger" role="alert">
             Este enlace figura en listas de sitios de estafas o robo de cuentas. Para cuidarte, no lo abrimos.
+            {" "}<a href="mailto:privacidad@qule.ar?subject=Enlace%20bloqueado%20por%20error">¿Es un error? Avisanos</a>.
           </p>
         ) : hints.length > 0 && (
           <ul className="external-link-dialog__hints">
