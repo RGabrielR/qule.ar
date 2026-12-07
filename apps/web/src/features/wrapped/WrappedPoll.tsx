@@ -78,8 +78,9 @@ export function WrappedPoll() {
               <legend>{current.title}</legend>
               <div className="chips">
                 {current.options.map((o) => (
-                  <button key={o.id} type="button" className="chip" disabled={busy} onClick={() => vote(current.id, o.id)}>
-                    {o.label}
+                  <button key={o.id} type="button" className="chip wrapped__option" disabled={busy} onClick={() => vote(current.id, o.id)}>
+                    <span>{o.label}</span>
+                    {o.by && <span className="wrapped__by">{o.by}</span>}
                   </button>
                 ))}
               </div>

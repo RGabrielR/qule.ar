@@ -70,3 +70,22 @@ test("fuera de las 24 horas los Wrapped ni se consultan", async ({ page, baseURL
   await expect(page.getByRole("region", { name: "Los Wrapped de qule.ar" })).toHaveCount(0);
   expect(asked).toBe(0);
 });
+
+test("los Wrapped con las nominadas de verdad entran en 375 px", async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(DURING);
+  await page.route("**/api/wrapped", (route) =>
+    route.fulfill({ json: { edition: WRAPPED.id, endsAt: WRAPPED.endsAt, categories: WRAPPED.categories, voted: [] } }));
+  await page.route("**/api/wrapped/vote", (route) => route.fulfill({ json: { ok: true, already: false } }));
+  await signIn(page, await createAccount(baseURL!, "Nominadas Wrapped"));
+  await page.goto("/grupos/general");
+  const card = page.getByRole("region", { name: "Los Wrapped de qule.ar" });
+  // Todas las categorías, una por una, sin que nada se salga de la pantalla
+  for (const [i, category] of WRAPPED.categories.entries()) {
+    await expect(card.getByRole("group", { name: category.title })).toBeVisible();
+    await expect(card).toContainText(`${i + 1} de ${WRAPPED.categories.length}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    if (category.id === "tema-para-llorar") await page.screenshot({ path: test.info().outputPath("wrapped-nominadas.png") });
+    await card.getByRole("button", { name: new RegExp(`^${category.options[0]!.label}`) }).click();
+  }
+  await expect(card.getByRole("status")).toContainText("¡Gracias por votar!");
+});
