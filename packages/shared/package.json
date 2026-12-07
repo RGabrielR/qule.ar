@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./generalPace": "./src/generalPace.ts",
+    "./groupMentions": "./src/groupMentions.ts",
     "./groupTags": "./src/groupTags.ts",
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",

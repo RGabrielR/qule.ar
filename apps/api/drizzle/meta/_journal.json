@@ -281,6 +281,13 @@
       "when": 1796663361227,
       "tag": "0039_limpia_controles_bidi_en_nombres",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796663368275,
+      "tag": "0040_menciones_en_grupos",
+      "breakpoints": true
     }
   ]
 }

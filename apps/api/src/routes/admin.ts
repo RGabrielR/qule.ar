@@ -457,7 +457,7 @@ adminRoutes.post("/admin/reports/:id/delete-message", requireAccess("reports"), 
   if (verification && r?.status !== "open") throw new HTTPException(409, { message: "Este reporte ya se resolvió" });
   if (!r?.messageId) throw new HTTPException(400, { message: "Este reporte no tiene mensaje" });
   if (r.messageKind === "group") {
-    const [m] = await db.update(groupMessage).set({ status: "deleted", body: "" }).where(eq(groupMessage.id, r.messageId)).returning();
+    const [m] = await db.update(groupMessage).set({ status: "deleted", body: "", mentions: [] }).where(eq(groupMessage.id, r.messageId)).returning();
     if (m) {
       if (m.photoKey) {
         await db.update(groupMessage).set({ photoKey: null }).where(eq(groupMessage.id, m.id));

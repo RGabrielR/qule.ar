@@ -1567,3 +1567,29 @@ html:has(.legal) { overscroll-behavior: none; }
 @media (min-width: 1440px) {
   .shell { --sidebar-w: 256px; --split-list-w: 400px; --people-grid-columns: 7; }
 }
+
+.group-mentions {
+  display: grid;
+  max-height: 176px;
+  overflow-y: auto;
+  margin: 0 0 6px;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface-2);
+}
+
+.group-mentions > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.group-mentions > li[aria-selected="true"] { background: var(--surface-3); }
+.group-mentions bdi { overflow-wrap: anywhere; }
+.group-mention { color: var(--accent-2); font-weight: 600; }

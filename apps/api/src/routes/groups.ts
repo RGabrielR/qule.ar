@@ -17,6 +17,7 @@ import { deleteImage, MAX_UPLOAD_BYTES, readImage, saveImage } from "../storage.
 import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, isOnline, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
 import { broadcast, onBroadcast } from "../shared.js";
 import { pushTo } from "../push.js";
+import { groupMentionsInput, searchGroupMentions, validateGroupMentions } from "../groupMentions.js";
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
 import { canOpenGroupPhoto, groupPhotoPilot } from "../groupPhotos.js";
@@ -968,6 +969,15 @@ groupRoutes.get("/groups/:id/members", async (c) => {
   });
 });
 
+groupRoutes.get("/groups/:id/mention-candidates", async (c) => {
+  const u = c.get("user");
+  const { group: g, member } = await membership(c.req.param("id"), u.id);
+  if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
+  const query = parse(z.string().trim().max(40), c.req.query("q") ?? "");
+  await limit(u.id, "groupMentionSearch");
+  return c.json(await searchGroupMentions(g, u.id, query));
+});
+
 /** Nombrar o sacar moderadores (solo el dueño). */
 groupRoutes.patch("/groups/:id/members/:uid", async (c) => {
   const u = c.get("user");
@@ -1121,7 +1131,35 @@ groupRoutes.get("/groups/:id/messages", async (c) => {
   return c.json({ messages, queued: queuedOut, hasMore });
 });
 
-const bodySchema = z.object({ body: z.string().trim().min(1, "Mensaje vacío").max(1000, "Máximo 1000 caracteres") });
+/** Resuelve el perfil mencionado para quien puede ver el mensaje. */
+groupRoutes.get("/groups/:id/messages/:mid/mentions/:start", async (c) => {
+  const u = c.get("user");
+  const groupId = c.req.param("id");
+  const { member } = await membership(groupId, u.id);
+  if (!member) return c.notFound();
+  const start = Number(c.req.param("start"));
+  const [message] = await db.select({
+    userId: groupMessage.userId, mentions: groupMessage.mentions,
+  }).from(groupMessage).where(and(
+    eq(groupMessage.id, c.req.param("mid")),
+    eq(groupMessage.groupId, groupId),
+    or(
+      eq(groupMessage.status, "published"),
+      and(eq(groupMessage.status, "queued"), eq(groupMessage.userId, u.id)),
+    ),
+  ));
+  const mention = message?.mentions.find((entry) => entry.start === start);
+  if (!mention || "everyone" in mention) return c.notFound();
+  const blocked = await blockedWith(u.id);
+  if (blocked.has(message.userId) || blocked.has(mention.userId)) return c.notFound();
+  const [target] = await db.select({ id: profile.userId }).from(profile)
+    .where(and(eq(profile.userId, mention.userId), isNull(profile.suspendedAt)));
+  if (!target) return c.notFound();
+  c.header("Cache-Control", "no-store");
+  return c.json(target);
+});
+
+const bodySchema = z.object({ body: z.string().trim().min(1, "Mensaje vacío").max(1000, "Máximo 1000 caracteres"), mentions: groupMentionsInput });
 
 groupRoutes.post("/groups/:id/messages", async (c) => {
   const u = c.get("user");
@@ -1129,12 +1167,13 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
   const { group: g, member } = await membership(groupId, u.id);
   if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
   const raw = await c.req.json();
-  const { body } = parse(bodySchema, raw);
+  const { body, mentions } = parse(bodySchema, raw);
   // Encuesta: el texto es la pregunta y van entre 2 y 5 opciones (ver polls.ts)
   const options = raw?.poll === undefined ? null : parse(z.object({ options: pollOptionsInput }), raw.poll).options;
   if (options && body.length > POLL_QUESTION_MAX) {
     throw new HTTPException(400, { message: `La pregunta puede tener hasta ${POLL_QUESTION_MAX} caracteres` });
   }
+  const validMentions = options ? [] : await validateGroupMentions(g, u.id, body, mentions);
   const idempotencyKey = messageKey(c.req.header("Idempotency-Key"));
   const { row, slot } = await db.transaction(async (tx) => {
     await tx.select({ id: group.id }).from(group).where(eq(group.id, groupId)).for("update");
@@ -1171,6 +1210,7 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
         groupId,
         userId: u.id,
         body,
+        mentions: validMentions,
         replyToId,
         status: publishNow ? "published" : "queued",
         scheduledAt: publishNow ? now : slot.at,
@@ -1279,14 +1319,19 @@ groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
 /** Editar un mensaje propio mientras está en cola. */
 groupRoutes.patch("/groups/:id/messages/:mid", async (c) => {
   const u = c.get("user");
-  const { body } = parse(bodySchema, await c.req.json());
+  const { body, mentions } = parse(bodySchema, await c.req.json());
   const [poll] = await db.select({ id: groupPoll.messageId }).from(groupPoll).where(eq(groupPoll.messageId, c.req.param("mid")));
   if (poll && body.length > POLL_QUESTION_MAX) {
     throw new HTTPException(400, { message: `La pregunta puede tener hasta ${POLL_QUESTION_MAX} caracteres` });
   }
+  let validMentions: NonNullable<typeof mentions> = [];
+  if (!poll && mentions?.length) {
+    const { group: g, member } = await membership(c.req.param("id"), u.id);
+    if (member) validMentions = await validateGroupMentions(g, u.id, body, mentions);
+  }
   const [row] = await db
     .update(groupMessage)
-    .set({ body })
+    .set({ body, mentions: validMentions })
     .where(and(
       eq(groupMessage.id, c.req.param("mid")),
       eq(groupMessage.groupId, c.req.param("id")),
@@ -1322,7 +1367,7 @@ groupRoutes.delete("/groups/:id/messages/:mid", async (c) => {
   if (cancelOnly && row.status === "published") throw new HTTPException(409, { message: "El mensaje ya se publicó." });
   if (row.status === "queued" && mine) {
     // Borrado de verdad: no queda el texto (si alguien lo había reportado, la copia está en el reporte)
-    const [cancelled] = await db.update(groupMessage).set({ status: "cancelled", body: "", photoKey: null })
+    const [cancelled] = await db.update(groupMessage).set({ status: "cancelled", body: "", mentions: [], photoKey: null })
       .where(and(eq(groupMessage.id, row.id), eq(groupMessage.status, "queued")))
       .returning({ id: groupMessage.id });
     if (!cancelled) {
@@ -1334,7 +1379,7 @@ groupRoutes.delete("/groups/:id/messages/:mid", async (c) => {
     await dropPolls([row.id]);
     emitToUser(u.id, "group:cancelled", { id: row.id, groupId: row.groupId });
   } else if (row.status === "published") {
-    await db.update(groupMessage).set({ status: "deleted", body: "", photoKey: null }).where(eq(groupMessage.id, row.id));
+    await db.update(groupMessage).set({ status: "deleted", body: "", mentions: [], photoKey: null }).where(eq(groupMessage.id, row.id));
     if (row.photoKey) await deleteImageUnlessEvidence(row.photoKey);
     await db.delete(schema.reaction).where(eq(schema.reaction.messageId, row.id));
     await dropPolls([row.id]);
