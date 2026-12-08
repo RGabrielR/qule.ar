@@ -32,29 +32,31 @@ export function useConversationActions(onExit?: () => void) {
   }
 
   /**
-   * Vaciar y bloquear son optimistas: el chat sale de la bandeja en el acto (sin recargarla ni perder el lugar) y el
+   * En la bandeja, vaciar y bloquear son optimistas: el chat sale en el acto (sin recargarla ni perder el lugar) y el
    * pedido va por detrás. Si falla, el chat vuelve a su lugar y se avisa.
+   * Desde adentro del chat se espera la respuesta antes de salir: si falla, lo avisa el diálogo y nadie se va creyendo
+   * que bloqueó.
    */
   async function confirm() {
     if (!selection) return;
     const { action, chat } = selection;
+    const otherId = chat.other?.id;
+    if (action !== "remove" && (action !== "block" || !otherId)) return;
+    const request = () => action === "remove"
+      ? api(`/conversations/${chat.id}`, { method: "DELETE" })
+      : api("/blocks", { method: "POST", json: { userId: otherId } });
+    const hide = () => hideConversations((c) => action === "remove" ? c.id === chat.id : c.other?.id === otherId);
+    const refresh = () => { if (action === "remove") refreshConversations("refresh"); else refreshAfterBlock(); };
     setFailed(null);
-    if (action === "remove") {
-      const undo = hideConversations((c) => c.id === chat.id);
-      onExit?.();
-      api(`/conversations/${chat.id}`, { method: "DELETE" }).then(
-        () => refreshConversations("refresh"),
-        () => { undo(); setFailed("remove"); },
-      );
-    } else if (action === "block" && chat.other) {
-      const otherId = chat.other.id;
-      const undo = hideConversations((c) => c.other?.id === otherId);
-      onExit?.();
-      api("/blocks", { method: "POST", json: { userId: otherId } }).then(
-        () => refreshAfterBlock(),
-        () => { undo(); setFailed("block"); },
-      );
+    if (onExit) {
+      await request();
+      hide();
+      refresh();
+      onExit();
+      return;
     }
+    const undo = hide();
+    request().then(refresh, () => { undo(); setFailed(action); });
   }
 
   const dialog = selection?.action === "report" && selection.chat.other
