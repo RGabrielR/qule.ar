@@ -43,6 +43,7 @@ export function MyProfileOverview() {
           <nav className="quicklinks" aria-label="Tu actividad">
             <Link to="/visitas" className="quicklink"><EyeIcon /> Quién me vio</Link>
             <Link to="/favoritos" className="quicklink"><StarIcon size={18} /> Favoritos</Link>
+            <Link to="/yo/sugerencias" className="quicklink quicklink--wide">Sugerencias y errores</Link>
             {me.user.isAdmin && <Link to="/admin" className="quicklink quicklink--wide">Moderación</Link>}
           </nav>
         </section>

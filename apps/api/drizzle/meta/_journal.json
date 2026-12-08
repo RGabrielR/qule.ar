@@ -295,6 +295,13 @@
       "when": 1796663413060,
       "tag": "0041_suspensiones_con_duracion",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796750337081,
+      "tag": "0042_buzon_de_sugerencias",
+      "breakpoints": true
     }
   ]
 }
