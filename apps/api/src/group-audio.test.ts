@@ -187,8 +187,27 @@ test("el piloto de audios valida, publica, restringe el acceso y conserva la evi
   const { message: another } = await (await submit("piloto", listener.cookie)).json();
   const [anotherRow] = await db.select().from(schema.groupMessage).where(eq(schema.groupMessage.id, another.id));
   await db.insert(schema.report).values({ id: "urgente", reporterId: sender.id, targetUserId: listener.id, reason: "menor de edad" });
+  // Dos reportes urgentes más: uno de un mensaje de texto y otro de este audio
+  await db.insert(schema.groupMessage).values({ id: "texto", groupId: "piloto", userId: listener.id, body: "Un texto reportado", status: "published", scheduledAt: new Date() });
+  for (const messageId of ["texto", another.id]) {
+    assert.equal((await json("/reports", sender.cookie, { userId: listener.id, messageId, messageKind: "group", reason: "amenazas o violencia" })).status, 200);
+  }
+  await db.insert(schema.groupMessage).values({ id: "audio-2", groupId: "piloto", userId: listener.id, body: "", audioKey: "group-audio/00000000-0000-0000-0000-000000000000.m4a", status: "published", scheduledAt: new Date() });
   const { keepEvidence } = await import("./suspension.js");
   await keepEvidence(listener.id);
   const [urgent] = await db.select().from(schema.report).where(eq(schema.report.id, "urgente"));
   assert.ok(urgent.evidenceKeys.includes(anotherRow.audioKey!));
+  // El audio reportado sigue primero, y sumar audios como prueba no tapa el texto ni se muestra como foto
+  const [audioReport] = await db.select().from(schema.report).where(eq(schema.report.messageId, another.id));
+  assert.equal(audioReport.evidenceKeys.length, 2);
+  assert.equal(audioReport.evidenceKeys[0], anotherRow.audioKey);
+  const listed = await (await json("/admin/reports", staff.cookie, undefined, "GET")).json();
+  const all = (Array.isArray(listed) ? listed : listed.reports) as { messageId: string | null; photos: number; message: { body: string | null; audio?: boolean } }[];
+  const textReport = all.find((r) => r.messageId === "texto")!;
+  assert.equal(textReport.message.body, "Un texto reportado");
+  assert.equal(textReport.message.audio, undefined);
+  assert.equal(textReport.photos, 0);
+  const listedAudio = all.find((r) => r.messageId === another.id)!;
+  assert.equal(listedAudio.message.audio, true);
+  assert.equal(listedAudio.photos, 0);
 });

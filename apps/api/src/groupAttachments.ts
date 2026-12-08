@@ -3,7 +3,7 @@ import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { env } from "./env.js";
 import { deleteImageUnlessEvidence, isUrgent, REPORT_REASONS } from "./moderation.js";
-import { audioEnabled } from "./storage.js";
+import { audioEnabled, isGroupAudioKey } from "./storage.js";
 import { ALWAYS_COUNTS_REASON, isMutedReporter, reportCounts } from "./reportSpam.js";
 
 /** Cuántas cuentas distintas (con antigüedad y cuyos reportes cuentan) ocultan un adjunto por un motivo no urgente. */
@@ -13,6 +13,14 @@ export const GROUP_PHOTO_REPORTER_MIN_AGE_HOURS = 48;
 /** Copia que guarda el reporte de una foto del piloto. El panel la usa para agruparlos (ver subjectOf en admin.ts). */
 export const GROUP_PHOTO_REPORT_BODY = "Foto del grupo (piloto)";
 export const GROUP_AUDIO_REPORT_BODY = "Nota de voz";
+
+/**
+ * Si el reporte es de una nota de voz. No alcanza con que tenga un audio entre las pruebas: al suspender por algo
+ * urgente se le suman todos los archivos de la cuenta (ver keepEvidence en suspension.ts).
+ */
+export function isAudioReport(r: Pick<typeof schema.report.$inferSelect, "messageKind" | "messageBody" | "evidenceKeys">) {
+  return r.messageKind === "group" && r.messageBody === GROUP_AUDIO_REPORT_BODY && r.evidenceKeys.some(isGroupAudioKey);
+}
 export type GroupAttachment = "photo" | "audio";
 
 export function groupAudioPilot(group: { id: string; isGeneral: boolean }) {

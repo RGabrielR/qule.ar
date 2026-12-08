@@ -25,7 +25,7 @@ import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatu
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
 import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
 import { dropPolls } from "../polls.js";
-import { GROUP_PHOTO_REPORT_BODY } from "../groupAttachments.js";
+import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
 
 const { report, profile, session, groupMessage, directMessage, conversation, pushSubscription, user, group, appeal, staffPermission, modAction, reportMute } = schema;
@@ -137,7 +137,7 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
   // El panel junta los reportes con el mismo tema, así varios reportes de lo mismo se ven en una sola tarjeta.
   const subjectOf = (r: typeof rows[number]) => {
     if (r.messageKind === "group" && r.messageId) {
-      if (r.evidenceKeys.some(isGroupAudioKey)) return `audio:${r.messageId}`;
+      if (isAudioReport(r)) return `audio:${r.messageId}`;
       if (r.messageBody === GROUP_PHOTO_REPORT_BODY) return `foto:${r.messageId}`;
     }
     return r.groupId ? `g:${r.groupId}` : r.targetUserId ? `u:${r.targetUserId}` : `r:${r.id}`;
@@ -166,7 +166,7 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
     if (r.messageId && r.messageKind === "group") {
       const m = groupMsgs.get(r.messageId);
       const deleted = !m || m.status === "deleted";
-      const audioEvidence = r.evidenceKeys.some(isGroupAudioKey);
+      const audioEvidence = isAudioReport(r);
       const audio = Boolean(m?.audioKey || audioEvidence);
       message = {
         body: audio ? null : deleted ? r.messageBody : m.body,
@@ -250,7 +250,7 @@ const VIEWED_CLEAR = "Vio sin pixelar una foto de un reporte";
 /** Las fotos de un reporte: las que guardó como prueba y, si el mensaje sigue, la suya. */
 function reportPhotoKeys(r: typeof report.$inferSelect, messagePhoto?: string | null) {
   if (r.reason === NO_PHOTOS_REASON) return [];
-  const keys = [...r.evidenceKeys];
+  const keys = r.evidenceKeys.filter((key) => !isGroupAudioKey(key));
   if (messagePhoto && !keys.includes(messagePhoto)) keys.unshift(messagePhoto);
   return keys.slice(0, MAX_REPORT_PHOTOS);
 }
@@ -558,10 +558,11 @@ adminRoutes.get("/admin/reports/:id/audio-evidence", requireAccess("reports"), a
   c.header("Cache-Control", "no-store");
   const id = c.req.param("id");
   async function evidenceKey() {
-    const [r] = await db.select({ keys: report.evidenceKeys }).from(report).where(and(
+    const [r] = await db.select().from(report).where(and(
       eq(report.id, id), eq(report.messageKind, "group"), inArray(report.status, ["open", "actioned"]),
     ));
-    return r?.keys.find(isGroupAudioKey);
+    // El primero es el reportado: lo que se suma al suspender va después
+    return r && isAudioReport(r) ? r.evidenceKeys.find(isGroupAudioKey) : undefined;
   }
   const key = await evidenceKey();
   if (!key) return c.notFound();

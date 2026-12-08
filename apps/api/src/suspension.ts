@@ -12,8 +12,9 @@ const { report, photo, album, groupMessage, directMessage, conversation, reactio
 /** Suma archivos a la prueba de estos reportes, sin repetir. */
 async function addEvidence(where: SQL | undefined, keys: string[]) {
   if (!keys.length) return;
+  // Sin repetir y con lo que ya tenía primero: en el reporte de un audio, el primero es el reportado
   await db.update(report)
-    .set({ evidenceKeys: sql`(select coalesce(jsonb_agg(distinct k), '[]'::jsonb) from jsonb_array_elements_text(${report.evidenceKeys} || ${JSON.stringify(keys)}::jsonb) k)` })
+    .set({ evidenceKeys: sql`(select coalesce(jsonb_agg(k order by first), '[]'::jsonb) from (select k, min(n) as first from jsonb_array_elements_text(${report.evidenceKeys} || ${JSON.stringify(keys)}::jsonb) with ordinality t(k, n) group by k) keys)` })
     .where(where);
 }
 

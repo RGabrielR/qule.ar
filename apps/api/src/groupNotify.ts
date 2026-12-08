@@ -48,7 +48,7 @@ export async function notifyGroupMessage(msg: typeof groupMessage.$inferSelect) 
     const key = `grppush:${m.userId}:${msg.groupId}`;
     if (m.userId === repliedTo && (!m.mentioned || await wantsNotice(m.userId, "respuestas"))) {
       await hit(key, 1, GROUP_PUSH_EVERY_MS, true);
-      pushTo(m.userId, { title: "Te respondieron en un grupo", body: msg.audioKey ? "Nota de voz" : "Abrí el grupo para ver la respuesta.", url, kind: "respuestas", tag: `grp-${msg.groupId}` }).catch(() => {});
+      pushTo(m.userId, { title: "Te respondieron en un grupo", body: "Abrí el grupo para ver la respuesta.", url, kind: "respuestas", tag: `grp-${msg.groupId}` }).catch(() => {});
       continue;
     }
     if (m.mentioned) {
@@ -58,7 +58,7 @@ export async function notifyGroupMessage(msg: typeof groupMessage.$inferSelect) 
       continue;
     }
     if (!(await hit(key, 1, GROUP_PUSH_EVERY_MS))) continue;
-    pushTo(m.userId, { title: "Mensajes nuevos en un grupo", body: msg.audioKey ? "Nota de voz" : "Abrí el grupo para leerlos.", url, kind: "grupos", tag: `grp-${msg.groupId}` }).catch(() => {});
+    pushTo(m.userId, { title: "Mensajes nuevos en un grupo", body: "Abrí el grupo para leerlos.", url, kind: "grupos", tag: `grp-${msg.groupId}` }).catch(() => {});
   }
 }
 
