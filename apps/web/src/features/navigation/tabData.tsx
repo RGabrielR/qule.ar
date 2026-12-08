@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useLocation } from "react-router";
 import { api, ApiError, getSocket, type ConversationSummary, type MyGroup, type MyInvite } from "../../api";
 import { useLiveInbox } from "../messages/useLiveInbox";
+import { motionMs } from "../../motion";
 import { useLiveGroups } from "../groups/useLiveGroups";
 
 const FRESH_MS = 15_000;
@@ -85,6 +86,8 @@ type TabData = {
   groups: MyGroup[] | null;
   invites: MyInvite[] | null;
   conversations: ConversationSummary[] | null;
+  /** Filas de la bandeja que se están yendo: se muestran saliendo (ver hideConversations). */
+  leavingConversations: ReadonlySet<ConversationSummary>;
   refreshGroups: (mode?: Refresh) => Promise<void>;
   refreshConversations: (mode?: Refresh) => Promise<void>;
   /** Cambia la estrellita del chat con esa persona en la bandeja ya cargada, sin pedirla de nuevo. */
@@ -92,6 +95,11 @@ type TabData = {
   /** Silenciar o activar un grupo en la lista ya cargada, así el número de la barra se entera en el momento. */
   markGroupMuted: (groupId: string, muted: boolean) => void;
   refreshAfterBlock: () => void;
+  /**
+   * Saca de la bandeja ya cargada los chats que cumplen `match` (bloquear, vaciar), sin pedirla de nuevo: primero se
+   * marcan para que salgan con una animación y después se quitan. Devuelve cómo deshacerlo si el pedido falla.
+   */
+  hideConversations: (match: (chat: ConversationSummary) => boolean) => () => void;
 };
 
 const TabDataContext = createContext<TabData | null>(null);
@@ -108,7 +116,9 @@ export function TabDataProvider({ children, onUnauthorized, userId }: { children
   useLiveGroups(userId, pathname, groups, groupsResource);
   const [invites, loadInvites] = useTabResource<MyInvite[]>("/invites", onUnauthorized);
   const [conversations, loadConversations, inbox] = useTabResource("/conversations", onUnauthorized, NO_CONVERSATIONS);
-  const resetInbox = useLiveInbox(userId, inbox, loadConversations, onUnauthorized);
+  useLiveInbox(userId, inbox, loadConversations, onUnauthorized);
+  // Filas de la bandeja que se están yendo (ver hideConversations)
+  const leaving = useRef(new Set<ConversationSummary>());
   const refreshGroups = useCallback(
     (mode?: Refresh) => Promise.all([loadGroups(mode), loadInvites(mode)]).then(() => {}),
     [loadGroups, loadInvites],
@@ -157,11 +167,39 @@ export function TabDataProvider({ children, onUnauthorized, userId }: { children
 
   function refreshAfterBlock() {
     loadInvites("clear");
-    resetInbox();
+    // Por detrás: la bandeja no se vacía (ni vuelve arriba) mientras llega la nueva
+    loadConversations("refresh");
   }
 
+  function hideConversations(match: (chat: ConversationSummary) => boolean) {
+    // Si justo estaba llegando la bandeja, puede traer los chats que se acaban de sacar: que se vuelva a pedir
+    inbox.invalidatePendingLoad();
+    const before = inbox.currentData.current ?? [];
+    // Se marcan las filas en sí (no los ids): si llega un mensaje nuevo de ese chat mientras sale, la fila nueva no
+    // se toca
+    const outgoing = new Map(before.filter(match).map((chat) => [chat.id, { ...chat }]));
+    if (!outgoing.size) return () => {};
+    for (const row of outgoing.values()) leaving.current.add(row);
+    inbox.update(before.map((chat) => outgoing.get(chat.id) ?? chat));
+    const drop = () => {
+      for (const row of outgoing.values()) leaving.current.delete(row);
+      const list = inbox.currentData.current;
+      if (list) inbox.update(list.filter((chat) => !leaving.current.has(chat) && ![...outgoing.values()].includes(chat)));
+    };
+    const timer = window.setTimeout(drop, motionMs("--dur-base"));
+    return () => {
+      window.clearTimeout(timer);
+      for (const row of outgoing.values()) leaving.current.delete(row);
+      // Vuelven a su lugar (la bandeja va del chat más reciente al más viejo), salvo que ya haya vuelto con un mensaje
+      const list = (inbox.currentData.current ?? []).filter((chat) => ![...outgoing.values()].includes(chat));
+      const back = before.filter((chat) => outgoing.has(chat.id) && !list.some((c) => c.id === chat.id));
+      inbox.update([...list, ...back].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)));
+    };
+  }
+
+
   return (
-    <TabDataContext.Provider value={{ groups, invites, conversations, refreshGroups, refreshConversations: loadConversations, setConversationFavorite, markGroupMuted, refreshAfterBlock }}>
+    <TabDataContext.Provider value={{ groups, invites, conversations, leavingConversations: leaving.current, refreshGroups, refreshConversations: loadConversations, setConversationFavorite, markGroupMuted, refreshAfterBlock, hideConversations }}>
       {children}
     </TabDataContext.Provider>
   );
