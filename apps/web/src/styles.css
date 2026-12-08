@@ -1593,3 +1593,6 @@ html:has(.legal) { overscroll-behavior: none; }
 .group-mentions > li[aria-selected="true"] { background: var(--surface-3); }
 .group-mentions bdi { overflow-wrap: anywhere; }
 .group-mention { color: var(--accent-2); font-weight: 600; }
+
+/* ---------- Buzón de sugerencias ---------- */
+.suggestion__body { white-space: pre-wrap; overflow-wrap: anywhere; }

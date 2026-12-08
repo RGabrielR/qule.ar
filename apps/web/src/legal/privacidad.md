@@ -35,6 +35,8 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 - Tus mensajes privados y en grupos, las fotos que mandás y tus álbumes privados, con la lista de quién los puede ver.
 - Favoritos (con la nota que les dejes, que solo ves vos y se borra si lo sacás de favoritos), bloqueos, reportes y quién vio tu perfil.
 
+**El buzón de sugerencias:** si nos mandás un error o una idea desde **Yo**, guardamos el texto, pero **no quién lo mandó**. Lo lee alguien del equipo y, si puede servirle a la comunidad, lo publica en GitHub sin datos personales. Si no, lo borra.
+
 **Datos técnicos:**
 
 - La dirección IP y el navegador desde el que entrás, para mantener tu sesión y detectar accesos raros. Se guardan lo que dura la sesión: hasta 7 días sin usar la app, o hasta que cerrás sesión.
