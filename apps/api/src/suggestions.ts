@@ -69,7 +69,7 @@ export async function publishSuggestion(id: string, title: string, text: string,
  */
 export function plainForGithub(text: string) {
   return text
-    .replace(/[​‎‏‪-‮⁠⁦-⁩﻿]/g, "")
+    .replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "")
     .replace(/\r\n?/g, "\n")
     .replace(/[\\`*_[\]<>|~!&#]/g, "\\$&")
     .replace(/@|\\#/g, "$&<!-- -->");
