@@ -20,6 +20,8 @@ export type Report = {
   reporterMuted: boolean;
   reason: string;
   details: string | null;
+  /** Reporte de una persona: copia del texto reportado (por ejemplo, el de su "pa' qulear"). */
+  profileText: string | null;
   status: "open" | "dismissed" | "actioned";
   urgent: boolean;
   automatic: boolean;

@@ -302,6 +302,13 @@
       "when": 1796750337081,
       "tag": "0042_buzon_de_sugerencias",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796750729508,
+      "tag": "0043_pa_qulear",
+      "breakpoints": true
     }
   ]
 }

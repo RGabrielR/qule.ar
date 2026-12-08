@@ -13,6 +13,7 @@ import { isOnline } from "../realtime.js";
 import { hit } from "../shared.js";
 import { unlistedUsers } from "../verification.js";
 import { limit } from "../ratelimit.js";
+import { activePaQulear } from "../paQulear.js";
 
 const { profile } = schema;
 
@@ -126,6 +127,8 @@ const filtersSchema = z.object({
   favorites: z.enum(["1"]).optional(),
   // Pestaña Nuevos: cuentas de los últimos NEW_DAYS días con foto de perfil. No es un filtro de perfil (no va a Mensajes).
   nuevos: z.enum(["1"]).optional(),
+  // Pestaña Pa' qulear: quienes lo tienen activo ahora (ver paQulear.ts)
+  paqulear: z.enum(["1"]).optional(),
   offset: z.coerce.number().int().min(0).max(MAX_OFFSET).default(0),
   limit: z.coerce.number().int().min(1).max(NEARBY_PAGE_SIZE).default(NEARBY_PAGE_SIZE),
 }).transform((f) => ordered(ordered(ordered(f, "ageMin", "ageMax"), "heightMin", "heightMax"), "weightMin", "weightMax"));
@@ -222,6 +225,8 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     conds.push(sql`exists (select 1 from photo ph where ph.user_id = p.user_id and ph.is_private = false)`);
   }
 
+  if (f.paqulear) conds.push(sql`p.user_id in (select pq.user_id from pa_qulear pq where pq.expires_at > now())`);
+
   // Filtro de distancia. Sale de la distancia que se ve (visibleKm), así que solo vale si mostrás la tuya y tenés
   // ubicación; si no, se ignora, igual que en la pantalla, que lo apaga. Con el filtro puesto quedan afuera todas
   // las personas sin distancia visible (la escondieron o no tienen ubicación), con cualquier valor de la barrita:
@@ -278,12 +283,13 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
   const end = f.offset + page.length;
   const nextOffset = end < candidates.length && end <= MAX_OFFSET ? end : null;
   const ids = page.map((x) => x.id);
-  const [details, first] = await Promise.all([
+  const [details, first, ready] = await Promise.all([
     ids.length
       ? db.select({ userId: profile.userId, displayName: profile.displayName, birthdate: profile.birthdate, showAge: profile.showAge })
           .from(profile).where(inArray(profile.userId, ids))
       : [],
     firstPublicPhotos(ids),
+    activePaQulear(ids),
   ]);
   const byId = new Map(details.map((d) => [d.userId, d]));
 
@@ -311,6 +317,7 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
         favorite: favs.has(id),
         // Si cualquiera de los dos eligió esconder la distancia, km es null (ver visibleKm)
         distance: km != null ? distanceLabel(km) : null,
+        ...(ready.has(id) && { paQulear: ready.get(id) }),
       }];
     }),
   };
