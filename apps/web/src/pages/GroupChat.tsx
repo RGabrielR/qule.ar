@@ -605,18 +605,18 @@ function GroupChatThread({ id }: { id: string }) {
     }
   }
 
-  if (!info) return <div className={`chat ${enter}`} />;
+  if (!info) return <div className="chat" />;
   const rulesText = slowModeText(info.rules);
 
   // Vista previa para quien todavía no es miembro del grupo
   if (!isMember) {
     return (
-      <div className={`page ${enter}`}>
+      <div className="page">
         <header className="topbar topbar--thread">
           <button className="iconbtn" onClick={() => { markBack(); if (window.history.state?.idx > 0) nav(-1); else nav("/grupos?ver=todos"); }} aria-label="Volver"><BackIcon /></button>
           <h1 className="topbar__title topbar__title--sm">{info.name}</h1>
         </header>
-        <div className="preview">
+        <div className={`preview page__body ${enter}`}>
           <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
           {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
           <h2>{info.name}</h2>
@@ -647,7 +647,7 @@ function GroupChatThread({ id }: { id: string }) {
   }
 
   return (
-    <div className={`chat ${enter}`}>
+    <div className="chat">
       <header className="topbar topbar--linked">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Grupos"><BackIcon /></button>
         <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="sm" />
@@ -669,6 +669,7 @@ function GroupChatThread({ id }: { id: string }) {
         />
       </header>
 
+      <div className={`page__body ${enter}`}>
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (
           <button className="btn btn--ghost btn--small chat__older" onClick={() => void loadHistory("before")}>Ver mensajes anteriores</button>
@@ -861,6 +862,7 @@ function GroupChatThread({ id }: { id: string }) {
           </div>
         </div>
       </form>
+      </div>
 
       {info.photoPilot && viewingPhoto && visibleMessages.some((m) => m.id === viewingPhoto && m.photo === "available") && (
         <ChatPhotoViewer

@@ -114,7 +114,7 @@ export function Groups() {
   }, [tab, searchKey, loadAll]);
 
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
+    <div className="page" ref={pageRef}>
       <header className="topbar">
         <h1 className="topbar__title">Grupos</h1>
         <button className="btn btn--small btn--primary" onClick={() => setCreating(true)}><PlusIcon /> Crear</button>
@@ -128,6 +128,7 @@ export function Groups() {
         <button role="tab" aria-selected={tab === "all"} onClick={() => setParams({ ver: "todos" })}>Todos los grupos</button>
       </div>
 
+      <div className={`page__body ${enter}`}>
       {tab === "mine" ? (
         <>
         <div className="gsubtabs" role="tablist" aria-label="Mis grupos">
@@ -215,6 +216,7 @@ export function Groups() {
           )}
         </>
       )}
+      </div>
 
       {tab === "all" && tagFilterOpen && (
         <GroupTagFilter initial={tags} onClose={() => setTagFilterOpen(false)} onApply={(next) => {

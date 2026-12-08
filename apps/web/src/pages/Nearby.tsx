@@ -337,7 +337,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
   const readyToRefresh = pullDistance === REFRESH_DISTANCE;
 
   return (
-    <div ref={pageRef} className={`page nearby-page ${enter}`} onTouchStart={startPull} onTouchEnd={endPull} onTouchCancel={cancelPull}>
+    <div ref={pageRef} className="page nearby-page" onTouchStart={startPull} onTouchEnd={endPull} onTouchCancel={cancelPull}>
       <header className="topbar">
         <h1 className="topbar__title">Gente</h1>
         {status === "loading" && <Skeleton className="skeleton--btn-sm" />}
@@ -362,6 +362,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
       </header>
 
       {tabs}
+      <div className={`page__body ${enter}`}>
       <HivDayNotice />
       <InstallBanner />
       {me?.profile && <ExplicitNotice hideExplicit={me.profile.hideExplicit} onChange={async () => {
@@ -449,6 +450,7 @@ export function Nearby({ tabs }: { tabs?: React.ReactNode }) {
           )}
         </>
       )}
+      </div>
 
       {showFilters && <FilterSheet initial={filters} distance={distance} onClose={closeFilters} onApply={(f) => {
         applyFilters(f);

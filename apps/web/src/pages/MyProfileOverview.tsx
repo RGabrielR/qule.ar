@@ -30,7 +30,7 @@ export function MyProfileOverview() {
   const viewing = albums.find((a) => a.id === viewingAlbum);
 
   return (
-    <div className={`page profile ${enter}`}>
+    <div className="page profile">
       <header className="topbar">
         <p className="topbar__title">Mi perfil</p>
         <Link to="/yo/configuracion" className="iconbtn" aria-label="Configuración" title="Configuración">
@@ -38,6 +38,7 @@ export function MyProfileOverview() {
         </Link>
       </header>
 
+      <div className={`page__body ${enter}`}>
       <ProfileCover photos={publicPhotos} photosAi={publicPhotosAi} displayName={profile.displayName} age={profile.showAge ? profile.age : null} />
 
       <div className="profile__body">
@@ -80,6 +81,7 @@ export function MyProfileOverview() {
             </div>
           </section>
         )}
+      </div>
       </div>
 
       {viewing && <AlbumViewer items={viewing.items} title={viewing.name} onClose={() => setViewingAlbum(null)} />}
