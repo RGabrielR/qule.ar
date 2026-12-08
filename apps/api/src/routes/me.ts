@@ -25,6 +25,7 @@ import { APP_NAME } from "../brand.js";
 import { expiringIsOver } from "../expiring.js";
 import { checkMinorSignals, deleteImageUnlessEvidence, isEvidence } from "../moderation.js";
 import { limit } from "../ratelimit.js";
+import { paraYaKeys, paraYaPhotoAccess } from "../paraYa.js";
 import { TERMS_VERSION } from "../legal.js";
 import { NOTIFY_KINDS } from "../push.js";
 import { HAS_PLACE } from "../db/schema.js";
@@ -95,9 +96,11 @@ meRoutes.get("/files/:key", requireUserForFiles, async (c) => {
   // Moderación: quien revisa reportes o suspende puede ver la foto de un grupo dado de baja y las pruebas guardadas
   const mod = async () => (await accessFor(c.get("user"))).some((a) => a === "reports" || a === "sanctions");
   const gr = grp && (!grp.removedAt || (await mod()));
+  // Foto de un "para ya": la ve cualquiera sin bloqueo de por medio, y solo mientras dura
+  const pq = ph || dm || grp ? null : await paraYaPhotoAccess(key, viewer);
   // Archivo que ya no usa ningún mensaje, perfil ni grupo (desenviado, borrado): solo existe como prueba de un reporte,
   // y solo moderación lo puede pedir
-  if (!ph && !dm && !gr && !((await isEvidence(key)) && (await mod()))) return c.notFound();
+  if (!ph && !dm && !gr && !pq?.visible && !((await isEvidence(key)) && (await mod()))) return c.notFound();
   if (dm) {
     const [conv] = await db.select().from(conversation).where(eq(conversation.id, dm.conversationId));
     const inConv = conv && (conv.userA === viewer || conv.userB === viewer);
@@ -106,14 +109,14 @@ meRoutes.get("/files/:key", requireUserForFiles, async (c) => {
     if (dm.expiring && (dm.senderId === viewer || !dm.openedAt || expiringIsOver(dm.openedAt))) return c.notFound();
   }
   // Las privadas no se cachean, así revocar el acceso tiene efecto
-  const noStore = Boolean(ph?.isPrivate || dm?.expiring);
+  const noStore = Boolean(ph?.isPrivate || dm?.expiring || pq);
   // Foto de perfil pública o de un grupo activo: la puede ver cualquiera con sesión, se recuerda un minuto
   if ((ph && !ph.isPrivate) || (grp && !grp.removedAt)) rememberPublic(key);
   const watermark = albumWatermarkKey && ph?.isPrivate && ph.kind === "photo" && ph.userId !== viewer
     ? { secret: albumWatermarkKey, fileKey: key, viewerId: viewer, thumb: variant === "thumb" }
     : undefined;
   // Foto privada ajena (de álbum, miniatura de un video, o que te mandaron por privado): lleva escrito quién la mira
-  const visibleMark = (ph?.isPrivate && ph.userId !== viewer) || (dm && dm.senderId !== viewer)
+  const visibleMark = (ph?.isPrivate && ph.userId !== viewer) || (dm && dm.senderId !== viewer) || (pq && pq.ownerId !== viewer)
     ? await viewerLabel(viewer)
     : undefined;
   // La portada es para perfiles. En un álbum compartido servimos la variante completa
@@ -425,6 +428,7 @@ meRoutes.delete("/me", requireUser, async (c) => {
   const u = c.get("user");
   const photos = await db.select().from(photo).where(eq(photo.userId, u.id));
   const dmPhotos = await db.select().from(directMessage).where(eq(directMessage.senderId, u.id));
+  const readyPhotos = await paraYaKeys(u.id);
   const groupPhotos = await db.transaction(async (tx) => {
     await tx.select({ id: profile.userId }).from(profile).where(eq(profile.userId, u.id)).for("update");
     const files = await tx.select({ key: schema.groupMessage.photoKey }).from(schema.groupMessage)
@@ -432,6 +436,7 @@ meRoutes.delete("/me", requireUser, async (c) => {
     await tx.delete(user).where(eq(user.id, u.id)); // en cascada: perfil, fotos, mensajes, sesiones, etc.
     return files;
   });
+  for (const key of readyPhotos) await deleteImageUnlessEvidence(key);
   for (const { key } of groupPhotos) if (key) await deleteImageUnlessEvidence(key);
   for (const p of photos) {
     await deleteImageUnlessEvidence(p.key);

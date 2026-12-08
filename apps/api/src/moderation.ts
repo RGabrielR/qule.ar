@@ -90,6 +90,8 @@ async function stillInUse(key: string) {
   const [gm] = await db.select({ id: schema.groupMessage.id }).from(schema.groupMessage)
     .where(eq(schema.groupMessage.photoKey, key)).limit(1);
   if (gm) return true;
+  const [pq] = await db.select({ key: schema.paraYaPhoto.key }).from(schema.paraYaPhoto).where(eq(schema.paraYaPhoto.key, key)).limit(1);
+  if (pq) return true;
   const [p] = await db.select({ id: schema.photo.id }).from(schema.photo)
     .where(or(eq(schema.photo.key, key), eq(schema.photo.posterKey, key))).limit(1);
   if (p) return true;
