@@ -16,6 +16,8 @@ type Parts = {
   onDismiss: () => void;
   /** Lugares donde el arrastre no es para cerrar (por ejemplo, la barra de controles de un video). */
   skip?: (target: Element, y: number) => boolean;
+  /** Mientras devuelva true (la foto está ampliada o se está pellizcando), deslizar no cierra. */
+  blocked?: () => boolean;
 };
 
 /**
@@ -23,7 +25,7 @@ type Parts = {
  * y en Android): la foto sigue al dedo y se achica un poco, el fondo se aclara, y al soltar se va (si se tiró lo
  * suficiente o rápido) o vuelve a su lugar. Con el mouse no: ahí está el botón de cerrar.
  */
-export function useSwipeToDismiss({ stage, photo, fade, onDismiss, skip }: Parts) {
+export function useSwipeToDismiss({ stage, photo, fade, onDismiss, skip, blocked }: Parts) {
   useEffect(() => {
     const area = stage.current;
     if (!area) return;
@@ -65,12 +67,26 @@ export function useSwipeToDismiss({ stage, photo, fade, onDismiss, skip }: Parts
     };
 
     const down = (e: PointerEvent) => {
+      // Un segundo dedo es para pellizcar: lo que se venía arrastrando vuelve a su lugar
+      if (drag && drag.id !== e.pointerId) {
+        const { active, x, y } = drag;
+        drag = null;
+        if (active) settle(e.clientY - y, e.clientX - x);
+        return;
+      }
+      if (blocked?.()) return;
       if (!e.isPrimary || e.pointerType === "mouse" || !(e.target instanceof Element)) return;
       if (e.target.closest("button, a") || skip?.(e.target, e.clientY)) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false, samples: [{ t: e.timeStamp, y: e.clientY }] };
     };
     const move = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
+      if (blocked?.()) {
+        const { active, x, y } = drag;
+        drag = null;
+        if (active) settle(e.clientY - y, e.clientX - x);
+        return;
+      }
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
       if (!drag.active) {
