@@ -61,6 +61,20 @@ for (const theme of ["oscuro", "penumbra"]) {
       await other.goto("/cerca/para-ya");
       await expect(card).toBeVisible();
 
+      // Filtros: la foto que subió a Para ya cuenta aunque su perfil no tenga, y quedan guardados
+      await other.getByRole("button", { name: "Filtros", exact: true }).click();
+      const filters = other.getByRole("dialog", { name: "Filtros" });
+      await filters.getByRole("button", { name: "Más recientes" }).click();
+      await filters.getByLabel("Solo con foto").check();
+      await expect(filters.getByRole("slider", { name: "Distancia" })).toBeDisabled(); // no compartió su ubicación
+      await filters.getByRole("button", { name: "Aplicar" }).click();
+      await expect(other.getByText("Ordenado por: más recientes")).toBeVisible();
+      await expect(card).toBeVisible();
+      await other.reload();
+      await expect(other.getByRole("button", { name: "Filtros · 1" })).toBeVisible();
+      await expect(card).toBeVisible();
+      expect(await other.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
       // Al terminar desaparece para todo el mundo y no hay otra hasta mañana
       await mine.getByRole("button", { name: "Terminar ahora" }).click();
       await expect(mine).toContainText("Ya usaste tu media hora de hoy");

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 
 test("Para ya: media hora, una vez por día, y al terminar no queda nada", async (t) => {
@@ -48,6 +48,24 @@ test("Para ya: media hora, una vez por día, y al terminar no queda nada", async
   assert.equal(added.filter(Boolean).length, 3);
   const key = keys[added.indexOf(true)]!;
   assert.equal((await list())[0]!.paraYa!.photos.length, 3);
+
+  // Filtros y orden: carla está más cerca y avisó antes; dani no tiene ninguna foto; ana solo la tiene en Para ya
+  const here = { cellLat: -34.6, cellLng: -58.4 };
+  await db.insert(schema.user).values(["carla", "dani"].map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+  await db.insert(schema.profile).values([
+    { userId: "carla", displayName: "carla", birthdate: "1990-01-01", ...here },
+    { userId: "dani", displayName: "dani", birthdate: "1990-01-01", cellLat: -34.7, cellLng: -58.4 },
+  ]);
+  await db.update(schema.profile).set({ cellLat: -34.92, cellLng: -57.95 }).where(eq(schema.profile.userId, "ana"));
+  await db.insert(schema.photo).values({ id: "pc", userId: "carla", key: "carla.webp" });
+  await pq.startParaYa("carla", null, min(-20));
+  await pq.startParaYa("dani", null, min(-10));
+  const ids = async (q: Record<string, string>) => (await nearbyPage({ userId: "beto", ...here, showDistance: true }, parseNearbyFilters({ paraya: "1", ...q }))).people.map((p) => p.id);
+  assert.deepEqual(await ids({}), ["carla", "dani", "ana"]);
+  assert.deepEqual(await ids({ orden: "recientes" }), ["ana", "dani", "carla"]);
+  assert.deepEqual(await ids({ withPhoto: "1" }), ["carla", "ana"]);
+  assert.deepEqual(await ids({ maxKm: "25", orden: "recientes" }), ["dani", "carla"]);
+  await db.delete(schema.user).where(inArray(schema.user.id, ["carla", "dani"]));
 
   // Quién ve las fotos
   const sees = async (who: string) => (await pq.paraYaPhotoAccess(key, who))!.visible;

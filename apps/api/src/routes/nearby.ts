@@ -129,6 +129,8 @@ const filtersSchema = z.object({
   nuevos: z.enum(["1"]).optional(),
   // Pestaña Para ya: quienes lo tienen activo ahora (ver paraYa.ts)
   paraya: z.enum(["1"]).optional(),
+  // Solo en Para ya: de más cerca a más lejos, o primero quien avisó hace menos
+  orden: z.enum(["cerca", "recientes"]).optional().catch(undefined),
   offset: z.coerce.number().int().min(0).max(MAX_OFFSET).default(0),
   limit: z.coerce.number().int().min(1).max(NEARBY_PAGE_SIZE).default(NEARBY_PAGE_SIZE),
 }).transform((f) => ordered(ordered(ordered(f, "ageMin", "ageMax"), "heightMin", "heightMax"), "weightMin", "weightMax"));
@@ -186,7 +188,7 @@ export async function chatPeopleMatching(meId: string, f: NearbyFilters): Promis
   return (result as unknown as { rows: { user_id: string }[] }).rows.map((r) => r.user_id);
 }
 
-type Candidate = { user_id: string; cell_lat: number | null; cell_lng: number | null; show_distance: boolean; seen: number };
+type Candidate = { user_id: string; cell_lat: number | null; cell_lng: number | null; show_distance: boolean; seen: number; posted?: number };
 
 /**
  * Grilla de gente cerca, de la más cercana a la más lejana.
@@ -218,14 +220,22 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     sql`not exists (select 1 from block b where b.blocker_id = ${u.id} and b.blocked_id = p.user_id)`,
     sql`not exists (select 1 from block b where b.blocker_id = p.user_id and b.blocked_id = ${u.id})`,
   ];
-  conds.push(...profileFilterConds(u.id, f));
+  // En Para ya, "con foto" se mira más abajo: también valen las que subió ahí
+  conds.push(...profileFilterConds(u.id, f.paraya ? { ...f, withPhoto: undefined } : f));
   if (f.nuevos) {
     conds.push(sql`p.created_at > ${new Date(Date.now() - NEW_DAYS * 86_400_000).toISOString()}::timestamptz`);
     // Recién aparece cuando sube una foto al perfil: así no se llena de cuentas vacías
     conds.push(sql`exists (select 1 from photo ph where ph.user_id = p.user_id and ph.is_private = false)`);
   }
 
-  if (f.paraya) conds.push(sql`p.user_id in (select pq.user_id from para_ya pq where pq.expires_at > now())`);
+  if (f.paraya) {
+    conds.push(sql`p.user_id in (select py.user_id from para_ya py where py.expires_at > now())`);
+    if (f.withPhoto) {
+      conds.push(sql`(exists (select 1 from photo ph where ph.user_id = p.user_id and ph.is_private = false)
+        or exists (select 1 from para_ya_photo pp where pp.user_id = p.user_id))`);
+    }
+  }
+  const byNewest = Boolean(f.paraya) && f.orden === "recientes";
 
   // Filtro de distancia. Sale de la distancia que se ve (visibleKm), así que solo vale si mostrás la tuya y tenés
   // ubicación; si no, se ignora, igual que en la pantalla, que lo apaga. Con el filtro puesto quedan afuera todas
@@ -253,6 +263,7 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     db.select({ id: schema.favorite.favoriteId }).from(schema.favorite).where(eq(schema.favorite.userId, u.id)),
     db.execute(sql`
       select p.user_id, p.cell_lat, p.cell_lng, p.show_distance, (extract(epoch from p.last_seen_at) * 1000)::float8 as seen
+        ${byNewest ? sql`, (select (extract(epoch from py.started_at) * 1000)::float8 from para_ya py where py.user_id = p.user_id) as posted` : sql``}
       from profile p
       where ${sql.join(conds, sql` and `)}
       order by p.last_seen_at desc
@@ -267,14 +278,16 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     .map((p) => {
       const km = visibleKm(me, { cellLat: p.cell_lat, cellLng: p.cell_lng, showDistance: p.show_distance });
       const on = isOnline(p.user_id);
-      return { id: p.user_id, seen: p.seen, km, online: on, recent: on || now - p.seen < RECENT_MS };
+      return { id: p.user_id, seen: p.seen, posted: p.posted ?? 0, km, online: on, recent: on || now - p.seen < RECENT_MS };
     })
     .filter((x) => !f.online || x.online)
     .filter((x) => limitKm == null || (x.km != null && x.km < limitKm));
 
   // Primero la distancia (por celda; quien no tiene ubicación va al final); a igual distancia, quien está en línea va antes
+  // (en Para ya se puede pedir primero a quien avisó hace menos)
   const far = Number.POSITIVE_INFINITY;
   candidates.sort((a, b) =>
+    (byNewest ? b.posted - a.posted : 0) ||
     (a.km ?? far) - (b.km ?? far) ||
     Number(b.online) - Number(a.online) ||
     b.seen - a.seen);

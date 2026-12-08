@@ -4,13 +4,15 @@ import { Link, useNavigate } from "react-router";
 import { api, type MyParaYa, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
-import { ClockIcon, FlameIcon, RefreshIcon } from "../components/Icons";
+import { ClockIcon, FilterIcon, FlameIcon, RefreshIcon } from "../components/Icons";
 import { SkeletonGrid } from "../components/Skeleton";
 import { UserName } from "../components/UserName";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { useRememberScroll } from "../features/navigation/viewMemory";
 import { ParaYaContent } from "../features/paraYa/ParaYaContent";
 import { isActive, minutesLeft } from "../features/paraYa/ParaYaMark";
+import { loadParaYaFilters, NO_FILTERS, ParaYaFilterSheet, paraYaQuery, saveParaYaFilters, type ParaYaFilters } from "../features/paraYa/ParaYaFilters";
+import type { DistanceAvailability } from "../features/distance/DistanceSlider";
 import { ParaYaSheet } from "../features/paraYa/ParaYaSheet";
 
 type Page = { people: NearbyPerson[]; nextOffset: number | null };
@@ -25,36 +27,53 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const [filters, setFilters] = useState(loadParaYaFilters);
+  const [filtering, setFiltering] = useState(false);
+  // Si cambian los filtros con un pedido en camino, la respuesta vieja no cuenta
+  const request = useRef(0);
   const pageRef = useRef<HTMLDivElement>(null);
   useRememberScroll(pageRef, list != null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (f: ParaYaFilters) => {
+    const id = ++request.current;
     setBusy(true);
     setFailed(false);
     try {
-      const [own, page] = await Promise.all([api<MyParaYa>("/para-ya"), api<Page>("/nearby?paraya=1")]);
+      const [own, page] = await Promise.all([api<MyParaYa>("/para-ya"), api<Page>(paraYaQuery(f))]);
+      if (id !== request.current) return;
       setMine(own);
       setList(page);
     } catch {
-      setFailed(true);
+      if (id === request.current) setFailed(true);
     } finally {
-      setBusy(false);
+      if (id === request.current) setBusy(false);
     }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  // Al entrar, con los filtros guardados; después los pide applyFilters
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(filters); }, [load]);
+
+  function applyFilters(f: ParaYaFilters) {
+    setFilters(f);
+    saveParaYaFilters(f);
+    setList(null);
+    void load(f);
+  }
 
   async function more(offset: number) {
+    const id = ++request.current;
     setBusy(true);
     try {
-      const page = await api<Page>(`/nearby?paraya=1&offset=${offset}`);
+      const page = await api<Page>(paraYaQuery(filters, offset));
+      if (id !== request.current) return;
       setList((prev) => {
         const seen = new Set(prev?.people.map((p) => p.id));
         return { people: [...(prev?.people ?? []), ...page.people.filter((p) => !seen.has(p.id))], nextOffset: page.nextOffset };
       });
     } catch (err) {
-      setError((err as Error).message);
+      if (id === request.current) setError((err as Error).message);
     } finally {
-      setBusy(false);
+      if (id === request.current) setBusy(false);
     }
   }
 
@@ -75,6 +94,9 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
   }, []);
 
   const people = list?.people.filter((p) => isActive(p.paraYa)) ?? [];
+  // La distancia máxima solo filtra si tenés ubicación y mostrás la tuya (si no, el servidor la ignora)
+  const distance: DistanceAvailability = !me?.profile?.showDistance ? "hidden" : me.profile.hasLocation ? "ok" : "no-location";
+  const active = Number(filters.withPhoto) + Number(distance === "ok" && filters.maxKm != null);
   const own = isActive(mine?.active) ? mine.active : null;
 
   return (
@@ -82,7 +104,8 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
       <header className="topbar">
         <h1 className="topbar__title">Gente</h1>
         <div className="topbar__actions">
-          <button className={`iconbtn ${busy ? "iconbtn--busy" : ""}`} disabled={busy} onClick={() => void load()} aria-label="Actualizar" title="Actualizar"><RefreshIcon /></button>
+          <button className={`iconbtn ${busy ? "iconbtn--busy" : ""}`} disabled={busy} onClick={() => void load(filters)} aria-label="Actualizar" title="Actualizar"><RefreshIcon /></button>
+          <button className={`btn btn--small ${active ? "btn--primary" : ""}`} onClick={() => setFiltering(true)}><FilterIcon /> Filtros{active ? ` · ${active}` : ""}</button>
         </div>
       </header>
       {tabs}
@@ -115,13 +138,17 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
         {!list && !failed && <SkeletonGrid />}
         {list && people.length === 0 && (
           <div className="empty">
-            <p className="empty__title">Ahora no hay nadie</p>
-            <p className="muted">Cuando alguien avise, lo vas a ver acá.</p>
+            <p className="empty__title">{active ? "Nadie con esos filtros" : "Ahora no hay nadie"}</p>
+            {active
+              ? <button className="btn btn--small" onClick={() => applyFilters({ ...NO_FILTERS, order: filters.order })}>Sacar filtros</button>
+              : <p className="muted">Cuando alguien avise, lo vas a ver acá.</p>}
           </div>
         )}
+        {people.length > 0 && <p className="muted small">Ordenado por: {filters.order === "recientes" ? "más recientes" : "más cerca"}</p>}
         {people.map((p) => <PersonCard key={p.id} p={p} />)}
         {list?.nextOffset != null && <div className="center"><button className="btn btn--small" disabled={busy} onClick={() => void more(list.nextOffset!)}>Ver más</button></div>}
       </div>
+      {filtering && <ParaYaFilterSheet initial={filters} distance={distance} onClose={() => setFiltering(false)} onApply={(f) => { setFiltering(false); applyFilters(f); }} />}
       {open && mine && <ParaYaSheet mine={{ ...mine, active: own }} onChange={setMine} onClose={() => setOpen(false)} />}
     </div>
   );
