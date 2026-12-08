@@ -35,7 +35,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 - Tus mensajes privados y en grupos, las fotos que mandás y tus álbumes privados, con la lista de quién los puede ver.
 - Favoritos (con la nota que les dejes, que solo ves vos y se borra si lo sacás de favoritos), bloqueos, reportes y quién vio tu perfil.
 
-**Pa' qulear:** si avisás que estás con ganas ahora, durante media hora mostramos en Gente y en tu perfil ese aviso, con el texto y las fotos que pongas. Lo ve cualquier persona de la app, salvo quienes bloqueaste o te bloquearon. Al terminar borramos el texto y las fotos, y al día siguiente, también el registro de que lo usaste. Si alguien lo reporta mientras está activo, queda una copia para moderación (mirá el punto 6).
+**Para ya:** si avisás que estás con ganas ahora, durante media hora mostramos en Gente y en tu perfil ese aviso, con el texto y las fotos que pongas. Lo ve cualquier persona de la app, salvo quienes bloqueaste o te bloquearon. Al terminar borramos el texto y las fotos, y al día siguiente, también el registro de que lo usaste. Si alguien lo reporta mientras está activo, queda una copia para moderación (mirá el punto 6).
 
 **El buzón de sugerencias:** si nos mandás un error o una idea desde **Yo**, guardamos el texto, pero **no quién lo mandó**. Lo lee alguien del equipo y, si puede servirle a la comunidad, lo publica en GitHub sin datos personales. Si no, lo borra.
 
@@ -47,7 +47,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 
 ## 3. Datos sensibles
 
-Usar qule.ar (y avisar que estás pa' qulear) puede decir algo sobre tu vida u orientación sexual o tu identidad de género, y el estado serológico es un dato de salud. La ley los llama **datos sensibles** y les da protección especial:
+Usar qule.ar (y avisar que estás para ya) puede decir algo sobre tu vida u orientación sexual o tu identidad de género, y el estado serológico es un dato de salud. La ley los llama **datos sensibles** y les da protección especial:
 
 - **Nadie está obligado a darlos.** El estado serológico es opcional y lo podés borrar cuando quieras.
 - Si los cargás, nos das tu consentimiento expreso para mostrarlos en tu perfil a las demás personas de la app. Solo los usamos para eso.

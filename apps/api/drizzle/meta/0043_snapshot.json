@@ -2180,8 +2180,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.pa_qulear": {
-      "name": "pa_qulear",
+    "public.para_ya": {
+      "name": "para_ya",
       "schema": "",
       "columns": {
         "user_id": {
@@ -2211,9 +2211,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "pa_qulear_user_id_user_id_fk": {
-          "name": "pa_qulear_user_id_user_id_fk",
-          "tableFrom": "pa_qulear",
+        "para_ya_user_id_user_id_fk": {
+          "name": "para_ya_user_id_user_id_fk",
+          "tableFrom": "para_ya",
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
@@ -2231,8 +2231,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.pa_qulear_photo": {
-      "name": "pa_qulear_photo",
+    "public.para_ya_photo": {
+      "name": "para_ya_photo",
       "schema": "",
       "columns": {
         "key": {
@@ -2262,8 +2262,8 @@
         }
       },
       "indexes": {
-        "pa_qulear_photo_user_idx": {
-          "name": "pa_qulear_photo_user_idx",
+        "para_ya_photo_user_idx": {
+          "name": "para_ya_photo_user_idx",
           "columns": [
             {
               "expression": "user_id",
@@ -2279,10 +2279,10 @@
         }
       },
       "foreignKeys": {
-        "pa_qulear_photo_user_id_pa_qulear_user_id_fk": {
-          "name": "pa_qulear_photo_user_id_pa_qulear_user_id_fk",
-          "tableFrom": "pa_qulear_photo",
-          "tableTo": "pa_qulear",
+        "para_ya_photo_user_id_para_ya_user_id_fk": {
+          "name": "para_ya_photo_user_id_para_ya_user_id_fk",
+          "tableFrom": "para_ya_photo",
+          "tableTo": "para_ya",
           "columnsFrom": [
             "user_id"
           ],

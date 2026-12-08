@@ -174,7 +174,7 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
       reporterMuted: Boolean(r.reporterId && muted.has(r.reporterId)),
       reason: r.reason,
       details: r.details,
-      // Reporte de una persona (sin mensaje): copia del texto reportado, por ejemplo el de su "pa' qulear"
+      // Reporte de una persona (sin mensaje): copia del texto reportado, por ejemplo el de su "para ya"
       profileText: !r.messageId && !r.groupId ? r.messageBody : null,
       status: r.status,
       resolution: r.resolution,

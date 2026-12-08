@@ -12,7 +12,7 @@
     "./aiProvenance": "./src/aiProvenance.ts",
     "./zodiac": "./src/zodiac.ts",
     "./wrapped": "./src/wrapped.ts",
-    "./paQulear": "./src/paQulear.ts",
+    "./paraYa": "./src/paraYa.ts",
     "./suggestions": "./src/suggestions.ts",
     "./suspension": "./src/suspension.ts"
   }

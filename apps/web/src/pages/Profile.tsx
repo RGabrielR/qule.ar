@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Media, type PublicProfile } from "../api";
 import { UserName } from "../components/UserName";
-import { PaQulearContent } from "../features/paQulear/PaQulearContent";
-import { isActive, minutesLeft } from "../features/paQulear/PaQulearMark";
+import { ParaYaContent } from "../features/paraYa/ParaYaContent";
+import { isActive, minutesLeft } from "../features/paraYa/ParaYaMark";
 import { BackIcon, FlameIcon, LockIcon, StarIcon } from "../components/Icons";
 import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
@@ -166,13 +166,13 @@ function ProfileView({ id }: { id: string }) {
         )}
         {toqueMsg && <p className="muted small toque-msg" role="status">{toqueMsg}</p>}
 
-        {isActive(p.paQulear) && (
-          <section className="paq paq--mine" aria-label="Pa' qulear">
-            <div className="paq__head">
-              <span className="paq__icon"><FlameIcon /></span>
-              <div className="paq__who"><b>{p.isMe ? "Estás pa' qulear" : "Está pa' qulear ahora"}</b><span className="muted small">Por {minutesLeft(p.paQulear)} min más</span></div>
+        {isActive(p.paraYa) && (
+          <section className="paraya paraya--mine" aria-label="Para ya">
+            <div className="paraya__head">
+              <span className="paraya__icon"><FlameIcon /></span>
+              <div className="paraya__who"><b>{p.isMe ? "Estás para ya" : "Está para ya"}</b><span className="muted small">Por {minutesLeft(p.paraYa)} min más</span></div>
             </div>
-            <PaQulearContent value={p.paQulear} name={p.displayName} mine={p.isMe} onOpen={(start) => p.paQulear && setViewing({ items: p.paQulear.photos, start, title: "Pa' qulear", ownerName: p.isMe ? undefined : p.displayName })} />
+            <ParaYaContent value={p.paraYa} name={p.displayName} mine={p.isMe} onOpen={(start) => p.paraYa && setViewing({ items: p.paraYa.photos, start, title: "Para ya", ownerName: p.isMe ? undefined : p.displayName })} />
           </section>
         )}
 

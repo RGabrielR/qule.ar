@@ -26,7 +26,7 @@ import { ALWAYS_COUNTS_REASON, isMutedReporter, REPORT_SPAM_TARGETS, reportSpamS
 import { notifyStaff } from "../staff.js";
 import { warnIfReachingAutoSuspend } from "../autoSuspend.js";
 import { pollReportText } from "../polls.js";
-import { activePaQulear, paQulearKeys } from "../paQulear.js";
+import { activeParaYa, paraYaKeys } from "../paraYa.js";
 
 const { profile, photo, block, report, conversation, conversationSettings, directMessage } = schema;
 
@@ -113,8 +113,8 @@ socialRoutes.get("/users/:id", async (c) => {
     myToque: id === me.id ? null : await myRecentToque(me.id, id),
     sharedUntil: [...myGrants.values()].find((x) => x)?.toISOString() ?? null,
     distance: km != null ? distanceLabel(km) : null,
-    // Si ahora está en "pa' qulear": hasta cuándo, el texto y las fotos
-    paQulear: (await activePaQulear([id], { own: id === me.id })).get(id) ?? null,
+    // Si ahora está en "para ya": hasta cuándo, el texto y las fotos
+    paraYa: (await activeParaYa([id], { own: id === me.id })).get(id) ?? null,
   });
 });
 
@@ -772,11 +772,11 @@ socialRoutes.post("/reports", async (c) => {
     evidenceKeys = pics.map((p) => p.key);
   }
   if (!rest.messageId) {
-    // Su "pa' qulear" dura media hora: si está activo, lo que se ve queda como prueba del reporte
-    const ready = (await activePaQulear([userId])).get(userId);
+    // Su "para ya" dura media hora: si está activo, lo que se ve queda como prueba del reporte
+    const ready = (await activeParaYa([userId])).get(userId);
     if (ready && !(await isBlocked(me.id, userId))) {
       messageBody = ready.text;
-      evidenceKeys = [...evidenceKeys, ...(await paQulearKeys(userId))];
+      evidenceKeys = [...evidenceKeys, ...(await paraYaKeys(userId))];
     }
   }
   const [target] = await db.select({ name: profile.displayName }).from(profile).where(eq(profile.userId, userId));

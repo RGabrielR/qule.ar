@@ -6,7 +6,7 @@ import { deleteImageUnlessEvidence, URGENT_REASONS } from "./moderation.js";
 import { releaseGroupPhotos } from "./groupPhotos.js";
 import { emitToGroupRoom, emitToUser } from "./realtime.js";
 import { dropPolls } from "./polls.js";
-import { endPaQulear, paQulearKeys } from "./paQulear.js";
+import { endParaYa, paraYaKeys } from "./paraYa.js";
 
 const { report, photo, album, groupMessage, directMessage, conversation, reaction } = schema;
 
@@ -34,7 +34,7 @@ export async function keepEvidence(userId: string) {
     .where(and(eq(directMessage.senderId, userId), isNotNull(directMessage.photoKey)));
   const groupPhotos = await db.select({ key: groupMessage.photoKey }).from(groupMessage)
     .where(and(eq(groupMessage.userId, userId), isNotNull(groupMessage.photoKey)));
-  const ready = await paQulearKeys(userId);
+  const ready = await paraYaKeys(userId);
   const all = [...ready, ...groupPhotos.map(({ key }) => key!), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
   const kept = and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]));
   await addEvidence(and(kept, inArray(report.reason, [...URGENT_REASONS])), all);
@@ -50,7 +50,7 @@ export async function keepEvidence(userId: string) {
  * No se puede deshacer: si después se reactiva la cuenta, esto no vuelve.
  */
 export async function purgeSuspendedContent(userId: string) {
-  await endPaQulear(userId);
+  await endParaYa(userId);
 
   // ---- Mensajes en grupos ----
   const msgs = await db.update(groupMessage)
