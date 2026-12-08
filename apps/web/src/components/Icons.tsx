@@ -105,11 +105,23 @@ export const PhraseIcon = () => (
   <svg {...base}><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-5 4z" /><path d="M8 8.5h8M8 12.5h5" /></svg>
 );
 /** Avisos (notificaciones): una campana. */
-export const BellIcon = () => (
-  <svg {...base} width={18} height={18}><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z" /><path d="M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
+export const BellIcon = ({ size = 18 }: { size?: number }) => (
+  <svg {...base} width={size} height={size}><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z" /><path d="M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
 );
-export const BellOffIcon = () => (
-  <svg {...base} width={16} height={16}><path d="m3 3 18 18M6 7a7 7 0 0 0-.5 2c0 5-2 6.5-2 6.5H15m4.5-1A13 13 0 0 1 18 9a6 6 0 0 0-8.3-5.5M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
+export const BellOffIcon = ({ size = 16 }: { size?: number }) => (
+  <svg {...base} width={size} height={size}><path d="m3 3 18 18M6 7a7 7 0 0 0-.5 2c0 5-2 6.5-2 6.5H15m4.5-1A13 13 0 0 1 18 9a6 6 0 0 0-8.3-5.5M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
+);
+/** Seleccionar todos: dos tildes. */
+export const CheckAllIcon = () => (
+  <svg {...base}><path d="m2 12.5 4.5 4.5L15 8" /><path d="m11 16 1 1 9-9" /></svg>
+);
+/** Bloquear: círculo tachado. */
+export const BlockIcon = () => (
+  <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg>
+);
+/** Reportar: banderita. */
+export const FlagIcon = () => (
+  <svg {...base}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></svg>
 );
 export const ShieldIcon = () => (
   <svg {...base}><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.2-7.5 9.5-4.4-1.3-7.5-4.9-7.5-9.5V6z" /><path d="M9 12l2 2 4-4" /></svg>
