@@ -10,7 +10,7 @@ import type { AppEnv } from "../lib.js";
 import { emitToUser } from "../realtime.js";
 import { pushTo } from "../push.js";
 import { logAction, requireAccess } from "../staff.js";
-import { MAX_UPLOAD_BYTES, readImage, readReportCapture } from "../storage.js";
+import { isGroupAudioKey, MAX_UPLOAD_BYTES, readImage, readReportCapture } from "../storage.js";
 
 const { report, photo, album, profile, user } = schema;
 const secret = parseWatermarkKey(process.env.ALBUM_WATERMARK_KEY);
@@ -22,7 +22,8 @@ reportPhotoRoutes.use("*", requireAccess("reports"), requireAccess("photoVerific
 
 export function canVerifyReportPhoto(r: typeof report.$inferSelect, actorId: string) {
   return Boolean(secret && r.reporterId && r.targetUserId && !r.groupId && r.status !== "dismissed" &&
-    r.reason !== "menor de edad" && r.reporterId !== actorId && r.targetUserId !== actorId);
+    r.reason !== "menor de edad" && r.reporterId !== actorId && r.targetUserId !== actorId &&
+    !r.evidenceKeys.some(isGroupAudioKey));
 }
 
 async function verifiableReport(reportId: string, actorId: string) {

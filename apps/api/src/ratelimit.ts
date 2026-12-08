@@ -26,6 +26,8 @@ export const LIMITS = {
   dmPhoto: { max: 30, windowMs: HOUR, message: "Mandaste muchas fotos. Probá de nuevo en un rato." },
   /** Fotos y videos al perfil o al álbum (el álbum admite 40, así que se pueden subir todas de una) */
   upload: { max: 60, windowMs: HOUR, message: "Subiste muchas fotos. Probá de nuevo en un rato." },
+  /** Guardar audios de grupos (cada uno se arma como video en el momento) */
+  audioSave: { max: 20, windowMs: HOUR, message: "Guardaste muchos audios. Probá de nuevo en un rato." },
   /** Reportes */
   report: { max: 15, windowMs: HOUR, message: "Mandaste muchos reportes. Si es urgente, esperá un rato y volvé a intentar." },
   /** Reportes por día: frena a quien reporta sin parar, hora tras hora (ver reportSpam.ts) */
