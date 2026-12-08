@@ -19,8 +19,10 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 | Prioridad | Motivo del reporte | Tiempo para revisarlo |
 |---|---|---|
-| **Urgente** | Menor de edad · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
+| **Urgente** | Menor de edad · Abuso o explotación de menores · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
 | Normal | Venta o drogas · Acoso · Perfil falso · Otro | Dentro de las 72 h |
+
+**Dos motivos sobre menores.** "Menor de edad" es para alguien que parece tener menos de 18. "Abuso o explotación de menores" es para una persona adulta que busca menores, o que comparte u ofrece imágenes de menores. Los dos tienen el mismo cuidado: cuentan siempre, avisan siempre a la administración general, permiten la suspensión preventiva, no admiten plazo y no muestran fotos. En el resto del documento, "por menor de edad" vale para los dos.
 
 **Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir.
 
@@ -114,7 +116,9 @@ El código está en `packages/shared/src/aiProvenance.ts` (lo usan la web y el A
 2. Si hay indicios razonables (lo dice el perfil, las fotos, los mensajes), **suspendé la cuenta**. El motivo queda registrado.
 3. Si además hay contenido sexual de una persona menor o alguien adulto intentando contactarla con fines sexuales (*grooming*, art. 131 del Código Penal), seguí el caso de abajo.
 
-### Contenido sexual de menores (el caso más grave)
+### Abuso o explotación de menores (el caso más grave)
+Incluye contenido sexual de menores y *grooming*.
+
 1. **No descargues, no reenvíes y no hagas capturas del contenido.** Tenerlo o pasarlo es delito (art. 128 del Código Penal), aunque sea para denunciarlo.
 2. **Suspendé la cuenta** enseguida. Así deja de estar visible: sus fotos y mensajes desaparecen de la app, pero con un reporte urgente abierto todos sus archivos quedan guardados en el servidor como prueba (ver "Las pruebas").
 3. **No borres el mensaje ni la cuenta.** Hace falta como prueba.

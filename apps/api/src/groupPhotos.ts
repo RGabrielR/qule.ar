@@ -1,9 +1,10 @@
+import { isMinorReason } from "@mortero/shared/reports";
 import { activeSuspension } from "./suspensionStatus.js";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { env } from "./env.js";
 import { deleteImageUnlessEvidence, isUrgent, REPORT_REASONS } from "./moderation.js";
-import { ALWAYS_COUNTS_REASON, isMutedReporter, reportCounts } from "./reportSpam.js";
+import { isMutedReporter, reportCounts } from "./reportSpam.js";
 
 /** Cuántas cuentas distintas (con antigüedad y cuyos reportes cuentan) ocultan una foto por un motivo no urgente. */
 export const GROUP_PHOTO_REPORTERS = 3;
@@ -58,7 +59,7 @@ export async function reportGroupPhoto(input: {
   details?: string;
 }): Promise<{ hidden: boolean; fresh: boolean } | null> {
   const { groupMessage, group, groupMember, report, profile, user } = schema;
-  const muted = input.reason !== ALWAYS_COUNTS_REASON && await isMutedReporter(input.reporterId).catch(() => false);
+  const muted = !isMinorReason(input.reason) && await isMutedReporter(input.reporterId).catch(() => false);
   const [reporter] = await db.select({ createdAt: user.createdAt }).from(user).where(eq(user.id, input.reporterId));
   const seasoned = Boolean(reporter && Date.now() - reporter.createdAt.getTime() >= GROUP_PHOTO_REPORTER_MIN_AGE_HOURS * 3_600_000);
   const [target] = await db.select({ name: profile.displayName }).from(profile).where(eq(profile.userId, input.targetUserId));

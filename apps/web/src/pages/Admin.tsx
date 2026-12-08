@@ -237,7 +237,7 @@ export function Admin() {
                 {s.reason && <p className="rcard__details">{s.reason}</p>}
                 {s.preventive && (
                   <p className="small">
-                    <b>Preventiva, falta revisarla.</b> La hizo alguien con el permiso Reportes por un caso de menor de edad.
+                    <b>Preventiva, falta revisarla.</b> La hizo alguien con el permiso Reportes por un caso que involucra a menores.
                     {s.suspendedByMe ? " La hiciste vos, así que la revisa otra persona del equipo." : " Mantenela o reactivá la cuenta."}
                   </p>
                 )}
@@ -444,7 +444,7 @@ function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onC
         )}
         {duration && <p className="muted small">La cuenta recupera el acceso al vencer el plazo y conserva su contenido.</p>}
         {preventive && (
-          <p className="small">Es una <b>suspensión preventiva</b>: hacela si hay indicios de que es menor de edad. Después alguien con el permiso Suspensiones la revisa y decide si se mantiene.</p>
+          <p className="small">Es una <b>suspensión preventiva</b>: hacela si hay indicios de que es menor de edad o de que abusa de menores. Después alguien con el permiso Suspensiones la revisa y decide si se mantiene.</p>
         )}
         {!preventive && (
           <button type="button" className="btn btn--small" disabled={busy} onClick={() => setReason("Filtración de fotos de álbum")}>

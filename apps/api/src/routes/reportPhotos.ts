@@ -1,3 +1,4 @@
+import { isMinorReason } from "@mortero/shared/reports";
 import { REPORT_RESPONSE_EVENT } from "@mortero/shared/realtime";
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
@@ -22,7 +23,7 @@ reportPhotoRoutes.use("*", requireAccess("reports"), requireAccess("photoVerific
 
 export function canVerifyReportPhoto(r: typeof report.$inferSelect, actorId: string) {
   return Boolean(secret && r.reporterId && r.targetUserId && !r.groupId && r.status !== "dismissed" &&
-    r.reason !== "menor de edad" && r.reporterId !== actorId && r.targetUserId !== actorId);
+    !isMinorReason(r.reason) && r.reporterId !== actorId && r.targetUserId !== actorId);
 }
 
 async function verifiableReport(reportId: string, actorId: string) {

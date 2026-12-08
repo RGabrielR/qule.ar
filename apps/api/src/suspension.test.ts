@@ -122,10 +122,10 @@ test("suspender borra mensajes en grupos y archivos, y conserva la prueba de los
   ]);
 
   // Ante un reporte abierto por menor de edad no se puede poner un plazo: la cuenta volvería sola
-  await db.insert(schema.report).values({ id: "r-menor", ...base, reason: "menor de edad" });
+  await db.insert(schema.report).values({ id: "r-menor", ...base, reason: "abuso o explotación de menores" });
   const timed = await request(`/api/admin/users/${tito.id}/suspend`, mod, json("POST", { reason: "Venta en grupos", duration: { amount: 1, unit: "days" } }));
   assert.equal(timed.status, 400);
-  assert.match(await timed.text(), /menor de edad/);
+  assert.match(await timed.text(), /involucra a menores/);
   const [untouched] = await db.select().from(schema.profile).where(eq(schema.profile.userId, tito.id));
   assert.equal(untouched.suspendedAt, null);
   await db.delete(schema.report).where(eq(schema.report.id, "r-menor"));

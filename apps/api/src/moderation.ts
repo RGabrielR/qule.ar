@@ -1,4 +1,4 @@
-import { REPORT_REASONS, URGENT_REASONS } from "@mortero/shared/reports";
+import { REPORT_REASONS, URGENT_REASONS, isMinorReason } from "@mortero/shared/reports";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { pushTo } from "./push.js";
@@ -23,7 +23,7 @@ export async function notifyModeratorsUrgent(reason: string) {
   await notifyStaff(
     "reports",
     { title: "Reporte urgente", body: "Abrí Moderación para revisarlo.", url: "/admin", tag: "reporte-urgente" },
-    { ownersAlways: reason === "menor de edad" },
+    { ownersAlways: isMinorReason(reason) },
   );
 }
 

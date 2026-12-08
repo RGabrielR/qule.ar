@@ -91,8 +91,11 @@ test("moderación ve las fotos reportadas pixeladas, la nítida queda en el Regi
   assert.equal(await viewedClear(reported), 1);
 
   // Reporte por menores: no se muestra ni pixelada
-  const minor = await flag(await publish(), b.cookie, "menor de edad");
-  assert.equal((await photo(minor, 0)).status, 403);
-  const again = await (await app.request("/admin/reports", { headers: { cookie: mod.cookie } })).json() as { id: string; photos: number }[];
-  assert.equal(again.find((r) => r.id === minor)?.photos, 0);
+  const reportedTwice = await publish();
+  for (const [reason, cookie] of [["menor de edad", b.cookie], ["abuso o explotación de menores", a.cookie]]) {
+    const minor = await flag(reportedTwice, cookie, reason);
+    assert.equal((await photo(minor, 0)).status, 403);
+    const again = await (await app.request("/admin/reports", { headers: { cookie: mod.cookie } })).json() as { id: string; photos: number }[];
+    assert.equal(again.find((r) => r.id === minor)?.photos, 0);
+  }
 });
