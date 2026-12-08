@@ -6,6 +6,8 @@ import test from "node:test";
 import { Hono } from "hono";
 import sharp from "sharp";
 
+const REPORT_DETAILS = "Contexto sintético para el reporte: qué pasó, dónde fue y cuándo. ".repeat(2);
+
 test("moderación ve las fotos reportadas pixeladas, la nítida queda en el Registro y las de menores no se muestran", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "qule-fotos-pixeladas-"));
   process.env.DATA_DIR = dir;
@@ -55,7 +57,7 @@ test("moderación ve las fotos reportadas pixeladas, la nítida queda en el Regi
   async function flag(messageId: string, cookie: string, reason: string) {
     const r = await app.request("/reports", {
       method: "POST", headers: { cookie, "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: sender.id, reason, messageId, messageKind: "group" }),
+      body: JSON.stringify({ userId: sender.id, reason, details: REPORT_DETAILS, messageId, messageKind: "group" }),
     });
     assert.equal(r.status, 200);
     const [row] = await db.select({ id: schema.report.id }).from(schema.report)
@@ -67,7 +69,7 @@ test("moderación ve las fotos reportadas pixeladas, la nítida queda en el Regi
   const viewedClear = async (id: string) => (await db.select().from(schema.modAction)
     .where(and(eq(schema.modAction.targetId, id), eq(schema.modAction.action, "Vio sin pixelar una foto de un reporte")))).length;
 
-  const reported = await flag(await publish(), a.cookie, "fotos inapropiadas");
+  const reported = await flag(await publish(), a.cookie, "acoso");
   const list = await (await app.request("/admin/reports", { headers: { cookie: mod.cookie } })).json() as { id: string; photos: number }[];
   assert.equal(list.find((r) => r.id === reported)?.photos, 1);
 

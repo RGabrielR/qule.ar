@@ -1,3 +1,4 @@
+import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN } from "@mortero/shared/reports";
 import { isSuspended } from "../suspensionStatus.js";
 import { DM_EVENTS, INBOX_LIMIT, READ_RECEIPT_LIMIT, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notExists, or, sql, type SQLWrapper } from "drizzle-orm";
@@ -689,12 +690,15 @@ socialRoutes.post("/reports", async (c) => {
       userId: z.string().optional(),
       groupId: z.string().optional(),
       reason: z.enum(REPORT_REASONS),
-      details: z.string().trim().max(1000).optional(),
+      details: z.string().trim().min(REPORT_DETAILS_MIN).max(REPORT_DETAILS_MAX),
       messageId: z.string().optional(),
       messageKind: z.enum(["group", "dm"]).optional(),
     })
     .safeParse(body);
-  if (!r.success) throw new HTTPException(400, { message: "Elegí un motivo" });
+  if (!r.success) {
+    const badReason = r.error.issues.some((issue) => issue.path[0] === "reason");
+    throw new HTTPException(400, { message: badReason ? "Elegí un motivo" : `Contanos qué pasó, con al menos ${REPORT_DETAILS_MIN} caracteres` });
+  }
   const { userId: maybeUser, groupId, ...rest } = r.data;
 
   if (file !== undefined) {
