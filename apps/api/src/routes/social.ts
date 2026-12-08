@@ -17,6 +17,7 @@ import { albumAccess, markAlbumNoticesRevoked, recordView } from "./premium.js";
 import { myRecentToque } from "./toques.js";
 import { pushDm } from "../push.js";
 import { EXPIRING_GRACE_MS, EXPIRING_SECONDS } from "../expiring.js";
+import { holdMinorSuspensions } from "../expireSuspensions.js";
 import { deleteImageUnlessEvidence, isUrgent, notifyModeratorsUrgent, REPORT_REASONS } from "../moderation.js";
 import { reportGroupPhoto } from "../groupPhotos.js";
 import { limit } from "../ratelimit.js";
@@ -801,6 +802,8 @@ socialRoutes.post("/reports", async (c) => {
  */
 async function afterReport(reporterId: string, reason: string) {
   const minor = reason === ALWAYS_COUNTS_REASON;
+  // Si la cuenta reportada está por volver de una suspensión con plazo, espera a que alguien revise el reporte
+  if (minor) await holdMinorSuspensions().catch((e) => console.error("holdMinorSuspensions", e));
   // Una cuenta cuyos reportes no cuentan (decisión de moderación) no manda avisos. Su reporte queda en la cola igual.
   if (!minor && await isMutedReporter(reporterId).catch(() => false)) return;
   // Si alguien ignoró la alerta (eran reportes de verdad), lo urgente vuelve a avisar al instante

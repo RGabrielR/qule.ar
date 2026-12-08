@@ -246,6 +246,52 @@ test("suspender borra mensajes en grupos y archivos, y conserva la prueba de los
     assert.equal(audit[0].actorId, null);
   });
 
+  await t.test("con un reporte abierto por menor de edad la suspensión con plazo no vence sola", async () => {
+    const { expireSuspensions, holdMinorSuspensions } = await import("./expireSuspensions.js");
+    const target = await account("Noa");
+    const other = await account("Ivo");
+    const reporter = await account("Eva");
+    const day = 24 * 3_600_000;
+    const suspend = async (id: string, until: number) => {
+      await db.update(schema.profile).set({ suspendedAt: new Date(Date.now() - day), suspendedUntil: new Date(until), suspendReason: "Acoso" })
+        .where(eq(schema.profile.userId, id));
+    };
+    const until = async (id: string) =>
+      (await db.select().from(schema.profile).where(eq(schema.profile.userId, id)))[0].suspendedUntil?.getTime() ?? null;
+
+    // Lejos del vencimiento no cambia nada
+    const far = Date.now() + 3 * day;
+    await suspend(target.id, far);
+    const reportMinor = () => request("/api/reports", reporter, json("POST", { userId: target.id, reason: "menor de edad" }));
+    assert.equal((await reportMinor()).status, 200);
+    assert.equal(await until(target.id), far);
+
+    // Vencida y sin revisar: se extiende un día. La de otra cuenta, sin reporte por menor, vence igual
+    await suspend(target.id, Date.now() - 1_000);
+    await suspend(other.id, Date.now() - 1_000);
+    await db.insert(schema.report).values({ id: "r-otro", reporterId: reporter.id, targetUserId: other.id, reason: "acoso" });
+    assert.equal(await expireSuspensions(), 1);
+    assert.equal(await until(other.id), null);
+    assert.ok((await until(target.id))! > Date.now() + day - 60_000);
+    assert.equal((await request(`/api/users/${target.id}`, reporter)).status, 404);
+    assert.equal(await holdMinorSuspensions(), 0, "no la extiende de nuevo hasta que esté por vencer");
+    const held = (await db.select().from(schema.modAction).where(eq(schema.modAction.targetId, target.id)))
+      .filter((entry) => entry.action.startsWith("Extendió una suspensión"));
+    assert.equal(held.length, 1);
+    assert.equal(held[0].actorId, null);
+
+    // Un reporte que llega a minutos del vencimiento también la frena, sin esperar a la próxima corrida
+    await suspend(target.id, Date.now() + 60_000);
+    assert.equal((await reportMinor()).status, 200);
+    assert.ok((await until(target.id))! > Date.now() + day - 60_000);
+
+    // Al descartar los reportes la cuenta vuelve sola
+    await db.update(schema.report).set({ status: "dismissed" }).where(eq(schema.report.targetUserId, target.id));
+    await suspend(target.id, Date.now() - 1_000);
+    assert.equal(await expireSuspensions(), 1);
+    assert.equal(await until(target.id), null);
+    assert.equal((await request(`/api/users/${target.id}`, reporter)).status, 200);
+  });
 });
 
 test("los días duran 24 horas y los meses respetan el último día del mes de destino", async () => {
