@@ -31,12 +31,13 @@ function PeopleGrid({ title, people, empty, note, tabs }: { title: string; peopl
   const returning = useNavigationType() === "POP";
   const arrival = useArrival(people?.map((p) => p.id), { quietFirst: returning, columns: 3 });
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
+    <div className="page" ref={pageRef}>
       <header className={tabs ? "topbar" : "topbar topbar--thread"}>
         {!tabs && <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>}
         <h1 className="topbar__title topbar__title--sm">{tabs ? "Gente" : title}</h1>
       </header>
       {tabs}
+      <div className={`page__body ${enter}`}>
       {note && <p className="muted small page-note">{note}</p>}
       {!people && <SkeletonGrid className="grid--spaced" />}
       {people && people.length === 0 && <div className="empty"><p className="muted">{empty}</p></div>}
@@ -61,6 +62,7 @@ function PeopleGrid({ title, people, empty, note, tabs }: { title: string; peopl
           ))}
         </ul>
       )}
+      </div>
     </div>
   );
 }

@@ -201,12 +201,13 @@ export function Settings() {
   }
 
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Mi perfil"><BackIcon /></button>
         <h1 className="topbar__title">Configuración</h1>
       </header>
 
+      <div className={`page__body ${enter}`}>
       <ThemeSetting />
       <NotificationsSetting prefs={me.profile.notifyPrefs ?? {}} staff={(me.user.access ?? []).length > 0} owner={(me.user.access ?? []).includes("owner")} />
       {error && <p className="notice notice--error" role="alert">{error}</p>}
@@ -309,6 +310,7 @@ export function Settings() {
           <Link to="/terminos">Términos</Link> · <Link to="/privacidad">Privacidad</Link>.
         </p>
       </section>
+      </div>
     </div>
   );
 }

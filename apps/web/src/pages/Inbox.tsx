@@ -91,10 +91,11 @@ export function Inbox() {
   const pullRefresh = usePullToRefresh(pageRef, () => refreshConversations("refresh"));
 
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
+    <div className="page" ref={pageRef}>
       <header className="topbar"><h1 className="topbar__title">Mensajes</h1></header>
       {errorNotice}
       {pullRefresh}
+      <div className={`page__body ${enter}`}>
       {!!list?.length && (
         <div className="searchbar form">
           <input className="input" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={query} maxLength={60}
@@ -182,6 +183,7 @@ export function Inbox() {
           </button>
         </div>
       )}
+      </div>
       {sheet && <FilterSheet initial={filters} onClose={() => setSheet(false)} onApply={(f) => {
         setFilters(f);
         setSheet(false);

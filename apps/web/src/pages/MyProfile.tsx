@@ -373,11 +373,12 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   const photoNotice = photoError && <div className="toast toast--upload-error" role="alert">{photoError}</div>;
 
   return (
-    <div className={`page profile-editor ${enter}`} data-keyboard-open={keyboardOpen || undefined}>
+    <div className="page profile-editor" data-keyboard-open={keyboardOpen || undefined}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" aria-label="Volver a Mi perfil" onClick={leave} disabled={mediaLocked}><BackIcon /></button>
         <h1 className="topbar__title">Editar perfil</h1>
       </header>
+      <div className={`page__body ${enter}`}>
       {isNew && (
         <p className="notice notice--info welcome">
           ¡Bienvenide a {APP_NAME}! Subí una foto y completá lo que quieras.
@@ -556,6 +557,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
           </button>
         </div>
       </form>
+      </div>
     </div>
   );
 }
