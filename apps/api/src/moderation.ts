@@ -1,3 +1,4 @@
+import { REPORT_REASONS, URGENT_REASONS, isMinorReason } from "@mortero/shared/reports";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { pushTo } from "./push.js";
@@ -8,23 +9,7 @@ import { reportCounts } from "./reportSpam.js";
 
 const { report } = schema;
 
-/**
- * Motivos de reporte. Los tres primeros son urgentes: se revisan primero, avisan a moderación al instante
- * y, si varias personas los reportan, ocultan el perfil de la grilla hasta que alguien lo revise.
- * Tiene que coincidir con REPORT_REASONS en apps/web/src/options.ts. Ver docs/MODERACION.md.
- */
-export const REPORT_REASONS = [
-  "menor de edad",
-  "contenido íntimo sin consentimiento",
-  "amenazas o violencia",
-  "venta o drogas",
-  "acoso",
-  "fotos inapropiadas",
-  "perfil falso",
-  "spam",
-  "otro",
-] as const;
-export const URGENT_REASONS: readonly string[] = REPORT_REASONS.slice(0, 3);
+export { REPORT_REASONS, URGENT_REASONS };
 export const isUrgent = (reason: string) => URGENT_REASONS.includes(reason);
 
 /** Cuántas personas distintas tienen que reportar algo urgente para ocultar el perfil de la grilla. */
@@ -38,7 +23,7 @@ export async function notifyModeratorsUrgent(reason: string) {
   await notifyStaff(
     "reports",
     { title: "Reporte urgente", body: "Abrí Moderación para revisarlo.", url: "/admin", tag: "reporte-urgente" },
-    { ownersAlways: reason === "menor de edad" },
+    { ownersAlways: isMinorReason(reason) },
   );
 }
 

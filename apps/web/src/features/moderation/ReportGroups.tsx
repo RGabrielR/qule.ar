@@ -1,3 +1,4 @@
+import { isMinorReason } from "@mortero/shared/reports";
 import { SuspensionTiming } from "./SuspensionTiming";
 import { useMemo, useState } from "react";
 import { ReportPhotos } from "./ReportPhotos";
@@ -166,7 +167,7 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
   const verifiable = g.reports.filter((report) => report.photoVerification);
   const open = g.reports.filter((x) => x.status === "open");
   const isOpen = open.length > 0;
-  const preventive = open.find((report) => report.reason === "menor de edad");
+  const preventive = open.find((report) => isMinorReason(report.reason));
   const generalSuspension = preventive ?? open.find((report) => !report.photoVerification || !report.photoEvidence);
   // Los motivos de un perfil o un grupo (no de un mensaje) y los comentarios de quienes reportaron
   const notes = g.reports.filter((x) => x.details || !x.messageId);

@@ -12,6 +12,7 @@
     "./aiProvenance": "./src/aiProvenance.ts",
     "./zodiac": "./src/zodiac.ts",
     "./wrapped": "./src/wrapped.ts",
+    "./reports": "./src/reports.ts",
     "./suspension": "./src/suspension.ts"
   }
 }
