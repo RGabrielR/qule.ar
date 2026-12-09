@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Media, type PublicProfile } from "../api";
 import { UserName } from "../components/UserName";
-import { BackIcon, LockIcon, StarIcon } from "../components/Icons";
+import { ParaYaContent } from "../features/paraYa/ParaYaContent";
+import { isActive, minutesLeft } from "../features/paraYa/ParaYaMark";
+import { BackIcon, FlameIcon, LockIcon, StarIcon } from "../components/Icons";
 import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
 import { InviteToGroups } from "../components/Invite";
@@ -163,6 +165,16 @@ function ProfileView({ id }: { id: string }) {
           </div>
         )}
         {toqueMsg && <p className="muted small toque-msg" role="status">{toqueMsg}</p>}
+
+        {isActive(p.paraYa) && (
+          <section className="paraya paraya--mine" aria-label="Para ya">
+            <div className="paraya__head">
+              <span className="paraya__icon"><FlameIcon /></span>
+              <div className="paraya__who"><b>{p.isMe ? "Estás para ya" : "Está para ya"}</b><span className="muted small">Por {minutesLeft(p.paraYa)} min más</span></div>
+            </div>
+            <ParaYaContent value={p.paraYa} name={p.displayName} mine={p.isMe} onOpen={(start) => p.paraYa && setViewing({ items: p.paraYa.photos, start, title: "Para ya", ownerName: p.isMe ? undefined : p.displayName })} />
+          </section>
+        )}
 
         {p.privateAlbum && (p.privateAlbum.albums.length ? p.privateAlbum.albums.map((a) => (
           <section className="album" key={a.id}>

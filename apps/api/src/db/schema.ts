@@ -566,3 +566,21 @@ export const suggestion = pgTable("suggestion", {
   publishedAt: timestamp("published_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("suggestion_pending_idx").on(t.createdAt).where(sql`${t.publishedAt} is null`)]);
+
+/**
+ * "Para ya" (ver paraYa.ts): quién avisó que está con ganas ahora. Dura media hora y se puede una vez por día.
+ * Al terminar se borran el texto y las fotos; la fila queda hasta el día siguiente solo para contar el turno del día.
+ */
+export const paraYa = pgTable("para_ya", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  body: encryptedMessageText("body"),
+});
+
+export const paraYaPhoto = pgTable("para_ya_photo", {
+  key: text("key").primaryKey(),
+  userId: text("user_id").notNull().references(() => paraYa.userId, { onDelete: "cascade" }),
+  ai: text("ai"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("para_ya_photo_user_idx").on(t.userId)]);

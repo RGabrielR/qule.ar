@@ -33,6 +33,7 @@ import { ProfilePage } from "./pages/Profile";
 import { EditProfile } from "./pages/MyProfile";
 import { MyReport, MyReports } from "./pages/MyReports";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
+import { ParaYa } from "./pages/ParaYa";
 import { SuggestionBox } from "./pages/SuggestionBox";
 import { Settings } from "./pages/Settings";
 import { BlockedPeople } from "./pages/BlockedPeople";
@@ -90,6 +91,7 @@ export function App() {
           <Route path="/" element={<Navigate to="/cerca" replace />} />
           <Route path="/cerca" element={<PeopleView />} />
           <Route path="/cerca/nuevos" element={<PeopleView view="nuevos" />} />
+          <Route path="/cerca/para-ya" element={<PeopleView view="para-ya" />} />
           <Route path="/cerca/toques" element={<PeopleView view="toques" />} />
           {/* En compu, la lista queda a la izquierda y lo abierto a la derecha (ver features/desktop/SplitView.tsx) */}
           <Route path="/grupos" element={<SplitView list={<Groups />} empty={GROUPS_EMPTY} />}>
@@ -178,10 +180,11 @@ function GroupRoute() {
 
 const UnseenToquesContext = createContext(0);
 
-/** Gente: las pestañas Todos, Nuevos y Toques. */
-function PeopleView({ view = "todos" }: { view?: GridView | "toques" }) {
+/** Gente: las pestañas Todos, Nuevos, Para ya y Toques. */
+function PeopleView({ view = "todos" }: { view?: GridView | "toques" | "para-ya" }) {
   const unseen = useContext(UnseenToquesContext);
   const tabs = <PeopleTabs unseen={unseen} />;
+  if (view === "para-ya") return <ParaYa tabs={tabs} />;
   // Con key, cada pestaña de la grilla arranca de cero (su propia consulta, posición y caché)
   return view === "toques" ? <Toques tabs={tabs} /> : <Nearby key={view} view={view} tabs={tabs} />;
 }

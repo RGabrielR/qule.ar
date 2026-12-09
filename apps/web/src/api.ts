@@ -180,7 +180,13 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   myShares: { albumId: string; expiresAt: string | null }[];
   // El último toque que le mandé, si fue hace menos de 12 horas
   myToque: { kind: string; at: string } | null;
+  paraYa?: ParaYa | null;
 };
+
+/** Un "para ya" activo: hasta cuándo, y lo que puso. */
+export type ParaYa = { until: string; text: string | null; photos: Media[] };
+/** El mío: si está activo y si todavía tengo el turno de hoy. */
+export type MyParaYa = { active: ParaYa | null; available: boolean };
 
 export type NearbyPerson = {
   id: string;
@@ -195,6 +201,7 @@ export type NearbyPerson = {
   recent: boolean;
   distance: string | null;
   favorite: boolean;
+  paraYa?: ParaYa;
 };
 
 /** Encuesta de un grupo: solo totales, nunca quién votó qué. myVote es mi opción (null si no voté). */
