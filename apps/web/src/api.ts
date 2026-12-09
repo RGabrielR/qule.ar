@@ -276,6 +276,8 @@ export type MyGroup = {
   lastMessageAt: string | null;
   /** Hay mensajes que no leí. El general nunca. */
   unread: boolean;
+  /** Mensajes sin leer que me mencionan, del más viejo al más nuevo (también en el general). */
+  mentions: string[];
 };
 
 export type GroupListing = {

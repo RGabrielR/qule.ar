@@ -7,7 +7,7 @@ import { GroupAvatar } from "../components/GroupAvatar";
 import { PhotoPicker, type PreparedGroupPhoto } from "../components/GroupPhoto";
 import { GROUP_EVENTS, useTabData } from "../features/navigation/tabData";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
-import { BellOffIcon, HashIcon, PlusIcon } from "../components/Icons";
+import { AtIcon, BellOffIcon, HashIcon, PlusIcon } from "../components/Icons";
 import { JoinButton } from "../components/JoinButton";
 import { PendingTab, pendingTotal } from "../features/groups/PendingTab";
 import { GroupTagEditor, GroupTagFilter, GroupTagList } from "../features/groups/GroupTags";
@@ -177,6 +177,12 @@ export function Groups() {
                   <p className="gcard__meta">{g.memberCount} {g.memberCount === 1 ? "miembro" : "miembros"}</p>
                 </div>
                 {g.muted && <span className="gcard__muted" role="img" aria-label="Grupo silenciado"><BellOffIcon /></span>}
+                {g.mentions.length > 0 && (
+                  <span className="gcard__mention" role="img"
+                    aria-label={g.mentions.length === 1 ? "Te mencionaron" : `Te mencionaron ${g.mentions.length} veces`}>
+                    <AtIcon />
+                  </span>
+                )}
                 {g.unread && <span className="gcard__unread" role="img" aria-label="Mensajes nuevos" />}
               </GroupMenuRow>
             );

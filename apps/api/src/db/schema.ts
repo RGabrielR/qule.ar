@@ -303,6 +303,17 @@ export const groupMember = pgTable("group_member", {
 }, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_member_user_idx").on(t.userId)]);
 
 /**
+ * A quién mencionaron en cada mensaje de grupo publicado, para mostrar la @ en Mis grupos y saltar a la mención.
+ * Se anota al publicarse el mensaje (groupMentionsRecord.ts). Es chica: solo los mensajes con menciones.
+ */
+export const groupMentionRecipient = pgTable("group_mention_recipient", {
+  messageId: text("message_id").notNull().references(() => groupMessage.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
+  at: timestamp("at", { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.messageId, t.userId] }), index("gmr_user_at_idx").on(t.userId, t.at)]);
+
+/**
  * Solicitudes de ingreso. Nadie puede meter a otra persona en un grupo: se entra pidiendo o aceptando una invitación (group_invite).
  * status: pending | accepted | rejected | cancelled | removed (expulsión, sirve para el período de espera)
  */

@@ -11,7 +11,7 @@ import { Avatar } from "../components/Avatar";
 import { GroupMessageText } from "../features/groups/GroupMessageText";
 import { editGroupDraft, emptyGroupDraft, trimGroupDraft, useGroupMentionSuggestions } from "../features/groups/GroupMentionSuggestions";
 import { GroupAvatar } from "../components/GroupAvatar";
-import { BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon } from "../components/Icons";
+import { AtIcon, BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon } from "../components/Icons";
 import { JoinButton } from "../components/JoinButton";
 import { ReportDialog } from "../components/ReportDialog";
 import { GroupActions } from "../features/groups/GroupActions";
@@ -63,7 +63,7 @@ export function GroupChat() {
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
   const blurOf = useExplicitBlur();
-  const { markGroupMuted } = useTabData();
+  const { markGroupMuted, groups } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
@@ -139,22 +139,34 @@ function GroupChatThread({ id }: { id: string }) {
     setQuoteWindow(null);
   }
 
-  async function jumpTo(quote: NonNullable<GroupMessage["replyTo"]>) {
-    cancelHistoryRequest();
-    if (highlightMessage(quote.id)) return;
-    if (quote.body === null) {
+  async function jumpToQuote(quote: NonNullable<GroupMessage["replyTo"]>) {
+    if (quote.body === null && !document.getElementById(`gm-${quote.id}`)) {
+      cancelHistoryRequest();
       setNotice({ kind: "info", text: "El mensaje citado ya no está disponible." });
       return;
     }
+    await jumpTo(quote.id);
+  }
+
+  async function jumpTo(messageId: string) {
+    cancelHistoryRequest();
+    if (highlightMessage(messageId)) return;
     setFindingQuote(true);
-    await requestHistory<QuoteWindow>(new URLSearchParams({ around: quote.id }), page => {
+    await requestHistory<QuoteWindow>(new URLSearchParams({ around: messageId }), page => {
       stickToBottom.current = false;
       flushSync(() => {
         if (page.hasNewer) setQuoteWindow(page);
         else resumeLiveHistory(page.messages, page.hasMore);
       });
-      highlightMessage(quote.id);
+      highlightMessage(messageId);
     });
+  }
+
+  function jumpToMention() {
+    const [next, ...rest] = mentionQueue ?? [];
+    if (!next) return;
+    setMentionQueue(rest);
+    void jumpTo(next);
   }
 
   async function requestHistory<T>(query: URLSearchParams, apply: (page: T) => void) {
@@ -203,8 +215,27 @@ function GroupChatThread({ id }: { id: string }) {
   const [findingQuote, setFindingQuote] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const [showJumpToEnd, setShowJumpToEnd] = useState(false);
+  // Menciones sin leer al abrir el chat, para el botón de @. Se toman antes de que el grupo quede leído.
+  const [mentionQueue, setMentionQueue] = useState<string[] | null>(null);
   const historyRequest = useRef<AbortController | null>(null);
   const stickToBottom = useRef(true);
+
+  // Corre antes que el efecto de useLiveGroups que marca el grupo como leído, así toma las menciones a tiempo
+  const groupMentions = groups?.find((g) => g.id === id)?.mentions;
+  useLayoutEffect(() => {
+    if (mentionQueue === null && groupMentions) setMentionQueue(groupMentions);
+  }, [groupMentions, mentionQueue]);
+
+  // Si me mencionan mientras miro mensajes viejos, se suma al botón de @
+  useEffect(() => {
+    const s = getSocket();
+    const onMention = ({ groupId, messageId }: { groupId: string; messageId: string }) => {
+      if (groupId !== id || stickToBottom.current) return;
+      setMentionQueue((queue) => queue?.includes(messageId) ? queue : [...(queue ?? []), messageId]);
+    };
+    s.on("group:mention", onMention);
+    return () => { s.off("group:mention", onMention); };
+  }, [id]);
 
   const isMember = Boolean(info?.role);
   const isMod = info?.role === "owner" || info?.role === "moderator";
@@ -803,7 +834,7 @@ function GroupChatThread({ id }: { id: string }) {
                   </div>
                 )}
                 {m.replyTo && (
-                  <button type="button" className="quote" onClick={() => jumpTo(m.replyTo!)}>
+                  <button type="button" className="quote" onClick={() => jumpToQuote(m.replyTo!)}>
                     <span className="quote__name"><UserName name={m.replyTo.authorName} /></span>
                     <span className="quote__body">{m.replyTo.body ?? "Mensaje borrado"}</span>
                   </button>
@@ -880,16 +911,26 @@ function GroupChatThread({ id }: { id: string }) {
         })}
         <div ref={endRef} aria-hidden="true" />
       </div>
-      {(showJumpToEnd || quoteWindow || findingQuote) && (
+      {(showJumpToEnd || quoteWindow || findingQuote || !!mentionQueue?.length) && (
         <div className="chat__jump">
-          <button type="button" className="iconbtn chat__jump-button" aria-label="Ir al último mensaje"
-            onClick={jumpToEnd}>
-            <ChevronDownIcon />
-          </button>
+          {!!mentionQueue?.length && (
+            <button type="button" className={`iconbtn chat__jump-button chat__jump-button--mention${showJumpToEnd || quoteWindow || findingQuote ? " chat__jump-button--stacked" : ""}`}
+              aria-label={mentionQueue.length === 1 ? "Ir a la mención" : `Ir a la próxima mención, quedan ${mentionQueue.length}`}
+              onClick={jumpToMention}>
+              <AtIcon />
+              {mentionQueue.length > 1 && <b className="badge" key={mentionQueue.length}>{mentionQueue.length}</b>}
+            </button>
+          )}
+          {(showJumpToEnd || quoteWindow || findingQuote) && (
+            <button type="button" className="iconbtn chat__jump-button" aria-label="Ir al último mensaje"
+              onClick={jumpToEnd}>
+              <ChevronDownIcon />
+            </button>
+          )}
         </div>
       )}
 
-      {findingQuote && <p className="notice" role="status">Buscando el mensaje citado…</p>}
+      {findingQuote && <p className="notice" role="status">Buscando el mensaje…</p>}
       {notice && (
         <div className={`notice notice--${notice.kind}`} role="status">
           <span>{notice.text}</span>

@@ -10,6 +10,10 @@ export const GroupIcon = () => (
 export const ReplyIcon = () => (
   <svg {...base}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
 );
+/** Te mencionaron (la @ de Mis grupos y del chat). */
+export const AtIcon = () => (
+  <svg {...base}><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.9 7.9" /></svg>
+);
 export const ChatIcon = () => (
   <svg {...base}><path d="M21 12a8 8 0 0 1-11.8 7L4 20.5l1.5-4.6A8 8 0 1 1 21 12z" /></svg>
 );
