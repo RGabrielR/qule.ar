@@ -3,6 +3,7 @@ import { applyQuickFilter, QUICK_FILTER_LABEL, type QuickFilterKey } from "../fe
 import { zodiacLabel } from "../features/profile/zodiac";
 import { useState, type ReactNode } from "react";
 import { SocialUsernames } from "../features/profile/SocialUsernames";
+import { UserName } from "./UserName";
 import type { AiOrigin, PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
 import { ProfileCoverImage } from "../features/profile/ProfileCoverImage";
@@ -75,7 +76,7 @@ export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur
       {aside}
       {displayName && <div className={aside ? "profile__name profile__name--with-aside" : "profile__name"}>
         <div className="profile__nameline">
-          <h1>{displayName}</h1>
+          <h1><UserName name={displayName} /></h1>
           {age != null && <span>{age}</span>}
         </div>
         {(status && (status.online || status.recent || status.distance)) && (

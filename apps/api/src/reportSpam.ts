@@ -1,3 +1,5 @@
+import { MINOR_REASONS } from "@mortero/shared/reports";
+import { activeSuspension } from "./suspensionStatus.js";
 import { createHmac } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNotNull, notInArray, sql, type SQL } from "drizzle-orm";
 import { dataKey } from "./crypt.js";
@@ -60,14 +62,13 @@ const DAY = 86_400_000;
 
 // ---------- Reportes que no cuentan ----------
 
-/**
- * Los reportes por menor de edad cuentan siempre, aunque vengan de una cuenta cuyos reportes no cuentan: con menores
- * en juego es preferible moderar de más (interés superior de niñas, niños y adolescentes, Ley 26.061).
+/*
+ * Los reportes que involucran a menores (MINOR_REASONS) cuentan siempre, aunque vengan de una cuenta cuyos reportes no
+ * cuentan: con menores en juego es preferible moderar de más (interés superior de niñas, niños y adolescentes, Ley 26.061).
  */
-export const ALWAYS_COUNTS_REASON = "menor de edad";
 
-/** Condición SQL: el reporte cuenta (lo mandó la app, es por menor de edad o viene de una cuenta no silenciada). */
-export const reportCounts: SQL = sql`(${report.reporterId} is null or ${report.reason} = ${ALWAYS_COUNTS_REASON} or ${report.reporterId} not in (select ${reportMute.userId} from ${reportMute}))`;
+/** Condición SQL: el reporte cuenta (lo mandó la app, involucra a menores o viene de una cuenta no silenciada). */
+export const reportCounts: SQL = sql`(${report.reporterId} is null or ${inArray(report.reason, [...MINOR_REASONS])} or ${report.reporterId} not in (select ${reportMute.userId} from ${reportMute}))`;
 
 /** Cuentas cuyos reportes dejaron de contar. */
 export async function mutedReporters(): Promise<Set<string>> {
@@ -249,7 +250,7 @@ export async function reportSpamAlerts(now = new Date()): Promise<ReportSpamAler
   if (!candidates.length) return [];
 
   const [suspended, muted, ignored, latest, history, dismissable] = await Promise.all([
-    db.select({ id: profile.userId }).from(profile).where(and(inArray(profile.userId, candidates), isNotNull(profile.suspendedAt))),
+    db.select({ id: profile.userId }).from(profile).where(and(inArray(profile.userId, candidates), activeSuspension())),
     db.select({ id: reportMute.userId }).from(reportMute).where(inArray(reportMute.userId, candidates)),
     db.select({ id: modAction.targetId, at: sql<string>`max(${modAction.createdAt})` }).from(modAction)
       .where(and(eq(modAction.action, REPORT_SPAM_IGNORED), inArray(modAction.targetId, candidates)))

@@ -1,7 +1,12 @@
+import { isMinorReason } from "@mortero/shared/reports";
+import { SuspensionTiming } from "./SuspensionTiming";
 import { useMemo, useState } from "react";
+import { ReportPhotos } from "./ReportPhotos";
 import { Link } from "react-router";
 import { api, type StaffAccess } from "../../api";
+import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
+import { VoicePlayer } from "../../components/VoicePlayer";
 import {
   filterGroups, groupReports, NO_FILTERS, type ReportedMessage, type ReportFilters, type ReportGroup, type ReportSort, type ReportType,
 } from "./groupReports";
@@ -163,7 +168,7 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
   const verifiable = g.reports.filter((report) => report.photoVerification);
   const open = g.reports.filter((x) => x.status === "open");
   const isOpen = open.length > 0;
-  const preventive = open.find((report) => report.reason === "menor de edad");
+  const preventive = open.find((report) => isMinorReason(report.reason));
   const generalSuspension = preventive ?? open.find((report) => !report.photoVerification || !report.photoEvidence);
   // Los motivos de un perfil o un grupo (no de un mensaje) y los comentarios de quienes reportaron
   const notes = g.reports.filter((x) => x.details || !x.messageId);
@@ -199,13 +204,18 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
         <Link to={r.target.id ? `/perfil/${r.target.id}` : "#"} className="rcard__who">
           <Avatar src={r.target.photo} name={r.target.name} size={40} />
           <span>
-            <b>{r.target.name}</b> <span className="muted">{r.target.age || ""}</span>
+            <b><UserName name={r.target.name} /></b> <span className="muted">{r.target.age || ""}</span>
             <span className="muted small rcard__count">
               {plural(r.targetReportCount, "reporte", "reportes")} en total
               {r.targetSuspendedAt && " · suspendida"}
               {r.targetAutoHidden && !r.targetSuspendedAt && " · oculta de la grilla hasta revisar"}
               {r.targetAutoSuspendAt && !r.targetSuspendedAt && <b>{` · se suspende sola el ${fmt(r.targetAutoSuspendAt)} si nadie lo revisa`}</b>}
             </span>
+            {r.targetSuspendedAt && (
+              <span className="muted small rcard__count">
+                <SuspensionTiming suspendedAt={r.targetSuspendedAt} suspendedUntil={r.targetSuspendedUntil} />
+              </span>
+            )}
           </span>
         </Link>
       )}
@@ -214,7 +224,7 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
         <b>{plural(g.reports.length, "reporte", "reportes")}</b>
         {g.automatic ? " automáticos de la app" : ` de ${plural(g.reporters, "persona", "personas")}`}
         {g.reports.length > 1 && ` · el primero el ${fmt(g.oldest)}`}
-        {g.reports.length === 1 && !r.automatic && !r.reporterHidden && ` · ${r.reporter?.name ?? "una cuenta borrada"}`}
+        {g.reports.length === 1 && !r.automatic && !r.reporterHidden && <> · <UserName name={r.reporter?.name ?? "una cuenta borrada"} /></>}
         {g.muted > 0 && (g.reports.length === 1 ? " · no cuenta" : ` · ${g.muted} no ${g.muted === 1 ? "cuenta" : "cuentan"}`)}
       </p>
 
@@ -225,6 +235,8 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
           {g.messages.slice(MESSAGES_SHOWN).map((m) => <MessageBlock key={m.key} m={m} has={has} act={act} />)}
         </details>
       )}
+
+      <ReportPhotos reports={g.reports} />
 
       {g.reports.length === 1 ? (
         notes[0]?.details && <Note r={notes[0]} />
@@ -270,6 +282,7 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
 
 /** Un mensaje reportado (o el mismo texto en varios mensajes), con el botón para borrarlo. */
 function MessageBlock({ m, has, act }: { m: ReportedMessage; has: (...need: StaffAccess[]) => boolean; act: (fn: () => Promise<unknown>) => void }) {
+  const audioReport = m.reports.find((r) => r.message?.audioEvidence && r.status !== "dismissed");
   // Un reporte abierto de cada mensaje: borrar el mensaje cierra todos sus reportes
   const toDelete = m.ids.flatMap((id) => {
     const r = m.reports.find((x) => x.messageId === id && x.status === "open");
@@ -290,13 +303,17 @@ function MessageBlock({ m, has, act }: { m: ReportedMessage; has: (...need: Staf
       </span>
       {m.message.body && <p>{m.message.body}</p>}
       {m.message.photo && <p className="muted">{m.message.hidden ? "Foto oculta. Revisá si corresponde suspender la cuenta." : "[foto]"}</p>}
+      {m.message.audio && <p className="muted">{m.message.hidden ? "Nota de voz oculta" : "Nota de voz reportada"}</p>}
+      {has("reports") && audioReport && <VoicePlayer key={audioReport.id} src={`/api/admin/reports/${audioReport.id}/audio-evidence`} label="Escuchar audio reportado" />}
       {m.message.deleted && m.message.body && <span className="muted small">Copia guardada al reportarlo</span>}
       {has("reports") && !m.message.deleted && toDelete.length > 0 && (
         <div className="rcard__actions">
           {m.message.hidden && toDelete.length === 1 && (urgentOpen && !has("sanctions") ? (
-            <p className="muted small">Tiene un reporte urgente: la puede restaurar alguien con Suspensiones.</p>
+            <p className="muted small">Tiene un reporte urgente. Hace falta el permiso Suspensiones para restaurar.</p>
           ) : (
-            <button className="btn btn--small" onClick={() => act(() => api(`/admin/reports/${toDelete[0]}/restore-group-photo`, { method: "POST" }))}>Restaurar foto</button>
+            <button className="btn btn--small" onClick={() => act(() => api(`/admin/reports/${toDelete[0]}/restore-group-${m.message.audio ? "audio" : "photo"}`, { method: "POST" }))}>
+              {m.message.audio ? "Restaurar nota de voz" : "Restaurar foto"}
+            </button>
           ))}
           <button className="btn btn--small" onClick={remove}>{toDelete.length > 1 ? `Borrar los ${toDelete.length} mensajes` : "Borrar este mensaje"}</button>
         </div>
@@ -310,7 +327,7 @@ function Note({ r, withMeta }: { r: Report; withMeta?: boolean }) {
   const who = r.automatic ? "la app" : r.reporterHidden ? null : r.reporter?.name ?? "una cuenta borrada";
   return (
     <p className="small rcard__note">
-      {withMeta && <><b>{r.reason}</b> · <span className="muted">{fmt(r.createdAt)}{who && ` · ${who}`}</span>{r.details && <br />}</>}
+      {withMeta && <><b>{r.reason}</b> · <span className="muted">{fmt(r.createdAt)}{who && <> · <UserName name={who} /></>}</span>{r.details && <br />}</>}
       {r.details ? <span className="rcard__details">“{r.details}”</span> : !withMeta && <span className="muted">Sin comentario</span>}
     </p>
   );

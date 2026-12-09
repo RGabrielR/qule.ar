@@ -29,7 +29,7 @@ function showSwipe(el: HTMLElement, dx: number) {
 }
 
 /**
- * Deslizar la fila de un mensaje para la derecha lo responde, como en WhatsApp: se arrastra la fila entera (no solo
+ * Deslizar la fila de un mensaje para la derecha lo responde, como en las apps de mensajería: se arrastra la fila entera (no solo
  * el globo), sea un mensaje propio o ajeno. Dentro de la fila va un `.swipe-reply` con el ícono, que aparece al tirar.
  * Con el mouse no: ahí está "Responder" en el menú del mensaje.
  */
