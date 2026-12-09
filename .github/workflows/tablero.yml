@@ -53,7 +53,8 @@ jobs:
             const issue = context.payload.issue;
             const number = Number(process.env.TABLERO_PROYECTO);
             if (!process.env.TABLERO_TOKEN || !number) return core.setFailed("Falta TABLERO_TOKEN o TABLERO_PROYECTO");
-            const gql = getOctokit(process.env.TABLERO_TOKEN).graphql;
+            // github-script v7 no trae getOctokit: se usa el mismo cliente con el token del tablero
+            const gql = github.graphql.defaults({ headers: { authorization: `token ${process.env.TABLERO_TOKEN}` } });
 
             const normalizar = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
             const responder = (body) => github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body });
@@ -141,7 +142,8 @@ jobs:
             const number = Number(process.env.TABLERO_PROYECTO);
             // Sin token (por ejemplo, PRs de Dependabot) no se corta nada: el PR se carga a mano
             if (!process.env.TABLERO_TOKEN || !number) return core.warning("Falta TABLERO_TOKEN o TABLERO_PROYECTO");
-            const gql = getOctokit(process.env.TABLERO_TOKEN).graphql;
+            // github-script v7 no trae getOctokit: se usa el mismo cliente con el token del tablero
+            const gql = github.graphql.defaults({ headers: { authorization: `token ${process.env.TABLERO_TOKEN}` } });
 
             const { user } = await gql(`query($owner: String!, $number: Int!) {
               user(login: $owner) { projectV2(number: $number) { id
