@@ -9,6 +9,7 @@
 //   · sanctions: suspender y reactivar cuentas.
 //   · appeals: revisar pedidos de revisión de suspensiones (mantener o levantar la medida).
 //   · photoVerification: verificar fotos de los reportes junto con el permiso reports.
+//   · suggestions: leer el buzón de sugerencias y publicarlas o descartarlas. No ve quién las mandó: no se guarda.
 // Nadie con permisos chicos ve mails, IPs ni datos de salud, ni puede tocar grupos o permisos.
 import { eq, inArray, sql } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
@@ -18,7 +19,7 @@ import { env } from "./env.js";
 import type { AppEnv } from "./lib.js";
 import { pushTo } from "./push.js";
 
-export const STAFF_PERMISSIONS = ["reports", "sanctions", "appeals", "photoVerification"] as const;
+export const STAFF_PERMISSIONS = ["reports", "sanctions", "appeals", "photoVerification", "suggestions"] as const;
 export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
 export type Access = StaffPermission | "owner";
 

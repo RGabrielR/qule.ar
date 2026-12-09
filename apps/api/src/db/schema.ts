@@ -549,3 +549,20 @@ export const wrappedTally = pgTable("wrapped_tally", {
   optionId: text("option_id").notNull(),
   votes: integer("votes").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.edition, t.categoryId, t.optionId] })]);
+
+/**
+ * Buzón de sugerencias (ver suggestions.ts). A propósito no guarda quién lo mandó. Lo que se descarta se borra; de lo
+ * que se publica en GitHub quedan el título y el link, sin el texto original.
+ */
+export const suggestion = pgTable("suggestion", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(), // error | mejora | idea
+  // Cifrado: es texto libre y puede traer datos personales. null cuando ya se publicó.
+  body: encryptedMessageText("body"),
+  title: text("title"),
+  url: text("url"),
+  // Alguien del equipo la está publicando (ver publishSuggestion)
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("suggestion_pending_idx").on(t.createdAt).where(sql`${t.publishedAt} is null`)]);
