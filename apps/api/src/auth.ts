@@ -16,6 +16,9 @@ export const auth = betterAuth({
   basePath: "/api/auth",
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: [env.APP_URL],
+  // Si el intento con Google ya se usó o venció, no se sabe a qué pantalla volver. Sin esto iba a la portada, que
+  // mandaba a Entrar sin ningún aviso.
+  onAPIError: { errorURL: new URL("/entrar", env.APP_URL).href },
   // IP real de quien usa la app, para el límite de intentos y la sesión. Sale de un encabezado que el proxy de
   // adelante pisa siempre (CLIENT_IP_HEADER, ver docs/DEPLOY.md). Por defecto Better Auth usaba X-Forwarded-For,
   // que puede mandar cualquiera: con eso el límite de intentos se salteaba.
