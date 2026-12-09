@@ -87,7 +87,9 @@ test("Moderación en compu: lista de temas y el elegido al lado, con teclado", a
     ],
   }));
   await page.route((url) => url.pathname === "/api/admin/report-spam", (route) => route.fulfill({ json: { alerts: [], muted: [] } }));
+  let receivedHistoryRequested = false;
   await page.route((url) => /\/api\/admin\/reports\/r\d\/history$/.test(url.pathname), (route) => {
+    receivedHistoryRequested = true;
     const url = new URL(route.request().url());
     const older = url.searchParams.has("before");
     return route.fulfill({ json: { items: [{
@@ -126,8 +128,11 @@ test("Moderación en compu: lista de temas y el elegido al lado, con teclado", a
   await expect(list.getByRole("list").getByRole("button").first()).toHaveAccessibleName(/Perfil Uno/);
   await expect(list.getByRole("button", { name: /Perfil Uno/ })).toHaveAttribute("aria-current", "true");
   await expect(detail.getByText("Mensaje reportado", { exact: true })).toBeVisible();
+  // Cerrado no pide nada: los recibidos se cargan recién al abrirlo
+  expect(receivedHistoryRequested).toBe(false);
   await detail.getByText("Ver reportes recibidos", { exact: true }).click();
   await expect(detail.getByText("Comentario de un reporte anterior")).toBeVisible();
+  expect(receivedHistoryRequested).toBe(true);
   await expect(detail.getByText("Descartado", { exact: true })).toBeVisible();
   await expect(detail.getByRole("heading", { name: "Reportes enviados por esta cuenta" })).toHaveCount(0);
   await detail.getByRole("button", { name: "Mostrar más" }).click();

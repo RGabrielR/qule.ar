@@ -254,10 +254,7 @@ function AccountHistoryCard({ id, g, version, showSent }: { id: string; g: Repor
         </>
       )}
 
-      <details key={r.id} className="rcard__notes">
-        <summary className="muted small">Ver reportes recibidos</summary>
-        <HistoryList reportId={r.id} direction="received" current={current} />
-      </details>
+      <ReceivedHistory key={r.id} reportId={r.id} current={current} />
       {showSent && <HistoryList key={r.id} reportId={r.id} direction="sent" current={current} />}
 
       <div className="rcard__actions">
@@ -373,6 +370,22 @@ type HistoryEntry = Pick<Report, "id" | "reason" | "details" | "status" | "resol
   targetName: string | null;
 };
 type HistoryPage = { items: HistoryEntry[]; next: string | null };
+
+/** Los recibidos se piden recién al abrir el desplegable: son un pedido aparte del resto del historial. */
+function ReceivedHistory({ reportId, current }: { reportId: string; current: Set<string> }) {
+  const [opened, setOpened] = useState(false);
+  return (
+    <details
+      className="rcard__notes"
+      onToggle={(e) => {
+        if (e.currentTarget.open) setOpened(true);
+      }}
+    >
+      <summary className="muted small">Ver reportes recibidos</summary>
+      {opened && <HistoryList reportId={reportId} direction="received" current={current} />}
+    </details>
+  );
+}
 
 function HistoryList({ reportId, direction, current }: {
   reportId: string;
