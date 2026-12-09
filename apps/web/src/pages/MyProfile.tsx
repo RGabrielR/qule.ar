@@ -153,6 +153,8 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   const publicPhotos = photos.filter((p) => !p.isPrivate);
   const privatePhotos = photos.filter((p) => p.isPrivate);
   const mediaLocked = preparing !== null || uploading || mediaBusy || saving;
+  // Preparar la próxima foto de una tanda no tiene que impedir borrar las que ya están subidas.
+  const removeLocked = uploading || mediaBusy || saving;
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setForm((previous) => ({ ...previous, [k]: v }));
     setError("");
@@ -399,7 +401,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
                 {i === 0 ? <span className="photos__main">Principal</span> : (
                   <button className="photos__action" disabled={mediaLocked} onClick={() => reorder(publicPhotos, i, 0)}>Hacer principal</button>
                 )}
-                <button className="photos__remove" aria-label="Borrar foto" disabled={mediaLocked} onClick={() => removePhoto(p.id)}>✕</button>
+                <button className="photos__remove" aria-label="Borrar foto" disabled={removeLocked} onClick={() => removePhoto(p.id)}>✕</button>
                 <button className="photos__lock" aria-label="Pasar al álbum privado" title="Pasar al álbum privado" disabled={mediaLocked} onClick={() => moveMedia(p.id, albums[0]?.id ?? "private")}><LockIcon /></button>
               </div>
               <ExplicitPhotoNote photo={p} disabled={mediaLocked} onRequest={() => requestExplicitReview(p.id)} />
@@ -448,7 +450,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
                         {p.kind === "video" && <span className="album__play">▶ {duration(p.seconds)}</span>}
                       </button>
                       <MoveTo current={p.albumId} albums={albums} canGoPublic={p.kind === "photo"} disabled={mediaLocked} onMove={(target) => moveMedia(p.id, target)} />
-                      <button className="photos__remove" aria-label="Borrar archivo" disabled={mediaLocked} onClick={() => removePhoto(p.id)}>✕</button>
+                      <button className="photos__remove" aria-label="Borrar archivo" disabled={removeLocked} onClick={() => removePhoto(p.id)}>✕</button>
                     </div>
                     <PhotoOrder index={i} total={items.length} disabled={mediaLocked} onMove={(step) => reorder(items, i, i + step)} />
                   </div>
