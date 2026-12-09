@@ -1,3 +1,4 @@
+import type { GroupMention, VisibleGroupMention } from "@mortero/shared/groupMentions";
 import type { ZodiacSign } from "@mortero/shared/zodiac";
 import type { HasPlace } from "./features/place/hasPlace";
 import { createAuthClient } from "better-auth/react";
@@ -68,8 +69,11 @@ export function closeSocket() {
  */
 export type AiOrigin = "generated" | "edited" | null;
 
-/** `photoAi` solo viene si la foto principal está hecha con IA. */
-export type Author = { id: string; name: string; age: number | null; photo: string | null; photoAi?: AiOrigin };
+/**
+ * explicit: su foto principal está marcada como explícita; se tapa según quien mira (ver features/explicit).
+ * `photoAi` solo viene si la foto principal está hecha con IA.
+ */
+export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: boolean; photoAi?: AiOrigin };
 
 /** Un toque recibido. */
 export type Toque = Author & { kind: string; at: string; unseen: boolean };
@@ -138,6 +142,7 @@ export type Me = {
     /** Avisos que apagó (false). Lo que no está cuenta como prendido. */
     notifyPrefs: Partial<Record<NotifyKind, boolean>>;
     suspendedAt: string | null;
+    suspendedUntil: string | null;
     suspendReason: string | null;
     /** Versión de los términos que aceptó (null: cuenta anterior a los términos) */
     termsVersion: string | null;
@@ -202,13 +207,15 @@ export type GroupMessage = {
   id: string;
   groupId: string;
   body: string | null;
+  mentions?: VisibleGroupMention[];
+  editableMentions?: GroupMention[];
   status: "queued" | "published" | "cancelled" | "deleted";
   scheduledAt: string;
   photo?: "available" | "hidden" | null;
   /** Si la foto está hecha con IA. */
   photoAi?: AiOrigin;
   // En los grupos solo se muestra nombre y foto, sin la edad
-  author: Pick<Author, "id" | "name" | "photo">;
+  author: Pick<Author, "id" | "name" | "photo" | "explicit">;
   replyTo: { id: string; authorName: string; body: string | null } | null;
   reactions: { kind: string; by: string[] }[];
   /** Si es una encuesta: el texto (body) es la pregunta. Ver features/polls. */

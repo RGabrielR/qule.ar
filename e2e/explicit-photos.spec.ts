@@ -118,3 +118,37 @@ test("a las cuentas que ya existían se les avisa que la opción existe (375 px)
   await expect(notice).toHaveCount(0);
   await expect(tile(page, author)).toHaveClass(/tile--blur/);
 });
+
+test("las fotitos del chat general y de Toques también se tapan (375 px)", async ({ page, baseURL }) => {
+  test.setTimeout(60_000);
+  const author = await createAccount(baseURL!, "Autor Fotito");
+  const viewer = await createAccount(baseURL!, "Mira Fotito");
+  await addPhotos(baseURL!, author, ["red"]);
+
+  // El autor le manda un toque y escribe en el chat general
+  const api = await request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+  try {
+    await expect(await api.post("/api/auth/sign-in/email", { data: { email: author.email, password: author.password } })).toBeOK();
+    await signIn(page, viewer);
+    const me = await (await page.request.get("/api/me")).json();
+    await expect(await api.post(`/api/users/${me.user.id}/toques`, { data: { kind: "hola" } })).toBeOK();
+    await expect(await api.post("/api/groups/general/messages", { data: { body: "Hola desde la foto tapada" } })).toBeOK();
+  } finally {
+    await api.dispose();
+  }
+
+  // Toques: la foto del autor, borrosa como en la grilla
+  await page.goto("/cerca/toques");
+  const cell = tile(page, author);
+  await expect(cell).toHaveAccessibleName(/foto tapada/);
+  await expect(cell).toHaveClass(/tile--blur/);
+
+  // Chat general: la fotito redonda del autor, borrosa
+  await page.goto("/grupos/general");
+  const message = page.locator(".gmsg").filter({ hasText: "Hola desde la foto tapada" });
+  const avatar = message.locator(".avatar--blur");
+  await expect(avatar).toHaveCount(1);
+  expect(await avatar.locator("img").evaluate((img) => getComputedStyle(img).filter)).toContain("blur");
+  expect(await noSideScroll(page)).toBe(375);
+  await page.screenshot({ path: test.info().outputPath("chat-general-tapado.png") });
+});

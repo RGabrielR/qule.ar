@@ -267,6 +267,34 @@
       "when": 1796241059746,
       "tag": "0037_grupos_como_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796428401566,
+      "tag": "0038_wrapped",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796663361227,
+      "tag": "0039_limpia_controles_bidi_en_nombres",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796663368275,
+      "tag": "0040_menciones_en_grupos",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796663413060,
+      "tag": "0041_suspensiones_con_duracion",
+      "breakpoints": true
     }
   ]
 }

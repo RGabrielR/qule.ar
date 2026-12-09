@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 24 de noviembre de 2026**
+**Versión beta · 9 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -58,6 +58,8 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 **Fotos explícitas:** para que quien no quiera verlas pueda taparlas (Configuración → Fotos), un modelo abierto (NudeNet) revisa las fotos de tu perfil y marca las que muestran genitales o culo al descubierto. Corre en nuestro servidor: **ninguna foto sale a otra empresa ni a una IA externa**. La marca solo sirve para mostrar esa foto borrosa a quien eligió taparlas: no baja la foto, no cambia dónde aparecés en la grilla y no es una sanción. No se revisan los álbumes privados ni las fotos de los mensajes. Si el modelo se equivoca, podés pedir que moderación lo revise desde Editar perfil.
 
+**Links en los chats:** al tocar un link, nuestro servidor lo compara con listas públicas de sitios de estafas ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)). El link no se guarda ni se le manda a nadie.
+
 **No** vendemos datos, **no** mostramos publicidad y **no** armamos perfiles para terceros.
 
 ## 5. Dónde están y quién más los ve
@@ -99,11 +101,11 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - El texto de los mensajes privados, y la copia que se guarda si alguien los reporta, se guardan cifrados.
 - Las fotos y los videos se guardan cifrados: quien copie la carpeta de fotos o un backup sin la clave no los puede ver.
 - Los backups se cifran en el servidor antes de salir y se guardan afuera, así que si el servidor se pierde o lo vulneran, los backups siguen a salvo.
-- Las cuentas nuevas tienen que confirmar el mail antes de aparecer en Gente, y al crearlas hay un chequeo contra bots que no usa servicios de terceros.
+- Las cuentas nuevas con mail tienen que confirmarlo antes de usar la app, y al crearlas hay un chequeo contra bots que no usa servicios de terceros.
 - La base de datos no es accesible desde internet: solo la ve la app.
 - Al servidor solo se entra con clave SSH, con bloqueo de intentos fallidos y actualizaciones de seguridad automáticas.
 - A las fotos y los videos les borramos los metadatos y la ubicación.
-- No podemos impedir capturas de pantalla. Por eso, las fotos de los álbumes privados, las que te mandan por privado y las temporales se muestran con el nombre de quien las mira encima, y se esconden cuando salís de la app. Esa marca se dibuja en tu pantalla: no se guarda ni se le manda a nadie.
+- No podemos impedir capturas de pantalla. Por eso, las fotos privadas (álbumes, chats, temporales y grupos) llevan escrito el nombre de quien las mira, también si se guardan. Las de los álbumes llevan además una marca invisible, para saber de qué cuenta salió una copia filtrada.
 - Las notificaciones no dicen quién te escribió ni qué.
 
 Lo que todavía no hacemos: cifrar el resto de los datos guardados en el servidor (por ejemplo, los mensajes de los grupos) ni los mensajes de punta a punta. La clave que cifra los mensajes privados, las fotos y los videos está en el mismo servidor: protege las copias y los backups, pero no a alguien que tome el control del servidor entero. Ningún sistema es 100 % seguro, y menos uno en beta. Si pasa algo que afecte tus datos, te vamos a avisar.

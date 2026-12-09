@@ -1,11 +1,13 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { isDisposableEmail } from "disposable-email-domains-js";
 import { verifySolution } from "./botCheck.js";
 import { forgetUnlisted } from "./verification.js";
 import { db, schema } from "./db/index.js";
 import { env } from "./env.js";
 import { resetMail, sendMail, verifyMail } from "./mail.js";
+import { stripBidiControls } from "./names.js";
 import { clustered, hit } from "./shared.js";
 
 export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -55,6 +57,30 @@ export const auth = betterAuth({
       verification: schema.verification,
     },
   }),
+  // Se aplica al alta por correo y por Google. Las cuentas existentes siguen entrando.
+  // Better Auth también escribe nombres al entrar con Google o cambiar los datos de la cuenta.
+  databaseHooks: {
+    user: {
+      create: {
+        before: async ({ email, name }) => {
+          if (isDisposableEmail(email)) {
+            throw new APIError("BAD_REQUEST", {
+              code: "DISPOSABLE_EMAIL",
+              message: "Ese correo es temporal. Usá tu correo habitual.",
+            });
+          }
+          return { data: { name: stripBidiControls(name).trim() || "Cuenta sin nombre" } };
+        },
+      },
+      update: {
+        before: async ({ name }) => {
+          if (name === undefined) return;
+          if (typeof name !== "string") throw new APIError("BAD_REQUEST", { message: "Poné un nombre" });
+          return { data: { name: stripBidiControls(name).trim() || "Cuenta sin nombre" } };
+        },
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,

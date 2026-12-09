@@ -22,7 +22,7 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 | **Urgente** | Menor de edad · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
 | Normal | Acoso · Fotos inapropiadas · Perfil falso · Spam · Otro | Dentro de las 72 h |
 
-**Ocultamiento por precaución.** Si un perfil recibe reportes urgentes de **3 personas distintas** que todavía nadie revisó, deja de aparecer en "Cerca" y en las listas para invitar a grupos. No es una suspensión: la cuenta sigue funcionando. Vuelve a aparecer cuando moderación cierra esos reportes. Así se limita el daño si nadie llega a revisarlo enseguida.
+**Ocultamiento por precaución.** Si un perfil recibe reportes urgentes de **3 personas distintas** que todavía nadie revisó, deja de aparecer en Gente (Todos y Nuevos) y en las listas para invitar a grupos. No es una suspensión: la cuenta sigue funcionando. Vuelve a aparecer cuando moderación cierra esos reportes. Así se limita el daño si nadie llega a revisarlo enseguida.
 
 **Suspensión automática.** Si **5 personas distintas** reportan a la misma cuenta **por el mismo motivo** en **3 semanas** y esos reportes siguen abiertos, a quienes tienen el permiso Suspensiones (y a la administración general, siempre) les llega un aviso, y en el reporte aparece cuándo se suspende sola. Si en **24 horas** nadie descarta esos reportes ni actúa, la app suspende la cuenta. Queda en Suspendidas como "Automática, falta revisarla": alguien del equipo la **mantiene** o **reactiva la cuenta**, y la persona puede pedir una revisión como en cualquier suspensión.
 
@@ -148,8 +148,11 @@ Al reportar, la app guarda una copia de lo reportado: el texto del mensaje y sus
 
 - Si **descartás** el reporte, la copia se borra.
 - Si el reporte **termina en una medida** (borrar el mensaje o suspender), la copia se conserva como prueba.
-- **Al suspender** se borra lo público de la persona: sus mensajes en grupos (también los que tenía en cola), sus reacciones en grupos, sus fotos, álbumes y videos, y las fotos que mandó por privado. Quienes tienen los grupos o las charlas abiertas lo ven desaparecer en vivo. Antes de borrar se guarda la prueba: si tiene un reporte urgente abierto o que terminó en una medida, **todos** sus archivos quedan guardados con ese reporte; los demás reportes sobre su perfil guardan sus fotos públicas. Los textos de sus mensajes privados no se borran: son privados y son la prueba de quien los recibió. Si después se reactiva la cuenta, lo borrado no vuelve.
-- Los archivos guardados solo los puede pedir moderación. El panel dice cuántos hay, pero **no los muestra ni hace falta descargarlos**. Si una fiscalía los pide, quien administra el servidor los entrega.
+- **Al suspender de forma permanente o preventiva** se borra lo público de la persona: sus mensajes en grupos (también los que tenía en cola), sus reacciones en grupos, sus fotos, álbumes y videos, y las fotos que mandó por privado. Quienes tienen los grupos o las charlas abiertas lo ven desaparecer en vivo. Antes de borrar se guarda la prueba: si tiene un reporte urgente abierto o que terminó en una medida, **todos** sus archivos quedan guardados con ese reporte; los demás reportes sobre su perfil guardan sus fotos públicas. Los textos de sus mensajes privados no se borran: son privados y son la prueba de quien los recibió. Si después se reactiva la cuenta, lo borrado no vuelve.
+- **Con un reporte abierto por menor de edad no se puede poner un plazo**, porque la cuenta volvería sola. Se suspende sin plazo o, si el reporte no corresponde, se descarta antes.
+- **Las fotos de un reporte se ven pixeladas.** Con el permiso Reportes, la tarjeta muestra las fotos del reporte muy pixeladas, lo justo para saber de qué tipo de imagen se trata. Cada toque la muestra un poco más nítida, así nadie se encuentra de golpe con algo fuerte. La versión nítida recién llega al celu en el último toque, y verla queda en el Registro. No se guardan en el dispositivo.
+- **Las de reportes por menores no se muestran**, ni pixeladas: ahí se suspende y se denuncia (ver arriba), y no hace falta que nadie las mire.
+- El resto de los archivos guardados (videos, capturas) no se muestran ni hace falta descargarlos. Si una fiscalía los pide, quien administra el servidor los entrega.
 
 ### Verificar fotos de álbumes privados
 
@@ -166,6 +169,7 @@ La consulta queda en **Registro** con el reporte y la acción. La captura que ad
 - **Mirá solo lo necesario** para resolver el reporte: el mensaje o el perfil reportado. Nada más. Son datos personales, y muchas veces sensibles (Ley 25.326).
 - **No compartas** fuera del equipo de moderación nada de lo que ves en un reporte.
 - **Escribí siempre el motivo** al suspender. Queda registrado y es lo que ve la persona suspendida.
+- **Elegí el plazo** cuando apliques una suspensión con el permiso Suspensiones. Puede durar horas, días, meses o ser permanente. La temporal conserva el contenido, pausa los mensajes en cola y devuelve el acceso al vencer. La cuenta vuelve a aparecer en Gente cuando el servidor registra el vencimiento, hasta 30 minutos después. Las preventivas y automáticas se revisan desde Suspendidas.
 - **Cuidado con los reportes falsos.** Si muchas cuentas nuevas reportan a la misma persona sin motivo, puede ser un ataque. Descartá esos reportes y, si hace falta, suspendé a quienes los mandan.
 - **Si te equivocaste**, la suspensión se puede levantar desde la pestaña Suspendidas. Lo que se borró al suspender (mensajes en grupos, fotos y álbumes) no vuelve.
 
@@ -181,6 +185,8 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 | Verificar fotos | Comparar capturas con fotos de los álbumes privados de las cuentas vinculadas a un reporte. También requiere Reportes |
 
 **Suspensión preventiva por menor de edad.** Con un reporte abierto por "menor de edad" y indicios suficientes, quien tiene solo el permiso Reportes puede suspender la cuenta en el momento, sin esperar a alguien con Suspensiones. Le llega un aviso a quienes tienen Suspensiones (a la administración general, siempre) y la cuenta aparece en Suspendidas como "Preventiva, falta revisarla": otra persona la **mantiene** o **reactiva la cuenta**. Quien la hizo no la puede confirmar. Alcanza cualquier reporte por menor de edad, aunque venga de una cuenta cuyos reportes no cuentan (ver "Reportes de mala fe"). Igual que cualquier suspensión, la persona puede pedir una revisión.
+
+**Ritmo del general.** La administración general elige cuántos mensajes puede mandar cada persona cada 2 minutos en el chat general (de 1 a 6), desde los detalles del General. Vale en el momento y queda en el Registro.
 
 Solo la administración general puede dar de baja o reactivar grupos, ver quién mandó cada reporte, dar y sacar permisos, suspender a alguien del equipo y ver el **Registro**. A la administración general no la puede suspender nadie desde la app. Nadie del equipo ve mails, IPs ni datos de salud. Los permisos se chequean en el servidor, no solo escondiendo botones.
 

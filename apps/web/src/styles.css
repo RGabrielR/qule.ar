@@ -7,6 +7,8 @@
 :root {
   color-scheme: dark;
   --tabbar-h: 64px;
+  /* Alto del encabezado: 12 + 40 (un botón de ícono) + 12 + 1 de línea */
+  --topbar-h: 65px;
   --tabbar-inset: var(--safe-b);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
@@ -246,12 +248,18 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
   .pull-refresh { transition: none; }
   .pull-refresh__spin { animation: none; }
 }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px; border-bottom: 1px solid var(--line); background: var(--bg); flex: none; position: sticky; top: 0; z-index: var(--z-sticky); }
+/* Encabezado: el mismo alto en todas las pantallas (--topbar-h), tenga o no botones o subtítulo.
+   - Pestañas (Gente, Grupos, Mensajes, Yo): título grande, a 16 px del borde.
+   - Pantallas internas (.topbar--thread): flecha de volver a 8 px del borde y título más chico, en una sola línea. */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px; border-bottom: 1px solid var(--line); background: var(--bg); flex: none; position: sticky; top: 0; z-index: var(--z-sticky); }
 .topbar--thread { justify-content: flex-start; padding-left: 8px; }
-.topbar__title { font-family: var(--display); font-size: var(--title-sm); font-weight: 800; letter-spacing: -0.02em; }
-.topbar__sub { color: var(--muted); font-size: var(--text-xs); display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+.topbar__title { font-family: var(--display); font-size: var(--title-sm); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.topbar--thread .topbar__title { min-width: 0; font-size: var(--text-xl); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* El subtítulo va en una línea (si no entra, se corta con puntos): con dos, el encabezado crecía */
+.topbar__sub { color: var(--muted); font-size: var(--text-xs); line-height: 1.3; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar__sub svg { vertical-align: -2px; margin-right: 5px; }
 .topbar__who { display: flex; align-items: center; gap: 10px; }
-.topbar__actions { display: flex; align-items: center; gap: 4px; }
+.topbar__actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .conversation-header-menu { position: relative; margin-left: auto; z-index: var(--z-raised); }
 .topbar__link::after { content: ""; position: absolute; inset: 0; }
 .topbar__link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -269,6 +277,9 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 /* Fotos que entran con un fundido al terminar de cargar (components/photoAppear.ts); las de caché ya vienen marcadas */
 .photo-appear { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .photo-appear[data-loaded] { opacity: 1; }
+/* Foto explícita tapada en una fotito (chat, toques, mensajes; ver features/explicit) */
+.avatar--blur { position: relative; overflow: hidden; }
+.avatar--blur img { width: 100%; height: 100%; object-fit: cover; display: block; filter: blur(var(--explicit-blur-avatar)); transform: scale(1.2); }
 .avatar--empty { display: grid; place-items: center; font-weight: 700; color: var(--accent-2); background: var(--accent-soft); }
 
 /* Esqueletos (components/Skeleton.tsx): aparecen si la espera pasa de un instante y laten despacio */
@@ -431,6 +442,45 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .bubble__photo-button { position: relative; display: block; max-width: 100%; margin: 2px 0 4px; padding: 0; border: 0; border-radius: var(--radius-lg); background: transparent; overflow: hidden; }
 .bubble__photo { display: block; max-width: 100%; max-height: 360px; object-fit: cover; }
 .bubble__meta time { display: inline; margin: 0; }
+
+/* Link de un grupo compartido: no se ve la dirección, se ve esta tarjeta con la vista previa. */
+.group-share {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  margin: 4px 0 2px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  white-space: normal;
+}
+.group-share--fallback { grid-template-columns: minmax(0, 1fr); }
+.group-share__photo { display: flex; width: 56px; min-height: 48px; }
+.group-share__photo .gcard__icon { width: 100%; height: 100%; border-radius: var(--radius-lg); }
+.group-share__text { display: grid; gap: 1px; min-width: 0; align-content: center; }
+.group-share__title { font-size: var(--text-md); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.group-share__description {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere;
+}
+.group-share__meta { color: var(--muted); font-size: var(--text-xs); }
+.group-share__skeleton-photo { width: 100%; height: 100%; border-radius: var(--radius-lg); }
+.group-share__skeleton-title { width: 45%; height: 14px; }
+.group-share__skeleton-line { width: 70%; height: 10px; }
+.bubble--share { width: min(100%, 520px); max-width: 100%; }
+.bubble .group-share { background: transparent; }
+.bubble--mine .group-share { border-color: var(--accent-line); color: var(--accent-ink); }
+.bubble--mine .group-share__description, .bubble--mine .group-share__meta { color: var(--accent-ink-muted); }
+@media (hover: hover) and (pointer: fine) {
+  .group-share:hover .group-share__title { text-decoration: underline; }
+}
+
 .seen { align-self: flex-end; font-size: var(--text-xs); color: var(--muted); padding-right: 4px; }
 
 /* ---------- Perfil ---------- */
@@ -650,6 +700,10 @@ button.photos__add:hover:not(:disabled) { border-color: var(--accent); color: va
 .glist { list-style: none; margin: 0; padding: 6px 0; }
 .glist__more { display: flex; justify-content: center; padding: 12px 16px 20px; }
 .gcard { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+/* Mantener apretado un grupo de Mis grupos abre el menú debajo de la fila (como en Mensajes) */
+.glist__row { position: relative; }
+.glist__row > .gcard { -webkit-touch-callout: none; user-select: none; }
+.gcard__muted { display: flex; flex: none; color: var(--muted); }
 /* Fila ancha: al tocarla se ilumina el fondo, como en Mensajes */
 a.gcard { transition: background-color var(--dur-fast) var(--ease-out); }
 a.gcard:active { background: var(--surface); }
@@ -842,7 +896,7 @@ a.gcard:active { background: var(--surface); }
 .lightbox__stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: pan-y; animation: photo-in var(--dur-base) var(--ease-out) backwards; }
 .lightbox__track { position: absolute; inset: 0; }
 .lightbox__track--animate { transition: transform 190ms ease-out; }
-.lightbox__slide { position: absolute; top: 0; bottom: 0; width: 100%; display: grid; place-items: center; padding-bottom: env(safe-area-inset-bottom); }
+.lightbox__slide { position: absolute; top: 0; bottom: 0; width: 100%; height: 100%; display: grid; grid-template: 100% / 100%; place-items: center; padding-bottom: env(safe-area-inset-bottom); }
 .lightbox__stage img, .lightbox__stage video { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .lightbox__nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: var(--radius-lg); background: var(--on-media-faint); color: var(--on-media); font-size: var(--title-3xl); line-height: 1; }
 .lightbox__nav--prev { left: 8px; }
@@ -851,10 +905,21 @@ a.gcard:active { background: var(--surface); }
 .chat-photo-viewer { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; }
 .chat-photo-viewer:not([open]) { display: none; }
 .chat-photo-viewer .iconbtn { color: var(--on-media); }
+/* Deslizar para cerrar (useSwipeToDismiss, en las fotos del chat y los álbumes): el fondo negro va en su propia capa
+   (.lightbox__shade), primera y con lo demás encima, y se aclara mientras se tira la foto. La foto no se desplaza con
+   el gesto del navegador (sí deja hacer zoom con dos dedos) */
+.lightbox--swipe { background: none; }
+.lightbox__shade { position: absolute; inset: 0; background: var(--media-bg); }
+.lightbox--swipe .lightbox__bar { position: relative; }
+.lightbox--swipe .lightbox__stage { touch-action: pinch-zoom; }
+/* Abierto con el dedo, el foco queda en el visor (no en la cruz): no lleva anillo, porque no es algo que se elija */
+.chat-photo-viewer:focus { outline: none; }
+
+.chat-photo-viewer .lightbox__slide, .lightbox--swipe .lightbox__track { will-change: translate, scale; }
 @media (hover: none) { .lightbox__nav { display: none; } }
 @media (prefers-reduced-motion: reduce) { .lightbox__track--animate { transition: none; } }
 .photos__lock { position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; border-radius: var(--radius-pill); border: 0; background: var(--scrim); display: grid; place-items: center; }
-.quicklinks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.quicklinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .quicklink {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
   min-height: 64px; gap: 3px; padding: 8px 4px; text-align: center;
@@ -865,7 +930,6 @@ a.gcard:active { background: var(--surface); }
 .quicklink:active { scale: 0.97; }
 @media (hover: hover) and (pointer: fine) { .quicklink:hover { background: var(--surface-2); } }
 @media (prefers-reduced-motion: reduce) { .quicklink:active { scale: none; opacity: 0.7; } }
-.quicklink .badge { position: absolute; top: 5px; inset-inline-end: 5px; }
 .my-profile__album { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .my-profile__album .album__title { margin-bottom: 2px; }
 .my-profile__album .btn { flex: none; }
@@ -925,6 +989,9 @@ a.gcard:active { background: var(--surface); }
 .viewer__bar { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; height: 3px; background: var(--on-media-track); border-radius: var(--radius-hair); overflow: hidden; }
 .viewer__bar span { display: block; height: 100%; background: var(--queue); transition: width 1s linear; }
 .viewer__note { color: var(--muted); font-size: var(--text-sm); text-align: center; }
+/* Deslizar para cerrar también en la temporal: el fondo va en .lightbox__shade (que se aclara) y lo demás encima */
+.viewer--swipe { background: none; touch-action: pinch-zoom; }
+.viewer--swipe .viewer__note { position: relative; }
 @media (prefers-reduced-motion: reduce) { .viewer__photo { animation-name: fade-in; } }
 
 /* ---------- Notificaciones y moderación ---------- */
@@ -953,6 +1020,13 @@ a.gcard:active { background: var(--surface); }
 .rcard__count { display: block; }
 .rcard__msg { margin: 0; padding: 10px 12px; border-left: 3px solid var(--danger); background: var(--surface-2); border-radius: 0 var(--radius-md) var(--radius-md) 0; display: flex; flex-direction: column; gap: 4px; }
 .rcard__msg p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rphotos { display: flex; flex-direction: column; gap: 6px; }
+.rphotos__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+/* La foto pixelada se agranda sin suavizar: así se ven los bloques y no un borrón */
+.rphoto { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); display: grid; place-items: center; cursor: zoom-in; }
+.rphoto:disabled { cursor: default; }
+.rphoto img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; user-select: none; -webkit-touch-callout: none; }
+.rphoto__step { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); }
 .rcard__details { font-style: italic; color: var(--muted); }
 /* Pedido de revisión de una suspensión (pantalla de la cuenta suspendida y panel) */
 .appeal__response { margin: 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 var(--radius-md) var(--radius-md) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1022,6 +1096,11 @@ a.gcard:active { background: var(--surface); }
 .external-link-dialog::backdrop { background: var(--backdrop); }
 .external-link-dialog h2 { font-size: var(--text-xl); }
 .external-link-dialog strong { overflow-wrap: anywhere; }
+.external-link-dialog__danger {
+  padding: 10px 14px; border-radius: var(--radius-lg); font-size: var(--text-md);
+  background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line);
+}
+.external-link-dialog__hints { display: grid; gap: 6px; margin: 0; padding-inline-start: 18px; color: var(--muted); font-size: var(--text-md); }
 @media (min-width: 600px) {
   .sheet-backdrop { align-items: center; }
   /* En la compu la hoja va centrada: aparece creciendo un poco y al cerrar se desvanece con el fondo */
@@ -1041,6 +1120,15 @@ a.gcard:active { background: var(--surface); }
 .hiv-day__list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .hiv-day__list b { color: var(--text); }
 .hiv-day__actions { display: flex; gap: 12px; align-items: center; margin-top: 2px; }
+/* Los Wrapped de qule.ar (features/wrapped): votación de 24 horas arriba del chat general, con el mismo marco que el aviso de salud */
+.wrapped { background: var(--surface); border: 1px solid var(--accent-line); margin: 8px 12px 0; }
+.wrapped__text { flex: 1; display: grid; gap: 8px; min-width: 0; }
+.wrapped__category { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.wrapped__category legend { padding: 0; margin-bottom: 8px; font-family: var(--display); font-weight: 600; font-size: var(--text-lg); color: var(--text); }
+.wrapped__actions { display: flex; gap: 16px; align-items: center; }
+/* Los títulos largos ("hate that i made you love me") pasan de renglón en vez de salirse de la pantalla */
+.wrapped__option { height: auto; min-height: 34px; padding: 6px 14px; gap: 6px; flex-wrap: wrap; text-align: start; max-width: 100%; }
+.wrapped__by { color: var(--muted); font-size: var(--text-sm); }
 .auth__title { font-family: var(--display); font-size: var(--title-sm); margin-bottom: 4px; }
 .center-link { display: block; text-align: center; margin-top: 4px; }
 .forgot { justify-self: end; align-self: flex-end; }
@@ -1188,7 +1276,8 @@ html:has(.legal) { overscroll-behavior: none; }
 .legal__top {
   touch-action: pinch-zoom;
   position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: 8px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 0 10px; background: var(--bg); border-bottom: 1px solid var(--line);
+  min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 0 12px; background: var(--bg); border-bottom: 1px solid var(--line);
 }
 .legal__top .wordmark { font-size: var(--title-sm); }
 .legal__body { line-height: 1.6; overflow-wrap: anywhere; }
@@ -1478,3 +1567,29 @@ html:has(.legal) { overscroll-behavior: none; }
 @media (min-width: 1440px) {
   .shell { --sidebar-w: 256px; --split-list-w: 400px; --people-grid-columns: 7; }
 }
+
+.group-mentions {
+  display: grid;
+  max-height: 176px;
+  overflow-y: auto;
+  margin: 0 0 6px;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface-2);
+}
+
+.group-mentions > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.group-mentions > li[aria-selected="true"] { background: var(--surface-3); }
+.group-mentions bdi { overflow-wrap: anywhere; }
+.group-mention { color: var(--accent-2); font-weight: 600; }

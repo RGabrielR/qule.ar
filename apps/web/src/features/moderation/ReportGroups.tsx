@@ -1,6 +1,9 @@
+import { SuspensionTiming } from "./SuspensionTiming";
 import { useMemo, useState } from "react";
+import { ReportPhotos } from "./ReportPhotos";
 import { Link } from "react-router";
 import { api, type StaffAccess } from "../../api";
+import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
 import {
   filterGroups, groupReports, NO_FILTERS, type ReportedMessage, type ReportFilters, type ReportGroup, type ReportSort, type ReportType,
@@ -199,13 +202,18 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
         <Link to={r.target.id ? `/perfil/${r.target.id}` : "#"} className="rcard__who">
           <Avatar src={r.target.photo} name={r.target.name} size={40} />
           <span>
-            <b>{r.target.name}</b> <span className="muted">{r.target.age || ""}</span>
+            <b><UserName name={r.target.name} /></b> <span className="muted">{r.target.age || ""}</span>
             <span className="muted small rcard__count">
               {plural(r.targetReportCount, "reporte", "reportes")} en total
               {r.targetSuspendedAt && " · suspendida"}
               {r.targetAutoHidden && !r.targetSuspendedAt && " · oculta de la grilla hasta revisar"}
               {r.targetAutoSuspendAt && !r.targetSuspendedAt && <b>{` · se suspende sola el ${fmt(r.targetAutoSuspendAt)} si nadie lo revisa`}</b>}
             </span>
+            {r.targetSuspendedAt && (
+              <span className="muted small rcard__count">
+                <SuspensionTiming suspendedAt={r.targetSuspendedAt} suspendedUntil={r.targetSuspendedUntil} />
+              </span>
+            )}
           </span>
         </Link>
       )}
@@ -214,7 +222,7 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
         <b>{plural(g.reports.length, "reporte", "reportes")}</b>
         {g.automatic ? " automáticos de la app" : ` de ${plural(g.reporters, "persona", "personas")}`}
         {g.reports.length > 1 && ` · el primero el ${fmt(g.oldest)}`}
-        {g.reports.length === 1 && !r.automatic && !r.reporterHidden && ` · ${r.reporter?.name ?? "una cuenta borrada"}`}
+        {g.reports.length === 1 && !r.automatic && !r.reporterHidden && <> · <UserName name={r.reporter?.name ?? "una cuenta borrada"} /></>}
         {g.muted > 0 && (g.reports.length === 1 ? " · no cuenta" : ` · ${g.muted} no ${g.muted === 1 ? "cuenta" : "cuentan"}`)}
       </p>
 
@@ -225,6 +233,8 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
           {g.messages.slice(MESSAGES_SHOWN).map((m) => <MessageBlock key={m.key} m={m} has={has} act={act} />)}
         </details>
       )}
+
+      <ReportPhotos reports={g.reports} />
 
       {g.reports.length === 1 ? (
         notes[0]?.details && <Note r={notes[0]} />
@@ -310,7 +320,7 @@ function Note({ r, withMeta }: { r: Report; withMeta?: boolean }) {
   const who = r.automatic ? "la app" : r.reporterHidden ? null : r.reporter?.name ?? "una cuenta borrada";
   return (
     <p className="small rcard__note">
-      {withMeta && <><b>{r.reason}</b> · <span className="muted">{fmt(r.createdAt)}{who && ` · ${who}`}</span>{r.details && <br />}</>}
+      {withMeta && <><b>{r.reason}</b> · <span className="muted">{fmt(r.createdAt)}{who && <> · <UserName name={who} /></>}</span>{r.details && <br />}</>}
       {r.details ? <span className="rcard__details">“{r.details}”</span> : !withMeta && <span className="muted">Sin comentario</span>}
     </p>
   );
