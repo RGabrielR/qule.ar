@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
+const REPORT_DETAILS = "Contexto sintético para el reporte: qué pasó, dónde fue y cuándo. ".repeat(2);
 
 test("el piloto de audios valida, publica, restringe el acceso y conserva la evidencia de un reporte", async (t) => {
   const ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg";
@@ -158,7 +159,7 @@ test("el piloto de audios valida, publica, restringe el acceso y conserva la evi
   assert.equal(await getRawBlob(queuedRow.audioKey!), null);
 
   const flag = () => json("/reports", listener.cookie, {
-    userId: sender.id, messageId: message.id, messageKind: "group", reason: "amenazas o violencia",
+    userId: sender.id, messageId: message.id, messageKind: "group", reason: "amenazas o violencia", details: REPORT_DETAILS,
   });
   assert.equal((await flag()).status, 200);
   assert.equal((await open(listener.cookie)).status, 404);
@@ -190,7 +191,7 @@ test("el piloto de audios valida, publica, restringe el acceso y conserva la evi
   // Dos reportes urgentes más: uno de un mensaje de texto y otro de este audio
   await db.insert(schema.groupMessage).values({ id: "texto", groupId: "piloto", userId: listener.id, body: "Un texto reportado", status: "published", scheduledAt: new Date() });
   for (const messageId of ["texto", another.id]) {
-    assert.equal((await json("/reports", sender.cookie, { userId: listener.id, messageId, messageKind: "group", reason: "amenazas o violencia" })).status, 200);
+    assert.equal((await json("/reports", sender.cookie, { userId: listener.id, messageId, messageKind: "group", reason: "amenazas o violencia", details: REPORT_DETAILS })).status, 200);
   }
   await db.insert(schema.groupMessage).values({ id: "audio-2", groupId: "piloto", userId: listener.id, body: "", audioKey: "group-audio/00000000-0000-0000-0000-000000000000.m4a", status: "published", scheduledAt: new Date() });
   const { keepEvidence } = await import("./suspension.js");
