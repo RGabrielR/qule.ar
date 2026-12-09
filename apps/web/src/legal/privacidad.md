@@ -25,6 +25,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 **Tu perfil (todo opcional, lo completás si querés):**
 
 - Descripción, altura, peso, tipo de cuerpo, posición, tribus, qué buscás, situación sentimental y pronombres.
+- Tus usuarios de Instagram y X, si los agregás. Quienes puedan ver tu perfil también pueden ver esos usuarios. Podés cambiarlos o quitarlos desde **Yo → Editar perfil**.
 - **Estado serológico y fecha del último test.** Es un dato de salud: mirá el punto 3.
 - Fotos y videos. Al subirlos les borramos los metadatos, incluida la ubicación GPS. Antes de borrarlos nos fijamos si el archivo dice que fue creado con inteligencia artificial (como hacen ChatGPT, Gemini o Firefly) y, si es así, guardamos solo eso para mostrar el aviso "Hecha con IA". No se analiza el contenido de la imagen ni se manda a nadie.
 

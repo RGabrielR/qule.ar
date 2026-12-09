@@ -2,6 +2,7 @@ import { useNavigate } from "react-router";
 import { applyQuickFilter, QUICK_FILTER_LABEL, type QuickFilterKey } from "../features/nearby/quickFilter";
 import { zodiacLabel } from "../features/profile/zodiac";
 import { useState, type ReactNode } from "react";
+import { SocialUsernames } from "../features/profile/SocialUsernames";
 import { UserName } from "./UserName";
 import type { AiOrigin, PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
@@ -90,7 +91,7 @@ export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur
   );
 }
 
-type StatsInput = Pick<PublicProfile, "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "zodiacSign" | "hivStatus" | "lastTested" | "tribes" | "lookingFor">;
+type StatsInput = Pick<PublicProfile, "instagramUsername" | "xUsername" | "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "zodiacSign" | "hivStatus" | "lastTested" | "tribes" | "lookingFor">;
 
 function FilterBadges({ filterKey, values }: { filterKey: QuickFilterKey; values: string[] }) {
   const navigate = useNavigate();
@@ -124,10 +125,12 @@ export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: React
     ["Último test", p.lastTested ? new Date(p.lastTested + "T12:00").toLocaleDateString("es-AR", { month: "long", year: "numeric" }) : null],
   ];
   const visible = rows.filter(([, v]) => v);
-  if (!p.about && !visible.length && !p.tribes.length && !p.lookingFor.length) return empty;
+  const hasSocial = Boolean(p.instagramUsername || p.xUsername);
+  if (!p.about && !hasSocial && !visible.length && !p.tribes.length && !p.lookingFor.length) return empty;
   return (
     <>
       {p.about && <p className="profile__about">{p.about}</p>}
+      {hasSocial && <SocialUsernames values={p} />}
       {visible.length > 0 && (
         <dl className="stats">
           {visible.map(([k, v]) => (
