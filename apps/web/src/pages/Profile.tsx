@@ -14,13 +14,14 @@ import { ConversationActionDialog } from "../features/messages/ConversationActio
 import { StaffDialog } from "../components/StaffDialog";
 import { albumCount, AlbumGrid, AlbumViewer, untilLabel } from "../components/AlbumViewer";
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
-import { ReactionIcon, ReactionPicker } from "../components/Reactions";
+import { ReactionIcon } from "../components/Reactions";
 import { reactionLabel } from "../reactions";
 import { ProfileSwitcher } from "../features/profileSwipe/ProfileSwitcher";
 import { useProfileSwipe } from "../features/profileSwipe/useProfileSwipe";
 import { ShareAlbums } from "../features/photos/ShareAlbums";
 import { usePageTransition } from "../features/navigation/pageTransition";
 import { useSectionBack } from "../useSectionBack";
+import { ToquePicker } from "../features/profile/ToquePicker";
 import { Skeleton, SkeletonText, SkeletonWait } from "../components/Skeleton";
 
 export function ProfilePage() {
@@ -158,12 +159,7 @@ function ProfileView({ id }: { id: string }) {
         {!p.isMe && p.favorite && (
           <FavoriteNote userId={p.id} note={p.favoriteNote} appear={favAddedFor === p.id} onSaved={(favoriteNote) => setP({ ...p, favoriteNote })} />
         )}
-        {toquePicker && (
-          <div className="toque-picker">
-            <p className="muted small">Mandale un toque: le llega un aviso y lo ve en sus Toques.</p>
-            <ReactionPicker onPick={sendToque} label="Elegí un toque" toque />
-          </div>
-        )}
+        <ToquePicker open={toquePicker} onPick={sendToque} />
         {toqueMsg && <p className="muted small toque-msg" role="status">{toqueMsg}</p>}
 
         {isActive(p.paraYa) && (
