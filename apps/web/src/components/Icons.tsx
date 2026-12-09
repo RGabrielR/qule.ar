@@ -29,6 +29,13 @@ export const SendIcon = () => (
 export const ImageIcon = () => (
   <svg {...base}><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
 );
+/** Historias: un círculo con un más, como el botón de sumar una foto. */
+export const StoriesIcon = () => (
+  <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
+);
+export const CameraIcon = () => (
+  <svg {...base}><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13" r="3.5" /></svg>
+);
 export const MicrophoneIcon = () => (
   <svg {...base}><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6" /></svg>
 );

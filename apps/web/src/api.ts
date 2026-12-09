@@ -75,6 +75,22 @@ export type AiOrigin = "generated" | "edited" | null;
  */
 export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: boolean; photoAi?: AiOrigin };
 
+/** Una historia: una foto pública que dura 24 horas (ver routes/stories.ts en el API). */
+export type Story = {
+  id: string;
+  url: string;
+  thumb: string;
+  ai: AiOrigin;
+  explicit?: true;
+  createdAt: string;
+  expiresAt: string;
+};
+
+/** Las historias de una persona, agrupadas como llegan en el feed. `mine` solo está en el bloque propio. */
+export type StoryPerson = Author & { mine?: true; stories: Story[] };
+
+export type StoriesFeed = { people: StoryPerson[]; nextCursor: string | null };
+
 /** Un toque recibido. */
 export type Toque = Author & { kind: string; at: string; unseen: boolean };
 

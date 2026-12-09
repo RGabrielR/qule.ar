@@ -6,7 +6,7 @@ Así se ve, se llama y se siente qule.ar. Esta es la guía oficial: todo lo nuev
 
 - **Oscuro y cálido.** Fondo casi negro con un toque violeta y un solo color de acento, naranja "brasa". Nada de amarillo chillón ni azul corporativo.
 - **Discreto.** Se tiene que poder abrir en el colectivo sin que se note qué app es: sin fotos gigantes de entrada, notificaciones que no dicen nada.
-- **Pocas cosas, bien hechas.** Cuatro pestañas (Cerca, Grupos, Mensajes, Yo). Si algo nuevo no entra ahí, probablemente vaya dentro de una.
+- **Pocas cosas, bien hechas.** Cinco pestañas (Gente, Grupos, Historias, Mensajes, Yo). Historias son las fotos que se ven durante 24 horas y después se borran solas. Si algo nuevo no entra ahí, probablemente vaya dentro de una.
 - **Pensada para el celular.** Se diseña primero para una pantalla de 375 px de ancho y una mano.
 - **Y que se pueda usar en la compu.** Desde 1024 px de ancho las pestañas van en una barra lateral, y Mensajes, Grupos y Moderación muestran la lista y lo abierto lado a lado. Los diagramas están en [`docs/escritorio`](escritorio/README.md).
 
@@ -165,4 +165,4 @@ Cosas para seguir mejorando la marca desde esta base:
 
 - **Llevar el color del mate a la app.** El ícono usa un degradé de amarillo a magenta (`#feb107` → `#fe6514` → `#fb134a`) y la app un solo naranja brasa (`#ff6a3d`). Falta decidir cómo conviven.
 - **Escala de espacios.** Márgenes y paddings todavía están en px sueltos; el próximo paso es una escala (`--space-*`) controlada igual que el resto.
-- **Íconos propios** en el estilo del mate, empezando por las cuatro pestañas.
+- **Íconos propios** en el estilo del mate, empezando por las cinco pestañas.

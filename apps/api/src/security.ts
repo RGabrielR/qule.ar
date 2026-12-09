@@ -49,7 +49,8 @@ export function securityHeaders(appUrl: string, indexHtml: string | null, groupA
     strictTransportSecurity: https ? "max-age=31536000; includeSubDomains" : false,
     permissionsPolicy: {
       geolocation: ["self"],
-      camera: [],
+      // Las historias se sacan con la cámara del navegador (features/stories/StoryCameraView.tsx).
+      camera: ["self"],
       microphone: groupAudioEnabled ? ["self"] : [],
       payment: [],
       usb: [],

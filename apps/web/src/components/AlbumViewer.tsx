@@ -4,6 +4,7 @@ import { UserName } from "./UserName";
 import { Watermark } from "../features/photos/Watermark";
 import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { AiChip } from "../features/photos/AiChip";
+import { TrashIcon } from "./Icons";
 
 /** "por 3 h más", "hasta el lunes 14:30", etc. Para mostrar cuánto falta para que venza un acceso. */
 export function untilLabel(iso: string | null) {
@@ -31,8 +32,10 @@ type Gesture = { x: number; y: number; at: number; width: number; horizontal: bo
  * No se puede evitar una captura de pantalla, pero al menos no se ofrece descargar. Con `watermark` (álbum ajeno), lleva
  * la marca de quién mira y se esconde cuando la app pierde el foco (ver features/photos/Watermark.tsx).
  */
-export function AlbumViewer({ items, start = 0, title, ownerName, onClose, watermark = false }: {
+export function AlbumViewer({ items, start = 0, title, ownerName, onClose, watermark = false, onDelete }: {
   items: Media[]; start?: number; title?: string; ownerName?: string; onClose: () => void; watermark?: boolean;
+  /** Solo para contenido propio: muestra el botón de borrar la foto que se está viendo. */
+  onDelete?: (index: number) => void;
 }) {
   const titleId = useId();
   const n = items.length;
@@ -126,6 +129,11 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
     if (settleTimer.current !== undefined) window.clearTimeout(settleTimer.current);
   }, []);
 
+  // Si se borra la última foto mientras se la mira, el índice tiene que volver a una que exista.
+  useEffect(() => {
+    if (n > 0) setI((x) => Math.min(x, n - 1));
+  }, [n]);
+
   function onTouchStart(e: TouchEvent<HTMLDivElement>) {
     if (n < 2 || animating.current || e.touches.length !== 1) return;
     const target = e.target;
@@ -207,7 +215,14 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
       <div className="lightbox__shade" ref={shadeRef} aria-hidden="true" />
       <header className="lightbox__bar" ref={barRef}>
         <span><span id={titleId}>{title}{ownerName && <> · <UserName name={ownerName} /></>}</span>{n > 1 && <span className="muted"> · {i + 1} de {n}</span>}</span>
-        <button className="iconbtn" onClick={onClose} aria-label="Cerrar">✕</button>
+        <div className="lightbox__actions">
+          {onDelete && (
+            <button className="iconbtn" onClick={() => onDelete(i)} aria-label="Borrar esta foto">
+              <TrashIcon />
+            </button>
+          )}
+          <button className="iconbtn" onClick={onClose} aria-label="Cerrar">✕</button>
+        </div>
       </header>
       <div
         className="lightbox__stage"

@@ -1,0 +1,122 @@
+import { expect, test } from "@playwright/test";
+import { createAccount, signIn } from "./fixtures";
+
+test.use({ serviceWorkers: "block" });
+
+/** Una cámara de mentira: un canvas rojo que entrega un video en vivo, como el de un celular. */
+function fakeCamera() {
+  navigator.mediaDevices.getUserMedia = async (constraints) => {
+    if (!constraints?.video || constraints.audio) throw new Error("La prueba solo genera video");
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 480;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#d94f2b";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const stream = canvas.captureStream(8);
+    const track = stream.getVideoTracks()[0];
+    const stop = track.stop.bind(track);
+    track.stop = () => {
+      document.documentElement.dataset.cameraStopped = "1";
+      stop();
+    };
+    return stream;
+  };
+}
+
+async function swipeLeft(page: import("@playwright/test").Page) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 300, y: 160 }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200, y: 160 }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 90, y: 160 }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+test("Historias está entre Grupos y Mensajes, y el swipe desde Gente abre la cámara", async ({ page, baseURL }) => {
+  await page.addInitScript(fakeCamera);
+  const account = await createAccount(baseURL!, "Cámara Orden");
+  await signIn(page, account);
+
+  const labels = await page.locator(".tabbar__item").evaluateAll((items) => items.map((item) => item.querySelector("span")?.textContent));
+  expect(labels).toEqual(["Gente", "Grupos", "Historias", "Mensajes", "Yo"]);
+  await expect(page.getByRole("link", { name: "Historias", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+
+  await expect(page).toHaveURL(/\/cerca/);
+  await swipeLeft(page);
+  await expect(page).toHaveURL(/\/historias\/nueva$/);
+  await expect(page.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
+  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cerrar la cámara" })).toBeVisible();
+});
+
+test("saca una foto, la repite, publica y la puede borrar del visor", async ({ page, baseURL }) => {
+  await page.addInitScript(fakeCamera);
+  const account = await createAccount(baseURL!, "Cámara Historia");
+  await signIn(page, account);
+  await page.getByRole("link", { name: "Historias", exact: true }).click();
+  await expect(page.getByText("Todavía no hay historias.")).toBeVisible();
+  await page.getByRole("button", { name: "Agregar", exact: true }).click();
+
+  const shutter = page.getByRole("button", { name: "Sacar la foto" });
+  await expect(shutter).toBeVisible();
+  await expect.poll(() => page.locator(".story-camera__video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+  await shutter.click();
+  await expect(page.getByAltText("Vista previa de tu historia")).toBeVisible();
+
+  // Repetir vuelve a prender la cámara y no publica nada todavía.
+  await page.getByRole("button", { name: "Repetir" }).click();
+  await expect(shutter).toBeVisible();
+  await expect(page.getByAltText("Vista previa de tu historia")).toHaveCount(0);
+  await expect.poll(() => page.locator(".story-camera__video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+  await shutter.click();
+
+  // El primer intento falla y el reintento conserva la misma clave: no se publica dos veces.
+  const keys: string[] = [];
+  await page.route("**/api/stories", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    keys.push(route.request().headers()["idempotency-key"]);
+    if (keys.length === 1) return route.fulfill({ status: 503, json: { error: "Probá de nuevo." } });
+    return route.continue();
+  });
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Probá de nuevo.");
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/historias$/);
+  await expect(page.getByRole("heading", { name: "Tu historia" })).toBeVisible();
+  await expect(page.getByText("Se ve durante 24 horas")).toBeVisible();
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[0]).toBe(keys[1]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+
+  await page.getByRole("button", { name: /Ver la historia de tu cuenta, 1 de 1/ }).click();
+  await expect(page.getByRole("dialog", { name: "Historia" })).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Borrar esta foto" }).click();
+  await expect(page.getByRole("dialog", { name: "Historia" })).toHaveCount(0);
+  await expect(page.getByText("Todavía no hay historias.")).toBeVisible();
+});
+
+test("sin permiso de cámara se puede elegir una foto del dispositivo", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException("Sin permiso", "NotAllowedError");
+    };
+  });
+  const account = await createAccount(baseURL!, "Cámara Archivo");
+  await signIn(page, account);
+  await page.goto("/historias/nueva");
+
+  await expect(page.getByText("No nos diste permiso para usar la cámara. Podés elegir una foto de tu dispositivo.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Elegir una foto" })).toBeVisible();
+
+  // Un PNG chico alcanza para probar el camino de archivo: el servidor lo recodifica igual.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACgAAAAyCAIAAACh0Q7HAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAUklEQVRYhe3YwQkAMAhD0e6TYTJ/tukYPfSBd0HUT/5Z86SOxjXqWa44p3og8zIDEoXFwGJhcbAYWCwsDhalxQjmpSJGvoRuKsE2SjEk6j7B4gWU11kHi0SeIwAAAABJRU5ErkJggg==", "base64");
+  await page.locator('input[type="file"]').setInputFiles({ name: "historia.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByAltText("Vista previa de tu historia")).toBeVisible();
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(page).toHaveURL(/\/historias$/);
+  await expect(page.getByRole("heading", { name: "Tu historia" })).toBeVisible();
+});

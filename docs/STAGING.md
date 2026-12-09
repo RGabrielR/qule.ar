@@ -17,6 +17,22 @@ Hacé el recorrido completo en **Fotos del perfil** y en **Álbum privado**, des
 - [ ] En el álbum privado, probá una tanda con fotos y video: las fotos pasan por el recortador, el video sigue su recorrido y se conserva el orden.
 - [ ] Revisá el indicador y los avisos a 375 px, en Oscuro y Penumbra, y con reducción de movimiento activada.
 
+## Historias: cámara, permiso y vencimiento
+
+Repetí esta checklist cuando cambie la cámara, la pantalla de publicación, el visor o la limpieza de historias. La cámara del navegador **solo funciona por HTTPS** (o en `localhost`), así que no alcanza con abrir la app por IP.
+
+- [ ] Desde **Gente**, deslizá a la izquierda y comprobá que abre la cámara. También tiene que abrir con el botón **Agregar** de Historias, sin depender del gesto.
+- [ ] Aceptá el permiso de cámara y sacá una foto. Se ve la vista previa, **Repetir** vuelve a prender la cámara y **Publicar** lleva al feed con la historia propia primera.
+- [ ] Rechazá el permiso (o probá en una compu sin cámara). Aparece el aviso y se puede **elegir una foto del dispositivo**; esa foto también se publica.
+- [ ] Mientras la cámara está prendida, cambiá de app o bloqueá el teléfono. Al volver, la cámara está apagada y se puede volver a prender; no queda el indicador de cámara encendido.
+- [ ] Publicá, recargá la app y abrí la historia desde el feed. La foto se ve, se puede borrar desde el visor propio y deja de aparecer.
+- [ ] Si podés, adelantá el reloj del servidor de prueba o esperá el vencimiento: la historia deja de mostrarse y su archivo se borra. No alcanza con que desaparezca de la pantalla.
+- [ ] Probá con otra cuenta que no sea la dueña: la historia se ve, no aparece el botón de borrar y las bloqueadas o suspendidas no aparecen.
+- [ ] Revisá el feed y la cámara a 375 px en **Oscuro** y **Penumbra**, con movimiento reducido, y en escritorio. La barra de abajo no se ve dentro de la cámara y nada se sale de la pantalla.
+- [ ] En iPhone (Safari y app instalada) y en Android (Chrome y app instalada), comprobá que la cámara no quede prendida al cerrar la pantalla y que el selector de archivos abra la galería.
+
+Usá una cuenta y fotos de prueba, sin datos personales. No adjuntes capturas con caras, ubicaciones ni credenciales.
+
 ## Dejar constancia en el PR
 
 Copiá esta ficha en «Cómo lo probé». Marcá **pendiente** lo que no se probó; no des por cubierta la selección desde Google Fotos con una simulación de escritorio.
