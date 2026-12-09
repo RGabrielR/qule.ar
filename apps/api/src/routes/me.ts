@@ -31,7 +31,7 @@ import { NOTIFY_KINDS } from "../push.js";
 import { HAS_PLACE } from "../db/schema.js";
 import { forgetFile, isKnownPublic, rememberPublic, requireUserForFiles } from "../fileAccess.js";
 
-const { profile, photo, user, group, groupMember, directMessage, conversation } = schema;
+const { profile, photo, user, group, groupMember, directMessage, conversation, story } = schema;
 const MAX_PHOTOS = 6;
 const albumWatermarkKey = parseWatermarkKey(process.env.ALBUM_WATERMARK_KEY);
 /** El tope de archivos privados es por persona, sumando todos sus álbumes. */
@@ -411,6 +411,7 @@ meRoutes.delete("/me", requireUser, async (c) => {
   const u = c.get("user");
   const photos = await db.select().from(photo).where(eq(photo.userId, u.id));
   const dmPhotos = await db.select().from(directMessage).where(eq(directMessage.senderId, u.id));
+  const stories = await db.select({ key: story.key }).from(story).where(eq(story.authorId, u.id));
   const groupAttachments = await db.transaction(async (tx) => {
     await tx.select({ id: profile.userId }).from(profile).where(eq(profile.userId, u.id)).for("update");
     const files = await tx.select({ photo: schema.groupMessage.photoKey, audio: schema.groupMessage.audioKey }).from(schema.groupMessage)
@@ -428,5 +429,6 @@ meRoutes.delete("/me", requireUser, async (c) => {
   }
   // Lo que sea prueba de un reporte queda guardado para moderación (Ley 25.326, art. 16 inc. 5)
   for (const m of dmPhotos) if (m.photoKey) await deleteImageUnlessEvidence(m.photoKey);
+  for (const s of stories) await deleteImageUnlessEvidence(s.key);
   return c.json({ ok: true });
 });

@@ -79,7 +79,9 @@ async function stillInUse(key: string) {
     .where(or(eq(schema.photo.key, key), eq(schema.photo.posterKey, key))).limit(1);
   if (p) return true;
   const [g] = await db.select({ id: schema.group.id }).from(schema.group).where(eq(schema.group.photoKey, key)).limit(1);
-  return Boolean(g);
+  if (g) return true;
+  const [s] = await db.select({ id: schema.story.id }).from(schema.story).where(eq(schema.story.key, key)).limit(1);
+  return Boolean(s);
 }
 
 /** Al descartar reportes: se borra la copia del texto y los archivos que ya nadie usa ni son prueba de otro reporte. */

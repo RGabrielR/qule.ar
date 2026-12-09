@@ -166,6 +166,39 @@ export const photo = pgTable("photo", {
   index("photo_explicit_review_idx").on(t.explicitReviewRequestedAt).where(sql`${t.explicitReviewRequestedAt} is not null`),
 ]);
 
+/**
+ * Historias: fotos que se muestran a toda la comunidad durante 24 horas y después se borran (ver routes/stories.ts).
+ * Cada historia es una fila y un archivo propio. `hiddenAt` la oculta sin borrarla, para moderación.
+ */
+export const story = pgTable("story", {
+  id: text("id").primaryKey(),
+  authorId: text("author_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  // Reintento de la misma publicación desde la web: no se duplica (ver messageKey en lib.ts)
+  idempotencyKey: text("idempotency_key"),
+  // Hecha con IA según sus metadatos: "generated" o "edited"; null si no trae señal (ver src/aiOrigin.ts)
+  ai: text("ai"),
+  // Misma revisión de fotos explícitas que las del perfil (ver src/explicit/)
+  explicitCheckedAt: timestamp("explicit_checked_at", { withTimezone: true }),
+  explicitScore: real("explicit_score"),
+  explicit: boolean("explicit").notNull().default(false),
+  explicitReviewRequestedAt: timestamp("explicit_review_requested_at", { withTimezone: true }),
+  explicitReviewedAt: timestamp("explicit_reviewed_at", { withTimezone: true }),
+  explicitReviewedBy: text("explicit_reviewed_by").references(() => user.id, { onDelete: "set null" }),
+  // Se calcula al publicar (24 h) y se filtra en cada lectura. El barrido de vencidas borra el archivo y la fila.
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Moderación la oculta sin borrarla; deja de aparecer y de servirse. */
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  // El mismo reintento de la misma persona no crea otra historia (varias filas con NULL están permitidas)
+  uniqueIndex("story_author_idempotency_idx").on(t.authorId, t.idempotencyKey),
+  index("story_author_idx").on(t.authorId, t.createdAt),
+  index("story_created_idx").on(t.createdAt, t.id),
+  index("story_expiry_idx").on(t.expiresAt),
+  index("story_key_idx").on(t.key),
+]);
+
 /** A quién le compartiste cada álbum privado. Se puede revocar en cualquier momento. */
 export const albumGrant = pgTable("album_grant", {
   albumId: text("album_id").notNull().references(() => album.id, { onDelete: "cascade" }),
