@@ -100,7 +100,7 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
   const own = isActive(mine?.active) ? mine.active : null;
 
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
+    <div className="page" ref={pageRef}>
       <header className="topbar">
         <h1 className="topbar__title">Gente</h1>
         <div className="topbar__actions">
@@ -109,6 +109,7 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
         </div>
       </header>
       {tabs}
+      <div className={`page__body ${enter}`}>
       {failed && <div className="notice notice--error" role="alert">No pudimos cargar esta parte. Probá de nuevo en un rato.</div>}
       {error && <div className="notice notice--error" role="alert">{error}</div>}
       <div className="paraya-list">
@@ -147,6 +148,7 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
         {people.length > 0 && <p className="muted small">Ordenado por: {filters.order === "recientes" ? "más recientes" : "más cerca"}</p>}
         {people.map((p) => <PersonCard key={p.id} p={p} />)}
         {list?.nextOffset != null && <div className="center"><button className="btn btn--small" disabled={busy} onClick={() => void more(list.nextOffset!)}>Ver más</button></div>}
+      </div>
       </div>
       {filtering && <ParaYaFilterSheet initial={filters} distance={distance} onClose={() => setFiltering(false)} onApply={(f) => { setFiltering(false); applyFilters(f); }} />}
       {open && mine && <ParaYaSheet mine={{ ...mine, active: own }} onChange={setMine} onClose={() => setOpen(false)} />}

@@ -119,12 +119,12 @@ function ProfileView({ id }: { id: string }) {
 
   if (missing) {
     return (
-      <div className={`page ${enter}${swipeClass}`} {...swipeProps}>
+      <div className={`page${swipeClass}`} {...swipeProps}>
         <header className="topbar topbar--thread">
           <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
           {swipe.active && <ProfileSwitcher swipe={swipe} className="topbar__actions" />}
         </header>
-        <div className="empty"><p className="empty__title">Este perfil no está disponible</p></div>
+        <div className={`empty page__body ${enter}`}><p className="empty__title">Este perfil no está disponible</p></div>
       </div>
     );
   }
@@ -221,9 +221,10 @@ function ProfileView({ id }: { id: string }) {
   );
 
   return (
-    <div className={`page profile ${enter}${swipeClass}`} {...swipeProps}>
+    <div className={`page profile${swipeClass}`} {...swipeProps}>
       {/* Borde de arriba fijo, para que iOS 26 no desenfoque la parte de arriba de la foto (ver .profile__edge) */}
       <div className="profile__edge" aria-hidden="true" />
+      <div className={`page__body ${enter}`}>
       <ProfileCover
         photos={p?.photos}
         photosBlur={p?.photosBlur}
@@ -238,6 +239,7 @@ function ProfileView({ id }: { id: string }) {
         aside={swipe.active && <ProfileSwitcher swipe={swipe} className="profile-switch--cover" />}
       />
       {content ?? <ProfileSkeleton />}
+      </div>
     </div>
   );
 }

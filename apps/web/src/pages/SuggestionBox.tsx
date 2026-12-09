@@ -35,11 +35,12 @@ export function SuggestionBox() {
   }
 
   return (
-    <div className={`page ${enter}`}>
+    <div className="page">
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Mi perfil"><BackIcon /></button>
         <h1 className="topbar__title topbar__title--sm">Sugerencias y errores</h1>
       </header>
+      <div className={`page__body ${enter}`}>
       {state === "done" ? (
         <div className="empty" role="status">
           <p className="empty__title">¡Gracias!</p>
@@ -69,6 +70,7 @@ export function SuggestionBox() {
           <button className="btn btn--primary" disabled={state === "sending" || body.trim().length < SUGGESTION_MIN}>{state === "sending" ? "Mandando…" : "Mandar"}</button>
         </form>
       )}
+      </div>
     </div>
   );
 }

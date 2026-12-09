@@ -375,7 +375,7 @@ function ConversationThread({ id }: { id: string }) {
     ((seen.readAtById.get(lastMine.id) ?? "") >= lastMine.createdAt || (seen.through && compareDmOrder(lastMine, seen.through) <= 0))));
 
   return (
-    <div className={`chat ${enter}`}>
+    <div className="chat">
       <header className="topbar topbar--thread topbar--linked">
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         {other && (
@@ -397,6 +397,7 @@ function ConversationThread({ id }: { id: string }) {
         )}
       </header>
 
+      <div className={`page__body ${enter}`}>
       {errorNotice}
 
       <div className="chat__list chat__list--dm" role="log" aria-label="Mensajes" ref={listRef} onScroll={onListScroll}>
@@ -611,6 +612,7 @@ function ConversationThread({ id }: { id: string }) {
           </div>
         </div>
       </form>
+      </div>
 
       {openPhoto && <ChatPhotoViewer src={openPhoto} ai={openPhotoMessage?.photoAi} watermark={openPhotoMessage?.senderId !== myId} onClose={() => setPhotoMessageId(null)} />}
       {dialog}
