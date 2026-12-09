@@ -14,7 +14,7 @@ La app pide el micrófono cuando tocás grabar. El archivo se normaliza y se gua
 
 Cada nota publicada tiene su propia burbuja. Tocá **Reproducir audio** para escucharla, o movete por la onda para ir a otro punto. El color marca lo que ya se reprodujo. Para reportarla, abrí el menú del mensaje.
 
-Desde ese menú también se puede **guardar o compartir**. La copia es un video con la onda, la marca de qule.ar y el nombre, el código de cuenta y la fecha de quien la guardó. El servidor lo arma en el momento y no lo guarda (`groupAudioShare.ts`). No dice de quién es la voz. Como un audio puede circular, la primera vez que alguien toca el micrófono en cada dispositivo, la app se lo avisa.
+Desde ese menú, **cada persona puede guardar o compartir solo sus propios audios**; los de otras personas se escuchan en el grupo, pero no se guardan desde la app ([discusión #395](https://github.com/RGabrielR/qule.ar/discussions/395)). La voz identifica a una persona y el sonido se separa fácil de cualquier marca. La copia es un video con la onda, la marca de qule.ar y el nombre, el código de cuenta y la fecha. El servidor lo arma en el momento y no lo guarda (`groupAudioShare.ts`). Como igual alguien puede grabar un audio con otro dispositivo, la primera vez que alguien toca el micrófono en cada dispositivo, la app se lo avisa.
 
 En la beta se usan los umbrales de los adjuntos de grupos. Un reporte urgente que cuenta oculta la nota al instante. Para otros motivos hacen falta tres cuentas distintas con al menos 48 horas cuyos reportes cuenten. La nota se puede escuchar desde el reporte con permiso **Reportes**. Si hay un reporte urgente abierto, se necesita **Suspensiones** para restaurarla. El borrado libera el archivo cuando ya no es evidencia de un reporte.
 
