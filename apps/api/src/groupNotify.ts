@@ -2,9 +2,10 @@ import { and, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { groupIsSmallEnoughForEveryone, hasGroupMembership, noGroupMemberBlock } from "./groupMentions.js";
 import { pushTo, wantsNotice } from "./push.js";
+import { emitToUser } from "./realtime.js";
 import { hit } from "./shared.js";
 
-const { group, groupMember, groupMessage, profile, pushSubscription } = schema;
+const { group, groupMember, groupMentionRecipient, groupMessage, profile, pushSubscription } = schema;
 
 /** Como mucho un aviso de "mensajes nuevos" por grupo y persona cada este tiempo, para no saturar. */
 const GROUP_PUSH_EVERY_MS = 10 * 60_000;
@@ -31,6 +32,7 @@ export async function takeGroupEveryoneNotice(groupId: string, authorId: string)
  * Los textos no dicen el grupo ni quién escribió: se ven en la pantalla bloqueada.
  */
 export async function notifyGroupMessage(msg: typeof groupMessage.$inferSelect) {
+  await recordGroupMentions(msg).catch((e) => console.error("recordGroupMentions", e));
   let repliedTo: string | null = null;
   if (msg.replyToId) {
     const [orig] = await db.select({ userId: groupMessage.userId }).from(groupMessage).where(eq(groupMessage.id, msg.replyToId));
@@ -93,4 +95,26 @@ export function groupPushRecipients(msg: { groupId: string; userId: string }, re
       exists(db.select({ one: sql`1` }).from(pushSubscription).where(eq(pushSubscription.userId, groupMember.userId))),
       noGroupMemberBlock(msg.userId),
     ));
+}
+
+/**
+ * Anota a quién mencionaron en un mensaje recién publicado y se lo avisa en vivo, para la @ de Mis grupos y el
+ * acceso rápido adentro del chat. Las menciones ya se validaron al guardar el mensaje; acá solo se vuelve a
+ * mirar que sigan en el grupo y sin bloqueo con quien escribió. @todos solo vale en grupos chicos.
+ */
+export async function recordGroupMentions(msg: Pick<typeof groupMessage.$inferSelect, "id" | "groupId" | "userId" | "mentions" | "scheduledAt">) {
+  const direct = [...new Set(msg.mentions.flatMap((mention) => "userId" in mention ? [mention.userId] : []))];
+  const everyone = msg.mentions.some((mention) => "everyone" in mention);
+  const targets = or(
+    direct.length ? inArray(groupMember.userId, direct) : undefined,
+    everyone ? groupIsSmallEnoughForEveryone(msg.groupId) : undefined,
+  );
+  if (!targets) return;
+  const recipients = await db.select({ userId: groupMember.userId }).from(groupMember)
+    .where(and(eq(groupMember.groupId, msg.groupId), ne(groupMember.userId, msg.userId), targets, noGroupMemberBlock(msg.userId)));
+  if (!recipients.length) return;
+  await db.insert(groupMentionRecipient)
+    .values(recipients.map(({ userId }) => ({ messageId: msg.id, userId, groupId: msg.groupId, at: msg.scheduledAt })))
+    .onConflictDoNothing();
+  for (const { userId } of recipients) emitToUser(userId, "group:mention", { groupId: msg.groupId, messageId: msg.id });
 }

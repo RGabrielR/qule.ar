@@ -21,7 +21,7 @@ import { groupAudioVideo } from "../groupAudioShare.js";
 import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, isOnline, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
 import { broadcast, onBroadcast } from "../shared.js";
 import { pushTo } from "../push.js";
-import { groupMentionsInput, searchGroupMentions, validateGroupMentions } from "../groupMentions.js";
+import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateGroupMentions } from "../groupMentions.js";
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
 import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../groupAttachments.js";
@@ -255,6 +255,7 @@ groupRoutes.get("/groups", async (c) => {
   const ids = rows.map((r) => r.id);
   const counts = await memberCounts(ids);
   const pending = await pendingCounts(rows.filter((r) => canModerate(r.role)).map((r) => r.id));
+  const mentions = await unreadGroupMentions(u.id);
   return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
     ...r,
     photo: thumbUrl(photoKey),
@@ -262,8 +263,10 @@ groupRoutes.get("/groups", async (c) => {
     pendingCount: pending.get(r.id) ?? 0,
     lastMessageAt: lastMessageAt?.toISOString() ?? null,
     unread: !r.isGeneral && lastMessageAt != null && lastMessageAt > lastReadAt,
+    mentions: mentions.get(r.id) ?? [],
   })));
 });
+
 
 /** Grupos por página en Explorar. */
 export const EXPLORE_PAGE = 60;

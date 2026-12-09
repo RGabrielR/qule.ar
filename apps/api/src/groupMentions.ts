@@ -1,11 +1,11 @@
 import { endsGroupMention, GROUP_EVERYONE_MENTION, MAX_GROUP_MENTIONS, startsGroupMention, type GroupMention } from "@mortero/shared/groupMentions";
-import { and, asc, count, eq, exists, gte, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, gt, gte, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "./db/index.js";
 import { authorsFor } from "./lib.js";
 import { profileNameMatches } from "./profileNameSearch.js";
 
-const { block, group, groupMember, groupMessage, profile } = schema;
+const { block, group, groupMember, groupMentionRecipient, groupMessage, profile } = schema;
 
 const EVERYONE_LIMIT = 20;
 const ANY_MEMBER_LIMIT = 100;
@@ -122,4 +122,31 @@ export async function validateGroupMentions(g: MentionGroup, userId: string, bod
     }
   }
   return valid;
+}
+
+/** Como mucho tantas menciones sin leer por grupo: alcanzan para el botón de @ del chat. */
+const MAX_UNREAD_MENTIONS = 20;
+
+/**
+ * Los mensajes que me mencionan y todavía no leí, por grupo y del más viejo al más nuevo. Sale de la tabla chica
+ * de menciones (índice por persona y fecha), sin recorrer group_message.
+ */
+export async function unreadGroupMentions(userId: string) {
+  const rows = await db.select({ groupId: groupMentionRecipient.groupId, messageId: groupMentionRecipient.messageId })
+    .from(groupMentionRecipient)
+    .innerJoin(groupMember, and(eq(groupMember.groupId, groupMentionRecipient.groupId), eq(groupMember.userId, groupMentionRecipient.userId)))
+    .innerJoin(groupMessage, eq(groupMessage.id, groupMentionRecipient.messageId))
+    .where(and(
+      eq(groupMentionRecipient.userId, userId), gt(groupMentionRecipient.at, groupMember.lastReadAt),
+      eq(groupMessage.status, "published"),
+    ))
+    .orderBy(asc(groupMentionRecipient.at))
+    .limit(500);
+  const byGroup = new Map<string, string[]>();
+  for (const { groupId, messageId } of rows) {
+    const list = byGroup.get(groupId) ?? [];
+    if (list.length < MAX_UNREAD_MENTIONS) list.push(messageId);
+    byGroup.set(groupId, list);
+  }
+  return byGroup;
 }
