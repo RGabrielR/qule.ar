@@ -78,7 +78,7 @@ test("el piloto de audios valida, publica, restringe el acceso y conserva la evi
   execFileSync(ffmpeg, ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=400:duration=1", "-c:a", "libopus", webmPath], { stdio: "ignore" });
   const webm = new Uint8Array(await readFile(webmPath));
   const longPath = join(dir, "largo.m4a");
-  execFileSync(ffmpeg, ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=400:duration=61", "-c:a", "aac", longPath], { stdio: "ignore" });
+  execFileSync(ffmpeg, ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=400:duration=31", "-c:a", "aac", longPath], { stdio: "ignore" });
   const long = new Uint8Array(await readFile(longPath));
   function submit(group: string, cookie: string, key = crypto.randomUUID(), data = bytes, type = "audio/mp4") {
     const body = new FormData();

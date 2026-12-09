@@ -231,7 +231,7 @@ export async function saveGroupAudio(input: Buffer) {
       "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", output,
     ], { timeout: 2_000, maxBuffer: 4096 });
     const seconds = Number(stdout.trim());
-    // La web corta a los 60 s, pero la grabación tarda un poco en cerrarse
+    // La web corta al llegar al máximo, pero la grabación tarda un poco en cerrarse
     if (!Number.isFinite(seconds) || seconds <= 0 || seconds > GROUP_AUDIO_MAX_SECONDS + 0.75) throw new Error("Duración inválida");
     const key = `group-audio/${crypto.randomUUID()}.m4a`;
     await putBlob(key, await readFile(output), "audio/mp4");

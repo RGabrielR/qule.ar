@@ -1,6 +1,6 @@
 # Piloto de notas de voz en grupos
 
-Las notas de voz solo están disponibles en grupos habilitados. Con el campo de mensaje vacío, tocá el micrófono para grabar. La onda responde a tu voz y el mismo botón cambia a **Mandar audio**. Para descartar la grabación, usá el tacho. Al llegar a los 60 segundos, la nota queda lista y se manda cuando tocás el botón. El límite inicial es de 60 segundos y 2 MiB por grabación. Las cuentas con menos de 24 horas de antigüedad esperan para enviar, y se aplica el mínimo más alto si el grupo configuró uno. Las notas siguen el modo lento y la cola del grupo.
+Las notas de voz solo están disponibles en grupos habilitados. Con el campo de mensaje vacío, tocá el micrófono para grabar. La onda responde a tu voz y el mismo botón cambia a **Mandar audio**. Para descartar la grabación, usá el tacho. Al llegar a los 30 segundos, la nota queda lista y se manda cuando tocás el botón. El límite inicial es de 30 segundos y 2 MiB por grabación. Las cuentas con menos de 24 horas de antigüedad esperan para enviar, y se aplica el mínimo más alto si el grupo configuró uno. Las notas siguen el modo lento y la cola del grupo.
 
 ## Activar o pausar
 
