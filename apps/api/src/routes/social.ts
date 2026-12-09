@@ -20,7 +20,7 @@ import { pushDm } from "../push.js";
 import { EXPIRING_GRACE_MS, EXPIRING_SECONDS } from "../expiring.js";
 import { holdMinorSuspensions } from "../expireSuspensions.js";
 import { deleteImageUnlessEvidence, isUrgent, notifyModeratorsUrgent, REPORT_REASONS } from "../moderation.js";
-import { reportGroupPhoto } from "../groupPhotos.js";
+import { reportGroupAttachment } from "../groupAttachments.js";
 import { limit } from "../ratelimit.js";
 import { blockedPage, blocksQuerySchema } from "../blocks.js";
 import { chatPeopleMatching, parseNearbyFilters } from "./nearby.js";
@@ -745,17 +745,19 @@ socialRoutes.post("/reports", async (c) => {
             .where(and(eq(schema.groupMember.groupId, m.groupId), eq(schema.groupMember.userId, me.id)))
         : [];
       ok = Boolean(m && mem && m.userId === userId);
-      if (ok && m.photoKey) {
+      if (ok && (m.photoKey || m.audioKey)) {
+        const kind = m.audioKey ? "audio" : "photo";
+        const label = kind === "audio" ? "Esta nota de voz" : "Esta foto";
         if (me.id === userId || m.status !== "published" || (await isBlocked(me.id, userId))) {
-          throw new HTTPException(400, { message: "Esa foto no está disponible para reportar" });
+          throw new HTTPException(400, { message: `${label} no está disponible para reportar` });
         }
-        const outcome = await reportGroupPhoto({
+        const outcome = await reportGroupAttachment(kind, {
           messageId: m.id, groupId: m.groupId, reporterId: me.id, targetUserId: userId, reason: rest.reason, details: rest.details,
         });
-        if (!outcome) throw new HTTPException(400, { message: "Esa foto ya no está disponible" });
+        if (!outcome) throw new HTTPException(400, { message: `${label} ya no está disponible` });
         if (outcome.hidden) {
-          emitToGroupRoom(m.groupId, "group:photo-visibility", { id: m.id, groupId: m.groupId, hidden: true });
-          const notice = { title: "Foto grupal para revisar", body: "Abrí Moderación para revisarla.", url: "/admin", tag: "foto-grupal-" + m.id };
+          emitToGroupRoom(m.groupId, `group:${kind}-visibility`, { id: m.id, groupId: m.groupId, hidden: true });
+          const notice = { title: kind === "audio" ? "Nota de voz para revisar" : "Foto grupal para revisar", body: "Abrí Moderación para revisar el reporte.", url: "/admin", tag: `grupo-${kind}-${m.id}` };
           // La tarjeta permite que el equipo con Suspensiones decida sobre la cuenta.
           void notifyStaff("sanctions", notice).catch(console.error);
           void notifyStaff("reports", notice).catch(console.error);

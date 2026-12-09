@@ -33,6 +33,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 **Lo que hacés en la app:**
 
 - Tus mensajes privados y en grupos, las fotos que mandás y tus álbumes privados, con la lista de quién los puede ver.
+- **Los audios que mandás en grupos.** La app usa el micrófono solo mientras grabás. Al recibirlos les borramos los metadatos. No los transcribimos ni analizamos tu voz.
 - Favoritos (con la nota que les dejes, que solo ves vos y se borra si lo sacás de favoritos), bloqueos, reportes y quién vio tu perfil.
 
 **Datos técnicos:**
@@ -64,12 +65,12 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 ## 5. Dónde están y quién más los ve
 
-**Dónde se guardan:** en un servidor alquilado (VPS) de Contabo, en Europa. Ahí están la base de datos, las fotos y los videos. **Los backups** se guardan cifrados fuera del servidor, en Cloudflare R2: se cifran antes de salir y Cloudflare no puede leerlos. La conexión con el servidor va cifrada. **Las fotos y los videos** (los de tu perfil, los de tus álbumes privados y los que mandás por mensaje privado) y **el texto de los mensajes privados se guardan cifrados**, igual que el estado serológico y la fecha del último test (mirá el punto 3). El resto de la base de datos no está cifrado.
+**Dónde se guardan:** en un servidor alquilado (VPS) de Contabo, en Europa. Ahí están la base de datos, las fotos y los videos. **Los backups** se guardan cifrados fuera del servidor, en Cloudflare R2: se cifran antes de salir y Cloudflare no puede leerlos. La conexión con el servidor va cifrada. **Las fotos y los videos** (los de tu perfil, los de tus álbumes privados y los que mandás por mensaje privado), **los audios** y **el texto de los mensajes privados se guardan cifrados**, igual que el estado serológico y la fecha del último test (mirá el punto 3). El resto de la base de datos no está cifrado.
 
 **Quién los ve:**
 
-- **Otras personas de la app:** ven tu perfil, tus fotos públicas y tu distancia aproximada, si no la ocultaste. Tus álbumes privados los ve solo quien vos elijas.
-- **Moderación:** para revisar un reporte, quien modera puede ver el mensaje o el perfil reportado, y la copia que se guarda al reportarlo (mirá el punto 6).
+- **Otras personas de la app:** ven tu perfil, tus fotos públicas y tu distancia aproximada, si no la ocultaste. Tus álbumes privados los ve solo quien vos elijas. **Los audios** los puede escuchar quien está en el grupo, y también **guardarlos y compartirlos fuera de qule.ar**: la copia lleva escrito el nombre de quien la guardó, pero no podemos controlar por dónde circula.
+- **Moderación:** para revisar un reporte, quien modera puede ver o escuchar el mensaje o el perfil reportado, y la copia que se guarda al reportarlo (mirá el punto 6).
 - **Quienes mantienen el servidor:** técnicamente pueden acceder a la base de datos y a los archivos. Hoy los mensajes **no están cifrados de punta a punta**: los privados, las fotos, los videos y los datos de salud se guardan cifrados, pero la clave está en el mismo servidor y la app los descifra ahí para mostrártelos. Solo acceden cuando hace falta para arreglar un problema o por una orden judicial.
 - **Proveedores que usamos para que la app funcione:**
   - **Cloudflare** (Estados Unidos): por ahí pasa el tráfico entre tu celu y el servidor, para que la conexión sea segura y para proteger la app de ataques. Técnicamente, el contenido pasa por sus equipos.
@@ -84,12 +85,12 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 ## 6. Cuánto tiempo los guardamos
 
 - Mientras tengas la cuenta.
-- **Si borrás tu cuenta**, se borran en el momento tu perfil, fotos, videos, mensajes, favoritos y todo lo asociado, salvo lo que forme parte de un reporte de moderación (mirá abajo). Puede quedar una copia en los backups hasta **14 días**, y después se borra sola.
+- **Si borrás tu cuenta**, se borran en el momento tu perfil, fotos, videos, audios, mensajes, favoritos y todo lo asociado, salvo lo que forme parte de un reporte de moderación (mirá abajo). Puede quedar una copia en los backups hasta **14 días**, y después se borra sola.
 - **Si desenviás un mensaje privado**, se borra para las dos personas.
-- **Si borrás un mensaje en un grupo**, se borra: deja de verse para todas las personas y el texto se elimina.
+- **Si borrás un mensaje en un grupo**, se borra: deja de verse para todas las personas, y se eliminan el texto, la foto o el audio. No podemos borrar las copias que alguien ya haya guardado.
 - **Las fotos temporales** se borran del servidor después de verse.
 - **Si moderación da de baja un grupo**, desaparece para todo el mundo pero queda guardado **90 días** como prueba, y solo lo ve moderación. Después se borra del todo. Lo mismo pasa si su dueño lo borra mientras tiene reportes.
-- **Si alguien reporta un mensaje o un perfil**, guardamos una copia de lo reportado (el texto y las fotos) para que moderación lo pueda revisar aunque después se borre.
+- **Si alguien reporta un mensaje o un perfil**, guardamos una copia de lo reportado (el texto, las fotos y los audios) para que moderación lo pueda revisar aunque después se borre.
   - Si moderación **descarta** el reporte, la copia se borra.
   - Si el reporte **terminó en una medida** (borrar el mensaje o suspender la cuenta), la copia se conserva como registro y como prueba, aunque después se borre la cuenta. Solo la ve moderación, y se entrega a una autoridad únicamente si una orden judicial lo pide. La ley permite no borrar datos cuando hacerlo perjudicaría derechos de otras personas o cuando hay obligación de conservarlos (Ley 25.326, art. 16, inc. 5).
 

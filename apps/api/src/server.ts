@@ -36,6 +36,7 @@ import { runAutoSuspensions } from "./autoSuspend.js";
 import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
 import { explicitMode, startExplicitQueue } from "./explicit/index.js";
+import { audioEnabled } from "./storage.js";
 
 checkDataKey();
 
@@ -110,7 +111,7 @@ app.use("/icon-*", async (c, next) => {
   await next();
   if (/^\/icon-[\w-]+\.png$/.test(c.req.path)) c.res.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
 });
-app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(indexPath, "utf8") : null));
+app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(indexPath, "utf8") : null, audioEnabled));
 
 // Si entran por otra dirección (www, el túnel provisorio viejo) o por http, van al dominio principal con https (ver security.ts)
 app.use("*", canonicalRedirect(env.APP_URL));

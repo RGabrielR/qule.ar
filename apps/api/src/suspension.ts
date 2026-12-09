@@ -1,9 +1,9 @@
-import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { DM_EVENTS } from "@mortero/shared/realtime";
 import { db, schema } from "./db/index.js";
 import { reactionsFor, serializeDm } from "./lib.js";
 import { deleteImageUnlessEvidence, URGENT_REASONS } from "./moderation.js";
-import { releaseGroupPhotos } from "./groupPhotos.js";
+import { releaseGroupAttachments } from "./groupAttachments.js";
 import { emitToGroupRoom, emitToUser } from "./realtime.js";
 import { dropPolls } from "./polls.js";
 
@@ -12,15 +12,16 @@ const { report, photo, album, groupMessage, directMessage, conversation, reactio
 /** Suma archivos a la prueba de estos reportes, sin repetir. */
 async function addEvidence(where: SQL | undefined, keys: string[]) {
   if (!keys.length) return;
+  // Sin repetir y con lo que ya tenía primero: en el reporte de un audio, el primero es el reportado
   await db.update(report)
-    .set({ evidenceKeys: sql`(select coalesce(jsonb_agg(distinct k), '[]'::jsonb) from jsonb_array_elements_text(${report.evidenceKeys} || ${JSON.stringify(keys)}::jsonb) k)` })
+    .set({ evidenceKeys: sql`(select coalesce(jsonb_agg(k order by first), '[]'::jsonb) from (select k, min(n) as first from jsonb_array_elements_text(${report.evidenceKeys} || ${JSON.stringify(keys)}::jsonb) with ordinality t(k, n) group by k) keys)` })
     .where(where);
 }
 
 /**
  * Antes de borrar lo que subió una persona suspendida, se guarda la prueba que los reportes necesitan:
  * - Si tiene un reporte urgente (menor de edad, contenido íntimo sin consentimiento, amenazas) abierto o que
- *   terminó en una medida, **todos** sus archivos (perfil, álbumes, videos y fotos por privado) pasan a ser
+ *   terminó en una medida, **todos** sus archivos (perfil, álbumes, videos, fotos por privado y fotos y audios de grupos) pasan a ser
  *   prueba de ese reporte. Desaparecen de la app, pero no del servidor: pueden hacer falta para una denuncia
  *   (ver docs/MODERACION.md, "Contenido sexual de menores").
  * - Los demás reportes sobre su perfil (sin mensaje ni grupo) suman sus fotos públicas: es lo que vio quien reportó.
@@ -31,9 +32,9 @@ export async function keepEvidence(userId: string) {
     .where(eq(photo.userId, userId));
   const sent = await db.select({ key: directMessage.photoKey }).from(directMessage)
     .where(and(eq(directMessage.senderId, userId), isNotNull(directMessage.photoKey)));
-  const groupPhotos = await db.select({ key: groupMessage.photoKey }).from(groupMessage)
-    .where(and(eq(groupMessage.userId, userId), isNotNull(groupMessage.photoKey)));
-  const all = [...groupPhotos.map(({ key }) => key!), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
+  const groupFiles = await db.select({ photo: groupMessage.photoKey, audio: groupMessage.audioKey }).from(groupMessage)
+    .where(and(eq(groupMessage.userId, userId), or(isNotNull(groupMessage.photoKey), isNotNull(groupMessage.audioKey))));
+  const all = [...groupFiles.flatMap(({ photo, audio }) => [photo, audio].filter((key) => key !== null)), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
   const kept = and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]));
   await addEvidence(and(kept, inArray(report.reason, [...URGENT_REASONS])), all);
   await addEvidence(and(kept, isNull(report.messageId), isNull(report.groupId)), pics.filter((p) => !p.isPrivate).map((p) => p.key));
@@ -53,7 +54,7 @@ export async function purgeSuspendedContent(userId: string) {
     .set({ status: sql`case when ${groupMessage.status} = 'queued' then 'cancelled' else 'deleted' end`, body: "", mentions: [] })
     .where(and(eq(groupMessage.userId, userId), inArray(groupMessage.status, ["published", "queued"])))
     .returning({ id: groupMessage.id, groupId: groupMessage.groupId, status: groupMessage.status });
-  await releaseGroupPhotos(userId);
+  await releaseGroupAttachments(userId);
   // Sus encuestas (publicadas o en cola) se van con sus votos, igual que el texto de sus mensajes
   await dropPolls(msgs.map((m) => m.id));
   const deleted = msgs.filter((m) => m.status === "deleted");
