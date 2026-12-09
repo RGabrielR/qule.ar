@@ -54,7 +54,7 @@ function useMatchingPeople(filters: Filters, people: string) {
 
 export function Inbox() {
   const { me } = useMe();
-  const { conversations: live, refreshConversations } = useTabData();
+  const { conversations: live, leavingConversations, refreshConversations } = useTabData();
   // Los 100 más recientes vienen en vivo; los anteriores se cargan a pedido
   const { chats: list, hasMore, loading: loadingMore, error: moreError, loadMore } = useOlderChats(live);
   const albumNoticeTime = useAlbumNoticeTime(list?.map(({ last }) => last) ?? []);
@@ -146,9 +146,11 @@ export function Inbox() {
               : kind === "photo" || c.last.photo ? "📷 Foto"
               : c.last.body;
             const { className, style } = arrival(c.id);
+            // Bloqueado o vaciado: sale con una animación antes de quitarse de la lista (ver hideConversations)
+            const leaving = leavingConversations.has(c);
             return (
               <ConversationMenuRow key={c.id} chat={c} positionMenu={positionMenu} onAction={(action) => void act(action, c)}
-                className={className} style={style}
+                className={`${className ?? ""}${leaving ? " inbox__row--leaving" : ""}`} style={style}
                 avatar={c.other ? (
                   <Link to={`/perfil/${c.other.id}`} className="inbox__avatar" aria-label={`Ver perfil de ${c.other.name}${c.favorite ? ", en favoritos" : ""}`}>
                     <span className="inbox__photo">
