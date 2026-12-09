@@ -1,4 +1,4 @@
-import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN } from "@mortero/shared/reports";
+import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, isMinorReason } from "@mortero/shared/reports";
 import { isSuspended } from "../suspensionStatus.js";
 import { DM_EVENTS, INBOX_LIMIT, READ_RECEIPT_LIMIT, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notExists, or, sql, type SQLWrapper } from "drizzle-orm";
@@ -24,7 +24,7 @@ import { reportGroupPhoto } from "../groupPhotos.js";
 import { limit } from "../ratelimit.js";
 import { blockedPage, blocksQuerySchema } from "../blocks.js";
 import { chatPeopleMatching, parseNearbyFilters } from "./nearby.js";
-import { ALWAYS_COUNTS_REASON, isMutedReporter, REPORT_SPAM_TARGETS, reportSpamStatus } from "../reportSpam.js";
+import { isMutedReporter, REPORT_SPAM_TARGETS, reportSpamStatus } from "../reportSpam.js";
 import { notifyStaff } from "../staff.js";
 import { warnIfReachingAutoSuspend } from "../autoSuspend.js";
 import { pollReportText } from "../polls.js";
@@ -702,7 +702,7 @@ socialRoutes.post("/reports", async (c) => {
   const { userId: maybeUser, groupId, ...rest } = r.data;
 
   if (file !== undefined) {
-    if (!process.env.ALBUM_WATERMARK_KEY || groupId || rest.reason === "menor de edad" || me.id === maybeUser) {
+    if (!process.env.ALBUM_WATERMARK_KEY || groupId || isMinorReason(rest.reason) || me.id === maybeUser) {
       throw new HTTPException(400, { message: "Este reporte no admite capturas adjuntas" });
     }
     if (!(file instanceof File) || !file.size) throw new HTTPException(400, { message: "Elegí una captura válida" });
@@ -805,7 +805,7 @@ socialRoutes.post("/reports", async (c) => {
  * Los reportes por menor de edad avisan siempre, vengan de quien vengan.
  */
 async function afterReport(reporterId: string, reason: string) {
-  const minor = reason === ALWAYS_COUNTS_REASON;
+  const minor = isMinorReason(reason);
   // Si la cuenta reportada está por volver de una suspensión con plazo, espera a que alguien revise el reporte
   if (minor) await holdMinorSuspensions().catch((e) => console.error("holdMinorSuspensions", e));
   // Una cuenta cuyos reportes no cuentan (decisión de moderación) no manda avisos. Su reporte queda en la cola igual.

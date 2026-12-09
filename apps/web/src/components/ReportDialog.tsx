@@ -1,3 +1,4 @@
+import { isMinorReason } from "@mortero/shared/reports";
 import { useEffect, useState } from "react";
 import { api, upload } from "../api";
 import { UserName } from "./UserName";
@@ -26,7 +27,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
   const { close, backdrop } = useSheetExit(onClose);
   const text = details.trim();
   const missing = REPORT_DETAILS_MIN - text.length;
-  const showCapture = capturesEnabled && Boolean(userId) && !groupId && Boolean(reason) && reason !== "menor de edad";
+  const showCapture = capturesEnabled && Boolean(userId) && !groupId && Boolean(reason) && !isMinorReason(reason);
 
   useEffect(() => {
     if (!userId || groupId) return;
@@ -70,7 +71,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
             <h2 id="report-title">Reportar {groupId ? "el grupo " : messageId ? "mensaje de " : "a "}<UserName name={name} /></h2>
             <div className="chips">
               {REPORT_REASONS.map((r) => (
-                <button key={r} className={`chip ${reason === r ? "chip--on" : ""}`} disabled={state === "sending"} onClick={() => { setReason(r); if (r === "menor de edad") setCapture(null); }}>
+                <button key={r} className={`chip ${reason === r ? "chip--on" : ""}`} disabled={state === "sending"} onClick={() => { setReason(r); if (isMinorReason(r)) setCapture(null); }}>
                   {r}
                 </button>
               ))}
@@ -81,6 +82,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
                 compartido sin tu permiso, no lo borres de tus chats: puede servirte para denunciar.
               </p>
             )}
+            {isMinorReason(reason) && <p className="small">Si hay imágenes de menores, no las guardes ni las reenvíes: contanos dónde las viste.</p>}
             <label className="field">
               <span>Contanos qué pasó</span>
               <textarea
