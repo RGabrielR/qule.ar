@@ -1,3 +1,5 @@
+import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, isMinorReason } from "@mortero/shared/reports";
+import { isSuspended } from "../suspensionStatus.js";
 import { DM_EVENTS, INBOX_LIMIT, READ_RECEIPT_LIMIT, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notExists, or, sql, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -16,12 +18,13 @@ import { albumAccess, markAlbumNoticesRevoked, recordView } from "./premium.js";
 import { myRecentToque } from "./toques.js";
 import { pushDm } from "../push.js";
 import { EXPIRING_GRACE_MS, EXPIRING_SECONDS } from "../expiring.js";
+import { holdMinorSuspensions } from "../expireSuspensions.js";
 import { deleteImageUnlessEvidence, isUrgent, notifyModeratorsUrgent, REPORT_REASONS } from "../moderation.js";
-import { reportGroupPhoto } from "../groupPhotos.js";
+import { reportGroupAttachment } from "../groupAttachments.js";
 import { limit } from "../ratelimit.js";
 import { blockedPage, blocksQuerySchema } from "../blocks.js";
 import { chatPeopleMatching, parseNearbyFilters } from "./nearby.js";
-import { ALWAYS_COUNTS_REASON, isMutedReporter, REPORT_SPAM_TARGETS, reportSpamStatus } from "../reportSpam.js";
+import { isMutedReporter, REPORT_SPAM_TARGETS, reportSpamStatus } from "../reportSpam.js";
 import { notifyStaff } from "../staff.js";
 import { warnIfReachingAutoSuspend } from "../autoSuspend.js";
 import { pollReportText } from "../polls.js";
@@ -40,7 +43,7 @@ socialRoutes.get("/users/:id", async (c) => {
   const id = c.req.param("id");
   if (id !== me.id && (await isBlocked(me.id, id))) return c.notFound();
   const [p] = await db.select().from(profile).where(eq(profile.userId, id));
-  if (!p || (p.suspendedAt && id !== me.id)) return c.notFound();
+  if (!p || (isSuspended(p) && id !== me.id)) return c.notFound();
   const allPhotos = await db.select().from(photo).where(eq(photo.userId, id)).orderBy(asc(photo.position));
   const photos = allPhotos.filter((x) => !x.isPrivate);
   const privatePhotos = allPhotos.filter((x) => x.isPrivate);
@@ -69,6 +72,8 @@ socialRoutes.get("/users/:id", async (c) => {
     displayName: p.displayName,
     age: p.showAge ? ageFrom(p.birthdate) : null,
     about: p.about,
+    instagramUsername: p.instagramUsername,
+    xUsername: p.xUsername,
     heightCm: p.heightCm,
     weightKg: p.weightKg,
     bodyType: p.bodyType,
@@ -687,16 +692,19 @@ socialRoutes.post("/reports", async (c) => {
       userId: z.string().optional(),
       groupId: z.string().optional(),
       reason: z.enum(REPORT_REASONS),
-      details: z.string().trim().max(1000).optional(),
+      details: z.string().trim().min(REPORT_DETAILS_MIN).max(REPORT_DETAILS_MAX),
       messageId: z.string().optional(),
       messageKind: z.enum(["group", "dm"]).optional(),
     })
     .safeParse(body);
-  if (!r.success) throw new HTTPException(400, { message: "Elegí un motivo" });
+  if (!r.success) {
+    const badReason = r.error.issues.some((issue) => issue.path[0] === "reason");
+    throw new HTTPException(400, { message: badReason ? "Elegí un motivo" : `Contanos qué pasó, con al menos ${REPORT_DETAILS_MIN} caracteres` });
+  }
   const { userId: maybeUser, groupId, ...rest } = r.data;
 
   if (file !== undefined) {
-    if (!process.env.ALBUM_WATERMARK_KEY || groupId || rest.reason === "menor de edad" || me.id === maybeUser) {
+    if (!process.env.ALBUM_WATERMARK_KEY || groupId || isMinorReason(rest.reason) || me.id === maybeUser) {
       throw new HTTPException(400, { message: "Este reporte no admite capturas adjuntas" });
     }
     if (!(file instanceof File) || !file.size) throw new HTTPException(400, { message: "Elegí una captura válida" });
@@ -739,17 +747,19 @@ socialRoutes.post("/reports", async (c) => {
             .where(and(eq(schema.groupMember.groupId, m.groupId), eq(schema.groupMember.userId, me.id)))
         : [];
       ok = Boolean(m && mem && m.userId === userId);
-      if (ok && m.photoKey) {
+      if (ok && (m.photoKey || m.audioKey)) {
+        const kind = m.audioKey ? "audio" : "photo";
+        const label = kind === "audio" ? "Esta nota de voz" : "Esta foto";
         if (me.id === userId || m.status !== "published" || (await isBlocked(me.id, userId))) {
-          throw new HTTPException(400, { message: "Esa foto no está disponible para reportar" });
+          throw new HTTPException(400, { message: `${label} no está disponible para reportar` });
         }
-        const outcome = await reportGroupPhoto({
+        const outcome = await reportGroupAttachment(kind, {
           messageId: m.id, groupId: m.groupId, reporterId: me.id, targetUserId: userId, reason: rest.reason, details: rest.details,
         });
-        if (!outcome) throw new HTTPException(400, { message: "Esa foto ya no está disponible" });
+        if (!outcome) throw new HTTPException(400, { message: `${label} ya no está disponible` });
         if (outcome.hidden) {
-          emitToGroupRoom(m.groupId, "group:photo-visibility", { id: m.id, groupId: m.groupId, hidden: true });
-          const notice = { title: "Foto grupal para revisar", body: "Abrí Moderación para revisarla.", url: "/admin", tag: "foto-grupal-" + m.id };
+          emitToGroupRoom(m.groupId, `group:${kind}-visibility`, { id: m.id, groupId: m.groupId, hidden: true });
+          const notice = { title: kind === "audio" ? "Nota de voz para revisar" : "Foto grupal para revisar", body: "Abrí Moderación para revisar el reporte.", url: "/admin", tag: `grupo-${kind}-${m.id}` };
           // La tarjeta permite que el equipo con Suspensiones decida sobre la cuenta.
           void notifyStaff("sanctions", notice).catch(console.error);
           void notifyStaff("reports", notice).catch(console.error);
@@ -799,7 +809,9 @@ socialRoutes.post("/reports", async (c) => {
  * Los reportes por menor de edad avisan siempre, vengan de quien vengan.
  */
 async function afterReport(reporterId: string, reason: string) {
-  const minor = reason === ALWAYS_COUNTS_REASON;
+  const minor = isMinorReason(reason);
+  // Si la cuenta reportada está por volver de una suspensión con plazo, espera a que alguien revise el reporte
+  if (minor) await holdMinorSuspensions().catch((e) => console.error("holdMinorSuspensions", e));
   // Una cuenta cuyos reportes no cuentan (decisión de moderación) no manda avisos. Su reporte queda en la cola igual.
   if (!minor && await isMutedReporter(reporterId).catch(() => false)) return;
   // Si alguien ignoró la alerta (eran reportes de verdad), lo urgente vuelve a avisar al instante

@@ -1,26 +1,33 @@
+import { MINOR_REASONS, isMinorReason } from "@mortero/shared/reports";
+import { GENERAL_PACE_SECONDS, GENERAL_PACES } from "@mortero/shared/generalPace";
+import { formatSuspensionHours, MAX_SUSPENSION_AMOUNT, SUSPENSION_UNITS, type SuspensionDuration } from "@mortero/shared/suspension";
 import { DM_EVENTS } from "@mortero/shared/realtime";
 // Notificaciones push y panel de moderación.
 import { and, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import sharp from "sharp";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
+import { DEFAULT_SPAM_RULES } from "../db/schema.js";
 import { env } from "../env.js";
 import { authorsFor, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { pushEnabled, pushTo, vapidPublicKey } from "../push.js";
 import { disconnectUser, emitToGroup, emitToGroupRoom, emitToUser } from "../realtime.js";
-import { deleteImage } from "../storage.js";
+import { deleteImage, groupAudioFile, isGroupAudioKey, readImage } from "../storage.js";
+import { serveRangedMedia } from "../rangedMedia.js";
 import { AUTO_DETAILS_PREFIX, autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, isUrgent, releaseEvidence, REMOVED_GROUP_DAYS } from "../moderation.js";
 import { canVerifyReportPhoto, reportPhotoRoutes, requireVerifiedPhotoAction } from "./reportPhotos.js";
 import { removeGroup } from "./groups.js";
-import { ALWAYS_COUNTS_REASON, alertKey, dismissableReportsBy, mutedReporterList, mutedReporters, REPORT_SPAM_IGNORED, REPORTS_MUTED, REPORTS_UNMUTED, reportSpamAlerts, resolveAlert, resolveMuted } from "../reportSpam.js";
+import { alertKey, dismissableReportsBy, mutedReporterList, mutedReporters, REPORT_SPAM_IGNORED, REPORTS_MUTED, REPORTS_UNMUTED, reportSpamAlerts, resolveAlert, resolveMuted } from "../reportSpam.js";
 import { AUTO_SUSPENDED, pendingAutoSuspensions } from "../autoSuspend.js";
 import { keepEvidence, purgeSuspendedContent } from "../suspension.js";
+import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatus.js";
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
 import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
 import { dropPolls } from "../polls.js";
-import { GROUP_PHOTO_REPORT_BODY } from "../groupPhotos.js";
+import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
 
 const { report, profile, session, groupMessage, directMessage, conversation, pushSubscription, user, group, appeal, staffPermission, modAction, reportMute } = schema;
@@ -84,7 +91,7 @@ adminRoutes.get("/admin/stats", async (c) => {
     users: await count(db.select({ n: sql<number>`count(*)::int` }).from(profile)),
     groups: await count(db.select({ n: sql<number>`count(*)::int` }).from(group)),
     openReports: await count(db.select({ n: sql<number>`count(*)::int` }).from(report).where(eq(report.status, "open"))),
-    suspended: await count(db.select({ n: sql<number>`count(*)::int` }).from(profile).where(isNotNull(profile.suspendedAt))),
+    suspended: await count(db.select({ n: sql<number>`count(*)::int` }).from(profile).where(activeSuspension())),
     openAppeals: await count(db.select({ n: sql<number>`count(*)::int` }).from(appeal).where(eq(appeal.status, "open"))),
   });
 });
@@ -109,7 +116,7 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
   const people = await authorsFor(ids(rows.flatMap((r) => [r.reporterId, r.targetUserId])), { realAge: true });
   const targets = [...new Set(ids(rows.map((r) => r.targetUserId)))];
   const profiles = targets.length ? await db.select().from(profile).where(inArray(profile.userId, targets)) : [];
-  const suspended = new Map(profiles.map((p) => [p.userId, p.suspendedAt?.toISOString() ?? null]));
+  const suspended = new Map(profiles.filter((p) => isSuspended(p)).map((p) => [p.userId, p]));
   const totals = targets.length
     ? await db.select({ id: report.targetUserId, n: sql<number>`count(*)::int` }).from(report)
         .where(inArray(report.targetUserId, targets)).groupBy(report.targetUserId)
@@ -130,13 +137,19 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
   const groupMembers = new Map(groupCounts.map((x) => [x.id, x.n]));
   // Sobre qué es cada reporte: un grupo, una persona o (si la cuenta se borró) solo ese reporte.
   // El panel junta los reportes con el mismo tema, así varios reportes de lo mismo se ven en una sola tarjeta.
-  const subjectOf = (r: typeof rows[number]) => r.messageKind === "group" && r.messageId && r.messageBody === GROUP_PHOTO_REPORT_BODY ? `foto:${r.messageId}` : r.groupId ? `g:${r.groupId}` : r.targetUserId ? `u:${r.targetUserId}` : `r:${r.id}`;
+  const subjectOf = (r: typeof rows[number]) => {
+    if (r.messageKind === "group" && r.messageId) {
+      if (isAudioReport(r)) return `audio:${r.messageId}`;
+      if (r.messageBody === GROUP_PHOTO_REPORT_BODY) return `foto:${r.messageId}`;
+    }
+    return r.groupId ? `g:${r.groupId}` : r.targetUserId ? `u:${r.targetUserId}` : `r:${r.id}`;
+  };
   // Cuántas personas distintas reportaron cada tema (sin decir quiénes: eso solo lo ve la administración general)
   // Las cuentas cuyos reportes no cuentan (ver reportSpam.ts) no suman: sus reportes se ven, marcados
   const muted = await mutedReporters();
   const reportersBySubject = new Map<string, Set<string>>();
   for (const r of rows) {
-    if (r.reporterId && muted.has(r.reporterId) && r.reason !== ALWAYS_COUNTS_REASON) continue;
+    if (r.reporterId && muted.has(r.reporterId) && !isMinorReason(r.reason)) continue;
     const key = subjectOf(r);
     const set = reportersBySubject.get(key) ?? new Set<string>();
     set.add(r.reporterId ?? `auto:${r.id}`);
@@ -151,11 +164,19 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
   const out = [];
   for (const r of rows) {
     // El mensaje reportado: si ya se borró, se muestra la copia que guardó el reporte
-    let message: { body: string | null; photo: boolean; deleted: boolean; hidden?: boolean } | null = null;
+    let message: { body: string | null; photo: boolean; deleted: boolean; hidden?: boolean; audio?: boolean; audioEvidence?: boolean } | null = null;
     if (r.messageId && r.messageKind === "group") {
       const m = groupMsgs.get(r.messageId);
       const deleted = !m || m.status === "deleted";
-      message = { body: deleted || !m ? r.messageBody : m.body, photo: Boolean(m?.photoKey) || r.evidenceKeys.length > 0, deleted, ...(m?.photoKey && m.photoHiddenAt ? { hidden: true } : {}) };
+      const audioEvidence = isAudioReport(r);
+      const audio = Boolean(m?.audioKey || audioEvidence);
+      message = {
+        body: audio ? null : deleted ? r.messageBody : m.body,
+        photo: Boolean(m?.photoKey) || (!audio && r.evidenceKeys.length > 0),
+        deleted,
+        ...(audio && { audio, audioEvidence }),
+        ...((m?.photoKey && m.photoHiddenAt || m?.audioKey && m.audioHiddenAt) && { hidden: true }),
+      };
     } else if (r.messageId && r.messageKind === "dm") {
       const m = directMsgs.get(r.messageId);
       message = m
@@ -198,9 +219,12 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
         : null,
       // Sin persona que lo mande: lo generó la app (palabras que sugieren menores)
       automatic: !r.reporterId && (r.details ?? "").startsWith(AUTO_DETAILS_PREFIX),
-      targetSuspendedAt: suspended.get(tid) ?? null,
+      targetSuspendedAt: suspended.get(tid)?.suspendedAt?.toISOString() ?? null,
+      targetSuspendedUntil: suspended.get(tid)?.suspendedUntil?.toISOString() ?? null,
       targetReportCount: totalBy.get(tid) ?? 0,
       evidenceFiles: r.evidenceKeys.length + Number(Boolean(r.captureKey)),
+      // Cuántas fotos se pueden mirar pixeladas (ver /admin/reports/:id/photos/:n). Las de menores no se muestran.
+      photos: reportPhotoKeys(r, r.messageKind === "group" ? groupMsgs.get(r.messageId ?? "")?.photoKey : r.messageKind === "dm" ? directMsgs.get(r.messageId ?? "")?.photoKey : null).length,
       photoVerification: canVerifyPhotos && canVerifyReportPhoto(r, actor),
       photoEvidence: Boolean(r.captureKey || r.photoMatch),
       urgent: isUrgent(r.reason) || Boolean(message?.hidden && r.status === "open"),
@@ -248,8 +272,53 @@ adminRoutes.get("/admin/reports/:id/history", requireAccess("reports", "sanction
   return c.json({ items, next: rows.length > items.length ? items.at(-1)?.id ?? null : null });
 });
 
+// ---------- Fotos reportadas, pixeladas ----------
+// Para decidir hace falta ver de qué foto se trata, pero sin que quien modera se encuentre de golpe con algo fuerte
+// (gore, violencia). Cada toque pide el nivel siguiente: el servidor manda la foto cada vez menos pixelada y la
+// nítida recién llega en el último paso, así nunca está en el celu antes de que la pidan. Mirarla nítida queda en el
+// Registro. Las de reportes por menores no se muestran ni pixeladas: ahí se suspende y se denuncia (MODERACION.md).
+
+/** Bloques de ancho de cada nivel pixelado; el nivel siguiente al último es la foto nítida. */
+const PIXEL_LEVELS = [8, 16, 36];
+const MAX_REPORT_PHOTOS = 12;
+const VIEWED_CLEAR = "Vio sin pixelar una foto de un reporte";
+
+/** Las fotos de un reporte: las que guardó como prueba y, si el mensaje sigue, la suya. */
+function reportPhotoKeys(r: typeof report.$inferSelect, messagePhoto?: string | null) {
+  if (isMinorReason(r.reason)) return [];
+  const keys = r.evidenceKeys.filter((key) => !isGroupAudioKey(key));
+  if (messagePhoto && !keys.includes(messagePhoto)) keys.unshift(messagePhoto);
+  return keys.slice(0, MAX_REPORT_PHOTOS);
+}
+
+adminRoutes.get("/admin/reports/:id/photos/:n", requireAccess("reports"), async (c) => {
+  c.header("Cache-Control", "no-store");
+  const [r] = await db.select().from(report).where(eq(report.id, c.req.param("id")));
+  if (!r) throw new HTTPException(404, { message: "Ese reporte ya no está" });
+  if (isMinorReason(r.reason)) throw new HTTPException(403, { message: "Las fotos de este reporte no se muestran" });
+  const [m] = r.messageId && r.messageKind === "group"
+    ? await db.select({ key: groupMessage.photoKey }).from(groupMessage).where(eq(groupMessage.id, r.messageId))
+    : r.messageId && r.messageKind === "dm"
+      ? await db.select({ key: directMessage.photoKey }).from(directMessage).where(eq(directMessage.id, r.messageId))
+      : [];
+  const key = reportPhotoKeys(r, m?.key)[Number(c.req.param("n"))];
+  const original = key ? await readImage(key) : null;
+  if (!original) throw new HTTPException(404, { message: "Esa foto ya no está" });
+  const level = Math.min(Math.max(Math.trunc(Number(c.req.query("nivel")) || 0), 0), PIXEL_LEVELS.length);
+  let out: Buffer;
+  if (level < PIXEL_LEVELS.length) {
+    const blocks = PIXEL_LEVELS[level];
+    const small = await sharp(original).rotate().resize(blocks, blocks, { fit: "inside" }).toBuffer();
+    out = await sharp(small).resize(480, 480, { fit: "inside", kernel: "nearest" }).webp({ quality: 70 }).toBuffer();
+  } else {
+    out = await sharp(original).rotate().resize(1080, 1080, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    await logAction(c.get("user").id, VIEWED_CLEAR, r.id);
+  }
+  return c.body(new Uint8Array(out), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
+});
+
 // Lo que el Registro anota cuando alguien de moderación mira las fotos de un reporte: es sobre moderación, no sobre la cuenta
-const NOT_ACCOUNT_HISTORY = ["Consultó las fotos para verificar un reporte", "Vio la captura adjunta a un reporte", "Vio una foto original para verificar un reporte"];
+const NOT_ACCOUNT_HISTORY = ["Consultó las fotos para verificar un reporte", "Vio la captura adjunta a un reporte", "Vio una foto original para verificar un reporte", VIEWED_CLEAR];
 // Los permisos del equipo los ve solo la administración general (como en Equipo)
 const TEAM_ACTIONS = ["Cambió permisos", "Sacó todos los permisos"];
 const HISTORY_LIMIT = 100;
@@ -381,11 +450,19 @@ adminRoutes.post("/admin/report-spam/:id/ignore", requireAccess("owner", "sancti
   return c.json({ ok: true });
 });
 
+const suspensionInput = z.object({
+  reason: z.string().trim().min(3, "Escribí un motivo").max(300),
+  duration: z.object({
+    unit: z.enum(SUSPENSION_UNITS),
+    amount: z.number().int().min(1),
+  }).refine(({ amount, unit }) => amount <= MAX_SUSPENSION_AMOUNT[unit], "Elegí una duración válida").nullish(),
+});
+
 adminRoutes.post("/admin/report-spam/:id/suspend", requireAccess("owner", "sanctions"), async (c) => {
   const reporterId = await alertReporter(c.req.param("id"));
-  const { reason } = z.object({ reason: z.string().trim().min(3, "Escribí un motivo").max(300) }).parse(await c.req.json());
-  await suspendAccount(c.get("user"), reporterId, reason);
-  return c.json({ ok: true });
+  const { reason, duration } = suspensionInput.parse(await c.req.json());
+  const suspension = await suspendAccount(c.get("user"), reporterId, reason, duration);
+  return c.json({ ok: true, ...suspension });
 });
 
 /**
@@ -442,11 +519,12 @@ adminRoutes.post("/admin/reports/:id/delete-message", requireAccess("reports"), 
   if (verification && r?.status !== "open") throw new HTTPException(409, { message: "Este reporte ya se resolvió" });
   if (!r?.messageId) throw new HTTPException(400, { message: "Este reporte no tiene mensaje" });
   if (r.messageKind === "group") {
-    const [m] = await db.update(groupMessage).set({ status: "deleted", body: "" }).where(eq(groupMessage.id, r.messageId)).returning();
+    const [m] = await db.update(groupMessage).set({ status: "deleted", body: "", mentions: [] }).where(eq(groupMessage.id, r.messageId)).returning();
     if (m) {
-      if (m.photoKey) {
-        await db.update(groupMessage).set({ photoKey: null }).where(eq(groupMessage.id, m.id));
-        await deleteImageUnlessEvidence(m.photoKey);
+      if (m.photoKey || m.audioKey) {
+        await db.update(groupMessage).set({ photoKey: null, audioKey: null, audioSeconds: null }).where(eq(groupMessage.id, m.id));
+        if (m.photoKey) await deleteImageUnlessEvidence(m.photoKey);
+        if (m.audioKey) await deleteImageUnlessEvidence(m.audioKey);
       }
       await dropPolls([m.id]);
       await emitToGroup(m.groupId, m.userId, "group:deleted", { id: m.id, groupId: m.groupId });
@@ -476,37 +554,57 @@ adminRoutes.post("/admin/reports/:id/delete-message", requireAccess("reports"), 
 });
 
 /**
- * Restaurar una foto oculta tras revisar sus reportes como improcedentes. Cierra todos los reportes abiertos de la foto.
+ * Restaurar un adjunto oculto tras revisar sus reportes como improcedentes. Cierra todos sus reportes abiertos.
  * Si alguno es urgente (menor de edad, contenido íntimo sin consentimiento, amenazas), hace falta el permiso Suspensiones,
  * como en la suspensión preventiva: lo urgente lo revisa alguien con Suspensiones. El registro guarda qué reportes se cerraron.
  */
-adminRoutes.post("/admin/reports/:id/restore-group-photo", requireAccess("reports"), async (c) => {
-  const [r] = await db.select().from(report).where(eq(report.id, c.req.param("id")));
-  if (!r?.messageId || r.messageKind !== "group") return c.notFound();
-  const actor = c.get("user");
-  const sanctions = (await accessFor(actor)).includes("sanctions");
-  const result = await db.transaction(async (tx) => {
-    const [m] = await tx.select().from(groupMessage).where(eq(groupMessage.id, r.messageId!)).for("update");
-    if (!m?.photoKey || !m.photoHiddenAt || m.status !== "published") return null;
-    const open = and(eq(report.messageId, m.id), eq(report.messageKind, "group"), eq(report.status, "open"));
-    const pending = await tx.select({ id: report.id, reason: report.reason }).from(report).where(open).for("update");
-    if (!sanctions && pending.some((x) => isUrgent(x.reason))) {
-      throw new HTTPException(403, { message: "Esta foto tiene un reporte urgente: la puede restaurar alguien con el permiso Suspensiones" });
-    }
-    const closed = await tx.update(report).set({ status: "dismissed", resolvedBy: actor.id, resolvedAt: new Date(), resolution: "Foto restaurada" })
-      .where(and(open, inArray(report.id, pending.map((x) => x.id))))
-      .returning({ id: report.id, reason: report.reason });
-    await tx.update(groupMessage).set({ photoHiddenAt: null }).where(eq(groupMessage.id, m.id));
-    return { m, closed };
+for (const kind of ["photo", "audio"] as const) {
+  adminRoutes.post(`/admin/reports/:id/restore-group-${kind}`, requireAccess("reports"), async (c) => {
+    const [r] = await db.select().from(report).where(eq(report.id, c.req.param("id")));
+    if (!r?.messageId || r.messageKind !== "group") return c.notFound();
+    const actor = c.get("user");
+    const sanctions = (await accessFor(actor)).includes("sanctions");
+    const result = await db.transaction(async (tx) => {
+      const [m] = await tx.select().from(groupMessage).where(eq(groupMessage.id, r.messageId!)).for("update");
+      const hidden = kind === "audio" ? m?.audioKey && m.audioHiddenAt : m?.photoKey && m.photoHiddenAt;
+      if (!m || !hidden || m.status !== "published") return null;
+      const open = and(eq(report.messageId, m.id), eq(report.messageKind, "group"), eq(report.status, "open"));
+      const pending = await tx.select({ id: report.id, reason: report.reason }).from(report).where(open).for("update");
+      if (!sanctions && pending.some((x) => isUrgent(x.reason))) {
+        throw new HTTPException(403, { message: "Hay un reporte urgente. Solo alguien con el permiso Suspensiones puede restaurar el adjunto." });
+      }
+      const closed = await tx.update(report).set({ status: "dismissed", resolvedBy: actor.id, resolvedAt: new Date(), resolution: kind === "audio" ? "Nota de voz restaurada" : "Foto restaurada" })
+        .where(and(open, inArray(report.id, pending.map((x) => x.id))))
+        .returning({ id: report.id, reason: report.reason });
+      await tx.update(groupMessage).set(kind === "audio" ? { audioHiddenAt: null } : { photoHiddenAt: null }).where(eq(groupMessage.id, m.id));
+      return { m, closed };
+    });
+    if (!result) return c.notFound();
+    await releaseEvidence(result.closed.map(({ id }) => id));
+    const detail = result.closed.length
+      ? "Reportes cerrados: " + result.closed.map((x) => `${x.id} (${x.reason})`).join(", ")
+      : "Sin reportes abiertos";
+    await logAction(actor.id, kind === "audio" ? "Restauró una nota de voz" : "Restauró una foto de grupo", result.m.id, detail);
+    emitToGroupRoom(result.m.groupId, `group:${kind}-visibility`, { id: result.m.id, groupId: result.m.groupId, hidden: false });
+    return c.json({ ok: true });
   });
-  if (!result) return c.notFound();
-  await releaseEvidence(result.closed.map(({ id }) => id));
-  const detail = result.closed.length
-    ? "Reportes cerrados: " + result.closed.map((x) => `${x.id} (${x.reason})`).join(", ")
-    : "Sin reportes abiertos";
-  await logAction(actor.id, "Restauró una foto de grupo", result.m.id, detail);
-  emitToGroupRoom(result.m.groupId, "group:photo-visibility", { id: result.m.id, groupId: result.m.groupId, hidden: false });
-  return c.json({ ok: true });
+}
+
+adminRoutes.get("/admin/reports/:id/audio-evidence", requireAccess("reports"), async (c) => {
+  c.header("Cache-Control", "no-store");
+  const id = c.req.param("id");
+  async function evidenceKey() {
+    const [r] = await db.select().from(report).where(and(
+      eq(report.id, id), eq(report.messageKind, "group"), inArray(report.status, ["open", "actioned"]),
+    ));
+    // El primero es el reportado: lo que se suma al suspender va después
+    return r && isAudioReport(r) ? r.evidenceKeys.find(isGroupAudioKey) : undefined;
+  }
+  const key = await evidenceKey();
+  if (!key) return c.notFound();
+  const source = await groupAudioFile(key);
+  if (!source || await evidenceKey() !== key) return c.notFound();
+  return serveRangedMedia(c.req.header("range"), source, "audio/mp4");
 });
 
 // Suspensión preventiva: quien tiene solo el permiso Reportes puede suspender ante un reporte abierto por menor de edad,
@@ -537,27 +635,35 @@ async function pendingReview(ids: string[]): Promise<Map<string, "preventive" | 
   return out;
 }
 
-/** Suspender una cuenta: se cierran sus sesiones, deja de aparecer y se borra lo que publicó. Cierra sus reportes abiertos. */
+/** Suspender una cuenta cierra sus sesiones y sus reportes abiertos. */
 adminRoutes.post("/admin/users/:id/suspend", requireAccess("sanctions", "reports"), async (c) => {
-  const { reason, photoReportId } = z.object({
-    reason: z.string().trim().min(3, "Escribí un motivo").max(300),
+  const { reason, duration, photoReportId } = suspensionInput.extend({
     // Desde una foto verificada con la marca invisible (ver reportPhotos.ts)
     photoReportId: z.string().max(200).optional(),
   }).parse(await c.req.json());
-  await suspendAccount(c.get("user"), c.req.param("id"), reason, photoReportId);
-  return c.json({ ok: true });
+  const suspension = await suspendAccount(c.get("user"), c.req.param("id"), reason, duration, photoReportId);
+  return c.json({ ok: true, ...suspension });
 });
 
 /** Suspende una cuenta: desde un reporte, o desde una alerta de spam de reportes (ver /admin/report-spam). */
-async function suspendAccount(admin: StaffUser, target: string, reason: string, photoReportId?: string) {
+async function suspendAccount(admin: StaffUser, target: string, reason: string, duration?: SuspensionDuration | null, photoReportId?: string) {
   if (target === admin.id) throw new HTTPException(400, { message: "No podés suspenderte a vos" });
   const mine = await accessFor(admin);
   const preventive = !mine.includes("sanctions");
   if (preventive) {
+    if (duration) throw new HTTPException(403, { message: "La suspensión preventiva queda pendiente de revisión" });
     const [minor] = await db.select({ id: report.id }).from(report)
-      .where(and(eq(report.targetUserId, target), eq(report.status, "open"), eq(report.reason, "menor de edad"))).limit(1);
-    if (!minor) throw new HTTPException(403, { message: "Con el permiso Reportes solo podés suspender ante un reporte abierto por menor de edad" });
+      .where(and(eq(report.targetUserId, target), eq(report.status, "open"), inArray(report.reason, [...MINOR_REASONS]))).limit(1);
+    if (!minor) throw new HTTPException(403, { message: "Con el permiso Reportes solo podés suspender ante un reporte abierto que involucre a menores" });
     // Los reportes por menor de edad cuentan siempre, aunque vengan de cuentas cuyos reportes no cuentan (reportSpam.ts)
+  }
+  // Con un plazo, la cuenta volvería sola y su reporte quedaría cerrado: ante un posible menor, no.
+  if (duration) {
+    const [minor] = await db.select({ id: report.id }).from(report)
+      .where(and(eq(report.targetUserId, target), eq(report.status, "open"), inArray(report.reason, [...MINOR_REASONS]))).limit(1);
+    if (minor) {
+      throw new HTTPException(400, { message: "Tiene un reporte abierto que involucra a menores: suspendela sin plazo o, si no corresponde, descartá antes ese reporte" });
+    }
   }
   // Que una cuenta de moderación (o una robada) no pueda dejar afuera del panel a quien administra.
   const [t] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, target));
@@ -573,21 +679,31 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
     const r = await requireVerifiedPhotoAction(photoReportId, admin.id, target);
     if (r.status !== "open") throw new HTTPException(409, { message: "Este reporte ya se resolvió" });
   }
-  const [p] = await db.update(profile).set({ suspendedAt: new Date(), suspendReason: reason, suspendedBy: admin.id })
-    .where(eq(profile.userId, target)).returning();
-  if (!p) throw new HTTPException(404, { message: "Esa cuenta no existe" });
+  const suspendedAt = new Date();
+  const suspendedUntil = duration ? suspensionEnd(suspendedAt, duration) : null;
+  const [p] = await db.update(profile).set({ suspendedAt, suspendedUntil, suspendReason: reason, suspendedBy: admin.id })
+    .where(and(eq(profile.userId, target), sql`not ${activeSuspension()}`)).returning({ id: profile.userId });
+  if (!p) {
+    const [existing] = await db.select({ id: profile.userId }).from(profile).where(eq(profile.userId, target));
+    if (!existing) throw new HTTPException(404, { message: "Esa cuenta no existe" });
+    throw new HTTPException(409, { message: "Esa cuenta ya está suspendida" });
+  }
   await db.delete(session).where(eq(session.userId, target));
   disconnectUser(target);
   // Primero la prueba: los reportes guardan los archivos que necesitan antes de que se borren (ver suspension.ts)
   await keepEvidence(target);
   const open = await db.select({ id: report.id }).from(report)
     .where(and(eq(report.targetUserId, target), eq(report.status, "open")));
-  await closeReports(open.map((r) => r.id), admin.id, "actioned", `Cuenta suspendida: ${reason}`);
-  // Después se borra lo público: mensajes en grupos, fotos, álbumes, videos y fotos por privado (ver suspension.ts)
-  const purged = await purgeSuspendedContent(target);
+  const hours = suspendedUntil ? formatSuspensionHours(suspendedUntil.getTime() - suspendedAt.getTime()) : null;
+  const term = hours ? ` por ${hours}` : "";
+  await closeReports(open.map((r) => r.id), admin.id, "actioned", `Cuenta suspendida${term}: ${reason}`);
+  // Una suspensión temporal conserva el contenido para que la cuenta pueda volver al vencer.
   const reportReference = photoReportId ? ` · Reporte ${photoReportId}` : "";
-  await logAction(admin.id, preventive ? PREVENTIVE : SUSPENDED, target,
-    `${reason}${reportReference} · Se borraron ${purged.groupMessages} mensajes en grupos y ${purged.files} archivos`);
+  const result = suspendedUntil
+    ? `Duración: ${hours} · Vence el ${suspendedUntil.toISOString()}`
+    : await purgeSuspendedContent(target).then(({ groupMessages, files }) =>
+      `Se borraron ${groupMessages} mensajes en grupos y ${files} archivos`);
+  await logAction(admin.id, preventive ? PREVENTIVE : SUSPENDED, target, `${reason}${reportReference} · ${result}`);
   if (preventive) {
     await notifyStaff(
       "sanctions",
@@ -597,14 +713,15 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
   }
   // Aviso por mail (sin el motivo: se lee en la app, donde también se pide la revisión)
   const [u] = await db.select({ email: user.email }).from(user).where(eq(user.id, target));
-  if (u) void sendMail(suspendedMail(u.email), "account");
+  if (u) void sendMail(suspendedMail(u.email, suspendedAt, suspendedUntil), "account");
+  return { suspendedAt: suspendedAt.toISOString(), suspendedUntil: suspendedUntil?.toISOString() ?? null };
 }
 
 /** Reactivar una cuenta. Si tenía un pedido de revisión abierto, queda resuelto a su favor. */
 adminRoutes.post("/admin/users/:id/unsuspend", requireAccess("sanctions"), async (c) => {
   const admin = c.get("user");
   const target = c.req.param("id");
-  await db.update(profile).set({ suspendedAt: null, suspendReason: null, suspendedBy: null }).where(eq(profile.userId, target));
+  await db.update(profile).set({ suspendedAt: null, suspendedUntil: null, suspendReason: null, suspendedBy: null }).where(eq(profile.userId, target));
   await db.update(appeal)
     .set({ status: "lifted", response: "Reactivamos tu cuenta.", reviewedBy: admin.id, reviewedAt: new Date() })
     .where(and(eq(appeal.userId, target), eq(appeal.status, "open")));
@@ -616,7 +733,7 @@ adminRoutes.post("/admin/users/:id/unsuspend", requireAccess("sanctions"), async
 adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions"), async (c) => {
   const me = c.get("user");
   const target = c.req.param("id");
-  const [p] = await db.select({ by: profile.suspendedBy, at: profile.suspendedAt }).from(profile).where(eq(profile.userId, target));
+  const [p] = await db.select({ by: profile.suspendedBy, at: profile.suspendedAt }).from(profile).where(and(eq(profile.userId, target), activeSuspension()));
   const kind = p?.at ? (await pendingReview([target])).get(target) : undefined;
   if (!kind) throw new HTTPException(409, { message: "No hay una suspensión para revisar" });
   if (p.by === me.id) throw new HTTPException(403, { message: "Esta suspensión la hiciste vos: la tiene que revisar otra persona del equipo" });
@@ -630,9 +747,9 @@ adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions
 adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async (c) => {
   const me = c.get("user");
   const rows = await db
-    .select({ id: profile.userId, reason: profile.suspendReason, at: profile.suspendedAt, by: profile.suspendedBy })
+    .select({ id: profile.userId, reason: profile.suspendReason, at: profile.suspendedAt, until: profile.suspendedUntil, by: profile.suspendedBy })
     .from(profile)
-    .where(isNotNull(profile.suspendedAt))
+    .where(activeSuspension())
     .orderBy(desc(profile.suspendedAt));
   const people = await authorsFor(rows.map((r) => r.id), { realAge: true });
   const pending = await pendingReview(rows.map((r) => r.id));
@@ -640,6 +757,7 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
     ...people.get(r.id)!,
     reason: r.reason,
     suspendedAt: r.at!.toISOString(),
+    suspendedUntil: r.until?.toISOString() ?? null,
     preventive: pending.get(r.id) === "preventive",
     automatic: pending.get(r.id) === "automatic",
     suspendedByMe: r.by === me.id,
@@ -657,6 +775,10 @@ adminRoutes.get("/admin/appeals", requireAccess("appeals"), async (c) => {
     .orderBy(closed ? desc(appeal.reviewedAt) : appeal.createdAt)
     .limit(100);
   const people = await authorsFor(rows.map((a) => a.userId), { realAge: true });
+  const profiles = rows.length ? await db.select({
+    id: profile.userId, at: profile.suspendedAt, until: profile.suspendedUntil,
+  }).from(profile).where(inArray(profile.userId, rows.map((row) => row.userId))) : [];
+  const suspensions = new Map(profiles.map((row) => [row.id, row]));
   const othersCanReview = (await staffIdsWith("appeals")).some((id) => id !== me.id);
   const out = [];
   for (const a of rows) {
@@ -666,11 +788,15 @@ adminRoutes.get("/admin/appeals", requireAccess("appeals"), async (c) => {
       .where(and(eq(report.targetUserId, a.userId), eq(report.status, "actioned")))
       .orderBy(desc(report.createdAt))
       .limit(10);
+    const suspension = suspensions.get(a.userId);
+    const matches = suspension?.at?.getTime() === a.suspendedAt.getTime();
     out.push({
       id: a.id,
       person: people.get(a.userId) ?? { id: a.userId, name: "Cuenta sin perfil", age: 0, photo: null },
       suspendReason: a.suspendReason,
       suspendedAt: a.suspendedAt.toISOString(),
+      suspendedUntil: matches ? suspension?.until?.toISOString() ?? null : null,
+      suspensionMatches: matches,
       // Si la suspendiste vos y hay otra persona con el permiso Revisiones, la tiene que revisar ella
       suspendedByMe: a.suspendedBy === me.id,
       othersCanReview,
@@ -703,10 +829,14 @@ adminRoutes.post("/admin/appeals/:id/resolve", requireAccess("appeals"), async (
     .set({ status: decision === "lift" ? "lifted" : "upheld", response, reviewedBy: me.id, reviewedAt: new Date() })
     .where(eq(appeal.id, a.id));
   // Si era una suspensión automática sin revisar, mantenerla también borra lo público (ver confirm-suspension)
-  if (decision === "uphold" && (await pendingReview([a.userId])).get(a.userId) === "automatic") await purgeSuspendedContent(a.userId);
+  if (decision === "uphold") {
+    const [same] = await db.select({ id: profile.userId }).from(profile)
+      .where(and(eq(profile.userId, a.userId), eq(profile.suspendedAt, a.suspendedAt), activeSuspension()));
+    if (same && (await pendingReview([a.userId])).get(a.userId) === "automatic") await purgeSuspendedContent(a.userId);
+  }
   if (decision === "lift") {
     // Solo si sigue siendo la misma suspensión
-    await db.update(profile).set({ suspendedAt: null, suspendReason: null, suspendedBy: null })
+    await db.update(profile).set({ suspendedAt: null, suspendedUntil: null, suspendReason: null, suspendedBy: null })
       .where(and(eq(profile.userId, a.userId), eq(profile.suspendedAt, a.suspendedAt)));
   }
   const same = a.suspendedBy === me.id ? " (la revisó la misma persona que suspendió)" : "";
@@ -731,6 +861,29 @@ adminRoutes.post("/admin/groups/:id/remove", requireAccess("owner"), async (c) =
   await closeReports(open.map((r) => r.id), admin.id, "actioned", `Grupo dado de baja: ${reason}`);
   await logAction(admin.id, "Dio de baja un grupo", g.id, reason);
   return c.json({ ok: true });
+});
+
+/**
+ * Ritmo del chat general: cuántos mensajes por persona cada 2 minutos. El resto de las reglas queda igual, salvo la
+ * rotación: se corre para que duplicar la espera no empiece antes de llegar a lo que se permite. Lo que ya está en
+ * cola sale a la hora que tenía.
+ */
+adminRoutes.put("/admin/general/pace", requireAccess("owner"), async (c) => {
+  const r = z.object({ messages: z.literal(GENERAL_PACES) }).safeParse(await c.req.json().catch(() => null));
+  if (!r.success) throw new HTTPException(400, { message: `Elegí entre ${GENERAL_PACES[0]} y ${GENERAL_PACES.at(-1)} mensajes` });
+  const { messages } = r.data;
+  const [g] = await db.select().from(group).where(eq(group.isGeneral, true));
+  if (!g) throw new HTTPException(404, { message: "Ese grupo no existe" });
+  const rules = {
+    ...g.spamRules,
+    burst: messages,
+    intervalSeconds: GENERAL_PACE_SECONDS / messages,
+    rotationMax: Math.max(DEFAULT_SPAM_RULES.rotationMax, messages + 1),
+  };
+  await db.update(group).set({ spamRules: rules }).where(eq(group.id, g.id));
+  await logAction(c.get("user").id, "Cambió el ritmo del chat general", g.id, `${messages} cada 2 minutos`);
+  emitToGroupRoom(g.id, "group:rules", { groupId: g.id, rules });
+  return c.json({ rules });
 });
 
 /** Volver a activar un grupo dado de baja (si fue un error). Los miembros siguen siendo los mismos. */
@@ -762,11 +915,15 @@ const SHORT_CODE = /^[a-zA-Z0-9_-]{8}$/;
 
 adminRoutes.post("/admin/accounts/search", requireAccess("sanctions"), async (c) => {
   const query = z.object({ query: z.string().trim().regex(/^[a-zA-Z0-9_-]{8,64}$/) }).parse(await c.req.json()).query;
-  const fields = { id: user.id, name: accountName, suspendedAt: profile.suspendedAt };
+  const fields = { id: user.id, name: accountName, suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil };
   // Una cadena de ocho caracteres puede ser también el ID completo de otra cuenta.
   const matches = await db.select(fields).from(user).innerJoin(profile, eq(profile.userId, user.id))
     .where(query.length === 8 ? sql`left(${user.id}, 8) = ${query}` : eq(user.id, query)).limit(2);
-  const account = matches.length === 1 ? matches[0] : null;
+  const found = matches.length === 1 ? matches[0] : null;
+  const account = found && {
+    id: found.id, name: found.name, suspendedAt: isSuspended(found) ? found.suspendedAt : null,
+    ...(isSuspended(found) && found.suspendedUntil ? { suspendedUntil: found.suspendedUntil } : {}),
+  };
   c.header("Cache-Control", "no-store");
   return c.json({ account, ambiguous: matches.length > 1 });
 });
@@ -846,10 +1003,10 @@ adminRoutes.post("/admin/people", requireAccess("owner"), async (c) => {
     )!);
   }
   if (filter === "staff") conds.push(inArray(user.id, [...new Set([...owners, ...perms.keys()])].concat("")));
-  if (filter === "suspended") conds.push(isNotNull(profile.suspendedAt));
+  if (filter === "suspended") conds.push(activeSuspension());
   if (filter === "hidden") conds.push(inArray(user.id, [...hidden].concat("")));
   const rows = await db
-    .select({ id: user.id, createdAt: user.createdAt, suspendedAt: profile.suspendedAt, suspendReason: profile.suspendReason })
+    .select({ id: user.id, createdAt: user.createdAt, suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil, suspendReason: profile.suspendReason })
     .from(user).innerJoin(profile, eq(profile.userId, user.id))
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(user.createdAt)).limit(LIMIT + 1);
@@ -867,13 +1024,15 @@ adminRoutes.post("/admin/people", requireAccess("owner"), async (c) => {
   return c.json({
     people: page.flatMap((r) => {
       const a = people.get(r.id);
+      const suspended = isSuspended(r);
       return a ? [{
         ...a,
         joinedAt: r.createdAt.toISOString(),
         owner: owners.includes(r.id),
         permissions: perms.get(r.id) ?? [],
-        suspendedAt: r.suspendedAt?.toISOString() ?? null,
-        suspendReason: r.suspendReason,
+        suspendedAt: suspended ? r.suspendedAt!.toISOString() : null,
+        suspendedUntil: suspended ? r.suspendedUntil?.toISOString() ?? null : null,
+        suspendReason: suspended ? r.suspendReason : null,
         hidden: hidden.has(r.id),
         openReports: openBy.get(r.id) ?? 0,
       }] : [];

@@ -6,6 +6,8 @@ import test from "node:test";
 import { Hono } from "hono";
 import sharp from "sharp";
 
+const REPORT_DETAILS = "Contexto sintético para el reporte: qué pasó, dónde fue y cuándo. ".repeat(2);
+
 test("las fotos del piloto son privadas, se moderan con tolerancia cero y se pueden restaurar", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "qule-fotos-grupo-"));
   process.env.DATA_DIR = dir;
@@ -71,8 +73,8 @@ test("las fotos del piloto son privadas, se moderan con tolerancia cero y se pue
   }
   const photoUrl = (id: string) => `/groups/piloto/messages/${id}/photo`;
   const open = (id: string, cookie: string) => app.request(photoUrl(id), { headers: { cookie } });
-  const flag = (id: string, author: string, cookie: string, reason = "fotos inapropiadas") => json("/reports", cookie, {
-    userId: author, reason, messageId: id, messageKind: "group",
+  const flag = (id: string, author: string, cookie: string, reason = "acoso") => json("/reports", cookie, {
+    userId: author, reason, details: REPORT_DETAILS, messageId: id, messageKind: "group",
   });
   async function reportIdFor(messageId: string) {
     const [row] = await db.select({ id: schema.report.id }).from(schema.report)

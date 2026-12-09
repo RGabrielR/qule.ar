@@ -1,6 +1,7 @@
 import {
-  pgTable, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
+  pgTable, varchar, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
+import type { GroupMention } from "@mortero/shared/groupMentions";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
 import { encryptedMessageText, encryptedText } from "../crypt.js";
@@ -64,6 +65,8 @@ export const profile = pgTable("profile", {
   birthdate: date("birthdate").notNull(),
   showAge: boolean("show_age").notNull().default(true),
   about: text("about"),
+  instagramUsername: varchar("instagram_username", { length: 30 }),
+  xUsername: varchar("x_username", { length: 15 }),
   heightCm: integer("height_cm"),
   weightKg: integer("weight_kg"),
   bodyType: text("body_type"),
@@ -92,6 +95,7 @@ export const profile = pgTable("profile", {
   notifyPrefs: jsonb("notify_prefs").$type<Partial<Record<string, boolean>>>().notNull().default({}),
   // Moderación: una cuenta suspendida no puede usar la app y no aparece en ningún lado
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspendedUntil: timestamp("suspended_until", { withTimezone: true }),
   suspendReason: text("suspend_reason"),
   // Quién suspendió (para que la apelación la revise, si se puede, otra persona). null en las suspensiones viejas.
   suspendedBy: text("suspended_by"),
@@ -105,6 +109,7 @@ export const profile = pgTable("profile", {
   index("profile_cell_idx").on(t.cellLat, t.cellLng),
   // La grilla de Cerca: solo quienes se muestran, de la última vez vista hacia atrás (ver routes/nearby.ts)
   index("profile_grid_idx").on(t.lastSeenAt.desc()).where(sql`${t.incognito} = false and ${t.suspendedAt} is null`),
+  index("profile_suspension_expiry_idx").on(t.suspendedUntil).where(sql`${t.suspendedUntil} is not null`),
 ]);
 
 /**
@@ -277,6 +282,7 @@ export const group = pgTable("group", {
   // Foto del grupo (la pone el dueño). El general no tiene: muestra el logo de la app.
   photoKey: text("photo_key"),
   photoUploadsPaused: boolean("photo_uploads_paused").notNull().default(false),
+  audioUploadsPaused: boolean("audio_uploads_paused").notNull().default(false),
   // Si la foto del grupo está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
@@ -300,6 +306,17 @@ export const groupMember = pgTable("group_member", {
   // Hasta cuándo leyó el grupo: si group.last_message_at es posterior, el grupo tiene mensajes sin leer
   lastReadAt: timestamp("last_read_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_member_user_idx").on(t.userId)]);
+
+/**
+ * A quién mencionaron en cada mensaje de grupo publicado, para mostrar la @ en Mis grupos y saltar a la mención.
+ * Se anota al publicarse el mensaje (groupMentionsRecord.ts). Es chica: solo los mensajes con menciones.
+ */
+export const groupMentionRecipient = pgTable("group_mention_recipient", {
+  messageId: text("message_id").notNull().references(() => groupMessage.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
+  at: timestamp("at", { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.messageId, t.userId] }), index("gmr_user_at_idx").on(t.userId, t.at)]);
 
 /**
  * Solicitudes de ingreso. Nadie puede meter a otra persona en un grupo: se entra pidiendo o aceptando una invitación (group_invite).
@@ -345,10 +362,14 @@ export const groupMessage = pgTable("group_message", {
   groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
+  mentions: jsonb("mentions").$type<GroupMention[]>().notNull().default([]),
   photoKey: text("photo_key"),
   // Si la foto está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
   photoHiddenAt: timestamp("photo_hidden_at", { withTimezone: true }),
+  audioKey: text("audio_key"),
+  audioSeconds: integer("audio_seconds"),
+  audioHiddenAt: timestamp("audio_hidden_at", { withTimezone: true }),
   // Mensaje citado al responder (del mismo grupo)
   replyToId: text("reply_to_id"),
   status: text("status").notNull(), // queued | published | cancelled | deleted
@@ -361,6 +382,7 @@ export const groupMessage = pgTable("group_message", {
   // Al borrar una cuenta se borran sus mensajes: sin esto había que recorrer la tabla entera
   index("gm_author_idx").on(t.userId),
   index("gm_photo_idx").on(t.photoKey).where(sql`${t.photoKey} is not null`),
+  index("gm_audio_idx").on(t.audioKey).where(sql`${t.audioKey} is not null`),
   // publishDue (realtime.ts) busca cada segundo los mensajes en cola que ya tienen que salir: sin esto recorría
   // la tabla entera
   index("gm_due_idx").on(t.scheduledAt).where(sql`${t.status} = 'queued'`),
@@ -532,3 +554,21 @@ export const mailLog = pgTable("mail_log", {
   kind: text("kind").notNull(), // reset | account
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("mail_log_created_idx").on(t.createdAt), index("mail_log_to_idx").on(t.toHash, t.createdAt)]);
+
+/**
+ * Wrapped (ver wrapped.ts): quién ya votó en cada categoría, **sin qué votó**. Sirve para que nadie vote dos veces.
+ * El voto se suma en wrappedTally, que no guarda quién lo dio. La clave empieza por edición y persona: es como se busca.
+ */
+export const wrappedBallot = pgTable("wrapped_ballot", {
+  edition: text("edition").notNull(),
+  categoryId: text("category_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.edition, t.userId, t.categoryId] })]);
+
+/** Wrapped: los votos contados por opción, sin quién los dio. */
+export const wrappedTally = pgTable("wrapped_tally", {
+  edition: text("edition").notNull(),
+  categoryId: text("category_id").notNull(),
+  optionId: text("option_id").notNull(),
+  votes: integer("votes").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.edition, t.categoryId, t.optionId] })]);

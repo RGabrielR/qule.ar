@@ -44,6 +44,15 @@ test("Google se une a una cuenta con contraseña solo cuando el mail está confi
 
   // Lo que hace el callback de Google con el perfil que devuelve Google (mail ya verificado por Google)
   const ctx = { context: await auth.$context } as unknown as Parameters<typeof handleOAuthUserInfo>[0];
+  await t.test("rechaza una cuenta nueva de Google con un correo temporal", async () => {
+    await assert.rejects(handleOAuthUserInfo(ctx, {
+      userInfo: { id: "google-temporal", email: "temporal@yopmail.com", name: "Perfil de prueba", emailVerified: true },
+      account: { providerId: "google", accountId: "google-temporal" },
+      callbackURL: "/",
+    }), { body: { code: "DISPOSABLE_EMAIL", message: "Ese correo es temporal. Usá tu correo habitual." } });
+    assert.equal((await db.select().from(schema.user)).length, 1);
+  });
+
   const fromGoogle = () => handleOAuthUserInfo(ctx, {
     userInfo: { id: "google-ana", email, name: "Ana G", emailVerified: true },
     account: { providerId: "google", accountId: "google-ana" },

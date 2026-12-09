@@ -271,8 +271,57 @@
     {
       "idx": 38,
       "version": "7",
-      "when": 1796309266103,
-      "tag": "0038_indices_historial_reportes",
+      "when": 1796428401566,
+      "tag": "0038_wrapped",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796663361227,
+      "tag": "0039_limpia_controles_bidi_en_nombres",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796663368275,
+      "tag": "0040_menciones_en_grupos",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796663413060,
+      "tag": "0041_suspensiones_con_duracion",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796752040101,
+      "tag": "0042_notas_de_voz_en_grupos",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796821399669,
+      "tag": "0043_usuarios_redes_perfil",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796823588775,
+      "tag": "0044_menciones_sin_leer",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796830032474,
+      "tag": "0045_flashy_sauron",
       "breakpoints": true
     }
   ]

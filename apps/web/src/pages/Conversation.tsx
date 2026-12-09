@@ -1,9 +1,12 @@
+import { aiFieldsFor } from "../features/photos/aiOrigin";
+import { PHOTO_ACCEPT, preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { ChatPresenceDot } from "../features/messages/chatPresence";
 import { compareDmOrder, DM_EVENTS, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { privateOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, getSocket, upload, type AiOrigin, type ChatContact, type Dm, type ReactionEvent } from "../api";
 import { myReaction, ReactionBar, ReactionPicker } from "../components/Reactions";
 import { useMe } from "../App";
@@ -17,7 +20,7 @@ import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
-import { MessageText } from "../features/chat/MessageText";
+import { hasGroupLink, MessageText } from "../features/chat/MessageText";
 import { batchReadReceipts } from "../features/messages/readReceipts";
 import { albumExpiryLabel, albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
 import { ShareAlbumMenu } from "../features/chat/ShareAlbumMenu";
@@ -27,7 +30,9 @@ import { useNewArrivals } from "../features/messages/useNewArrivals";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { useConversationActions } from "../features/messages/ConversationActions";
 import { ConversationHeaderMenu } from "../features/messages/ConversationHeaderMenu";
+import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 
 function addMessage(list: Dm[], message: Dm) {
   return list.some((m) => m.id === message.id) ? list : [...list, message].sort(compareDmOrder);
@@ -49,6 +54,7 @@ export function Conversation() {
 
 function ConversationThread({ id }: { id: string }) {
   const { me } = useMe();
+  const blurOf = useExplicitBlur();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(privateOutbox, scope);
   const nav = useNavigate();
@@ -67,6 +73,7 @@ function ConversationThread({ id }: { id: string }) {
   const [text, setText] = useDraft(`dm:${me?.user.id ?? ""}:${id}`);
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [error, setError] = useState("");
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [typing, setTyping] = useState(false);
   const [photoMenu, setPhotoMenu] = useState<false | "options" | "album">(false);
   const [msgMenu, setMsgMenu] = useState<string | null>(null);
@@ -284,23 +291,23 @@ function ConversationThread({ id }: { id: string }) {
     enqueue(body);
   }
 
-  function enqueue(body: string | null, file?: File) {
+  function enqueue(body: string | null, attachment?: { file: File; expiring: boolean; aiFields: Record<string, string> }, quote = replyTo) {
     if (!myId) return;
-    const quote = replyTo;
-    setReplyTo(null);
+    const { file, expiring = false } = attachment ?? {};
+    setReplyTo((current) => current === quote ? null : current);
     stickToBottom.current = true;
     const idempotencyKey = newMessageKey();
     remember(idempotencyKey);
     const headers = { "Idempotency-Key": idempotencyKey };
-    const expiring = Boolean(file && expiringNext.current);
     const photo = file && !expiring ? URL.createObjectURL(file) : null;
     const path = `/conversations/${id}/messages`;
-    const extra: Record<string, string> = expiring ? { expiring: "1" } : {};
+    const extra = { ...attachment?.aiFields };
+    if (expiring) extra.expiring = "1";
     if (quote) extra.replyToId = quote.id;
     privateOutbox.add({
       scope,
       message: {
-        // Si la foto está hecha con IA lo dice el servidor al leer el archivo: hasta que confirma, sin chip
+        // El servidor confirma el origen de la foto antes de mostrar el chip
         id: idempotencyKey, idempotencyKey, conversationId: id, senderId: myId, body, photo, photoAi: null,
         replyTo: quote ? { id: quote.id, authorName: quote.senderId === myId ? me?.profile?.displayName ?? me?.user.name ?? null : other?.name ?? null, body: quote.body ?? (quote.photo ? "Foto" : null) } : null,
         kind: file ? "photo" : "text", expiring, opened: false, readAt: null, createdAt: new Date().toISOString(), reactions: [],
@@ -309,6 +316,21 @@ function ConversationThread({ id }: { id: string }) {
         : api<Dm>(path, { method: "POST", headers, json: { body, replyToId: quote?.id } }),
       release: photo ? () => URL.revokeObjectURL(photo) : undefined,
     });
+  }
+
+  async function sendPhoto(file: File) {
+    const expiring = expiringNext.current;
+    const quote = replyTo;
+    setPreparingPhoto(true);
+    setError("");
+    try {
+      const prepared = await preparePhotoForUpload(file);
+      enqueue(null, { file: prepared, expiring, aiFields: await aiFieldsFor(file) }, quote);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPreparingPhoto(false);
+    }
   }
 
   function pickPhoto(expiring: boolean) {
@@ -358,11 +380,11 @@ function ConversationThread({ id }: { id: string }) {
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         {other && (
           <Link to={`/perfil/${other.id}`} className="topbar__who topbar__link">
-            <Avatar src={other.photo} name={other.name} size={36} />
+            <Avatar src={other.photo} name={other.name} size={36} blur={blurOf(other)} />
             <span>
               <span className="chat-contact-name">
                 <ChatPresenceDot state={other.presence} />
-                <b>{other.name}</b>
+                <b><UserName name={other.name} /></b>
               </span>
               {typing && <span className="typing-label">escribiendo…</span>}
             </span>
@@ -399,10 +421,12 @@ function ConversationThread({ id }: { id: string }) {
           const arrived = arrivals.has(key);
           // Mantener apretado (o clic derecho) abre las acciones. Los avisos de álbum y lo que todavía se está mandando no.
           const gesture = !albumNotice && !entry;
+          // La tarjeta de un grupo necesita el ancho del chat, no el de una burbuja corta.
+          const share = Boolean(m.body && m.canOpenLinks && hasGroupLink(m.body));
           const bubble = (
             <div
               id={`dm-${m.id}`}
-              className={`bubble ${mine ? "bubble--mine" : ""} ${albumNotice ? "bubble--album" : ""} ${gesture ? "message-gesture" : ""} ${arrived ? "bubble--new" : ""}`}
+              className={`bubble ${mine ? "bubble--mine" : ""} ${albumNotice ? "bubble--album" : ""} ${share ? "bubble--share" : ""} ${gesture ? "message-gesture" : ""} ${arrived ? "bubble--new" : ""}`}
               onAnimationEnd={arrived ? (e) => e.target === e.currentTarget && settle(key) : undefined}
               {...(gesture && messageActions(m.id))}
             >
@@ -413,12 +437,12 @@ function ConversationThread({ id }: { id: string }) {
                   aria-label={`Ir al mensaje citado de ${quoted.authorName}`}
                   onClick={() => jumpTo(quoted.id)}
                 >
-                  <span className="quote__name">{quoted.authorName}</span>
+                  <span className="quote__name"><UserName name={quoted.authorName} /></span>
                   <span className="quote__body">{quoted.body ?? "Mensaje borrado"}</span>
                 </button>
               ) : (
                 <div className="quote">
-                  <span className="quote__name">{quoted.authorName ?? "Mensaje borrado"}</span>
+                  <span className="quote__name">{quoted.authorName == null ? "Mensaje borrado" : <UserName name={quoted.authorName} />}</span>
                   {quoted.authorName && quoted.body && <span className="quote__body">{quoted.body}</span>}
                 </div>
               ))}
@@ -505,6 +529,7 @@ function ConversationThread({ id }: { id: string }) {
       </div>
 
       {error && <div className="notice notice--error" role="alert">{error}</div>}
+      {preparingPhoto && <p className="notice muted small" role="status">Preparando foto…</p>}
 
       <form className="composer" onSubmit={send}>
         {photoMenu === "album" && other && (
@@ -527,7 +552,7 @@ function ConversationThread({ id }: { id: string }) {
         {replyTo && (
           <div className="composer__reply" key={replyTo.id}>
             <div className="quote quote--static">
-              <span className="quote__name">Respondiendo a {replyTo.senderId === myId ? "tu mensaje" : other?.name ?? "ese mensaje"}</span>
+              <span className="quote__name">Respondiendo a {replyTo.senderId === myId ? "tu mensaje" : other ? <UserName name={other.name} /> : "ese mensaje"}</span>
               <span className="quote__body">{replyPreview(replyTo)}</span>
             </div>
             <button
@@ -543,7 +568,7 @@ function ConversationThread({ id }: { id: string }) {
         )}
         <div className="composer__row">
           <div className="composer__action">
-            <button type="button" className="iconbtn" aria-label="Mandar foto" aria-expanded={Boolean(photoMenu)} onClick={() => { setPhotoMenu((v) => (v ? false : "options")); setPhrasesOpen(false); }}>
+            <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={preparingPhoto} aria-expanded={Boolean(photoMenu)} onClick={() => { setPhotoMenu((v) => (v ? false : "options")); setPhrasesOpen(false); }}>
               <ImageIcon />
             </button>
           </div>
@@ -553,11 +578,11 @@ function ConversationThread({ id }: { id: string }) {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={PHOTO_ACCEPT}
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) enqueue(null, f);
+              if (f) void sendPhoto(f);
               e.target.value = "";
             }}
           />
@@ -596,21 +621,47 @@ function ConversationThread({ id }: { id: string }) {
 
 function ExpiringViewer({ src, seconds, ai, onClose }: { src: string; seconds: number; ai?: AiOrigin; onClose: () => void }) {
   const [left, setLeft] = useState(seconds);
+  // El tiempo corre desde que la foto ya se ve, no desde que se abre: con una conexión lenta no se pierden segundos
+  // mirando la pantalla vacía. Si no se puede cargar, se avisa y se cierra tocando.
+  const [shown, setShown] = useState<"loading" | "ready" | "failed">("loading");
+  const photo = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const img = photo.current;
+    if (img?.complete && img.naturalWidth) setShown("ready");
+  }, []);
   useEffect(() => {
+    if (shown !== "ready") return;
     const t = setInterval(() => setLeft((l) => l - 1), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [shown]);
   useEffect(() => {
     if (left <= 0) onClose();
   }, [left, onClose]);
+  // Además de tocar, deslizar la foto para arriba o para abajo la cierra, como las demás fotos
+  const stageRef = useRef<HTMLDivElement>(null);
+  const photoRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useSwipeToDismiss({ stage: stageRef, photo: photoRef, fade: [shadeRef, barRef, noteRef], onDismiss: () => closeRef.current() });
   return (
-    <div className="viewer private-media" role="dialog" aria-modal aria-label="Foto temporal" onClick={onClose}>
-      <div className="viewer__bar"><span style={{ width: `${(left / seconds) * 100}%` }} /></div>
-      <div className="viewer__photo">
-        <img src={src} alt="Foto temporal" onContextMenu={(e) => e.preventDefault()} draggable={false} />
+    <div className="viewer viewer--swipe private-media" ref={stageRef} role="dialog" aria-modal aria-label="Foto temporal" onClick={onClose}>
+      <div className="lightbox__shade" ref={shadeRef} aria-hidden="true" />
+      <div className="viewer__bar" ref={barRef}><span style={{ width: `${(left / seconds) * 100}%` }} /></div>
+      <div className="viewer__photo" ref={photoRef}>
+        <img
+          ref={photo} src={src} alt="Foto temporal" onContextMenu={(e) => e.preventDefault()} draggable={false}
+          onLoad={(e) => void e.currentTarget.decode().catch(() => undefined).then(() => setShown("ready"))}
+          onError={() => setShown("failed")}
+        />
         <AiChip origin={ai} />
       </div>
-      <p className="viewer__note">Se cierra en {Math.max(left, 0)} s y no se puede volver a abrir. Tocá para cerrar.</p>
+      <p className="viewer__note" ref={noteRef} role="status">
+        {shown === "loading" ? "Cargando la foto…" : shown === "failed" ? "No se pudo cargar la foto. Tocá o deslizá para cerrar."
+          : `Se cierra en ${Math.max(left, 0)} s y no se puede volver a abrir. Tocá o deslizá para cerrar.`}
+      </p>
     </div>
   );
 }

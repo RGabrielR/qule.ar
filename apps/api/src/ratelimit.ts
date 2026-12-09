@@ -16,6 +16,7 @@ const DAY = 24 * HOUR;
 
 export const LIMITS = {
   nearby: { max: 60, windowMs: MIN, message: "Hiciste muchas búsquedas. Probá de nuevo en un momento." },
+  groupMentionSearch: { max: 90, windowMs: MIN, message: "Probá de nuevo en un momento." },
   socket: { max: 30, windowMs: MIN, message: "Demasiados intentos de conexión." },
   /** Mensajes privados de texto */
   dm: { max: 40, windowMs: MIN, message: "Vas muy rápido. Esperá un momento y seguí." },
@@ -25,6 +26,8 @@ export const LIMITS = {
   dmPhoto: { max: 30, windowMs: HOUR, message: "Mandaste muchas fotos. Probá de nuevo en un rato." },
   /** Fotos y videos al perfil o al álbum (el álbum admite 40, así que se pueden subir todas de una) */
   upload: { max: 60, windowMs: HOUR, message: "Subiste muchas fotos. Probá de nuevo en un rato." },
+  /** Guardar audios de grupos (cada uno se arma como video en el momento) */
+  audioSave: { max: 20, windowMs: HOUR, message: "Guardaste muchos audios. Probá de nuevo en un rato." },
   /** Reportes */
   report: { max: 15, windowMs: HOUR, message: "Mandaste muchos reportes. Si es urgente, esperá un rato y volvé a intentar." },
   /** Reportes por día: frena a quien reporta sin parar, hora tras hora (ver reportSpam.ts) */
@@ -37,6 +40,10 @@ export const LIMITS = {
   pollVote: { max: 120, windowMs: HOUR, message: "Cambiaste muchas veces tu voto. Probá de nuevo en un rato." },
   /** Aceptar o rechazar solicitudes en lote (cada pedido resuelve hasta 200) */
   bulkRequests: { max: 60, windowMs: HOUR, message: "Resolviste muchas solicitudes de una. Probá de nuevo en un rato." },
+  /** Chequear un link antes de abrirlo (se hace al tocarlo, no al leer el chat) */
+  linkCheck: { max: 60, windowMs: MIN, message: "Probá de nuevo en un momento." },
+  /** Votos de los Wrapped (uno por categoría; el límite frena scripts) */
+  wrappedVote: { max: 30, windowMs: MIN, message: "Votaste muy rápido. Probá de nuevo en un momento." },
   /** Pedidos de revisión de una suspensión (igual hay uno por suspensión y una sola ampliación) */
   appeal: { max: 5, windowMs: HOUR, message: "Probá de nuevo en un rato." },
 } satisfies Record<string, Rule>;

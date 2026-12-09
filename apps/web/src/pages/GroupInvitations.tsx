@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api, ApiError, getSocket, type GroupInfo, type SentInvite } from "../api";
+import { UserName } from "../components/UserName";
 import { Avatar } from "../components/Avatar";
 import { BackIcon, PlusIcon } from "../components/Icons";
 import { InvitePeopleSheet } from "../components/Invite";
 import { useInstalledAndroidBack } from "../useSectionBack";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 
 export function GroupInvitations() {
+  const blurOf = useExplicitBlur();
   const { id = "" } = useParams();
   const { pathname, search, hash, state } = useLocation();
   const navigate = useNavigate();
@@ -137,8 +140,8 @@ export function GroupInvitations() {
                 {invites.map((invite) => (
                   <li key={invite.id} className="member">
                     <Link to={`/perfil/${invite.user.id}`} className="member__who">
-                      <Avatar src={invite.user.photo} name={invite.user.name} size={40} />
-                      <span><b>{invite.user.name}</b> <span className="muted small">· sin responder</span></span>
+                      <Avatar src={invite.user.photo} name={invite.user.name} size={40} blur={blurOf(invite.user)} />
+                      <span><b><UserName name={invite.user.name} /></b> <span className="muted small">· sin responder</span></span>
                     </Link>
                     <button type="button" className="linkbtn small" disabled={canceling !== null} onClick={() => cancelInvite(invite)}>
                       {canceling === invite.id ? "Cancelando…" : "Cancelar"}

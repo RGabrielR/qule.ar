@@ -1,21 +1,26 @@
 import { GroupTagList } from "../features/groups/GroupTags";
 import { groupOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, ApiError, getSocket, upload, type GroupInfo, type GroupMessage, type PollEvent, type ReactionEvent } from "../api";
 import { myReaction, ReactionBar, ReactionPicker } from "../components/Reactions";
 import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
-import { MessageText } from "../features/chat/MessageText";
+import { GroupMessageText } from "../features/groups/GroupMessageText";
+import { editGroupDraft, emptyGroupDraft, trimGroupDraft, useGroupMentionSuggestions } from "../features/groups/GroupMentionSuggestions";
 import { GroupAvatar } from "../components/GroupAvatar";
-import { BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon, SendIcon } from "../components/Icons";
+import { AtIcon, BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon } from "../components/Icons";
 import { JoinButton } from "../components/JoinButton";
 import { ReportDialog } from "../components/ReportDialog";
 import { GroupActions } from "../features/groups/GroupActions";
+import { GroupAudioComposer } from "../features/groups/GroupAudioComposer";
+import { SaveAudioDialog } from "../features/groups/SaveAudioDialog";
+import { GroupVoiceMessage } from "../features/groups/GroupVoiceMessage";
 import { slowModeText } from "../features/groups/groupRules";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
-import { useDraft } from "../features/chat/useDraft";
+import { useMemoryDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
 import { useMessageActions } from "../features/chat/useMessageActions";
 import { mergeGestures, useSwipeToReply } from "../features/chat/useSwipeToReply";
@@ -24,13 +29,18 @@ import { PollCard } from "../features/polls/PollCard";
 import { applyMyVote, applyPollTotals } from "../features/polls/polls";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { ChatPhotoViewer } from "../features/messages/ChatPhotoViewer";
-import { preparePhotoForUpload } from "../features/photos/preparePhoto";
+import { PHOTO_ACCEPT, preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { useSectionBack } from "../useSectionBack";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { useNewArrivals } from "../features/messages/useNewArrivals";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
+import { cachedGroup, forgetGroup, rememberGroup } from "../features/groups/groupCache";
+import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
+import { useTabData } from "../features/navigation/tabData";
+import { WrappedPoll } from "../features/wrapped/WrappedPoll";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -43,6 +53,8 @@ function fmtCountdown(ms: number) {
 type HistoryPage = { messages: GroupMessage[]; hasMore: boolean };
 type QuoteWindow = HistoryPage & { hasNewer: boolean };
 
+const groupQuoteBody = (message: GroupMessage) => message.audio ? "Nota de voz" : message.photo ? "Foto" : message.body;
+
 export function GroupChat() {
   const { id = "general" } = useParams();
   return <GroupChatThread key={id} id={id} />;
@@ -50,24 +62,29 @@ export function GroupChat() {
 
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
+  const blurOf = useExplicitBlur();
+  const { markGroupMuted, groups } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
   const goBack = useSectionBack("/grupos");
   const enter = usePageTransition();
-  const [info, setInfo] = useState<GroupInfo | null>(null);
+  // Si ya se abrió este grupo, se muestra lo último que se vio mientras llega lo nuevo
+  const [cached] = useState(() => cachedGroup(scope));
+  const [info, setInfo] = useState<GroupInfo | null>(cached?.info ?? null);
   const [infoTick, setInfoTick] = useState(0);
-  const [confirmed, setMessages] = useState<GroupMessage[]>([]);
+  const [confirmed, setMessages] = useState<GroupMessage[]>(cached?.history?.messages ?? []);
   const { messages, pendingByMessage, remember, forget } = useTimeline(confirmed, pending, me?.user.id);
   const [quoteWindow, setQuoteWindow] = useState<QuoteWindow | null>(null);
   const visibleMessages = quoteWindow?.messages ?? messages;
-  const [queued, setQueued] = useState<GroupMessage[]>([]);
-  const [historyReady, setHistoryReady] = useState(false);
+  const [queued, setQueued] = useState<GroupMessage[]>(cached?.history?.queued ?? []);
+  const [historyReady, setHistoryReady] = useState(Boolean(cached?.history));
   // Los mensajes que llegan después de abrir el chat entran animados (el historial y las páginas cargadas no)
   const { arrivals, settle } = useNewArrivals(visibleMessages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(cached?.history?.hasMore ?? false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [text, setText] = useDraft(`group:${me?.user.id ?? ""}:${id}`, editing === null);
+  const [draft, setDraft] = useMemoryDraft(`group:${me?.user.id ?? ""}:${id}`, emptyGroupDraft, editing === null);
+  const { text } = draft;
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
@@ -75,6 +92,12 @@ function GroupChatThread({ id }: { id: string }) {
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardAfterSend(inputRef);
+  const mentionPicker = useGroupMentionSuggestions(id, draft, (next, caret) => {
+    flushSync(() => setDraft(next));
+    inputRef.current?.focus({ preventScroll: true });
+    inputRef.current?.setSelectionRange(caret, caret);
+  });
+  const today = useChatToday();
 
   function startReply(m: GroupMessage) {
     setMenuFor(null);
@@ -116,22 +139,34 @@ function GroupChatThread({ id }: { id: string }) {
     setQuoteWindow(null);
   }
 
-  async function jumpTo(quote: NonNullable<GroupMessage["replyTo"]>) {
-    cancelHistoryRequest();
-    if (highlightMessage(quote.id)) return;
-    if (quote.body === null) {
+  async function jumpToQuote(quote: NonNullable<GroupMessage["replyTo"]>) {
+    if (quote.body === null && !document.getElementById(`gm-${quote.id}`)) {
+      cancelHistoryRequest();
       setNotice({ kind: "info", text: "El mensaje citado ya no está disponible." });
       return;
     }
+    await jumpTo(quote.id);
+  }
+
+  async function jumpTo(messageId: string) {
+    cancelHistoryRequest();
+    if (highlightMessage(messageId)) return;
     setFindingQuote(true);
-    await requestHistory<QuoteWindow>(new URLSearchParams({ around: quote.id }), page => {
+    await requestHistory<QuoteWindow>(new URLSearchParams({ around: messageId }), page => {
       stickToBottom.current = false;
       flushSync(() => {
         if (page.hasNewer) setQuoteWindow(page);
         else resumeLiveHistory(page.messages, page.hasMore);
       });
-      highlightMessage(quote.id);
+      highlightMessage(messageId);
     });
+  }
+
+  function jumpToMention() {
+    const [next, ...rest] = mentionQueue ?? [];
+    if (!next) return;
+    setMentionQueue(rest);
+    void jumpTo(next);
   }
 
   async function requestHistory<T>(query: URLSearchParams, apply: (page: T) => void) {
@@ -170,6 +205,7 @@ function GroupChatThread({ id }: { id: string }) {
   const [sendingPhoto, setSendingPhoto] = useState(false);
   const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
   const [reporting, setReporting] = useState<GroupMessage | null>(null);
+  const [savingAudio, setSavingAudio] = useState<string | null>(null);
   const [reportingGroupId, setReportingGroupId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const listRef = useRef<HTMLDivElement>(null);
@@ -179,8 +215,27 @@ function GroupChatThread({ id }: { id: string }) {
   const [findingQuote, setFindingQuote] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const [showJumpToEnd, setShowJumpToEnd] = useState(false);
+  // Menciones sin leer al abrir el chat, para el botón de @. Se toman antes de que el grupo quede leído.
+  const [mentionQueue, setMentionQueue] = useState<string[] | null>(null);
   const historyRequest = useRef<AbortController | null>(null);
   const stickToBottom = useRef(true);
+
+  // Corre antes que el efecto de useLiveGroups que marca el grupo como leído, así toma las menciones a tiempo
+  const groupMentions = groups?.find((g) => g.id === id)?.mentions;
+  useLayoutEffect(() => {
+    if (mentionQueue === null && groupMentions) setMentionQueue(groupMentions);
+  }, [groupMentions, mentionQueue]);
+
+  // Si me mencionan mientras miro mensajes viejos, se suma al botón de @
+  useEffect(() => {
+    const s = getSocket();
+    const onMention = ({ groupId, messageId }: { groupId: string; messageId: string }) => {
+      if (groupId !== id || stickToBottom.current) return;
+      setMentionQueue((queue) => queue?.includes(messageId) ? queue : [...(queue ?? []), messageId]);
+    };
+    s.on("group:mention", onMention);
+    return () => { s.off("group:mention", onMention); };
+  }, [id]);
 
   const isMember = Boolean(info?.role);
   const isMod = info?.role === "owner" || info?.role === "moderator";
@@ -190,11 +245,27 @@ function GroupChatThread({ id }: { id: string }) {
     let alive = true;
     api<GroupInfo>(`/groups/${id}`)
       .then((g) => alive && setInfo(g))
-      .catch(() => nav("/grupos", { replace: true }));
+      .catch(() => {
+        forgetGroup(scope);
+        nav("/grupos", { replace: true });
+      });
     return () => {
       alive = false;
     };
-  }, [id, infoTick, nav]);
+  }, [id, infoTick, nav, scope]);
+
+  // La info queda en memoria con cada cambio (también al silenciar), para mostrarla enseguida al volver
+  useEffect(() => {
+    if (info?.id === id) rememberGroup(scope, { info });
+  }, [id, info, scope]);
+
+  // Al volver a abrir el grupo, que esté lo último que se vio (también lo que llegó en vivo)
+  const latest = useRef({ messages: confirmed, queued, hasMore, ready: historyReady });
+  latest.current = { messages: confirmed, queued, hasMore, ready: historyReady };
+  useEffect(() => () => {
+    const { ready, ...history } = latest.current;
+    if (ready) rememberGroup(scope, { history });
+  }, [scope]);
 
   useEffect(() => {
     const s = getSocket();
@@ -213,8 +284,17 @@ function GroupChatThread({ id }: { id: string }) {
     };
   }, [id, nav]);
 
+  // El historial se pide junto con la info del grupo, sin esperarla: si no sos parte, el servidor dice que no
+  // y no se muestra nada. Al entrar al grupo (isMember pasa a true), se vuelve a pedir.
+  const refreshHistoryRef = useRef<() => Promise<void>>(async () => {});
+  const wasMember = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!isMember) return;
+    if (!info) return;
+    if (isMember && wasMember.current === false) void refreshHistoryRef.current();
+    wasMember.current = isMember;
+  }, [info, isMember]);
+
+  useEffect(() => {
     let request: AbortController | undefined;
     let firstLoad = true;
     type Update = (list: GroupMessage[]) => GroupMessage[];
@@ -230,12 +310,9 @@ function GroupChatThread({ id }: { id: string }) {
       queuedChanges?.push(change);
       setQueued(change);
     }
-    setHistoryReady(false);
     setFindingQuote(false);
     setQuoteWindow(null);
-    setMessages([]);
     setViewingPhoto(null);
-    setQueued([]);
 
     /** Pide el historial y la cola. */
     async function refreshHistory() {
@@ -265,8 +342,15 @@ function GroupChatThread({ id }: { id: string }) {
         });
         setQueued(queuedUpdates.reduce((list, change) => change(list), d.queued));
         setHasMore(d.hasMore);
+        rememberGroup(scope, { history: { messages: d.messages, queued: d.queued, hasMore: d.hasMore } });
       } catch (error) {
-        if (!controller.signal.aborted) setNotice({ kind: "error", text: (error as Error).message });
+        if (controller.signal.aborted) return;
+        // Todavía no sos parte: la pantalla muestra cómo unirte
+        if (error instanceof ApiError && error.status === 403) {
+          forgetGroup(scope);
+          return;
+        }
+        setNotice({ kind: "error", text: (error as Error).message });
       } finally {
         if (request === controller) {
           publishedChanges = null;
@@ -286,6 +370,7 @@ function GroupChatThread({ id }: { id: string }) {
     };
     s.on("disconnect", onDisconnect);
     s.on("connect", onReconnect);
+    refreshHistoryRef.current = refreshHistory;
     void refreshHistory();
     const onMessage = (m: GroupMessage) => {
       if (m.groupId !== id) return;
@@ -328,6 +413,19 @@ function GroupChatThread({ id }: { id: string }) {
     };
     s.on("group:photo-visibility", onPhotoVisibility);
     s.on("group:photo-pilot", onPhotoPilot);
+    const onRules = (p: { groupId: string; rules: GroupInfo["rules"] }) => {
+      if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, rules: p.rules } : current);
+    };
+    s.on("group:rules", onRules);
+    const onAudioVisibility = (p: { id: string; groupId: string; hidden: boolean }) => {
+      if (p.groupId !== id) return;
+      livePublished((list) => list.map((m) => m.id === p.id && m.audio ? { ...m, audio: { ...m.audio, hidden: p.hidden } } : m), true);
+    };
+    const onAudioPilot = (p: { groupId: string; paused: boolean }) => {
+      if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, audioUploadsPaused: p.paused } : current);
+    };
+    s.on("group:audio-visibility", onAudioVisibility);
+    s.on("group:audio-pilot", onAudioPilot);
     const onReaction = (p: ReactionEvent) => {
       if (p.scope !== "group" || p.groupId !== id) return;
       livePublished((list) => list.map((x) => (x.id === p.messageId ? { ...x, reactions: p.reactions } : x)), true);
@@ -351,10 +449,13 @@ function GroupChatThread({ id }: { id: string }) {
       s.off("group:deleted", onDeleted);
       s.off("group:photo-visibility", onPhotoVisibility);
       s.off("group:photo-pilot", onPhotoPilot);
+      s.off("group:rules", onRules);
+      s.off("group:audio-visibility", onAudioVisibility);
+      s.off("group:audio-pilot", onAudioPilot);
       s.off("reaction", onReaction);
       s.off("group:poll", onPoll);
     };
-  }, [id, isMember, scope]);
+  }, [id, scope]);
 
   // Reloj para las cuentas regresivas de la cola
   useEffect(() => {
@@ -419,7 +520,7 @@ function GroupChatThread({ id }: { id: string }) {
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
-    const body = text.trim();
+    const { body, mentions } = trimGroupDraft(draft);
     if (!body || !me) return;
     // Mandar con el botón le saca el foco al campo y cierra el teclado. Se lo devolvemos.
     keyboard.restore();
@@ -428,15 +529,16 @@ function GroupChatThread({ id }: { id: string }) {
       return;
     }
     setNotice(null);
-    setText("");
+    setDraft(emptyGroupDraft);
+    mentionPicker.close();
     const quote = replyTo;
     setReplyTo(null);
     if (editing) {
       setEditing(null);
       try {
-        await api(`/groups/${id}/messages/${editing}`, { method: "PATCH", json: { body } });
+        await api(`/groups/${id}/messages/${editing}`, { method: "PATCH", json: { body, mentions } });
       } catch (err) {
-        setText((draft) => draft || body);
+        setDraft((current) => current.text ? current : draft);
         setEditing(editing);
         setReplyTo(quote);
         setNotice({ kind: "error", text: (err as Error).message });
@@ -453,15 +555,15 @@ function GroupChatThread({ id }: { id: string }) {
       scope,
       waitForConfirmation: !historyReady || !info || queued.length + inFlight >= info.rules.maxQueued,
       message: {
-        id: idempotencyKey, idempotencyKey, groupId: id, body, status: "published", scheduledAt: new Date().toISOString(),
+        id: idempotencyKey, idempotencyKey, groupId: id, body, mentions, status: "published", scheduledAt: new Date().toISOString(),
         author: { id: me.user.id, name: me.profile?.displayName ?? me.user.name, photo: me.photos.find((p) => !p.isPrivate)?.thumb ?? null },
-        replyTo: quote ? { id: quote.id, authorName: quote.author.name, body: quote.body?.slice(0, 160) ?? null } : null,
+        replyTo: quote ? { id: quote.id, authorName: quote.author.name, body: groupQuoteBody(quote)?.slice(0, 160) ?? null } : null,
         reactions: [],
       },
       submit: async () => {
         try {
           const result = await api<{ message: GroupMessage; reasons: string[] }>(`/groups/${id}/messages`, {
-            method: "POST", headers: { "Idempotency-Key": idempotencyKey }, json: { body, replyToId: quote?.id },
+            method: "POST", headers: { "Idempotency-Key": idempotencyKey }, json: { body, mentions, replyToId: quote?.id },
           });
           if (result.message.status === "queued") {
             const why = result.reasons.length ? ` (${result.reasons.join(", ")})` : "";
@@ -471,7 +573,7 @@ function GroupChatThread({ id }: { id: string }) {
         } catch (error) {
           if (!(error instanceof ApiError && error.status === 429)) throw error;
           setNotice({ kind: "info", text: error.message });
-          setText((draft) => draft || body);
+          setDraft((current) => current.text ? current : draft);
           return null;
         }
       },
@@ -536,10 +638,25 @@ function GroupChatThread({ id }: { id: string }) {
     }
   }
 
-  async function setPhotoPause(paused: boolean) {
+  async function sendAudio(file: File, key: string) {
+    setNotice(null);
+    const { message } = await upload<{ message: GroupMessage }>(`/groups/${id}/messages/audio`, file,
+      replyTo ? { replyToId: replyTo.id } : {}, { "Idempotency-Key": key });
+    setReplyTo(null);
+    jumpToEnd();
+    if (message.status === "queued") {
+      setQueued((list) => list.some((m) => m.id === message.id) ? list : [...list, message]);
+      setNotice({ kind: "info", text: "Tu nota quedó en cola. Sale cuando te toque." });
+    } else if (message.status === "published") {
+      setMessages((list) => list.some((m) => m.id === message.id) ? list : [...list, message]);
+    }
+  }
+
+  async function setAttachmentPause(kind: "photo" | "audio", paused: boolean) {
     try {
-      await api(`/groups/${id}/photo-pilot`, { method: "PUT", json: { paused } });
-      setInfo((current) => current?.id === id ? { ...current, photoUploadsPaused: paused } : current);
+      await api(`/groups/${id}/${kind}-pilot`, { method: "PUT", json: { paused } });
+      const change = kind === "audio" ? { audioUploadsPaused: paused } : { photoUploadsPaused: paused };
+      setInfo((current) => current?.id === id ? { ...current, ...change } : current);
     } catch (error) {
       setNotice({ kind: "error", text: (error as Error).message });
     }
@@ -561,7 +678,7 @@ function GroupChatThread({ id }: { id: string }) {
     setQueued((q) => q.filter((x) => x.id !== m.id));
     if (editing === m.id) {
       setEditing(null);
-      setText("");
+      setDraft(emptyGroupDraft);
     }
   }
 
@@ -644,22 +761,29 @@ function GroupChatThread({ id }: { id: string }) {
 
   return (
     <div className={`chat ${enter}`}>
-      <header className="topbar topbar--linked">
+      <header className="topbar topbar--thread topbar--linked">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Grupos"><BackIcon /></button>
         <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="sm" />
         <div className="topbar__grow">
-          <h1 className="topbar__title topbar__title--sm"><Link className="topbar__link" to={`/grupos/${id}/info`} state={{ fromGroupChat: true }}>{info.isGeneral ? "# " : ""}{info.name}</Link></h1>
+          <h1 className="topbar__title topbar__title--sm"><Link className="topbar__link" to={`/grupos/${id}/info`} state={{ fromGroupChat: true }}>{info.isGeneral ? "# " : ""}<UserName name={info.name} /></Link></h1>
           <p className="topbar__sub"><ClockIcon /> {rulesText}</p>
         </div>
         <GroupActions
           key={id}
           group={info}
-          onMutedChange={(muted) => setInfo((current) => current?.id === id ? { ...current, muted } : current)}
-          onPhotoPause={info.photoPilot && isMod ? setPhotoPause : undefined}
+          onMutedChange={(muted) => {
+            setInfo((current) => current?.id === id ? { ...current, muted } : current);
+            // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
+            markGroupMuted(id, muted);
+          }}
+          onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
+          onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
           onError={(message) => setNotice({ kind: "error", text: message })}
         />
       </header>
+
+      {info.isGeneral && <WrappedPoll />}
 
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (
@@ -674,44 +798,51 @@ function GroupChatThread({ id }: { id: string }) {
         {visibleMessages.map((m, i) => {
           const entry = pendingByMessage.get(m);
           const prev = visibleMessages[i - 1];
-          const grouped =
+          // Separador de fecha cuando empieza un día, como en el chat privado
+          const sentAt = new Date(m.scheduledAt);
+          const day = chatDay(sentAt);
+          const startsDay = !prev || chatDay(new Date(prev.scheduledAt)) !== day;
+          // El primero de un día nuevo no se junta con el anterior: vuelve a mostrar quién lo mandó
+          const grouped = !startsDay &&
             prev && prev.author.id === m.author.id &&
-            new Date(m.scheduledAt).getTime() - new Date(prev.scheduledAt).getTime() < 5 * 60_000;
+            sentAt.getTime() - new Date(prev.scheduledAt).getTime() < 5 * 60_000;
           const mine = m.author.id === me?.user.id;
           const key = m.idempotencyKey ?? m.id;
           const arrived = arrivals.has(key);
           return (
+            <Fragment key={key}>
+            {startsDay && <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(sentAt)}</time>}
             <div
-              key={key} id={`gm-${m.id}`}
-              className={`gmsg ${entry ? "" : "message-gesture message-swipe"} ${grouped && !m.replyTo ? "gmsg--grouped" : ""} ${arrived ? "gmsg--new" : ""}`}
+              id={`gm-${m.id}`}
+              className={`gmsg${mine ? " gmsg--mine" : ""} ${entry ? "" : "message-gesture message-swipe"} ${grouped && !m.replyTo ? "gmsg--grouped" : ""} ${arrived ? "gmsg--new" : ""}`}
               onAnimationEnd={arrived ? (e) => e.target === e.currentTarget && settle(key) : undefined}
               {...(!entry && mergeGestures(messageActions(m.id), swipeToReply(m.status === "published" ? () => startReply(m) : undefined)))}
             >
               {!entry && m.status === "published" && <span className="swipe-reply" aria-hidden="true"><ReplyIcon /></span>}
-              <div className="gmsg__avatar">
+              {!mine && <div className="gmsg__avatar">
                 {!(grouped && !m.replyTo) && (
                   <Link to={`/perfil/${m.author.id}`} aria-label={`Ver perfil de ${m.author.name}`}>
-                    <Avatar src={m.author.photo} name={m.author.name} size={36} />
+                    <Avatar src={m.author.photo} name={m.author.name} size={36} blur={blurOf(m.author)} />
                   </Link>
                 )}
-              </div>
+              </div>}
               <div className="gmsg__content">
                 {!(grouped && !m.replyTo) && (
                   <div className="gmsg__meta">
-                    <Link to={`/perfil/${m.author.id}`} className="gmsg__name">{m.author.name}</Link>
+                    <Link to={`/perfil/${m.author.id}`} className="gmsg__name"><UserName name={m.author.name} /></Link>
                     <time className="gmsg__time">{fmtTime(m.scheduledAt)}</time>
                   </div>
                 )}
                 {m.replyTo && (
-                  <button type="button" className="quote" onClick={() => jumpTo(m.replyTo!)}>
-                    <span className="quote__name">{m.replyTo.authorName}</span>
+                  <button type="button" className="quote" onClick={() => jumpToQuote(m.replyTo!)}>
+                    <span className="quote__name"><UserName name={m.replyTo.authorName} /></span>
                     <span className="quote__body">{m.replyTo.body ?? "Mensaje borrado"}</span>
                   </button>
                 )}
                 {m.poll ? (
                   <PollCard question={m.body ?? ""} poll={m.poll} canVote={m.status === "published"} onVote={(option) => vote(m, option)} />
                 ) : m.body && (
-                  <p className="gmsg__body">{m.canOpenLinks ? <MessageText text={m.body} /> : m.body}</p>
+                  <p className="gmsg__body"><GroupMessageText text={m.body} mentions={m.mentions} canOpenLinks={m.canOpenLinks} mentionPath={entry ? undefined : `/grupos/${id}/menciones/${m.id}`} /></p>
                 )}
                 {info.photoPilot && m.photo === "available" && (
                   <div className="row">
@@ -721,27 +852,38 @@ function GroupChatThread({ id }: { id: string }) {
                   </div>
                 )}
                 {m.photo === "hidden" && <p className="muted small">Foto oculta. Moderación la va a revisar.</p>}
+                {m.audio && (m.audio.hidden ? <p className="muted small">Nota de voz oculta. Moderación la va a revisar.</p>
+                  : info.audioPilot ? (
+                    <GroupVoiceMessage src={`/api/groups/${id}/messages/${m.id}/audio`}
+                      label={`Nota de voz de ${m.author.name}`} seconds={m.audio.seconds} mine={mine} />
+                  ) : <p className="muted small">Nota de voz no disponible.</p>)}
                 <ReactionBar reactions={m.reactions ?? []} myId={me?.user.id} onToggle={(k) => react(m, k)} />
+                {entry && <SendFailure failure={entry.failure} retry={() => groupOutbox.retry(entry)} dismiss={() => groupOutbox.dismiss(entry)} />}
               </div>
               {menuFor === m.id && (
                 <div className="menu" id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
                   {m.status === "published" && <ReactionPicker current={myReaction(m.reactions ?? [], me?.user.id)} onPick={(k) => react(m, k)} />}
                   {m.status === "published" && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
+                  {info.audioPilot && m.status === "published" && m.audio && !m.audio.hidden && (
+                    <button role="menuitem" onClick={() => { setMenuFor(null); setSavingAudio(m.id); }}>Guardar o compartir audio</button>
+                  )}
                   {mine ? (
                     <button role="menuitem" onClick={() => remove(m)}>Borrar mensaje</button>
                   ) : (
                     <>
                       <button role="menuitem" onClick={() => writePrivately(m.author.id)}>Escribir por privado</button>
                       <Link role="menuitem" to={`/perfil/${m.author.id}`}>Ver perfil</Link>
-                      <button role="menuitem" onClick={() => { setMenuFor(null); setReporting(m); }}>Reportar mensaje</button>
+                      <button role="menuitem" onClick={() => { setMenuFor(null); setReporting(m); }}>
+                        {m.audio ? "Reportar nota de voz" : "Reportar mensaje"}
+                      </button>
                       {isMod && <button role="menuitem" className="danger" onClick={() => remove(m)}>Borrar (moderación)</button>}
                       {isMod && !info.isGeneral && <button role="menuitem" className="danger" onClick={() => void kick(m)}>Expulsar del grupo</button>}
                     </>
                   )}
                 </div>
               )}
-              {entry && <SendFailure failure={entry.failure} retry={() => groupOutbox.retry(entry)} dismiss={() => groupOutbox.dismiss(entry)} />}
             </div>
+            </Fragment>
           );
         })}
 
@@ -755,12 +897,12 @@ function GroupChatThread({ id }: { id: string }) {
               {m.poll ? (
                 <PollCard question={m.body ?? ""} poll={m.poll} canVote={false} onVote={() => {}} />
               ) : (
-                <p className="queued__body">{m.photo ? "Foto en cola" : m.body}</p>
+                <p className="queued__body">{m.audio ? "Nota de voz en cola" : m.photo ? "Foto en cola" : <GroupMessageText text={m.body ?? ""} mentions={m.mentions} mentionPath={`/grupos/${id}/menciones/${m.id}`} />}</p>
               )}
               <div className="queued__footer">
                 <span className="queued__time"><ClockIcon /> Sale en {fmtCountdown(ms)}</span>
                 <div className="queued__actions">
-                  {!m.photo && <button className="linkbtn" onClick={() => { setReplyTo(null); setEditing(m.id); setText(m.body ?? ""); }}>Editar</button>}
+                  {!m.photo && !m.audio && <button className="linkbtn" onClick={() => { setReplyTo(null); setEditing(m.id); setDraft({ text: m.body ?? "", mentions: m.editableMentions ?? [] }); }}>Editar</button>}
                   <button className="linkbtn linkbtn--danger" onClick={() => cancel(m)}>Cancelar</button>
                 </div>
               </div>
@@ -769,16 +911,26 @@ function GroupChatThread({ id }: { id: string }) {
         })}
         <div ref={endRef} aria-hidden="true" />
       </div>
-      {(showJumpToEnd || quoteWindow || findingQuote) && (
+      {(showJumpToEnd || quoteWindow || findingQuote || !!mentionQueue?.length) && (
         <div className="chat__jump">
-          <button type="button" className="iconbtn chat__jump-button" aria-label="Ir al último mensaje"
-            onClick={jumpToEnd}>
-            <ChevronDownIcon />
-          </button>
+          {!!mentionQueue?.length && (
+            <button type="button" className={`iconbtn chat__jump-button chat__jump-button--mention${showJumpToEnd || quoteWindow || findingQuote ? " chat__jump-button--stacked" : ""}`}
+              aria-label={mentionQueue.length === 1 ? "Ir a la mención" : `Ir a la próxima mención, quedan ${mentionQueue.length}`}
+              onClick={jumpToMention}>
+              <AtIcon />
+              {mentionQueue.length > 1 && <b className="badge" key={mentionQueue.length}>{mentionQueue.length}</b>}
+            </button>
+          )}
+          {(showJumpToEnd || quoteWindow || findingQuote) && (
+            <button type="button" className="iconbtn chat__jump-button" aria-label="Ir al último mensaje"
+              onClick={jumpToEnd}>
+              <ChevronDownIcon />
+            </button>
+          )}
         </div>
       )}
 
-      {findingQuote && <p className="notice" role="status">Buscando el mensaje citado…</p>}
+      {findingQuote && <p className="notice" role="status">Buscando el mensaje…</p>}
       {notice && (
         <div className={`notice notice--${notice.kind}`} role="status">
           <span>{notice.text}</span>
@@ -790,25 +942,28 @@ function GroupChatThread({ id }: { id: string }) {
         {editing && (
           <div className="composer__editing">
             Editando un mensaje en cola
-            <button type="button" className="linkbtn" onClick={() => { setEditing(null); setText(""); }}>Cancelar</button>
+            <button type="button" className="linkbtn" onClick={() => { setEditing(null); setDraft(emptyGroupDraft); }}>Cancelar</button>
           </div>
         )}
         {replyTo && !editing && (
           <div className="composer__reply" key={replyTo.id}>
             <div className="quote quote--static">
-              <span className="quote__name">Respondiendo a {replyTo.author.name}</span>
-              <span className="quote__body">{replyTo.body}</span>
+              <span className="quote__name">Respondiendo a <UserName name={replyTo.author.name} /></span>
+              <span className="quote__body">{groupQuoteBody(replyTo)}</span>
             </div>
             <button type="button" className="iconbtn" aria-label="Cancelar respuesta" onClick={() => setReplyTo(null)}>✕</button>
           </div>
         )}
         {phrasesOpen && (
-          <SavedPhrasesMenu text={text} onClose={() => setPhrasesOpen(false)} onPick={(p) => { setText(p); setPhrasesOpen(false); inputRef.current?.focus({ preventScroll: true }); }} />
+          <SavedPhrasesMenu text={text} onClose={() => setPhrasesOpen(false)} onPick={(p) => { setDraft(editGroupDraft(draft, p, p.length)); setPhrasesOpen(false); inputRef.current?.focus({ preventScroll: true }); }} />
         )}
-        <div className="composer__row">
+        {mentionPicker.suggestions}
+        <GroupAudioComposer key={String(Boolean(info.audioPilot && !info.audioUploadsPaused))}
+          userId={me?.user.id ?? ""} enabled={Boolean(info.audioPilot && !info.audioUploadsPaused && !editing)}
+          hasText={Boolean(text.trim())} onTextPointerDown={keyboard.onPointerDown} onSend={sendAudio}>
           {info.photoPilot && !info.photoUploadsPaused && (
             <div className="composer__action">
-              <input ref={groupPhotoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => {
+              <input ref={groupPhotoInput} type="file" accept={PHOTO_ACCEPT} hidden onChange={(e) => {
                 const file = e.currentTarget.files?.[0];
                 e.currentTarget.value = "";
                 void sendPhoto(file);
@@ -830,20 +985,26 @@ function GroupChatThread({ id }: { id: string }) {
             maxLength={1000}
             placeholder={`Escribí en #${info?.name ?? ""}…`}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            aria-autocomplete="list"
+            aria-controls={mentionPicker.controls}
+            aria-activedescendant={mentionPicker.activeOption}
+            onBlur={mentionPicker.onBlur}
+            onFocus={mentionPicker.onFocus}
+            onSelect={(e) => mentionPicker.trackSelection(e.currentTarget)}
+            onChange={(e) => {
+              const input = e.currentTarget;
+              setDraft(editGroupDraft(draft, input.value, input.selectionStart));
+              mentionPicker.onChange(input);
+            }}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || mentionPicker.onKeyDown(e)) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 send();
               }
             }}
           />
-          <div className="composer__action">
-            <button className="sendbtn" aria-label="Mandar" disabled={!text.trim()} onPointerDown={keyboard.onPointerDown} onMouseDown={(e) => e.preventDefault()}>
-              <SendIcon />
-            </button>
-          </div>
-        </div>
+        </GroupAudioComposer>
       </form>
 
       {info.photoPilot && viewingPhoto && visibleMessages.some((m) => m.id === viewingPhoto && m.photo === "available") && (
@@ -858,6 +1019,9 @@ function GroupChatThread({ id }: { id: string }) {
         <CreatePollDialog groupName={info.name} onCreate={createPoll} onClose={() => setPollOpen(false)} />
       )}
 
+      {savingAudio && visibleMessages.some((m) => m.id === savingAudio && m.audio && !m.audio.hidden) && (
+        <SaveAudioDialog src={`/api/groups/${id}/messages/${savingAudio}/audio/video`} onClose={() => setSavingAudio(null)} />
+      )}
       {reporting && (
         <ReportDialog
           userId={reporting.author.id}

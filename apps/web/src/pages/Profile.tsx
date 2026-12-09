@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Media, type PublicProfile } from "../api";
+import { UserName } from "../components/UserName";
 import { BackIcon, LockIcon, StarIcon } from "../components/Icons";
 import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
@@ -44,7 +45,7 @@ function ProfileView({ id }: { id: string }) {
   const { refreshAfterBlock, setConversationFavorite } = useTabData();
   const [params, setParams] = useSearchParams();
   const requestedAlbum = params.get("album");
-  const [viewing, setViewing] = useState<{ items: Media[]; start: number; title: string; fromChat?: boolean } | null>(null);
+  const [viewing, setViewing] = useState<{ items: Media[]; start: number; title: string; ownerName?: string; fromChat?: boolean } | null>(null);
   const [toquePicker, setToquePicker] = useState(false);
   const [toqueMsg, setToqueMsg] = useState("");
   const swipe = useProfileSwipe(id, viewing == null && !reporting && !staffing);
@@ -116,7 +117,7 @@ function ProfileView({ id }: { id: string }) {
   if (missing) {
     return (
       <div className={`page ${enter}${swipeClass}`} {...swipeProps}>
-        <header className="topbar">
+        <header className="topbar topbar--thread">
           <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
           {swipe.active && <ProfileSwitcher swipe={swipe} className="topbar__actions" />}
         </header>
@@ -169,14 +170,14 @@ function ProfileView({ id }: { id: string }) {
               <LockIcon /> {a.name} · {albumCount(a.count, a.videos)}
             </h3>
             {!p.isMe && <p className="muted small album__until">Lo podés ver {untilLabel(a.expiresAt)}. Las fotos llevan tu nombre encima: no las compartas.</p>}
-            <AlbumGrid items={a.items} watermark={!p.isMe} onOpen={(start) => setViewing({ items: a.items, start, title: p.isMe ? a.name : `${a.name} · ${p.displayName}` })} />
+            <AlbumGrid items={a.items} watermark={!p.isMe} onOpen={(start) => setViewing({ items: a.items, start, title: a.name, ownerName: p.isMe ? undefined : p.displayName })} />
           </section>
         )) : (
           <section className="album">
             <h3 className="album__title">
               <LockIcon /> Álbum privado · {albumCount(p.privateAlbum.count, p.privateAlbum.videos)}
             </h3>
-            <p className="muted small">{p.displayName} todavía no te compartió ningún álbum.</p>
+            <p className="muted small"><UserName name={p.displayName} /> todavía no te compartió ningún álbum.</p>
           </section>
         ))}
 
@@ -203,7 +204,7 @@ function ProfileView({ id }: { id: string }) {
           </div>
         )}
       </div>
-      {viewing && <AlbumViewer items={viewing.items} start={viewing.start} title={viewing.title} onClose={closeViewer} watermark={!p.isMe} />}
+      {viewing && <AlbumViewer items={viewing.items} start={viewing.start} title={viewing.title} ownerName={viewing.ownerName} onClose={closeViewer} watermark={!p.isMe} />}
       {reporting && <ReportDialog userId={p.id} name={p.displayName} onClose={() => setReporting(false)} />}
       {/* La misma hoja de abajo que al bloquear desde Mensajes */}
       {confirmBlock && <ConversationActionDialog action="block" name={p.displayName} onConfirm={doBlock} onClose={() => setConfirmBlock(false)} />}
