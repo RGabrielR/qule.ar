@@ -407,6 +407,10 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 /* La fila con el menú abierto va por encima de las demás. Si no, mientras vuelve a su tamaño (scale la hace una capa
    propia) las filas de abajo se dibujaban encima del menú, y de golpe quedaban detrás */
 .inbox__row--menu { z-index: var(--z-menu); }
+/* Bloqueado o vaciado: la fila se va hacia el costado y se cierra el hueco (las de abajo suben), sin recargar la lista */
+.inbox__row--leaving { overflow: hidden; pointer-events: none; animation: row-out var(--dur-base) var(--ease-out) forwards; }
+@keyframes row-out { from { max-height: 120px; } to { max-height: 0; opacity: 0; translate: 32px 0; } }
+@media (prefers-reduced-motion: reduce) { .inbox__row--leaving { animation-name: fade-out; } }
 .inbox__row--pressing { scale: 0.97; transition: background-color var(--dur-fast) var(--ease-out), scale var(--dur-hold) linear; }
 @media (prefers-reduced-motion: reduce) {
   .inbox__row, .inbox__row--pressing { scale: none; transition: none; }
