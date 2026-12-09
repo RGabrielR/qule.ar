@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { Hono } from "hono";
 import type { AppEnv } from "./lib.js";
 
+const REPORT_DETAILS = "Contexto sintético para el reporte: qué pasó, dónde fue y cuándo. ".repeat(2);
+
 /**
  * Reportes de mala fe (reportSpam.ts): las señales de proporción de descartados, de reportes que nunca terminan en una
  * medida y de cuentas nuevas que reportan juntas a la misma persona; y "que sus reportes no cuenten", que saca esos
@@ -66,7 +68,7 @@ test("reportes de mala fe: señales y reportes que no cuentan", async (t) => {
     return { id: user.id, cookie };
   }
   const report = (who: Account, target: Account, reason = "perfil falso") =>
-    request("/api/reports", who, json("POST", { userId: target.id, reason }));
+    request("/api/reports", who, json("POST", { userId: target.id, reason, details: REPORT_DETAILS }));
   const signalsOf = async (id: string) => (await reportSpamAlerts()).find((a) => a.reporterId === id)?.signals.map((s) => s.kind) ?? [];
 
   const owner = await account("Mod", 400);

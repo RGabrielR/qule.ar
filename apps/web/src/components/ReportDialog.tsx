@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, upload } from "../api";
 import { UserName } from "./UserName";
-import { REPORT_REASONS, URGENT_REASONS } from "../options";
+import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, REPORT_REASONS, URGENT_REASONS } from "../options";
 import { DialogFocus } from "./DialogFocus";
 import { useSheetExit } from "./useSheetExit";
 
@@ -24,6 +24,8 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
   const [capture, setCapture] = useState<File | null>(null);
   const [error, setError] = useState("");
   const { close, backdrop } = useSheetExit(onClose);
+  const text = details.trim();
+  const missing = REPORT_DETAILS_MIN - text.length;
   const showCapture = capturesEnabled && Boolean(userId) && !groupId && Boolean(reason) && reason !== "menor de edad";
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
     setState("sending");
     setError("");
     try {
-      const report = { userId, groupId, reason, details: details || undefined, messageId, messageKind };
+      const report = { userId, groupId, reason, details: text, messageId, messageKind };
       if (showCapture && capture) {
         await upload("/reports", capture, Object.fromEntries(Object.entries(report).filter((entry): entry is [string, string] => entry[1] !== undefined)));
       } else {
@@ -79,14 +81,22 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
                 compartido sin tu permiso, no lo borres de tus chats: puede servirte para denunciar.
               </p>
             )}
-            <textarea
-              className="input"
-              placeholder="Contanos más (opcional)"
-              rows={3}
-              maxLength={1000}
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-            />
+            <label className="field">
+              <span>Contanos qué pasó</span>
+              <textarea
+                className="input"
+                rows={4}
+                maxLength={REPORT_DETAILS_MAX}
+                value={details}
+                aria-describedby="report-details-hint"
+                onChange={(e) => setDetails(e.target.value)}
+              />
+              <span id="report-details-hint">
+                {missing > 0
+                  ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${REPORT_DETAILS_MIN} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
+                  : "Gracias, con esto lo podemos revisar mejor."}
+              </span>
+            </label>
             {showCapture && (
               <label className="field">
                 <span>Adjuntá una captura (opcional)</span>
@@ -98,7 +108,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
             {state === "error" && <p className="error" role="alert">{error || "No se pudo mandar el reporte. Probá de nuevo."}</p>}
             <div className="row">
               <button className="btn" onClick={() => close()}>Cancelar</button>
-              <button className="btn btn--danger" disabled={!reason || state === "sending"} onClick={send}>
+              <button className="btn btn--danger" disabled={!reason || missing > 0 || state === "sending"} onClick={send}>
                 {state === "sending" ? "Mandando…" : "Reportar"}
               </button>
             </div>

@@ -20,7 +20,11 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 | Prioridad | Motivo del reporte | Tiempo para revisarlo |
 |---|---|---|
 | **Urgente** | Menor de edad · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
-| Normal | Acoso · Fotos inapropiadas · Perfil falso · Spam · Otro | Dentro de las 72 h |
+| Normal | Venta o drogas · Acoso · Perfil falso · Otro | Dentro de las 72 h |
+
+**Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir.
+
+**Motivos que ya no están:** "fotos inapropiadas" (las fotos explícitas están permitidas y cada quien elige si las ve tapadas) y "spam". Mandar fotos sexuales a quien no las quiere se reporta como **acoso**. La publicidad y las ventas, como **venta o drogas**. Los reportes viejos conservan su motivo.
 
 **Ocultamiento por precaución.** Si un perfil recibe reportes urgentes de **3 personas distintas** que todavía nadie revisó, deja de aparecer en Gente (Todos y Nuevos) y en las listas para invitar a grupos. No es una suspensión: la cuenta sigue funcionando. Vuelve a aparecer cuando moderación cierra esos reportes. Así se limita el daño si nadie llega a revisarlo enseguida.
 
@@ -126,7 +130,7 @@ Fotos o videos íntimos de alguien compartidos sin su permiso. La Ley 27.736 ("L
 1. Si hay una amenaza concreta contra alguien, **suspendé la cuenta**.
 2. Si hay riesgo inmediato, la persona tiene que llamar al **911**. La app no reemplaza eso.
 
-### Acoso, fotos inapropiadas, perfil falso, spam, otro
+### Venta o drogas, acoso, perfil falso, otro
 - Primera vez y leve: descartá el reporte o borrá el mensaje, según el caso.
 - Si se repite (el panel muestra cuántos reportes tiene la cuenta en total) o es grave: suspendé.
 - Ante la duda, mirá el [Código de conducta](../CODE_OF_CONDUCT.md).

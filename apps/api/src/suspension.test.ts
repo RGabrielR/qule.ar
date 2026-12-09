@@ -262,7 +262,7 @@ test("suspender borra mensajes en grupos y archivos, y conserva la prueba de los
     // Lejos del vencimiento no cambia nada
     const far = Date.now() + 3 * day;
     await suspend(target.id, far);
-    const reportMinor = () => request("/api/reports", reporter, json("POST", { userId: target.id, reason: "menor de edad" }));
+    const reportMinor = () => request("/api/reports", reporter, json("POST", { userId: target.id, reason: "menor de edad", details: "Contexto sintético para el reporte: qué pasó, dónde fue y cuándo. ".repeat(2) }));
     assert.equal((await reportMinor()).status, 200);
     assert.equal(await until(target.id), far);
 
