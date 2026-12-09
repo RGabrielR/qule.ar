@@ -21,7 +21,7 @@ test("otro error de Google muestra un aviso genérico y cancelar no muestra nada
 });
 
 test("si el intento con Google ya se usó o venció, se avisa en Entrar", async ({ page }) => {
-  // Que el server mande acá se prueba en apps/api/src/google-failures.test.ts
+  // Que el server mande acá se prueba en apps/api/src/google-login-log.test.ts
   await page.goto("/entrar?error=state_mismatch");
   await expect(page.getByRole("alert")).toContainText("Probá de nuevo y terminá en este mismo navegador");
 });

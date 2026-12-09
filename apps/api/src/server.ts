@@ -25,7 +25,7 @@ import { adminRoutes } from "./routes/admin.js";
 import { toqueRoutes } from "./routes/toques.js";
 import { appealRoutes } from "./routes/appeals.js";
 import { canonicalRedirect, securityHeaders } from "./security.js";
-import { logGoogleFailures } from "./googleFailures.js";
+import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
@@ -104,7 +104,8 @@ app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(i
 app.use("*", canonicalRedirect(env.APP_URL));
 
 app.use("/api/*", limitApiBody);
-app.use("/api/auth/callback/google", logGoogleFailures);
+app.use("/api/auth/sign-in/social", logGoogleLogin);
+app.use("/api/auth/callback/google", logGoogleLogin);
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/api", meRoutes);
 app.route("/api", groupRoutes);
