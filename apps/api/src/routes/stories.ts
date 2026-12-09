@@ -128,29 +128,41 @@ storyRoutes.get("/stories", async (c) => {
   // Una fila por autora, ordenada por la historia más nueva. Después se filtran bloqueos y cuentas ocultas en memoria,
   // como en la grilla de Gente (ver routes/nearby.ts).
   const latest = sql<Date>`max(${story.createdAt})`;
-  const base = db.select({ authorId: story.authorId, latest })
-    .from(story)
-    .innerJoin(profile, eq(profile.userId, story.authorId))
-    .where(and(
-      gt(story.expiresAt, now),
-      isNull(story.hiddenAt),
-      ne(story.authorId, me.id),
-      eq(profile.incognito, false),
-      not(activeSuspension()),
-    ))
-    .groupBy(story.authorId);
-  const [ownRows, candidates, hidden] = await Promise.all([
+  function authorBatch(cursor: Date | null) {
+    const query = db.select({ authorId: story.authorId, latest })
+      .from(story)
+      .innerJoin(profile, eq(profile.userId, story.authorId))
+      .where(and(
+        gt(story.expiresAt, now),
+        isNull(story.hiddenAt),
+        ne(story.authorId, me.id),
+        eq(profile.incognito, false),
+        not(activeSuspension()),
+      ))
+      .groupBy(story.authorId);
+    return (cursor ? query.having(lt(latest, cursor)) : query).orderBy(desc(latest)).limit(STORY_AUTHOR_SCAN);
+  }
+  const [ownRows, hidden] = await Promise.all([
     db.select().from(story)
       .where(and(eq(story.authorId, me.id), gt(story.expiresAt, now), isNull(story.hiddenAt)))
       .orderBy(asc(story.createdAt), asc(story.id)),
-    (before
-      ? base.having(lt(latest, before))
-      : base
-    ).orderBy(desc(latest)).limit(STORY_AUTHOR_SCAN),
     hiddenStoryAuthors(me.id),
   ]);
 
-  const visible = candidates.filter((row) => !hidden.has(row.authorId));
+  // Se escanea en tandas: si las primeras 50 autoras están bloqueadas u ocultas, igual se llega a las visibles.
+  const visible: { authorId: string; latest: Date }[] = [];
+  let scan = before;
+  let exhausted = false;
+  while (visible.length < STORY_AUTHOR_PAGE_SIZE && !exhausted) {
+    const batch = await authorBatch(scan);
+    if (!batch.length) {
+      exhausted = true;
+      break;
+    }
+    visible.push(...batch.filter((row) => !hidden.has(row.authorId)));
+    if (batch.length < STORY_AUTHOR_SCAN) exhausted = true;
+    scan = batch[batch.length - 1]!.latest;
+  }
   const page = visible.slice(0, STORY_AUTHOR_PAGE_SIZE);
   const ids = page.map((row) => row.authorId);
 
@@ -186,8 +198,8 @@ storyRoutes.get("/stories", async (c) => {
     if (stories.length) people.push({ ...author, stories });
   }
 
-  // Hay más si se llenó la página de personas o si quedaron candidatas sin mirar por el tope de la consulta.
-  const nextCursor = page.length && (page.length === STORY_AUTHOR_PAGE_SIZE || candidates.length === STORY_AUTHOR_SCAN)
+  // Hay más si la página quedó llena o si todavía no se terminó de escanear a todas las autoras.
+  const nextCursor = page.length && (visible.length > STORY_AUTHOR_PAGE_SIZE || !exhausted)
     ? page[page.length - 1]!.latest.toISOString()
     : null;
 

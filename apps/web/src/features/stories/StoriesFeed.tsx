@@ -30,9 +30,9 @@ function mergePeople(current: StoryPerson[], incoming: StoryPerson[]) {
   return [...byId.values()];
 }
 
-function Avatar({ person }: { person: StoryPerson }) {
+function Avatar({ person, blur }: { person: StoryPerson; blur: boolean }) {
   return (
-    <span className="story-avatar" aria-hidden="true">
+    <span className={`story-avatar${blur ? " story-avatar--blur" : ""}`} aria-hidden="true">
       {person.photo ? <img src={person.photo} alt="" loading="lazy" draggable={false} /> : person.name.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -40,7 +40,7 @@ function Avatar({ person }: { person: StoryPerson }) {
 
 function StoryCard({ person, hide, onOpen, onAdd }: {
   person: StoryPerson;
-  hide: (story: Story) => boolean;
+  hide: (person: { id: string; explicit?: boolean }) => boolean;
   onOpen: (index: number) => void;
   onAdd?: () => void;
 }) {
@@ -48,7 +48,7 @@ function StoryCard({ person, hide, onOpen, onAdd }: {
   return (
     <section className={`story-card${person.mine ? " story-card--mine" : ""}`} aria-labelledby={`story-name-${person.id}`}>
       <header className="story-card__head">
-        <Avatar person={person} />
+        <Avatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
         <div className="story-card__who">
           <h2 className="story-card__name" id={`story-name-${person.id}`}>
             {person.mine ? "Tu historia" : <UserName name={person.name} />}
@@ -65,14 +65,14 @@ function StoryCard({ person, hide, onOpen, onAdd }: {
       </header>
       <div className={`story-card__grid${person.stories.length === 0 ? " story-card__grid--empty" : ""}`}>
         {person.stories.map((story, index) => {
-          const hidden = hide(story);
+          const hidden = hide({ id: person.id, explicit: story.explicit === true });
           return (
             <button
               type="button"
               key={story.id}
               className={`story-thumb${hidden ? " story-thumb--hidden" : ""}`}
               onClick={() => onOpen(index)}
-              aria-label={`Ver la historia de ${person.mine ? "tu cuenta" : person.name}, ${index + 1} de ${person.stories.length}`}
+              aria-label={`Ver la historia de ${person.mine ? "tu cuenta" : person.name}, ${index + 1} de ${person.stories.length}${hidden ? ", foto tapada" : ""}`}
             >
               <img src={story.thumb} alt="" loading="lazy" draggable={false} />
               {hidden && <ExplicitTileMark />}

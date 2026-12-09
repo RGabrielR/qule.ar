@@ -94,7 +94,7 @@ test("saca una foto, la repite, publica y la puede borrar del visor", async ({ p
   await page.getByRole("button", { name: /Ver la historia de tu cuenta, 1 de 1/ }).click();
   await expect(page.getByRole("dialog", { name: "Historia" })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Borrar esta foto" }).click();
+  await page.getByRole("button", { name: "Borrar esta historia" }).click();
   await expect(page.getByRole("dialog", { name: "Historia" })).toHaveCount(0);
   await expect(page.getByText("Todavía no hay historias.")).toBeVisible();
 });

@@ -34,7 +34,7 @@ import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { sweepExpiredStories } from "./stories.js";
 import { sweepPendingDeletions } from "./deletions.js";
-import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
+import { isEvidence, purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
 import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
@@ -64,10 +64,11 @@ if (leader) {
   // Historias: a las 24 h dejan de servirse y se borran el archivo y la fila
   await sweepExpiredStories().catch((e) => console.error("sweepExpiredStories", e));
   setInterval(() => sweepExpiredStories().catch((e) => console.error("sweepExpiredStories", e)), 60_000).unref();
-  const sweepDeletions = () => sweepPendingDeletions()
+  const sweepDeletions = () => sweepPendingDeletions(50, undefined, new Date(), isEvidence)
     .then(({ failed }) => { if (failed) console.warn(`Borrados pendientes: ${failed} archivo(s) para reintentar`); })
     .catch((e) => console.error("sweepPendingDeletions", e));
-  await sweepDeletions();
+  // En segundo plano: si el almacenamiento no responde, no frena el arranque del API.
+  void sweepDeletions();
   setInterval(sweepDeletions, 60_000).unref();
 
   // Grupos dados de baja hace más de 90 días: se borran del todo (sus reportes conservan la copia)

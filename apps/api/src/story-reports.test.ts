@@ -11,6 +11,8 @@ const REPORT_DETAILS = "Contexto sintético para el reporte: qué pasó, dónde 
 test("reportar una historia: evidencia, panel y borrado", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "qule-historias-reportes-"));
   process.env.DATA_DIR = dir;
+  // Para que la prueba de verdad compruebe que la verificación de álbumes no aparece en historias.
+  process.env.ALBUM_WATERMARK_KEY = Buffer.alloc(32, 7).toString("base64");
   delete process.env.DATABASE_URL;
   delete process.env.SMTP_URL;
   const { db, schema, runMigrations, closeDb } = await import("./db/index.js");
@@ -38,7 +40,10 @@ test("reportar una historia: evidencia, panel y borrado", async (t) => {
   const ana = await account("ana");
   const beto = await account("beto");
   const mod = await account("modera");
-  await db.insert(schema.staffPermission).values({ userId: mod.id, permission: "reports" });
+  await db.insert(schema.staffPermission).values([
+    { userId: mod.id, permission: "reports" },
+    { userId: mod.id, permission: "photoVerification" },
+  ]);
 
   const png = await sharp({ create: { width: 20, height: 20, channels: 3, background: "orange" } }).png().toBuffer();
   async function publish(who: { cookie: string }) {
@@ -68,6 +73,20 @@ test("reportar una historia: evidencia, panel y borrado", async (t) => {
   await db.update(schema.story).set({ expiresAt: new Date(Date.now() - 1_000) }).where(eq(schema.story.id, expired.id));
   assert.equal((await report(ana, expired.id, beto.id)).status, 400);
 
+  // Tampoco se reporta una historia de alguien que bloqueó a quien reporta.
+  const blockedStory = await publish(beto);
+  await db.insert(schema.block).values({ blockerId: ana.id, blockedId: beto.id });
+  assert.equal((await report(ana, blockedStory.id, beto.id)).status, 400);
+  await db.delete(schema.block).where(and(eq(schema.block.blockerId, ana.id), eq(schema.block.blockedId, beto.id)));
+
+  // Un mensaje sin `messageId` no puede decir que es una historia.
+  const incomplete = await app.request("/reports", {
+    method: "POST",
+    headers: { cookie: ana.cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ userId: beto.id, reason: "acoso", details: REPORT_DETAILS, messageKind: "story" }),
+  });
+  assert.equal(incomplete.status, 400);
+
   // Reportar una historia ajena guarda el archivo como prueba.
   const created = await report(ana, betoStory.id, beto.id);
   assert.equal(created.status, 200);
@@ -82,7 +101,7 @@ test("reportar una historia: evidencia, panel y borrado", async (t) => {
   const listed = await app.request("/admin/reports", { headers: { cookie: mod.cookie } });
   assert.equal(listed.status, 200);
   const reports = await listed.json() as {
-    id: string; subject: string; messageKind: string; photos: number;
+    id: string; subject: string; messageKind: string; photos: number; photoVerification: boolean;
     message: { body: string | null; photo: boolean; deleted: boolean } | null;
   }[];
   const shown = reports.find((r) => r.id === saved.id);
@@ -92,6 +111,8 @@ test("reportar una historia: evidencia, panel y borrado", async (t) => {
   assert.equal(shown.message?.photo, true);
   assert.equal(shown.message?.deleted, false);
   assert.equal(shown.photos, 1);
+  // La verificación con marca de álbum no aplica a historias.
+  assert.equal(shown.photoVerification, false);
   const photo = await app.request(`/admin/reports/${saved.id}/photos/0?nivel=0`, { headers: { cookie: mod.cookie } });
   assert.equal(photo.status, 200);
   assert.equal(photo.headers.get("content-type"), "image/webp");

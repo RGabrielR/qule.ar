@@ -59,7 +59,7 @@ Las reglas completas de convivencia están en el [Código de conducta](https://g
 - Sos responsable de lo que publicás y de tener derecho a publicarlo.
 - Podemos ocultar o borrar contenido que rompa estas reglas, sobre todo si alguien lo reporta.
 
-**Historias.** Son fotos que sacás con la cámara o elegís del dispositivo. Se muestran a la comunidad habilitada durante 24 horas y después se borran. Respetan bloqueos y suspensiones. No hay contador de vistas ni aviso de quién las vio, y se pueden reportar desde el visor.
+**Historias.** Son fotos que sacás con la cámara o elegís del dispositivo. Se muestran a la comunidad habilitada durante 24 horas y después se borran. Respetan bloqueos, suspensiones, el modo incógnito y las medidas de moderación. No hay contador de vistas ni aviso de quién las vio, y se pueden reportar desde el visor.
 
 **Fotos del perfil e historias.** Si una foto del perfil o una historia muestra desnudos explícitos, a quien eligió taparlas se la mostramos borrosa, con un botón para verla igual. Para eso, la app revisa las fotos públicas del perfil y las historias en nuestro servidor (lo explica la [Política de privacidad](/privacidad)). Esa marca solo tapa la foto: no es una sanción, y si creés que se equivocó podés pedir una revisión de tu foto de perfil. Si una foto trae en sus propios datos la marca de que se hizo con IA, la mostramos con el aviso "Hecha con IA".
 
@@ -69,7 +69,7 @@ Las reglas completas de convivencia están en el [Código de conducta](https://g
 
 - Podés reportar perfiles, mensajes, fotos, historias y grupos desde la app. Un equipo de moderación voluntario revisa los reportes.
 - Para revisar un reporte, quien modera puede ver el mensaje, la historia o el perfil reportado, y la copia que se guarda como prueba.
-- Si alguien rompe las reglas, podemos avisarle, borrar contenido, o suspender o borrar su cuenta. **Al suspender una cuenta, se borra lo que publicó a la vista de otras personas** (mensajes en grupos, fotos, álbumes, videos e historias), salvo lo que haga falta guardar como prueba.
+- Si alguien rompe las reglas, podemos avisarle, borrar contenido, o suspender o borrar su cuenta. **Al suspender una cuenta de forma permanente o preventiva, se borra lo que publicó a la vista de otras personas** (mensajes en grupos, fotos, álbumes, videos e historias). Una suspensión temporal conserva el contenido para cuando la cuenta vuelva, salvo lo que haga falta guardar como prueba.
 
 **Medidas automáticas.** Para cuidar a la comunidad cuando nadie del equipo llega a revisar a tiempo, la app toma algunas medidas sola. Ninguna es definitiva: siempre las revisa una persona del equipo.
 

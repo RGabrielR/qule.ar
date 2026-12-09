@@ -234,7 +234,7 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
             </button>
           )}
           {onDelete && (
-            <button className="iconbtn" onClick={() => onDelete(i)} aria-label="Borrar esta foto">
+            <button className="iconbtn" onClick={() => onDelete(i)} aria-label={title === "Historia" ? "Borrar esta historia" : "Borrar esta foto"}>
               <TrashIcon />
             </button>
           )}
@@ -260,7 +260,8 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
           {items.map((item, idx) => {
             const current = idx === i;
             const near = Math.abs(idx - i) <= 1;
-            const hidden = current && Boolean(blurred?.(idx)) && !revealed.has(idx);
+            // También las vecinas: durante el swipe se ven antes de que termine la animación.
+            const hidden = Boolean(blurred?.(idx)) && !revealed.has(idx);
             return (
               <div className={`lightbox__slide${hidden ? " lightbox__slide--blur" : ""}`} key={`${item.url}-${idx}`} style={{ left: `${idx * 100}%` }} aria-hidden={!current}>
                 {item.kind === "video" ? (

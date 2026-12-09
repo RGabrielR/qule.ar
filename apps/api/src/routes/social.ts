@@ -703,6 +703,9 @@ socialRoutes.post("/reports", async (c) => {
     const badReason = r.error.issues.some((issue) => issue.path[0] === "reason");
     throw new HTTPException(400, { message: badReason ? "Elegí un motivo" : `Contanos qué pasó, con al menos ${REPORT_DETAILS_MIN} caracteres` });
   }
+  if (r.data.messageKind && !r.data.messageId) {
+    throw new HTTPException(400, { message: "Falta el mensaje o la historia que querés reportar" });
+  }
   const { userId: maybeUser, groupId, ...rest } = r.data;
 
   if (file !== undefined) {

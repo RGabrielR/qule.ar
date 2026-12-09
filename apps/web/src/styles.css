@@ -1496,6 +1496,7 @@ html:has(.legal) { overscroll-behavior: none; }
 .story-card__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .story-avatar { width: 44px; height: 44px; border-radius: var(--radius-pill); overflow: hidden; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-family: var(--display); font-weight: 800; font-size: var(--text-lg); }
 .story-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.story-avatar--blur img { filter: blur(var(--explicit-blur-avatar)); transform: scale(1.2); }
 .story-card__who { flex: 1; min-width: 0; }
 .story-card__name { font-size: var(--text-base); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .story-card__sub { margin-top: 1px; color: var(--muted); font-size: var(--text-2xs); }

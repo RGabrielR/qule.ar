@@ -37,19 +37,27 @@ test("la cola durable reintenta los archivos que no se pudieron borrar", async (
   assert.equal((await db.select().from(schema.fileDeletion)).length, 1);
 
   // Un reintento que también falla suma el intento y lo deja para más adelante.
-  assert.deepEqual(await sweepPendingDeletions(50, fail), { deleted: 0, failed: 1 });
+  assert.deepEqual(await sweepPendingDeletions(50, fail), { deleted: 0, failed: 1, skipped: 0 });
   [row] = await db.select().from(schema.fileDeletion);
   assert.equal(row.attempts, 1);
   assert.ok(row.nextAttemptAt.getTime() > Date.now());
 
   // Antes de la espera no se vuelve a intentar.
-  assert.deepEqual(await sweepPendingDeletions(50, async () => {}, new Date(Date.now() + 1_000)), { deleted: 0, failed: 0 });
+  assert.deepEqual(await sweepPendingDeletions(50, async () => {}, new Date(Date.now() + 1_000)), { deleted: 0, failed: 0, skipped: 0 });
   assert.equal((await db.select().from(schema.fileDeletion)).length, 1);
 
-  // Pasada la espera, el borrado sale y la fila desaparece.
+  // Si mientras estaba en la cola pasó a ser prueba de un reporte, no se borra y sale de la cola.
+  assert.deepEqual(
+    await sweepPendingDeletions(50, async () => { throw new Error("no se tiene que llamar"); }, new Date(Date.now() + 2 * 24 * 3_600_000), async () => true),
+    { deleted: 0, failed: 0, skipped: 1 },
+  );
+  assert.equal((await db.select().from(schema.fileDeletion)).length, 0);
+
+  // Si no es prueba, pasada la espera el borrado sale y la fila desaparece.
+  await deleteFileDurably(pendingKey, "prueba", fail);
   assert.deepEqual(
     await sweepPendingDeletions(50, async () => {}, new Date(Date.now() + 2 * 24 * 3_600_000)),
-    { deleted: 1, failed: 0 },
+    { deleted: 1, failed: 0, skipped: 0 },
   );
   assert.equal((await db.select().from(schema.fileDeletion)).length, 0);
 });

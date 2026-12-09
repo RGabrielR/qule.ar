@@ -254,7 +254,7 @@ export function StoryCameraView() {
             <p>Prendiendo la cámara…</p>
           </div>
         ) : (
-          <div className="story-camera__message">
+          <div className="story-camera__message" role={error ? "alert" : undefined}>
             <CameraIcon />
             <p>{error || "La cámara no está disponible en este navegador."}</p>
             <p className="story-camera__fallback-note">Podés elegir una foto de tu dispositivo.</p>

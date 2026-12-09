@@ -147,10 +147,6 @@ export function readReportCapture(key: string) {
   return REPORT_CAPTURE_RE.test(key) ? getBlob(key) : null;
 }
 
-export async function deleteReportCapture(key: string) {
-  if (REPORT_CAPTURE_RE.test(key)) await deleteBlob(key);
-}
-
 const VIDEO_RE = /^[0-9a-f-]{36}\.mp4$/;
 const GROUP_AUDIO_RE = /^group-audio\/[0-9a-f-]{36}\.m4a$/;
 export const isGroupAudioKey = (key: string) => GROUP_AUDIO_RE.test(key);
@@ -178,20 +174,9 @@ export async function readImage(key: string, size?: "thumb" | "cover"): Promise<
   }
 }
 
-export async function deleteImage(key: string) {
-  if (VIDEO_RE.test(key) || isGroupAudioKey(key)) {
-    await deleteBlob(key);
-    return;
-  }
-  if (!KEY_RE.test(key)) return;
-  await deleteBlob(key);
-  await deleteBlob(`thumbs/${key}`);
-  await deleteBlob(`thumbs/cover-${key}`);
-}
-
 /**
  * Borra cualquier archivo guardado (foto, miniatura, video, audio o captura de reporte) y avisa si falló.
- * Es el que usa la cola durable; `deleteImage` y `deleteReportCapture` siguen siendo best-effort para el resto.
+ * Es el que usa la cola durable para reintentar.
  */
 export async function deleteStoredFileStrict(key: string) {
   if (REPORT_CAPTURE_RE.test(key) || VIDEO_RE.test(key) || isGroupAudioKey(key)) {

@@ -17,7 +17,7 @@ const MAX_WAIT_MS = 6 * 60 * 60 * 1000;
 type Deleter = (key: string) => Promise<void>;
 
 function waitFor(attempts: number) {
-  return Math.min(60_000 * 2 ** Math.min(Math.max(attempts - 1, 0), 6), MAX_WAIT_MS);
+  return Math.min(60_000 * 2 ** Math.min(Math.max(attempts - 1, 0), 9), MAX_WAIT_MS);
 }
 
 function messageOf(error: unknown) {
@@ -51,8 +51,13 @@ let sweeping = false;
  * Reintenta los borrados vencidos. `remove` y `now` se pueden cambiar en las pruebas para simular fallas y
  * adelantar el reloj; en producción siempre usa el borrado real y la hora actual.
  */
-export async function sweepPendingDeletions(limit = 50, remove: Deleter = deleteStoredFileStrict, now = new Date()) {
-  if (sweeping) return { deleted: 0, failed: 0 };
+export async function sweepPendingDeletions(
+  limit = 50,
+  remove: Deleter = deleteStoredFileStrict,
+  now = new Date(),
+  keep?: (key: string) => Promise<boolean>,
+) {
+  if (sweeping) return { deleted: 0, failed: 0, skipped: 0 };
   sweeping = true;
   try {
     const rows = await db.select().from(fileDeletion)
@@ -61,8 +66,16 @@ export async function sweepPendingDeletions(limit = 50, remove: Deleter = delete
       .limit(limit);
     let deleted = 0;
     let failed = 0;
+    let skipped = 0;
     for (const row of rows) {
       try {
+        // Pudo convertirse en prueba de un reporte después de haberse encolado. En ese caso se saca de la cola:
+        // si el reporte se descarta, releaseEvidence la vuelve a encolar.
+        if (keep && await keep(row.key)) {
+          await db.delete(fileDeletion).where(eq(fileDeletion.key, row.key));
+          skipped += 1;
+          continue;
+        }
         await remove(row.key);
         // Se borra la fila recién después de que el archivo salió: si el proceso muere antes, se reintenta.
         await db.delete(fileDeletion).where(eq(fileDeletion.key, row.key));
@@ -77,7 +90,7 @@ export async function sweepPendingDeletions(limit = 50, remove: Deleter = delete
         failed += 1;
       }
     }
-    return { deleted, failed };
+    return { deleted, failed, skipped };
   } finally {
     sweeping = false;
   }
