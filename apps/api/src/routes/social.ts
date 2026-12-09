@@ -13,7 +13,8 @@ import {
 } from "../lib.js";
 import { emitToGroupRoom, emitToUser, isOnline } from "../realtime.js";
 import { distanceLabel, visibleKm } from "../geo.js";
-import { deleteImage, deleteReportCapture, InvalidImageError, MAX_UPLOAD_BYTES, saveImage, saveReportCapture } from "../storage.js";
+import { InvalidImageError, MAX_UPLOAD_BYTES, saveImage, saveReportCapture } from "../storage.js";
+import { deleteFileDurably } from "../deletions.js";
 import { albumAccess, markAlbumNoticesRevoked, recordView } from "./premium.js";
 import { myRecentToque } from "./toques.js";
 import { pushDm } from "../push.js";
@@ -510,11 +511,11 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
     // Si se perdió la respuesta al commit, la foto puede estar en uso.
     if (photoKey) {
       const [linked] = await db.select({ id: directMessage.id }).from(directMessage).where(eq(directMessage.photoKey, photoKey));
-      if (!linked) await deleteImage(photoKey);
+      if (!linked) await deleteFileDurably(photoKey, "foto de mensaje no enviada");
     }
     throw error;
   });
-  if (!fresh && photoKey) await deleteImage(photoKey);
+  if (!fresh && photoKey) await deleteFileDurably(photoKey, "foto de mensaje duplicada");
   const [serialized] = await serializeDms([row]);
   const publicMessage = { ...serialized, canOpenLinks: canOpenLinks(row.createdAt, me.createdAt) };
   const msg = { ...publicMessage, ...senderKey(row, me.id) };
@@ -800,7 +801,7 @@ socialRoutes.post("/reports", async (c) => {
       targetName: target?.name ?? null, messageBody, evidenceKeys, captureKey,
     });
   } catch (error) {
-    if (captureKey) await deleteReportCapture(captureKey);
+    if (captureKey) await deleteFileDurably(captureKey, "captura de reporte no guardada");
     throw error;
   }
   await afterReport(me.id, rest.reason);

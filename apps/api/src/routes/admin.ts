@@ -14,7 +14,7 @@ import { env } from "../env.js";
 import { authorsFor, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { pushEnabled, pushTo, vapidPublicKey } from "../push.js";
 import { disconnectUser, emitToGroup, emitToGroupRoom, emitToUser } from "../realtime.js";
-import { deleteImage, groupAudioFile, isGroupAudioKey, readImage } from "../storage.js";
+import { groupAudioFile, isGroupAudioKey, readImage } from "../storage.js";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { AUTO_DETAILS_PREFIX, autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, isUrgent, releaseEvidence, REMOVED_GROUP_DAYS } from "../moderation.js";
 import { canVerifyReportPhoto, reportPhotoRoutes, requireVerifiedPhotoAction } from "./reportPhotos.js";

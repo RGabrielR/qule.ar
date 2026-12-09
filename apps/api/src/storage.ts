@@ -82,6 +82,25 @@ async function deleteBlob(key: string) {
   await unlink(path.join(dir, key)).catch(() => {});
 }
 
+/** Como deleteBlob, pero avisa si no pudo borrar. Lo usa la cola durable de borrados (src/deletions.ts). */
+async function deleteBlobStrict(key: string) {
+  let failure: unknown = null;
+  if (s3) {
+    try {
+      await s3.del(key);
+    } catch (error) {
+      failure = error;
+    }
+  }
+  try {
+    await unlink(path.join(dir, key));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && !failure) failure = error;
+  }
+  if (failure) throw failure;
+}
+
 export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
 /**
@@ -168,6 +187,21 @@ export async function deleteImage(key: string) {
   await deleteBlob(key);
   await deleteBlob(`thumbs/${key}`);
   await deleteBlob(`thumbs/cover-${key}`);
+}
+
+/**
+ * Borra cualquier archivo guardado (foto, miniatura, video, audio o captura de reporte) y avisa si falló.
+ * Es el que usa la cola durable; `deleteImage` y `deleteReportCapture` siguen siendo best-effort para el resto.
+ */
+export async function deleteStoredFileStrict(key: string) {
+  if (REPORT_CAPTURE_RE.test(key) || VIDEO_RE.test(key) || isGroupAudioKey(key)) {
+    await deleteBlobStrict(key);
+    return;
+  }
+  if (!KEY_RE.test(key)) return;
+  await deleteBlobStrict(key);
+  await deleteBlobStrict(`thumbs/${key}`);
+  await deleteBlobStrict(`thumbs/cover-${key}`);
 }
 
 // ---------- Videos (solo para el álbum privado) ----------

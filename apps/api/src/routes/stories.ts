@@ -4,8 +4,9 @@ import { HTTPException } from "hono/http-exception";
 import { aiOriginOf } from "../aiOrigin.js";
 import { db, schema } from "../db/index.js";
 import { authorsFor, messageKey, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
-import { deleteImage, MAX_UPLOAD_BYTES, readImage, saveImage } from "../storage.js";
+import { MAX_UPLOAD_BYTES, readImage, saveImage } from "../storage.js";
 import { deleteImageUnlessEvidence } from "../moderation.js";
+import { deleteFileDurably } from "../deletions.js";
 import { activeSuspension } from "../suspensionStatus.js";
 import { limit } from "../ratelimit.js";
 import { burnViewerMark } from "../viewerMark.js";
@@ -105,11 +106,11 @@ storyRoutes.post("/stories", async (c) => {
       throw new HTTPException(409, { message: "No pudimos publicar la historia. Probá de nuevo." });
     });
   } catch (error) {
-    await deleteImage(key);
+    await deleteFileDurably(key, "historia no publicada");
     throw error;
   }
   // Si otra pestaña ganó con la misma clave, el archivo nuevo no se usa.
-  if (!result.created) await deleteImage(key);
+  if (!result.created) await deleteFileDurably(key, "historia duplicada");
   if (replacedKey) await deleteImageUnlessEvidence(replacedKey);
   return c.json({ story: storyOut(result.row) });
 });

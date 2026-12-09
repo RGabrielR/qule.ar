@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import sharp from "sharp";
+
+test("la cola durable reintenta los archivos que no se pudieron borrar", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "qule-borrados-"));
+  process.env.DATA_DIR = dir;
+  delete process.env.DATABASE_URL;
+  delete process.env.SMTP_URL;
+  const { db, schema, runMigrations, closeDb } = await import("./db/index.js");
+  t.after(async () => { await closeDb(); await rm(dir, { recursive: true, force: true }); });
+  await runMigrations();
+  const { deleteFileDurably, queueFileDeletion, sweepPendingDeletions } = await import("./deletions.js");
+  const { readImage, saveImage } = await import("./storage.js");
+
+  // Si el archivo se puede borrar en el momento, no queda nada anotado.
+  const png = await sharp({ create: { width: 20, height: 20, channels: 3, background: "violet" } }).png().toBuffer();
+  const key = await saveImage(png);
+  await deleteFileDurably(key, "prueba");
+  assert.equal(await readImage(key), null);
+  assert.equal((await db.select().from(schema.fileDeletion)).length, 0);
+
+  // Si falla, queda anotado con el error y sin intentos todavía.
+  const fail = async () => { throw new Error("el almacenamiento no responde"); };
+  const pendingKey = "00000000-0000-4000-8000-000000000000.webp";
+  await deleteFileDurably(pendingKey, "prueba", fail);
+  let [row] = await db.select().from(schema.fileDeletion);
+  assert.equal(row.key, pendingKey);
+  assert.equal(row.attempts, 0);
+  assert.equal(row.lastError, "el almacenamiento no responde");
+
+  // Anotarlo dos veces no duplica la fila.
+  await queueFileDeletion(pendingKey, "prueba de nuevo");
+  assert.equal((await db.select().from(schema.fileDeletion)).length, 1);
+
+  // Un reintento que también falla suma el intento y lo deja para más adelante.
+  assert.deepEqual(await sweepPendingDeletions(50, fail), { deleted: 0, failed: 1 });
+  [row] = await db.select().from(schema.fileDeletion);
+  assert.equal(row.attempts, 1);
+  assert.ok(row.nextAttemptAt.getTime() > Date.now());
+
+  // Antes de la espera no se vuelve a intentar.
+  assert.deepEqual(await sweepPendingDeletions(50, async () => {}, new Date(Date.now() + 1_000)), { deleted: 0, failed: 0 });
+  assert.equal((await db.select().from(schema.fileDeletion)).length, 1);
+
+  // Pasada la espera, el borrado sale y la fila desaparece.
+  assert.deepEqual(
+    await sweepPendingDeletions(50, async () => {}, new Date(Date.now() + 2 * 24 * 3_600_000)),
+    { deleted: 1, failed: 0 },
+  );
+  assert.equal((await db.select().from(schema.fileDeletion)).length, 0);
+});

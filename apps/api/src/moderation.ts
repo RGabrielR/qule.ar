@@ -3,7 +3,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { pushTo } from "./push.js";
 import { notifyStaff } from "./staff.js";
-import { deleteImage, deleteReportCapture } from "./storage.js";
+import { deleteFileDurably } from "./deletions.js";
 import { forgetFile } from "./fileCache.js";
 import { reportCounts } from "./reportSpam.js";
 
@@ -64,7 +64,7 @@ export async function deleteImageUnlessEvidence(key: string) {
   // Si quedó como prueba, desde ahora solo la ve moderación
   forgetFile(key);
   if (await isEvidence(key)) return;
-  await deleteImage(key);
+  await deleteFileDurably(key, "contenido borrado");
 }
 
 /** ¿El archivo lo sigue usando algo vivo (un mensaje, una foto de perfil/álbum o la foto de un grupo)? */
@@ -90,10 +90,10 @@ export async function releaseEvidence(reportIds: string[]) {
   const rows = await db.select({ keys: report.evidenceKeys, capture: report.captureKey }).from(report).where(inArray(report.id, reportIds));
   await db.update(report).set({ messageBody: null, evidenceKeys: [], captureKey: null, photoMatch: null }).where(inArray(report.id, reportIds));
   for (const { capture } of rows) {
-    if (capture) await deleteReportCapture(capture);
+    if (capture) await deleteFileDurably(capture, "captura de reporte descartado");
   }
   for (const key of new Set(rows.flatMap((r) => r.keys))) {
-    if (!(await isEvidence(key)) && !(await stillInUse(key))) await deleteImage(key);
+    if (!(await isEvidence(key)) && !(await stillInUse(key))) await deleteFileDurably(key, "prueba de reporte descartada");
   }
 }
 
