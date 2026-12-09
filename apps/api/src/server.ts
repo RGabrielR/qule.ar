@@ -28,11 +28,12 @@ import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
 import { canonicalRedirect, securityHeaders } from "./security.js";
+import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
-import { expireSuspensions } from "./expireSuspensions.js";
+import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
 import { explicitMode, startExplicitQueue } from "./explicit/index.js";
 import { audioEnabled } from "./storage.js";
@@ -74,7 +75,7 @@ if (leader) {
   // El acceso vuelve al vencer el plazo. La grilla vuelve a mostrar la cuenta cuando se limpia la suspensión.
   const clearExpired = () => expireSuspensions().catch((e) => console.error("expireSuspensions", e));
   await clearExpired();
-  setInterval(clearExpired, 30 * 60_000).unref();
+  setInterval(clearExpired, EXPIRE_EVERY_MINUTES * 60_000).unref();
 
   // Fotos explícitas: en desarrollo y en las pruebas, el modelo corre acá. En producción, en su propio contenedor
   // (ver src/explicitWorker.ts y docs/DEPLOY.md). Nunca frena el arranque.
@@ -116,6 +117,8 @@ app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(i
 app.use("*", canonicalRedirect(env.APP_URL));
 
 app.use("/api/*", limitApiBody);
+app.use("/api/auth/sign-in/social", logGoogleLogin);
+app.use("/api/auth/callback/google", logGoogleLogin);
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/api", meRoutes);
 app.route("/api", groupRoutes);

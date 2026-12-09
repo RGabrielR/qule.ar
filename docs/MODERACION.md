@@ -19,8 +19,14 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 | Prioridad | Motivo del reporte | Tiempo para revisarlo |
 |---|---|---|
-| **Urgente** | Menor de edad · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
-| Normal | Acoso · Fotos inapropiadas · Perfil falso · Spam · Otro | Dentro de las 72 h |
+| **Urgente** | Menor de edad · Abuso o explotación de menores · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
+| Normal | Venta o drogas · Acoso · Perfil falso · Otro | Dentro de las 72 h |
+
+**Dos motivos sobre menores.** "Menor de edad" es para alguien que parece tener menos de 18. "Abuso o explotación de menores" es para una persona adulta que busca menores, o que comparte u ofrece imágenes de menores. Los dos tienen el mismo cuidado: cuentan siempre, avisan siempre a la administración general, permiten la suspensión preventiva, no admiten plazo y no muestran fotos. En el resto del documento, "por menor de edad" vale para los dos.
+
+**Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir.
+
+**Motivos que ya no están:** "fotos inapropiadas" (las fotos explícitas están permitidas y cada quien elige si las ve tapadas) y "spam". Mandar fotos sexuales a quien no las quiere se reporta como **acoso**. La publicidad y las ventas, como **venta o drogas**. Los reportes viejos conservan su motivo.
 
 **Ocultamiento por precaución.** Si un perfil recibe reportes urgentes de **3 personas distintas** que todavía nadie revisó, deja de aparecer en Gente (Todos y Nuevos) y en las listas para invitar a grupos. No es una suspensión: la cuenta sigue funcionando. Vuelve a aparecer cuando moderación cierra esos reportes. Así se limita el daño si nadie llega a revisarlo enseguida.
 
@@ -110,7 +116,9 @@ El código está en `packages/shared/src/aiProvenance.ts` (lo usan la web y el A
 2. Si hay indicios razonables (lo dice el perfil, las fotos, los mensajes), **suspendé la cuenta**. El motivo queda registrado.
 3. Si además hay contenido sexual de una persona menor o alguien adulto intentando contactarla con fines sexuales (*grooming*, art. 131 del Código Penal), seguí el caso de abajo.
 
-### Contenido sexual de menores (el caso más grave)
+### Abuso o explotación de menores (el caso más grave)
+Incluye contenido sexual de menores y *grooming*.
+
 1. **No descargues, no reenvíes y no hagas capturas del contenido.** Tenerlo o pasarlo es delito (art. 128 del Código Penal), aunque sea para denunciarlo.
 2. **Suspendé la cuenta** enseguida. Así deja de estar visible: sus fotos y mensajes desaparecen de la app, pero con un reporte urgente abierto todos sus archivos quedan guardados en el servidor como prueba (ver "Las pruebas").
 3. **No borres el mensaje ni la cuenta.** Hace falta como prueba.
@@ -126,7 +134,7 @@ Fotos o videos íntimos de alguien compartidos sin su permiso. La Ley 27.736 ("L
 1. Si hay una amenaza concreta contra alguien, **suspendé la cuenta**.
 2. Si hay riesgo inmediato, la persona tiene que llamar al **911**. La app no reemplaza eso.
 
-### Acoso, fotos inapropiadas, perfil falso, spam, otro
+### Venta o drogas, acoso, perfil falso, otro
 - Primera vez y leve: descartá el reporte o borrá el mensaje, según el caso.
 - Si se repite (el panel muestra cuántos reportes tiene la cuenta en total) o es grave: suspendé.
 - Ante la duda, mirá el [Código de conducta](../CODE_OF_CONDUCT.md).
@@ -150,6 +158,7 @@ Al reportar, la app guarda una copia de lo reportado: el texto del mensaje y sus
 - Si el reporte **termina en una medida** (borrar el mensaje o suspender), la copia se conserva como prueba.
 - **Al suspender de forma permanente o preventiva** se borra lo público de la persona: sus mensajes en grupos (también los que tenía en cola), sus reacciones en grupos, sus fotos, álbumes y videos, y las fotos que mandó por privado. Quienes tienen los grupos o las charlas abiertas lo ven desaparecer en vivo. Antes de borrar se guarda la prueba: si tiene un reporte urgente abierto o que terminó en una medida, **todos** sus archivos quedan guardados con ese reporte; los demás reportes sobre su perfil guardan sus fotos públicas. Los textos de sus mensajes privados no se borran: son privados y son la prueba de quien los recibió. Si después se reactiva la cuenta, lo borrado no vuelve.
 - **Con un reporte abierto por menor de edad no se puede poner un plazo**, porque la cuenta volvería sola. Se suspende sin plazo o, si el reporte no corresponde, se descarta antes.
+- **Si el reporte por menor de edad llega durante una suspensión con plazo**, la cuenta tampoco vuelve sola: al acercarse el vencimiento, la suspensión se extiende de a un día hasta que alguien revise el reporte. Queda en el Registro. Si se descarta, la suspensión vence sola, como mucho un día después.
 - **Las fotos de un reporte se ven pixeladas.** Con el permiso Reportes, la tarjeta muestra las fotos del reporte muy pixeladas, lo justo para saber de qué tipo de imagen se trata. Cada toque la muestra un poco más nítida, así nadie se encuentra de golpe con algo fuerte. La versión nítida recién llega al celu en el último toque, y verla queda en el Registro. No se guardan en el dispositivo.
 - **Las de reportes por menores no se muestran**, ni pixeladas: ahí se suspende y se denuncia (ver arriba), y no hace falta que nadie las mire.
 - El resto de los archivos guardados (videos, capturas) no se muestran ni hace falta descargarlos. Si una fiscalía los pide, quien administra el servidor los entrega.
@@ -163,6 +172,22 @@ El panel identifica quién subió la foto original. Si la marca coincide, tambi�
 Tras guardar una coincidencia, **Acción** permite enviar una respuesta privada que la persona puede leer en **Yo → Configuración → Mis reportes**. Los reportes aparecen desde que se envían. Cada uno muestra el texto enviado y la respuesta en el mismo hilo. El aviso abre el hilo directamente. Desde la misma pestaña, se puede borrar un mensaje reportado con un motivo o confirmar la suspensión dentro de la misma pestaña si la copia coincide con la cuenta reportada y quien modera tiene el permiso.
 
 La consulta queda en **Registro** con el reporte y la acción. La captura que adjunta la persona al reportar se guarda cifrada y se elimina si se descarta el reporte. Si moderación carga una captura solo para verificarla, el verificador no conserva el archivo. El panel habilita la herramienta en reportes de personas abiertos o que terminaron en una medida, con ambas cuentas identificadas. Los reportes por menor de edad siguen el protocolo correspondiente.
+
+## Cómo se decide una medida
+
+Lo que acordó el equipo en la discusión #365.
+
+- **Se actúa en el momento** ante menores, amenazas y contenido íntimo sin consentimiento.
+- **En el resto, de menor a mayor:** primero se avisa o se borra el mensaje. Se suspende si se repite o si es grave.
+- **Se modera la conducta, no la ideología.** Tampoco las peleas personales: que dos personas se lleven mal no es motivo para una medida.
+- **Si conocés a alguna de las partes o estás en el medio, lo decide otra persona del equipo.**
+- **Si alguien del equipo reactivó una cuenta, no la vuelvas a suspender sin hablarlo antes**, salvo que sea urgente.
+
+### Antisemitismo y otros discursos de odio
+
+- **Es motivo de medida** atacar o incitar al odio contra personas por ser judías: insultos, estereotipos, negar o celebrar el Holocausto, o culparlas por lo que hace un gobierno.
+- **No es motivo de medida** criticar a un gobierno, a un Estado o a una ideología.
+- Vale lo mismo para cualquier religión u origen.
 
 ## Reglas para quien modera
 
