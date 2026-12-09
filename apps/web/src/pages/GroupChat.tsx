@@ -864,7 +864,7 @@ function GroupChatThread({ id }: { id: string }) {
                 <div className="menu" id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
                   {m.status === "published" && <ReactionPicker current={myReaction(m.reactions ?? [], me?.user.id)} onPick={(k) => react(m, k)} />}
                   {m.status === "published" && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
-                  {info.audioPilot && m.status === "published" && m.audio && !m.audio.hidden && (
+                  {info.audioPilot && mine && m.status === "published" && m.audio && !m.audio.hidden && (
                     <button role="menuitem" onClick={() => { setMenuFor(null); setSavingAudio(m.id); }}>Guardar o compartir audio</button>
                   )}
                   {mine ? (

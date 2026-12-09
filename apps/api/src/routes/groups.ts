@@ -1426,7 +1426,10 @@ groupRoutes.get("/groups/:id/messages/:mid/audio", async (c) => {
   return serveRangedMedia(c.req.header("range"), source, "audio/mp4");
 });
 
-/** El audio para guardar o compartir: un video con la onda, "qule.ar" y los datos de quien lo guarda. */
+/**
+ * Tu audio para guardar o compartir: un video con la onda, "qule.ar" y tus datos. Solo el de quien lo grabó: la voz
+ * identifica a una persona y el sonido se separa fácil de la marca (discusión #395).
+ */
 groupRoutes.get("/groups/:id/messages/:mid/audio/video", async (c) => {
   c.header("Cache-Control", "private, no-store");
   const groupId = c.req.param("id");
@@ -1435,6 +1438,9 @@ groupRoutes.get("/groups/:id/messages/:mid/audio/video", async (c) => {
   const viewer = c.get("user").id;
   const key = await canOpenGroupAttachment("audio", groupId, messageId, viewer);
   if (!key) return c.notFound();
+  const [own] = await db.select({ id: schema.groupMessage.id }).from(schema.groupMessage)
+    .where(and(eq(schema.groupMessage.id, messageId), eq(schema.groupMessage.userId, viewer)));
+  if (!own) throw new HTTPException(403, { message: "Solo podés guardar tus propios audios." });
   await limit(viewer, "audioSave");
   const video = await groupAudioVideo(key, await viewerLabel(viewer)).catch((error) => {
     if (error instanceof AudioBusyError) throw new HTTPException(503, { message: error.message });

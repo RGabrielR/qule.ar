@@ -122,10 +122,12 @@ test("el piloto de audios valida, publica, restringe el acceso y conserva la evi
   assert.match(range.headers.get("cache-control")!, /no-store/);
   assert.equal((await range.arrayBuffer()).byteLength, 2);
   assert.equal((await open(outsider.cookie)).status, 404);
-  // Guardar: un video con la marca de quien lo guarda, con el mismo acceso que escucharlo
-  await db.update(schema.profile).set({ displayName: `<b>&"'\u0007 · Ñandú` }).where(eq(schema.profile.userId, listener.id));
+  // Guardar: solo quien grabó el audio, como un video con su marca (discusión #395)
+  await db.update(schema.profile).set({ displayName: `<b>&"'\u0007 · Ñandú` }).where(eq(schema.profile.userId, sender.id));
   const save = (cookie: string) => app.request(`/api/groups/piloto/messages/${message.id}/audio/video`, { headers: { cookie } });
-  const saved = await save(listener.cookie);
+  const other = await save(listener.cookie);
+  assert.equal(other.status, 403, "el audio de otra persona no se guarda");
+  const saved = await save(sender.cookie);
   assert.equal(saved.status, 200, await saved.clone().text());
   assert.equal(saved.headers.get("content-type"), "video/mp4");
   assert.match(saved.headers.get("cache-control")!, /no-store/);
@@ -134,8 +136,6 @@ test("el piloto de audios valida, publica, restringe el acceso y conserva la evi
   const streams = execFileSync(process.env.FFPROBE_PATH ?? "ffprobe", ["-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", videoPath]).toString();
   assert.match(streams, /h264/);
   assert.match(streams, /aac/);
-  const [first, second] = [listener, sender].map(async ({ cookie }) => Buffer.from(await (await save(cookie)).arrayBuffer()));
-  assert.notDeepEqual(await first, await second, "cada persona recibe su marca");
   assert.equal((await save(outsider.cookie)).status, 404);
   assert.equal((await open(listener.cookie, "bytes=999999999-")).status, 416);
   await db.insert(schema.block).values({ blockerId: sender.id, blockedId: listener.id });

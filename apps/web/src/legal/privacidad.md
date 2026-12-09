@@ -70,7 +70,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 **Quién los ve:**
 
-- **Otras personas de la app:** ven tu perfil, tus fotos públicas y tu distancia aproximada, si no la ocultaste. Tus álbumes privados los ve solo quien vos elijas. **Los audios** los puede escuchar quien está en el grupo, y también **guardarlos y compartirlos fuera de qule.ar**: la copia lleva escrito el nombre de quien la guardó, pero no podemos controlar por dónde circula.
+- **Otras personas de la app:** ven tu perfil, tus fotos públicas y tu distancia aproximada, si no la ocultaste. Tus álbumes privados los ve solo quien vos elijas. **Los audios** los puede escuchar quien está en el grupo. Desde la app, **solo vos podés guardar o compartir los tuyos**. Igual, alguien podría grabarlos con otro dispositivo, y eso no lo podemos controlar.
 - **Moderación:** para revisar un reporte, quien modera puede ver o escuchar el mensaje o el perfil reportado, y la copia que se guarda al reportarlo (mirá el punto 6).
 - **Quienes mantienen el servidor:** técnicamente pueden acceder a la base de datos y a los archivos. Hoy los mensajes **no están cifrados de punta a punta**: los privados, las fotos, los videos y los datos de salud se guardan cifrados, pero la clave está en el mismo servidor y la app los descifra ahí para mostrártelos. Solo acceden cuando hace falta para arreglar un problema o por una orden judicial.
 - **Proveedores que usamos para que la app funcione:**
