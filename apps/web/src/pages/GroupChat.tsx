@@ -947,7 +947,8 @@ function GroupChatThread({ id }: { id: string }) {
             aria-autocomplete="list"
             aria-controls={mentionPicker.controls}
             aria-activedescendant={mentionPicker.activeOption}
-            onBlur={mentionPicker.close}
+            onBlur={mentionPicker.onBlur}
+            onFocus={mentionPicker.onFocus}
             onSelect={(e) => mentionPicker.trackSelection(e.currentTarget)}
             onChange={(e) => {
               const input = e.currentTarget;
