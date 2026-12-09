@@ -13,6 +13,11 @@ export const env = {
   // Listas públicas de sitios de phishing y estafas para avisar en los links de los chats (ver linkSafety.ts).
   // Prendido en producción. LINK_LISTS=off lo apaga; LINK_LISTS=on lo prende en desarrollo (baja de internet).
   LINK_LISTS: (process.env.LINK_LISTS ?? (process.env.NODE_ENV === "production" ? "on" : "off")) === "on",
+  // Buzón de sugerencias (ver suggestions.ts): token de GitHub que puede crear discusiones en ese repositorio. Sin token,
+  // las sugerencias se leen en el panel pero no se pueden publicar.
+  SUGGESTIONS_GITHUB_TOKEN: process.env.SUGGESTIONS_GITHUB_TOKEN,
+  SUGGESTIONS_GITHUB_REPO: process.env.SUGGESTIONS_GITHUB_REPO ?? "RGabrielR/qule.ar",
+  SUGGESTIONS_GITHUB_CATEGORY: process.env.SUGGESTIONS_GITHUB_CATEGORY ?? "ideas",
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "solo-para-desarrollo-cambiar-en-produccion",
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,

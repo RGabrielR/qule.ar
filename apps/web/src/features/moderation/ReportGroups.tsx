@@ -237,7 +237,7 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
       <ReportPhotos reports={g.reports} />
 
       {g.reports.length === 1 ? (
-        notes[0]?.details && <Note r={notes[0]} />
+        (notes[0]?.details || notes[0]?.profileText) && <Note r={notes[0]} />
       ) : notes.length > 0 && (
         <details className="rcard__notes">
           <summary className="muted small">Ver {notes.length === 1 ? "el comentario" : `los ${notes.length} motivos y comentarios`}</summary>
@@ -322,6 +322,7 @@ function Note({ r, withMeta }: { r: Report; withMeta?: boolean }) {
     <p className="small rcard__note">
       {withMeta && <><b>{r.reason}</b> · <span className="muted">{fmt(r.createdAt)}{who && <> · <UserName name={who} /></>}</span>{r.details && <br />}</>}
       {r.details ? <span className="rcard__details">“{r.details}”</span> : !withMeta && <span className="muted">Sin comentario</span>}
+      {r.profileText && <><br /><span className="muted">Texto reportado:</span> <span className="rcard__details">“{r.profileText}”</span></>}
     </p>
   );
 }

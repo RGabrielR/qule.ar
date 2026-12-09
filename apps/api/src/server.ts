@@ -27,6 +27,9 @@ import { appealRoutes } from "./routes/appeals.js";
 import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
+import { suggestionRoutes } from "./routes/suggestions.js";
+import { paraYaRoutes } from "./routes/paraYa.js";
+import { sweepParaYa } from "./paraYa.js";
 import { canonicalRedirect, securityHeaders } from "./security.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
@@ -56,6 +59,10 @@ if (leader) {
   // Fotos temporales ya vistas: se borran al arrancar (por si el API se reinició justo después de abrir una) y cada minuto
   await sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e));
   setInterval(() => sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e)), 60_000).unref();
+
+  // "Para ya" que ya terminaron: se borran el texto y las fotos
+  await sweepParaYa().catch((e) => console.error("sweepParaYa", e));
+  setInterval(() => sweepParaYa().catch((e) => console.error("sweepParaYa", e)), 60_000).unref();
 
   // Grupos dados de baja hace más de 90 días: se borran del todo (sus reportes conservan la copia)
   await purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e));
@@ -126,6 +133,8 @@ app.route("/api", toqueRoutes);
 app.route("/api", appealRoutes);
 app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
+app.route("/api", suggestionRoutes);
+app.route("/api", paraYaRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)

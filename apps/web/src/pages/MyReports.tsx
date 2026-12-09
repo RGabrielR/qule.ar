@@ -64,11 +64,12 @@ export function MyReports() {
   const enter = usePageTransition();
 
   return (
-    <div className={`page ${enter}`}>
+    <div className="page">
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Configuración"><BackIcon /></button>
         <h1 className="topbar__title topbar__title--sm">Mis reportes</h1>
       </header>
+      <div className={`page__body ${enter}`}>
       {error ? <p className="notice notice--error" role="alert">No pudimos cargar tus reportes.</p>
         : !reports ? <SkeletonRows count={4} />
         : reports.length === 0 ? <p className="empty muted">Todavía no enviaste reportes.</p>
@@ -91,6 +92,7 @@ export function MyReports() {
             ))}
           </ul>
         )}
+      </div>
     </div>
   );
 }
@@ -106,11 +108,12 @@ function ReportConversation({ id }: { id: string }) {
   const enter = usePageTransition();
 
   return (
-    <div className={`page ${enter}`}>
+    <div className="page">
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Mis reportes"><BackIcon /></button>
         <h1 className="topbar__title topbar__title--sm">{report?.targetName == null ? "Reporte" : <UserName name={report.targetName} />}</h1>
       </header>
+      <div className={`page__body ${enter}`}>
       {error ? <p className="notice notice--error" role="alert">{error}</p>
         : !report ? <p className="empty muted" role="status">Cargando…</p>
         : (
@@ -131,6 +134,7 @@ function ReportConversation({ id }: { id: string }) {
             ) : <p className="seen">{status(report)} · Sin respuesta de Moderación</p>}
           </div>
         )}
+      </div>
     </div>
   );
 }

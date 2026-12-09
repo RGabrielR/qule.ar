@@ -42,6 +42,8 @@ export const LIMITS = {
   linkCheck: { max: 60, windowMs: MIN, message: "Probá de nuevo en un momento." },
   /** Votos de los Wrapped (uno por categoría; el límite frena scripts) */
   wrappedVote: { max: 30, windowMs: MIN, message: "Votaste muy rápido. Probá de nuevo en un momento." },
+  /** Buzón de sugerencias */
+  suggestion: { max: 5, windowMs: DAY, message: "Ya mandaste varias sugerencias hoy. ¡Gracias! Mañana podés seguir." },
   /** Pedidos de revisión de una suspensión (igual hay uno por suspensión y una sola ampliación) */
   appeal: { max: 5, windowMs: HOUR, message: "Probá de nuevo en un rato." },
 } satisfies Record<string, Rule>;

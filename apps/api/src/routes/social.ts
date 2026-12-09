@@ -26,6 +26,7 @@ import { ALWAYS_COUNTS_REASON, isMutedReporter, REPORT_SPAM_TARGETS, reportSpamS
 import { notifyStaff } from "../staff.js";
 import { warnIfReachingAutoSuspend } from "../autoSuspend.js";
 import { pollReportText } from "../polls.js";
+import { activeParaYa, paraYaKeys } from "../paraYa.js";
 
 const { profile, photo, block, report, conversation, conversationSettings, directMessage } = schema;
 
@@ -112,6 +113,8 @@ socialRoutes.get("/users/:id", async (c) => {
     myToque: id === me.id ? null : await myRecentToque(me.id, id),
     sharedUntil: [...myGrants.values()].find((x) => x)?.toISOString() ?? null,
     distance: km != null ? distanceLabel(km) : null,
+    // Si ahora está en "para ya": hasta cuándo, el texto y las fotos
+    paraYa: (await activeParaYa([id], { own: id === me.id })).get(id) ?? null,
   });
 });
 
@@ -767,6 +770,14 @@ socialRoutes.post("/reports", async (c) => {
     // Perfil reportado por algo urgente (por ejemplo, una foto de una persona menor): sus fotos públicas quedan como prueba
     const pics = await db.select({ key: photo.key }).from(photo).where(and(eq(photo.userId, userId), eq(photo.isPrivate, false)));
     evidenceKeys = pics.map((p) => p.key);
+  }
+  if (!rest.messageId) {
+    // Su "para ya" dura media hora: si está activo, lo que se ve queda como prueba del reporte
+    const ready = (await activeParaYa([userId])).get(userId);
+    if (ready && !(await isBlocked(me.id, userId))) {
+      messageBody = ready.text;
+      evidenceKeys = [...evidenceKeys, ...(await paraYaKeys(userId))];
+    }
   }
   const [target] = await db.select({ name: profile.displayName }).from(profile).where(eq(profile.userId, userId));
   let captureKey: string | null = null;

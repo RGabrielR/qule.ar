@@ -407,6 +407,10 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 /* La fila con el menú abierto va por encima de las demás. Si no, mientras vuelve a su tamaño (scale la hace una capa
    propia) las filas de abajo se dibujaban encima del menú, y de golpe quedaban detrás */
 .inbox__row--menu { z-index: var(--z-menu); }
+/* Bloqueado o vaciado: la fila se va hacia el costado y se cierra el hueco (las de abajo suben), sin recargar la lista */
+.inbox__row--leaving { overflow: hidden; pointer-events: none; animation: row-out var(--dur-base) var(--ease-out) forwards; }
+@keyframes row-out { from { max-height: 120px; } to { max-height: 0; opacity: 0; translate: 32px 0; } }
+@media (prefers-reduced-motion: reduce) { .inbox__row--leaving { animation-name: fade-out; } }
 .inbox__row--pressing { scale: 0.97; transition: background-color var(--dur-fast) var(--ease-out), scale var(--dur-hold) linear; }
 @media (prefers-reduced-motion: reduce) {
   .inbox__row, .inbox__row--pressing { scale: none; transition: none; }
@@ -610,27 +614,26 @@ button.photos__add:hover:not(:disabled) { border-color: var(--accent); color: va
 
 /* Entrada de pantallas (features/navigation/pageTransition.ts). El encabezado (y las solapas) nunca se mueve ni se
    funde entero: queda quieto, como en las apps nativas, y solo aparece su contenido (título, botones). Lo que
-   entra es lo de abajo: cada hijo directo de la pantalla, todos con la misma animación.
+   entra es el contenido de la pantalla, que va en .page__body, después del encabezado.
    - Pantalla nueva (.page--forward): desde la derecha. Al volver con la flecha (.page--back): desde la izquierda.
    - Pestaña (.page--tab): sin deslizar; se asienta con un fundido y un acercamiento mínimo, creciendo desde abajo
-     del encabezado (cada bloque con el origen arriba, así se mueven juntos) y con la curva de las hojas, que no
-     es tan brusca al principio, para que se llegue a ver.
-   Quedan afuera lo que va encima de la pantalla y lo que trae su propia entrada. La clase se va sola cuando la
-   entrada termina (useEntryClass), así lo que se monte después (una hoja, un aviso, la lista) no la repite. */
-.page--forward { --enter: page-forward; --enter-time: var(--dur-page); --enter-ease: var(--ease-out); }
-.page--back { --enter: page-back; --enter-time: var(--dur-page); --enter-ease: var(--ease-out); }
-.page--tab { --enter: tab-in; --enter-time: var(--dur-sheet); --enter-ease: var(--ease-sheet); }
-:is(.page--forward, .page--back, .page--tab) > :not(.topbar, .tabs, .skeleton-wait, .arrive, .notice, .empty--in, .sheet-backdrop, .lightbox, .viewer, dialog) {
-  transform-origin: 50% 0; animation: var(--enter) var(--enter-time) var(--enter-ease) backwards;
-}
+     del encabezado y con la curva de las hojas, que no es tan brusca al principio, para que se llegue a ver.
+   La clase se va sola cuando la entrada termina (useEntryClass), así lo que se monte después (una hoja, un aviso,
+   la lista) no queda adentro de algo que se mueve. Las hojas y visores van fuera de .page__body. */
+.page--forward { animation: page-forward var(--dur-page) var(--ease-out) backwards; }
+.page--back { animation: page-back var(--dur-page) var(--ease-out) backwards; }
+.page--tab { transform-origin: 50% 0; animation: tab-in var(--dur-sheet) var(--ease-sheet) backwards; }
+/* En los chats, el contenido ocupa el alto que deja el encabezado, como lo ocupaban la lista y el campo de mensaje */
+.chat > .page__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Lo que se desliza no tiene que dejar desplazar la pantalla de costado mientras entra */
-.page--forward, .page--back { overflow-x: clip; }
+:is(.page, .chat, .legal):has(> :is(.page--forward, .page--back)) { overflow-x: clip; }
 @keyframes page-forward { from { opacity: 0; transform: translateX(32px); } }
 /* Volver: la pantalla de antes ya estaba, así que no se funde (parpadearía): solo se desliza a su lugar, como en iOS */
 @keyframes page-back { from { transform: translateX(-32px); } }
 /* El contenido del encabezado y de las solapas aparece con un fundido. Entre solapas de la misma pestaña el
    encabezado es el mismo y no se funde; al volver tampoco: la pantalla de antes ya estaba. */
-:is(.page--forward, .page--tab:not(.page--same-header)) > :is(.topbar, .tabs) > * { animation: fade-in var(--enter-time) var(--enter-ease) backwards; }
+:is(.topbar, .tabs):has(~ .page--forward) > * { animation: fade-in var(--dur-page) var(--ease-out) backwards; }
+:is(.topbar, .tabs):has(~ .page--tab:not(.page--same-header)) > * { animation: fade-in var(--dur-sheet) var(--ease-sheet) backwards; }
 @keyframes tab-in { from { opacity: 0; transform: scale(0.977); } }
 @keyframes tile-in { from { opacity: 0; transform: scale(0.96); } }
 /* Cambio de tema (theme.ts, con View Transitions): la pantalla vieja se funde con la nueva. Es un fundido, así que
@@ -675,8 +678,9 @@ button.photos__add:hover:not(:disabled) { border-color: var(--accent); color: va
 @keyframes sheet-down { to { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
   /* Con movimiento reducido: solo fundidos, y al volver nada */
-  .page--forward, .page--tab { --enter: fade-in; --enter-time: var(--dur-fast); --enter-ease: var(--ease-out); }
-  .page--back { --enter: none; }
+  .page--forward, .page--tab { animation: fade-in var(--dur-fast) var(--ease-out) backwards; }
+  .page--back { animation: none; }
+  :is(.topbar, .tabs):is(:has(~ .page--forward), :has(~ .page--tab:not(.page--same-header))) > * { animation-duration: var(--dur-fast); animation-timing-function: var(--ease-out); }
 }
 
 /* ---------- Grupos ---------- */
@@ -1170,6 +1174,8 @@ button.quote:hover { background: var(--surface-3); }
 .notify-banner__actions { flex: none; display: grid; gap: 4px; justify-items: center; }
 /* Dentro de la página (por ejemplo, en Yo), sin flotar sobre el contenido */
 .notify-banner--inline { position: static; max-width: none; margin: 0; box-shadow: none; }
+/* Con una hoja abierta espera: si no, queda encima y tapa sus botones */
+body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .notify-banner { animation-name: fade-in; } }
 
 /* ---------- Aviso de versión nueva (arriba, para no chocar con el de notificaciones) ---------- */
@@ -1205,8 +1211,19 @@ button.quote:hover { background: var(--surface-3); }
 .menu--bubble-theirs.menu--above { transform-origin: bottom left; }
 .btn--toque { display: grid; place-items: center; }
 .btn--toque-sent { border-color: var(--accent-line); background: var(--accent-soft); }
-.toque-picker { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.toque-picker { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; transform-origin: top right; }
 .toque-picker .reaction-picker { grid-template-columns: repeat(4, 1fr); justify-items: center; }
+/* Aparece desde el botón del toque (ToquePicker.tsx) y los íconos salen de a uno, con un "pop" (solo opacidad y
+   escala, que el celu anima sin recalcular la pantalla) */
+.toque-picker--in .reaction-picker__btn { animation: pop-in var(--dur-fast) var(--ease-sheet) backwards; will-change: transform, opacity; }
+.toque-picker--in .reaction-picker__btn:nth-child(2) { animation-delay: calc(var(--stagger) * 1 / 2); }
+.toque-picker--in .reaction-picker__btn:nth-child(3) { animation-delay: calc(var(--stagger) * 2 / 2); }
+.toque-picker--in .reaction-picker__btn:nth-child(4) { animation-delay: calc(var(--stagger) * 3 / 2); }
+.toque-picker--in .reaction-picker__btn:nth-child(5) { animation-delay: calc(var(--stagger) * 4 / 2); }
+.toque-picker--in .reaction-picker__btn:nth-child(6) { animation-delay: calc(var(--stagger) * 5 / 2); }
+.toque-picker--in .reaction-picker__btn:nth-child(7) { animation-delay: calc(var(--stagger) * 6 / 2); }
+.toque-picker--in .reaction-picker__btn:nth-child(8) { animation-delay: calc(var(--stagger) * 7 / 2); }
+@media (prefers-reduced-motion: reduce) { .toque-picker--in .reaction-picker__btn { animation: none; } }
 /* Favorito y su nota privada, como un solo grupo (features/favorites/FavoriteNote): la estrella se vuelve una pestaña
    que baja y se funde con el recuadro de la nota, con el mismo borde y fondo amarillos */
 /* El amarillo suave es translúcido: va sobre el fondo de la pantalla para que, donde se juntan, no se note una raya */
@@ -1503,12 +1520,11 @@ html:has(.legal) { overscroll-behavior: none; }
   .shell__main > .page:not(.nearby-page, .admin, :has(.grid)) { width: 100%; max-width: 760px; margin-inline: auto; border-inline: 1px solid var(--line); }
 
   /* Perfiles: la foto a la izquierda, quieta, y los datos a la derecha */
-  .shell__main > .page.profile { max-width: 1040px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr; align-items: start; }
-  .page.profile > :not(.profile__photo, .topbar) { grid-column: 2; }
-  .page.profile > .topbar { grid-column: 1 / -1; }
-  .page.profile > .profile__photo { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; max-height: none; }
-  .page.profile > .topbar + .profile__photo { grid-row: 2 / -1; top: 0; }
-  .page.profile > .profile__body { padding-inline: 24px; }
+  .shell__main > .page.profile { max-width: 1040px; }
+  .page.profile > .page__body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr; align-items: start; }
+  .page.profile > .page__body > :not(.profile__photo) { grid-column: 2; }
+  .page.profile > .page__body > .profile__photo { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; max-height: none; }
+  .page.profile > .page__body > .profile__body { padding-inline: 24px; }
 
   /* Lista y detalle */
   .split { flex: 1; min-height: 0; display: flex; }
@@ -1593,3 +1609,21 @@ html:has(.legal) { overscroll-behavior: none; }
 .group-mentions > li[aria-selected="true"] { background: var(--surface-3); }
 .group-mentions bdi { overflow-wrap: anywhere; }
 .group-mention { color: var(--accent-2); font-weight: 600; }
+
+/* ---------- Buzón de sugerencias ---------- */
+.suggestion__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- Para ya ---------- */
+.paraya-mark { margin-inline-start: auto; width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+.paraya-list { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 24px; }
+.paraya { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.paraya--mine { border-color: var(--accent-line); }
+.paraya__head, .paraya__person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.paraya__person { flex: 1; color: inherit; text-decoration: none; }
+.paraya__who { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+.paraya__name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.paraya__name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paraya__icon { width: 40px; height: 40px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+.paraya__time { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--accent-2); font-size: var(--text-xs); font-weight: 600; }
+.paraya__text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.paraya .btn:not(.btn--small) { width: 100%; }

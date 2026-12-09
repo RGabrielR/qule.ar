@@ -57,7 +57,7 @@ function useMatchingPeople(filters: Filters, people: string) {
 export function Inbox() {
   const { me } = useMe();
   const blurOf = useExplicitBlur();
-  const { conversations: live, refreshConversations } = useTabData();
+  const { conversations: live, leavingConversations, refreshConversations } = useTabData();
   // Los 100 más recientes vienen en vivo; los anteriores se cargan a pedido
   const { chats: list, hasMore, loading: loadingMore, error: moreError, loadMore } = useOlderChats(live);
   const albumNoticeTime = useAlbumNoticeTime(list?.map(({ last }) => last) ?? []);
@@ -94,10 +94,11 @@ export function Inbox() {
   const pullRefresh = usePullToRefresh(pageRef, () => refreshConversations("refresh"));
 
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
+    <div className="page" ref={pageRef}>
       <header className="topbar"><h1 className="topbar__title">Mensajes</h1></header>
       {errorNotice}
       {pullRefresh}
+      <div className={`page__body ${enter}`}>
       {!!list?.length && (
         <div className="searchbar form">
           <input className="input" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={query} maxLength={60}
@@ -149,9 +150,11 @@ export function Inbox() {
               : kind === "photo" || c.last.photo ? "📷 Foto"
               : c.last.body;
             const { className, style } = arrival(c.id);
+            // Bloqueado o vaciado: sale con una animación antes de quitarse de la lista (ver hideConversations)
+            const leaving = leavingConversations.has(c);
             return (
               <ConversationMenuRow key={c.id} chat={c} positionMenu={positionMenu} onAction={(action) => void act(action, c)}
-                className={className} style={style}
+                className={`${className ?? ""}${leaving ? " inbox__row--leaving" : ""}`} style={style}
                 avatar={c.other ? (
                   <Link to={`/perfil/${c.other.id}`} className="inbox__avatar" aria-label={`Ver perfil de ${c.other.name}${c.favorite ? ", en favoritos" : ""}`}>
                     <span className="inbox__photo">
@@ -185,6 +188,7 @@ export function Inbox() {
           </button>
         </div>
       )}
+      </div>
       {sheet && <FilterSheet initial={filters} onClose={() => setSheet(false)} onApply={(f) => {
         setFilters(f);
         setSheet(false);

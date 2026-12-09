@@ -16,6 +16,7 @@ import { ReportSpamAlerts, type ReportSpamData } from "../features/moderation/Re
 import { ReportGroups } from "../features/moderation/ReportGroups";
 import { ExplicitReviews } from "../features/moderation/ExplicitReviews";
 import { ReportDesk } from "../features/moderation/ReportDesk";
+import { SuggestionDesk } from "../features/suggestions/SuggestionDesk";
 import { useDesktop } from "../features/desktop/useDesktop";
 import type { Report } from "../features/moderation/types";
 
@@ -31,7 +32,7 @@ type Suspended = Author & {
 };
 type RemovedGroup = { id: string; name: string; description: string | null; removedAt: string; reason: string | null; purgeAt: string };
 type Stats = { users: number; groups: number; openReports: number; suspended: number; openAppeals: number };
-type Tab = "open" | "closed" | "reporters" | "suspended" | "appeals" | "explicit" | "people" | "groups" | "team" | "log";
+type Tab = "open" | "closed" | "reporters" | "suspended" | "appeals" | "explicit" | "suggestions" | "people" | "groups" | "team" | "log";
 
 type AdminAppeal = {
   id: string;
@@ -63,6 +64,7 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
   { id: "appeals", label: "Revisiones", need: ["appeals"] },
   { id: "suspended", label: "Suspendidas", need: ["sanctions", "appeals"] },
   { id: "explicit", label: "Fotos tapadas", need: ["reports"] },
+  { id: "suggestions", label: "Sugerencias", need: ["suggestions"] },
   { id: "people", label: "Personas", need: ["owner"] },
   { id: "groups", label: "Grupos de baja", need: ["owner"] },
   { id: "team", label: "Equipo", need: ["owner"] },
@@ -118,6 +120,7 @@ export function Admin() {
       else if (tab === "team") setTeam(await api<TeamMember[]>("/admin/team"));
       else if (tab === "log") setLog(await api<LogEntry[]>("/admin/log"));
       else if (tab === "people") { /* La pestaña Personas carga sus propios datos */ }
+      else if (tab === "suggestions") { /* Sugerencias también */ }
       else if (tab === "explicit") { /* Fotos tapadas también */ }
       else if (tab === "groups") setRemoved(await api<RemovedGroup[]>("/admin/groups/removed"));
       else if (tab === "reporters") { /* Ya se cargó arriba */ }
@@ -358,6 +361,8 @@ export function Admin() {
       )}
 
       {tab === "explicit" && <ExplicitReviews />}
+
+      {tab === "suggestions" && <SuggestionDesk />}
 
       {tab === "people" && (
         <PeoplePanel onSuspend={(p, done) => setSuspending({ url: `/admin/users/${p.id}/suspend`, name: p.name, reason: "", preventive: false, done })} />

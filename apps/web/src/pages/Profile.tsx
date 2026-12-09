@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Media, type PublicProfile } from "../api";
 import { UserName } from "../components/UserName";
-import { BackIcon, LockIcon, StarIcon } from "../components/Icons";
+import { ParaYaContent } from "../features/paraYa/ParaYaContent";
+import { isActive, minutesLeft } from "../features/paraYa/ParaYaMark";
+import { BackIcon, FlameIcon, LockIcon, StarIcon } from "../components/Icons";
 import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
 import { InviteToGroups } from "../components/Invite";
@@ -12,13 +14,14 @@ import { ConversationActionDialog } from "../features/messages/ConversationActio
 import { StaffDialog } from "../components/StaffDialog";
 import { albumCount, AlbumGrid, AlbumViewer, untilLabel } from "../components/AlbumViewer";
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
-import { ReactionIcon, ReactionPicker } from "../components/Reactions";
+import { ReactionIcon } from "../components/Reactions";
 import { reactionLabel } from "../reactions";
 import { ProfileSwitcher } from "../features/profileSwipe/ProfileSwitcher";
 import { useProfileSwipe } from "../features/profileSwipe/useProfileSwipe";
 import { ShareAlbums } from "../features/photos/ShareAlbums";
 import { usePageTransition } from "../features/navigation/pageTransition";
 import { useSectionBack } from "../useSectionBack";
+import { ToquePicker } from "../features/profile/ToquePicker";
 import { Skeleton, SkeletonText, SkeletonWait } from "../components/Skeleton";
 
 export function ProfilePage() {
@@ -116,12 +119,12 @@ function ProfileView({ id }: { id: string }) {
 
   if (missing) {
     return (
-      <div className={`page ${enter}${swipeClass}`} {...swipeProps}>
+      <div className={`page${swipeClass}`} {...swipeProps}>
         <header className="topbar topbar--thread">
           <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
           {swipe.active && <ProfileSwitcher swipe={swipe} className="topbar__actions" />}
         </header>
-        <div className="empty"><p className="empty__title">Este perfil no está disponible</p></div>
+        <div className={`empty page__body ${enter}`}><p className="empty__title">Este perfil no está disponible</p></div>
       </div>
     );
   }
@@ -156,13 +159,18 @@ function ProfileView({ id }: { id: string }) {
         {!p.isMe && p.favorite && (
           <FavoriteNote userId={p.id} note={p.favoriteNote} appear={favAddedFor === p.id} onSaved={(favoriteNote) => setP({ ...p, favoriteNote })} />
         )}
-        {toquePicker && (
-          <div className="toque-picker">
-            <p className="muted small">Mandale un toque: le llega un aviso y lo ve en sus Toques.</p>
-            <ReactionPicker onPick={sendToque} label="Elegí un toque" toque />
-          </div>
-        )}
+        <ToquePicker open={toquePicker} onPick={sendToque} />
         {toqueMsg && <p className="muted small toque-msg" role="status">{toqueMsg}</p>}
+
+        {isActive(p.paraYa) && (
+          <section className="paraya paraya--mine" aria-label="Para ya">
+            <div className="paraya__head">
+              <span className="paraya__icon"><FlameIcon /></span>
+              <div className="paraya__who"><b>{p.isMe ? "Estás para ya" : "Está para ya"}</b><span className="muted small">Por {minutesLeft(p.paraYa)} min más</span></div>
+            </div>
+            <ParaYaContent value={p.paraYa} name={p.displayName} mine={p.isMe} onOpen={(start) => p.paraYa && setViewing({ items: p.paraYa.photos, start, title: "Para ya", ownerName: p.isMe ? undefined : p.displayName })} />
+          </section>
+        )}
 
         {p.privateAlbum && (p.privateAlbum.albums.length ? p.privateAlbum.albums.map((a) => (
           <section className="album" key={a.id}>
@@ -213,9 +221,10 @@ function ProfileView({ id }: { id: string }) {
   );
 
   return (
-    <div className={`page profile ${enter}${swipeClass}`} {...swipeProps}>
+    <div className={`page profile${swipeClass}`} {...swipeProps}>
       {/* Borde de arriba fijo, para que iOS 26 no desenfoque la parte de arriba de la foto (ver .profile__edge) */}
       <div className="profile__edge" aria-hidden="true" />
+      <div className={`page__body ${enter}`}>
       <ProfileCover
         photos={p?.photos}
         photosBlur={p?.photosBlur}
@@ -230,6 +239,7 @@ function ProfileView({ id }: { id: string }) {
         aside={swipe.active && <ProfileSwitcher swipe={swipe} className="profile-switch--cover" />}
       />
       {content ?? <ProfileSkeleton />}
+      </div>
     </div>
   );
 }
