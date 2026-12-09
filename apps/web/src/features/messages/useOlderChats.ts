@@ -70,7 +70,12 @@ export function useOlderChats(live: ConversationSummary[] | null) {
       setOlder((current) => ({ ...current, items: current.items.filter((c) => !gone.has(c.id)) }));
     };
     socket.on(DM_EVENTS.access, onAccess);
-    return () => { socket.off(DM_EVENTS.access, onAccess); };
+    // Sin conexión se pudo perder el aviso de un bloqueo
+    socket.io.on("reconnect", onAccess);
+    return () => {
+      socket.off(DM_EVENTS.access, onAccess);
+      socket.io.off("reconnect", onAccess);
+    };
   }, []);
 
   const chats = useMemo(() => {
