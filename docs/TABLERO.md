@@ -21,7 +21,7 @@ Cada tarjeta tiene una **Épica**, el tema grande al que pertenece: Grupos, Chat
 
 ## PRs y discusiones
 
-- **PRs:** cada PR abierto entra solo en **En curso**. Cuando se mergea, pasa solo a **Listo para deploy**. Los PRs de tanda (rama `tanda-…` o `despliegue-…`) no tienen tarjeta propia: al mergear la tanda, GitHub da por mergeados los PRs que junta, y cada uno pasa a **Listo para deploy**.
+- **PRs:** cada PR abierto entra solo en **En curso**. Cuando se mergea, pasa solo a **Listo para deploy**. Los PRs se revisan una vez por hora, así que la tarjeta puede tardar hasta una hora en moverse. Para no esperar, en Actions → Tablero → Run workflow. Los PRs de tanda (rama `tanda-…` o `despliegue-…`) no tienen tarjeta propia: al mergear la tanda, GitHub da por mergeados los PRs que junta, y cada uno pasa a **Listo para deploy**.
 - **Discusiones:** GitHub no deja meter discusiones en un tablero. Las ideas abiertas están como notas en **Propuesta**, con el link a su discusión. Cuando una idea se vuelve issue o PR, se borra su nota.
 
 ## Cómo se mueve un issue
