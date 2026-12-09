@@ -173,6 +173,22 @@ Tras guardar una coincidencia, **Acción** permite enviar una respuesta privada 
 
 La consulta queda en **Registro** con el reporte y la acción. La captura que adjunta la persona al reportar se guarda cifrada y se elimina si se descarta el reporte. Si moderación carga una captura solo para verificarla, el verificador no conserva el archivo. El panel habilita la herramienta en reportes de personas abiertos o que terminaron en una medida, con ambas cuentas identificadas. Los reportes por menor de edad siguen el protocolo correspondiente.
 
+## Cómo se decide una medida
+
+Lo que acordó el equipo en la discusión #365.
+
+- **Se actúa en el momento** ante menores, amenazas y contenido íntimo sin consentimiento.
+- **En el resto, de menor a mayor:** primero se avisa o se borra el mensaje. Se suspende si se repite o si es grave.
+- **Se modera la conducta, no la ideología.** Tampoco las peleas personales: que dos personas se lleven mal no es motivo para una medida.
+- **Si conocés a alguna de las partes o estás en el medio, lo decide otra persona del equipo.**
+- **Si alguien del equipo reactivó una cuenta, no la vuelvas a suspender sin hablarlo antes**, salvo que sea urgente.
+
+### Antisemitismo y otros discursos de odio
+
+- **Es motivo de medida** atacar o incitar al odio contra personas por ser judías: insultos, estereotipos, negar o celebrar el Holocausto, o culparlas por lo que hace un gobierno.
+- **No es motivo de medida** criticar a un gobierno, a un Estado o a una ideología.
+- Vale lo mismo para cualquier religión u origen.
+
 ## Reglas para quien modera
 
 - **Mirá solo lo necesario** para resolver el reporte: el mensaje o el perfil reportado. Nada más. Son datos personales, y muchas veces sensibles (Ley 25.326).
