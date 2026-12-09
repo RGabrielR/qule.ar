@@ -20,6 +20,7 @@ import { pushDm } from "../push.js";
 import { EXPIRING_GRACE_MS, EXPIRING_SECONDS } from "../expiring.js";
 import { holdMinorSuspensions } from "../expireSuspensions.js";
 import { deleteImageUnlessEvidence, isUrgent, notifyModeratorsUrgent, REPORT_REASONS } from "../moderation.js";
+import { canViewStory } from "../stories.js";
 import { reportGroupAttachment } from "../groupAttachments.js";
 import { limit } from "../ratelimit.js";
 import { blockedPage, blocksQuerySchema } from "../blocks.js";
@@ -694,7 +695,7 @@ socialRoutes.post("/reports", async (c) => {
       reason: z.enum(REPORT_REASONS),
       details: z.string().trim().min(REPORT_DETAILS_MIN).max(REPORT_DETAILS_MAX),
       messageId: z.string().optional(),
-      messageKind: z.enum(["group", "dm"]).optional(),
+      messageKind: z.enum(["group", "dm", "story"]).optional(),
     })
     .safeParse(body);
   if (!r.success) {
@@ -732,6 +733,7 @@ socialRoutes.post("/reports", async (c) => {
   if (rest.messageId) {
     // El mensaje adjunto tiene que ser de la persona reportada y de una charla o grupo donde está quien reporta
     let ok = false;
+    let unavailable = "Ese mensaje no corresponde a este reporte";
     if (rest.messageKind === "dm") {
       const [m] = await db.select().from(directMessage).where(eq(directMessage.id, rest.messageId));
       const [conv] = m ? await db.select().from(conversation).where(eq(conversation.id, m.conversationId)) : [];
@@ -770,8 +772,14 @@ socialRoutes.post("/reports", async (c) => {
       }
       // Si es una encuesta, la copia lleva la pregunta y las opciones
       if (ok) messageBody = await pollReportText(m.id, m.body);
+    } else if (rest.messageKind === "story") {
+      const [s] = await db.select().from(schema.story).where(eq(schema.story.id, rest.messageId));
+      // Solo historias ajenas, vigentes y visibles para quien reporta. El archivo queda como prueba.
+      ok = Boolean(s && s.authorId === userId && me.id !== userId && await canViewStory(me.id, s));
+      if (ok && s) evidenceKeys = [s.key];
+      else unavailable = "Esa historia no está disponible para reportar";
     }
-    if (!ok) throw new HTTPException(400, { message: "Ese mensaje no corresponde a este reporte" });
+    if (!ok) throw new HTTPException(400, { message: unavailable });
   } else if (isUrgent(rest.reason)) {
     // Perfil reportado por algo urgente (por ejemplo, una foto de una persona menor): sus fotos públicas quedan como prueba
     const pics = await db.select({ key: photo.key }).from(photo).where(and(eq(photo.userId, userId), eq(photo.isPrivate, false)));

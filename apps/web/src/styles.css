@@ -1475,6 +1475,7 @@ html:has(.legal) { overscroll-behavior: none; }
 .tile__veil svg { filter: drop-shadow(var(--shadow-icon)); }
 .profile__cover-media--blur { overflow: hidden; }
 .profile__cover-media--blur img { filter: blur(var(--explicit-blur-cover)); transform: scale(1.2); }
+.lightbox__slide--blur img { filter: blur(var(--explicit-blur-cover)); transform: scale(1.08); }
 .explicit-veil { position: absolute; inset: 0; z-index: var(--z-sticky); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--on-media); text-align: center; pointer-events: none; }
 .explicit-veil svg { filter: drop-shadow(var(--shadow-icon)); }
 .explicit-veil p { font-weight: 600; font-size: var(--text-md); }

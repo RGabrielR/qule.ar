@@ -4,7 +4,8 @@ import { UserName } from "./UserName";
 import { Watermark } from "../features/photos/Watermark";
 import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { AiChip } from "../features/photos/AiChip";
-import { TrashIcon } from "./Icons";
+import { ExplicitVeil } from "../features/explicit/ExplicitVeil";
+import { FlagIcon, TrashIcon } from "./Icons";
 
 /** "por 3 h más", "hasta el lunes 14:30", etc. Para mostrar cuánto falta para que venza un acceso. */
 export function untilLabel(iso: string | null) {
@@ -32,14 +33,21 @@ type Gesture = { x: number; y: number; at: number; width: number; horizontal: bo
  * No se puede evitar una captura de pantalla, pero al menos no se ofrece descargar. Con `watermark` (álbum ajeno), lleva
  * la marca de quién mira y se esconde cuando la app pierde el foco (ver features/photos/Watermark.tsx).
  */
-export function AlbumViewer({ items, start = 0, title, ownerName, onClose, watermark = false, onDelete }: {
+export function AlbumViewer({ items, start = 0, title, ownerName, onClose, watermark = false, onDelete, onReport, blurred }: {
   items: Media[]; start?: number; title?: string; ownerName?: string; onClose: () => void; watermark?: boolean;
   /** Solo para contenido propio: muestra el botón de borrar la foto que se está viendo. */
   onDelete?: (index: number) => void;
+  /** Para contenido ajeno: muestra el botón de reportar la foto que se está viendo. */
+  onReport?: (index: number) => void;
+  /** Fotos que hay que tapar hasta que la persona elija verlas (fotos explícitas). */
+  blurred?: (index: number) => boolean;
 }) {
   const titleId = useId();
   const n = items.length;
   const [i, setI] = useState(Math.max(0, Math.min(start, n - 1)));
+  const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  // Si cambia la lista (por ejemplo, al borrar una foto), las posiciones se corren: se vuelven a tapar.
+  const signature = items.map((item) => item.url).join("|");
   const [drag, setDrag] = useState(0);
   const [sliding, setSliding] = useState(false);
   const track = useRef<HTMLDivElement>(null);
@@ -134,6 +142,10 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
     if (n > 0) setI((x) => Math.min(x, n - 1));
   }, [n]);
 
+  useEffect(() => {
+    setRevealed(new Set());
+  }, [signature]);
+
   function onTouchStart(e: TouchEvent<HTMLDivElement>) {
     if (n < 2 || animating.current || e.touches.length !== 1) return;
     const target = e.target;
@@ -216,6 +228,11 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
       <header className="lightbox__bar" ref={barRef}>
         <span><span id={titleId}>{title}{ownerName && <> · <UserName name={ownerName} /></>}</span>{n > 1 && <span className="muted"> · {i + 1} de {n}</span>}</span>
         <div className="lightbox__actions">
+          {onReport && (
+            <button className="iconbtn" onClick={() => onReport(i)} aria-label="Reportar esta historia">
+              <FlagIcon />
+            </button>
+          )}
           {onDelete && (
             <button className="iconbtn" onClick={() => onDelete(i)} aria-label="Borrar esta foto">
               <TrashIcon />
@@ -243,8 +260,9 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
           {items.map((item, idx) => {
             const current = idx === i;
             const near = Math.abs(idx - i) <= 1;
+            const hidden = current && Boolean(blurred?.(idx)) && !revealed.has(idx);
             return (
-              <div className="lightbox__slide" key={`${item.url}-${idx}`} style={{ left: `${idx * 100}%` }} aria-hidden={!current}>
+              <div className={`lightbox__slide${hidden ? " lightbox__slide--blur" : ""}`} key={`${item.url}-${idx}`} style={{ left: `${idx * 100}%` }} aria-hidden={!current}>
                 {item.kind === "video" ? (
                   current ? (
                     <video
@@ -267,6 +285,9 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
             );
           })}
         </div>
+        {blurred?.(i) && !revealed.has(i) && (
+          <ExplicitVeil onReveal={() => setRevealed((shown) => new Set(shown).add(i))} />
+        )}
         {/* Las fotos ya traen escrito quién mira (lo hace el servidor); a los videos se les dibuja encima */}
         {watermark && items[i]?.kind === "video" && <Watermark />}
         <AiChip origin={items[i]?.ai} className="ai-chip--viewer" />

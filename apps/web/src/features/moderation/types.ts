@@ -29,7 +29,7 @@ export type Report = {
   resolution: string | null;
   createdAt: string;
   messageId: string | null;
-  messageKind: "group" | "dm" | null;
+  messageKind: "group" | "dm" | "story" | null;
   message: { body: string | null; photo: boolean; deleted: boolean; hidden?: boolean; audio?: boolean; audioEvidence?: boolean } | null;
   reporter: Author | null;
   /** Quién reportó solo lo ve la administración general */
@@ -61,7 +61,7 @@ export type AccountHistory = {
     details: string | null;
     status: "open" | "dismissed" | "actioned";
     resolution: string | null;
-    messageKind: "group" | "dm" | null;
+    messageKind: "group" | "dm" | "story" | null;
     automatic: boolean;
     createdAt: string;
     resolvedAt: string | null;

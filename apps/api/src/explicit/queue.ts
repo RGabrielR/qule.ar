@@ -3,12 +3,12 @@ import { db, schema } from "../db/index.js";
 import { readImage } from "../storage.js";
 import type { Detector } from "./nudenet.js";
 
-const { photo } = schema;
+const { photo, story } = schema;
 
 /**
- * Cola de revisión de fotos explícitas. Revisa las fotos del perfil (las públicas) que el modelo todavía no vio,
- * de la más nueva a la más vieja: las que se suben ahora pasan primero y las que ya estaban se revisan de a poco,
- * con lo que sobra. Las fotos de los álbumes privados y de los mensajes no se revisan.
+ * Cola de revisión de fotos explícitas. Revisa las fotos del perfil (las públicas) y las historias vigentes que el
+ * modelo todavía no vio, de la más nueva a la más vieja: las que se suben ahora pasan primero y las que ya estaban se
+ * revisan de a poco, con lo que sobra. Las fotos de los álbumes privados y de los mensajes no se revisan.
  *
  * Límite de trabajo: como mucho `perMinute` fotos por minuto, de a una, con un hilo. La primera pasada sobre las
  * fotos que ya existen tarda, pero no carga el servidor (lo pidió la discusión #255).
@@ -20,13 +20,28 @@ export const pendingPhotos = and(
   eq(photo.kind, "photo"),
 );
 
+/** Historias vigentes que el modelo todavía no revisó. Las vencidas las borra el barrido de historias. */
+export const pendingStories = and(
+  isNull(story.explicitCheckedAt),
+  isNull(story.explicitReviewedAt),
+  sql`${story.expiresAt} > now()`,
+);
+
 /** Puntaje mínimo para marcar una foto. Más alto: menos fotos marcadas de más, pero se escapan más. */
 export const DEFAULT_MIN_SCORE = 0.5;
 
-/** Revisa la próxima foto pendiente. false si no había ninguna. */
+/** Revisa la próxima foto o historia pendiente. false si no había ninguna. */
 export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE): Promise<boolean> {
-  const [next] = await db.select({ id: photo.id, key: photo.key }).from(photo)
-    .where(pendingPhotos).orderBy(desc(photo.createdAt)).limit(1);
+  const [[nextPhoto], [nextStory]] = await Promise.all([
+    db.select({ id: photo.id, key: photo.key, createdAt: photo.createdAt }).from(photo)
+      .where(pendingPhotos).orderBy(desc(photo.createdAt)).limit(1),
+    db.select({ id: story.id, key: story.key, createdAt: story.createdAt }).from(story)
+      .where(pendingStories).orderBy(desc(story.createdAt)).limit(1),
+  ]);
+  // La más nueva primero, sin importar de qué tabla venga.
+  const next = nextPhoto && (!nextStory || nextPhoto.createdAt >= nextStory.createdAt)
+    ? { table: "photo" as const, ...nextPhoto }
+    : nextStory ? { table: "story" as const, ...nextStory } : null;
   if (!next) return false;
   let score: number | null = null;
   try {
@@ -37,16 +52,24 @@ export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE):
   }
   // Si no se pudo leer o revisar, queda revisada sin marca (score null): mejor una foto sin tapar que reintentar
   // para siempre la misma. Si moderación la revisó mientras tanto, su decisión no se pisa.
-  await db.update(photo)
-    .set({ explicitCheckedAt: new Date(), explicitScore: score, explicit: score != null && score >= minScore })
-    .where(and(eq(photo.id, next.id), isNull(photo.explicitCheckedAt), isNull(photo.explicitReviewedAt)));
+  const values = { explicitCheckedAt: new Date(), explicitScore: score, explicit: score != null && score >= minScore };
+  if (next.table === "photo") {
+    await db.update(photo).set(values)
+      .where(and(eq(photo.id, next.id), isNull(photo.explicitCheckedAt), isNull(photo.explicitReviewedAt)));
+  } else {
+    await db.update(story).set(values)
+      .where(and(eq(story.id, next.id), isNull(story.explicitCheckedAt), isNull(story.explicitReviewedAt)));
+  }
   return true;
 }
 
-/** Cuántas fotos faltan revisar (para el log). */
+/** Cuántas fotos e historias faltan revisar (para el log). */
 export async function pendingCount(): Promise<number> {
-  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(photo).where(pendingPhotos);
-  return row?.n ?? 0;
+  const [[photos], [stories]] = await Promise.all([
+    db.select({ n: sql<number>`count(*)::int` }).from(photo).where(pendingPhotos),
+    db.select({ n: sql<number>`count(*)::int` }).from(story).where(pendingStories),
+  ]);
+  return (photos?.n ?? 0) + (stories?.n ?? 0);
 }
 
 export type QueueOptions = { detect: Detector; perMinute: number; minScore?: number; signal?: AbortSignal };

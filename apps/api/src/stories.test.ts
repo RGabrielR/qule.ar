@@ -56,7 +56,7 @@ test("historias: feed, permisos, vencimiento, cupo y borrado", async (t) => {
   async function feed(who: string) {
     const res = await app.request("/api/stories", { headers: { cookie: who } });
     assert.equal(res.status, 200);
-    return res.json() as Promise<{ people: { id: string; mine?: boolean; stories: { id: string }[] }[]; nextCursor: string | null }>;
+    return res.json() as Promise<{ people: { id: string; mine?: boolean; stories: { id: string; explicit?: true }[] }[]; nextCursor: string | null }>;
   }
 
   // ---- Sin sesión no se ve nada ----
@@ -159,4 +159,14 @@ test("historias: feed, permisos, vencimiento, cupo y borrado", async (t) => {
   const badRes = await app.request("/api/stories", { method: "POST", headers: { cookie: cira.cookie }, body: bad });
   assert.equal(badRes.status, 400);
   assert.equal((await db.select().from(schema.story).where(eq(schema.story.authorId, cira.id))).length, 1);
+
+  // ---- La cola de explícitas también revisa historias ----
+  const { checkNext, pendingCount } = await import("./explicit/queue.js");
+  assert.equal(await pendingCount(), 2);
+  while (await checkNext(async () => ({ score: 0.9, label: "prueba" }))) { /* revisa las historias vigentes */ }
+  assert.equal(await pendingCount(), 0);
+  const [ciraStory] = await db.select().from(schema.story).where(eq(schema.story.authorId, cira.id));
+  assert.equal(ciraStory.explicit, true);
+  const markedFeed = await feed(ana.cookie);
+  assert.equal(markedFeed.people.find((p) => p.id === cira.id)?.stories[0]?.explicit, true);
 });

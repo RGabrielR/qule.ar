@@ -12,7 +12,7 @@ type Props = {
   groupId?: string;
   name: string;
   messageId?: string;
-  messageKind?: "group" | "dm";
+  messageKind?: "group" | "dm" | "story";
   onClose: () => void;
 };
 
@@ -68,7 +68,10 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
           </>
         ) : (
           <>
-            <h2 id="report-title">Reportar {groupId ? "el grupo " : messageId ? "mensaje de " : "a "}<UserName name={name} /></h2>
+            <h2 id="report-title">
+              Reportar {groupId ? "el grupo " : messageKind === "story" ? "una historia de " : messageId ? "mensaje de " : "a "}
+              <UserName name={name} />
+            </h2>
             <div className="chips">
               {REPORT_REASONS.map((r) => (
                 <button key={r} className={`chip ${reason === r ? "chip--on" : ""}`} disabled={state === "sending"} onClick={() => { setReason(r); if (isMinorReason(r)) setCapture(null); }}>

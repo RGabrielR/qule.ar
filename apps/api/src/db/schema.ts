@@ -245,7 +245,7 @@ export const report = pgTable("report", {
   reporterId: text("reporter_id").references(() => user.id, { onDelete: "set null" }),
   targetUserId: text("target_user_id").references(() => user.id, { onDelete: "set null" }),
   messageId: text("message_id"),
-  messageKind: text("message_kind"), // "group" | "dm"
+  messageKind: text("message_kind"), // "group" | "dm" | "story"
   // Reporte de un grupo (por su nombre, su descripción o lo que pasa adentro). Si el grupo se purga, queda la copia.
   groupId: text("group_id").references(() => group.id, { onDelete: "set null" }),
   // Copia al momento del reporte: el nombre visible, el texto del mensaje y los archivos (la foto del mensaje

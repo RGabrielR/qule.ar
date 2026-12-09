@@ -4,6 +4,7 @@ import { api, type Media, type StoriesFeed, type Story, type StoryPerson } from 
 import { useMe } from "../../App";
 import { AlbumViewer, untilLabel } from "../../components/AlbumViewer";
 import { CameraIcon } from "../../components/Icons";
+import { ReportDialog } from "../../components/ReportDialog";
 import { SkeletonRows } from "../../components/Skeleton";
 import { UserName } from "../../components/UserName";
 import { useExplicitBlur } from "../explicit/useExplicitBlur";
@@ -13,6 +14,7 @@ import { useTabTransition } from "../navigation/pageTransition";
 import { AiChip } from "../photos/AiChip";
 
 type Viewer = { personId: string; start: number };
+type Reporting = { person: StoryPerson; story: Story };
 
 function mergePeople(current: StoryPerson[], incoming: StoryPerson[]) {
   const byId = new Map(current.map((person) => [person.id, person]));
@@ -103,6 +105,7 @@ export function StoriesFeed() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [reporting, setReporting] = useState<Reporting | null>(null);
 
   const load = useCallback(async () => {
     request.current?.abort();
@@ -149,6 +152,12 @@ export function StoriesFeed() {
 
   function goCamera() {
     navigate("/historias/nueva", { state: { cameraFrom: "/historias" } });
+  }
+
+  function reportStory(person: StoryPerson, story: Story) {
+    // El visor queda debajo de la hoja de reporte; se cierra para que el diálogo se vea.
+    setViewer(null);
+    setReporting({ person, story });
   }
 
   async function removeStory(person: StoryPerson, story: Story) {
@@ -260,6 +269,24 @@ export function StoriesFeed() {
             const story = viewerPerson.stories[index];
             if (story) void removeStory(viewerPerson, story);
           } : undefined}
+          onReport={viewerPerson.mine ? undefined : (index) => {
+            const story = viewerPerson.stories[index];
+            if (story) reportStory(viewerPerson, story);
+          }}
+          blurred={(index) => {
+            const story = viewerPerson.stories[index];
+            return Boolean(story?.explicit && hide({ id: viewerPerson.id, explicit: true }));
+          }}
+        />
+      )}
+
+      {reporting && (
+        <ReportDialog
+          userId={reporting.person.id}
+          name={reporting.person.name}
+          messageId={reporting.story.id}
+          messageKind="story"
+          onClose={() => setReporting(null)}
         />
       )}
     </div>

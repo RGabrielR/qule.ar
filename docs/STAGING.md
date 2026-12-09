@@ -28,6 +28,7 @@ Repetí esta checklist cuando cambie la cámara, la pantalla de publicación, el
 - [ ] Publicá, recargá la app y abrí la historia desde el feed. La foto se ve, se puede borrar desde el visor propio y deja de aparecer.
 - [ ] Si podés, adelantá el reloj del servidor de prueba o esperá el vencimiento: la historia deja de mostrarse y su archivo se borra. No alcanza con que desaparezca de la pantalla.
 - [ ] Probá con otra cuenta que no sea la dueña: la historia se ve, no aparece el botón de borrar y las bloqueadas o suspendidas no aparecen.
+- [ ] Desde esa otra cuenta, abrí el visor y **reportá la historia**. En Moderación tiene que aparecer como **Historia**, con la foto guardada como prueba y pixelada hasta destaparla. **Borrar esta historia** la saca del feed y conserva la copia.
 - [ ] Revisá el feed y la cámara a 375 px en **Oscuro** y **Penumbra**, con movimiento reducido, y en escritorio. La barra de abajo no se ve dentro de la cámara y nada se sale de la pantalla.
 - [ ] En iPhone (Safari y app instalada) y en Android (Chrome y app instalada), comprobá que la cámara no quede prendida al cerrar la pantalla y que el selector de archivos abra la galería.
 

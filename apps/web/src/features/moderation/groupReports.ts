@@ -6,7 +6,7 @@ import type { Report } from "./types";
  */
 export type ReportedMessage = {
   key: string;
-  kind: "group" | "dm";
+  kind: "group" | "dm" | "story";
   message: NonNullable<Report["message"]>;
   ids: string[];
   reports: Report[];
@@ -33,7 +33,7 @@ export type ReportGroup = {
   haystack: string;
 };
 
-export type ReportType = "todo" | "perfil" | "mensaje" | "grupo";
+export type ReportType = "todo" | "perfil" | "mensaje" | "grupo" | "historia";
 export type ReportSort = "recientes" | "reportados" | "antiguos";
 export type ReportFilters = { q: string; reason: string; type: ReportType; urgentOnly: boolean; sort: ReportSort };
 export const NO_FILTERS: ReportFilters = { q: "", reason: "", type: "todo", urgentOnly: false, sort: "recientes" };
@@ -91,7 +91,8 @@ export function filterGroups(groups: ReportGroup[], f: ReportFilters): ReportGro
     if (f.urgentOnly && !g.urgent) return false;
     if (f.reason && !g.reasons.some(([r]) => r === f.reason)) return false;
     if (f.type === "grupo" && !g.first.group) return false;
-    if (f.type === "mensaje" && !g.messages.length) return false;
+    if (f.type === "mensaje" && !g.messages.some((m) => m.kind !== "story")) return false;
+    if (f.type === "historia" && !g.messages.some((m) => m.kind === "story")) return false;
     if (f.type === "perfil" && (g.first.group || !g.reports.some((r) => !r.messageId))) return false;
     if (q && !g.haystack.includes(q)) return false;
     return true;

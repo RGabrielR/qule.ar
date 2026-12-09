@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, request, test } from "@playwright/test";
 import { createAccount, signIn } from "./fixtures";
 
 test.use({ serviceWorkers: "block" });
@@ -97,6 +97,32 @@ test("saca una foto, la repite, publica y la puede borrar del visor", async ({ p
   await page.getByRole("button", { name: "Borrar esta foto" }).click();
   await expect(page.getByRole("dialog", { name: "Historia" })).toHaveCount(0);
   await expect(page.getByText("Todavía no hay historias.")).toBeVisible();
+});
+
+test("se puede reportar la historia de otra persona desde el visor", async ({ page, baseURL }) => {
+  const author = await createAccount(baseURL!, "Historia Reportada");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACgAAAAyCAIAAACh0Q7HAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAUklEQVRYhe3YwQkAMAhD0e6TYTJ/tukYPfSBd0HUT/5Z86SOxjXqWa44p3og8zIDEoXFwGJhcbAYWCwsDhalxQjmpSJGvoRuKsE2SjEk6j7B4gWU11kHi0SeIwAAAABJRU5ErkJggg==", "base64");
+  const authorApi = await request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+  try {
+    expect(await authorApi.post("/api/auth/sign-in/email", { data: { email: author.email, password: author.password } })).toBeOK();
+    const published = await authorApi.post("/api/stories", {
+      multipart: { file: { name: "historia.png", mimeType: "image/png", buffer: png } },
+    });
+    expect(published).toBeOK();
+  } finally {
+    await authorApi.dispose();
+  }
+
+  const reporter = await createAccount(baseURL!, "Quien Reporta");
+  await signIn(page, reporter);
+  await page.getByRole("link", { name: "Historias", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`Ver la historia de ${author.name}, 1 de 1`) }).click();
+  await page.getByRole("button", { name: "Reportar esta historia" }).click();
+  await expect(page.getByRole("heading", { name: `Reportar una historia de ${author.name}` })).toBeVisible();
+  await page.getByRole("button", { name: "acoso", exact: true }).click();
+  await page.getByLabel("Contanos qué pasó").fill("Contexto sintético para probar el reporte de una historia. ".repeat(3));
+  await page.getByRole("button", { name: "Reportar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Gracias por avisar" })).toBeVisible();
 });
 
 test("sin permiso de cámara se puede elegir una foto del dispositivo", async ({ page, baseURL }) => {

@@ -29,7 +29,7 @@ import { dropPolls } from "../polls.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
 
-const { report, profile, session, groupMessage, directMessage, conversation, pushSubscription, user, group, appeal, staffPermission, modAction, reportMute } = schema;
+const { report, profile, session, groupMessage, directMessage, conversation, pushSubscription, user, group, appeal, staffPermission, modAction, reportMute, story } = schema;
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -141,6 +141,8 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
       if (isAudioReport(r)) return `audio:${r.messageId}`;
       if (r.messageBody === GROUP_PHOTO_REPORT_BODY) return `foto:${r.messageId}`;
     }
+    // Cada historia es su propio tema: varias personas pueden reportar la misma foto.
+    if (r.messageKind === "story" && r.messageId) return `s:${r.messageId}`;
     return r.groupId ? `g:${r.groupId}` : r.targetUserId ? `u:${r.targetUserId}` : `r:${r.id}`;
   };
   // Cuántas personas distintas reportaron cada tema (sin decir quiénes: eso solo lo ve la administración general)
@@ -158,8 +160,10 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
   const msgIds = (kind: string) => [...new Set(rows.flatMap((r) => (r.messageId && r.messageKind === kind ? [r.messageId] : [])))];
   const gmIds = msgIds("group");
   const dmIds = msgIds("dm");
+  const storyIds = msgIds("story");
   const groupMsgs = new Map((gmIds.length ? await db.select().from(groupMessage).where(inArray(groupMessage.id, gmIds)) : []).map((m) => [m.id, m]));
   const directMsgs = new Map((dmIds.length ? await db.select().from(directMessage).where(inArray(directMessage.id, dmIds)) : []).map((m) => [m.id, m]));
+  const stories = new Map((storyIds.length ? await db.select().from(story).where(inArray(story.id, storyIds)) : []).map((s) => [s.id, s]));
   const out = [];
   for (const r of rows) {
     // El mensaje reportado: si ya se borró, se muestra la copia que guardó el reporte
@@ -181,6 +185,15 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
       message = m
         ? { body: m.body, photo: Boolean(m.photoKey) || r.evidenceKeys.length > 0, deleted: false }
         : { body: r.messageBody, photo: r.evidenceKeys.length > 0, deleted: true };
+    } else if (r.messageId && r.messageKind === "story") {
+      const s = stories.get(r.messageId);
+      const expired = !s || s.expiresAt.getTime() <= Date.now();
+      message = {
+        body: null,
+        photo: r.evidenceKeys.length > 0,
+        deleted: expired || Boolean(s?.hiddenAt),
+        ...(s?.hiddenAt && { hidden: true }),
+      };
     }
     const tid = r.targetUserId ?? "";
     out.push({
@@ -493,6 +506,10 @@ adminRoutes.post("/admin/reports/:id/delete-message", requireAccess("reports"), 
       await dropPolls([m.id]);
       await emitToGroup(m.groupId, m.userId, "group:deleted", { id: m.id, groupId: m.groupId });
     }
+  } else if (r.messageKind === "story") {
+    const [s] = await db.delete(story).where(eq(story.id, r.messageId)).returning();
+    // La foto queda como prueba mientras el reporte esté abierto o haya terminado en una medida
+    if (s) await deleteImageUnlessEvidence(s.key);
   } else {
     const [m] = await db.delete(directMessage).where(eq(directMessage.id, r.messageId)).returning();
     if (m) {
@@ -512,8 +529,9 @@ adminRoutes.post("/admin/reports/:id/delete-message", requireAccess("reports"), 
   // Se cierran todos los reportes abiertos de ese mismo mensaje (varias personas pueden haberlo reportado)
   const same = await db.select({ id: report.id }).from(report)
     .where(and(eq(report.messageId, r.messageId), eq(report.status, "open")));
-  await closeReports([r.id, ...same.map((x) => x.id)], c.get("user").id, "actioned", "Mensaje borrado");
-  await logAction(actor.id, "Borró un mensaje reportado", r.id, verification?.reason);
+  const resolution = r.messageKind === "story" ? "Historia borrada" : "Mensaje borrado";
+  await closeReports([r.id, ...same.map((x) => x.id)], c.get("user").id, "actioned", resolution);
+  await logAction(actor.id, r.messageKind === "story" ? "Borró una historia reportada" : "Borró un mensaje reportado", r.id, verification?.reason);
   return c.json({ ok: true });
 });
 
