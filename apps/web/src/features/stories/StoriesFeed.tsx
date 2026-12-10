@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { api, type Media, type StoriesFeed, type Story, type StoryPerson } from "../../api";
+import { api, type StoriesFeed, type Story, type StoryPerson } from "../../api";
 import { useMe } from "../../App";
-import { AlbumViewer, untilLabel } from "../../components/AlbumViewer";
-import { CameraIcon } from "../../components/Icons";
+import { CameraIcon, ChevronRightIcon } from "../../components/Icons";
 import { ReportDialog } from "../../components/ReportDialog";
 import { SkeletonRows } from "../../components/Skeleton";
 import { UserName } from "../../components/UserName";
 import { useExplicitBlur } from "../explicit/useExplicitBlur";
-import { ExplicitTileMark } from "../explicit/ExplicitVeil";
 import { usePullToRefresh } from "../navigation/pullToRefresh";
 import { useTabTransition } from "../navigation/pageTransition";
-import { AiChip } from "../photos/AiChip";
+import { StoryAvatar } from "./StoryAvatar";
+import { agoLabel, StoryPager } from "./StoryPager";
 
-type Viewer = { personId: string; start: number };
+type Pager = { personId: string };
 type Reporting = { person: StoryPerson; story: Story };
 
 function mergePeople(current: StoryPerson[], incoming: StoryPerson[]) {
@@ -30,73 +29,13 @@ function mergePeople(current: StoryPerson[], incoming: StoryPerson[]) {
   return [...byId.values()];
 }
 
-function Avatar({ person, blur }: { person: StoryPerson; blur: boolean }) {
-  return (
-    <span className={`story-avatar${blur ? " story-avatar--blur" : ""}`} aria-hidden="true">
-      {person.photo ? <img src={person.photo} alt="" loading="lazy" draggable={false} /> : person.name.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
-
-function StoryCard({ person, hide, onOpen, onAdd }: {
-  person: StoryPerson;
-  hide: (person: { id: string; explicit?: boolean }) => boolean;
-  onOpen: (index: number) => void;
-  onAdd?: () => void;
-}) {
-  const latest = person.stories[person.stories.length - 1];
-  return (
-    <section className={`story-card${person.mine ? " story-card--mine" : ""}`} aria-labelledby={`story-name-${person.id}`}>
-      <header className="story-card__head">
-        <Avatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
-        <div className="story-card__who">
-          <h2 className="story-card__name" id={`story-name-${person.id}`}>
-            {person.mine ? "Tu historia" : <UserName name={person.name} />}
-          </h2>
-          <p className="story-card__sub">
-            {person.mine ? "Se ve durante 24 horas" : latest ? `Vence en ${untilLabel(latest.expiresAt)}` : "Sin fotos por ahora"}
-          </p>
-        </div>
-        {onAdd && person.stories.length > 0 && (
-          <button type="button" className="iconbtn story-card__add" onClick={onAdd} aria-label="Agregar otra historia">
-            <CameraIcon />
-          </button>
-        )}
-      </header>
-      <div className={`story-card__grid${person.stories.length === 0 ? " story-card__grid--empty" : ""}`}>
-        {person.stories.map((story, index) => {
-          const hidden = hide({ id: person.id, explicit: story.explicit === true });
-          return (
-            <button
-              type="button"
-              key={story.id}
-              className={`story-thumb${hidden ? " story-thumb--hidden" : ""}`}
-              onClick={() => onOpen(index)}
-              aria-label={`Ver la historia de ${person.mine ? "tu cuenta" : person.name}, ${index + 1} de ${person.stories.length}${hidden ? ", foto tapada" : ""}`}
-            >
-              <img src={story.thumb} alt="" loading="lazy" draggable={false} />
-              {hidden && <ExplicitTileMark />}
-              <AiChip origin={story.ai} compact />
-            </button>
-          );
-        })}
-        {onAdd && person.stories.length === 0 && (
-          <button type="button" className="story-card__empty-add" onClick={onAdd}>
-            <CameraIcon />
-            <span>Sacar la primera foto</span>
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
 export function StoriesFeed() {
   const navigate = useNavigate();
   const { me } = useMe();
   const enter = useTabTransition();
   const pageRef = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
+  const autoOpened = useRef(false);
   const hide = useExplicitBlur();
 
   const [people, setPeople] = useState<StoryPerson[]>([]);
@@ -104,7 +43,7 @@ export function StoriesFeed() {
   const [error, setError] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [pager, setPager] = useState<Pager | null>(null);
   const [reporting, setReporting] = useState<Reporting | null>(null);
 
   const load = useCallback(async () => {
@@ -155,22 +94,21 @@ export function StoriesFeed() {
   }
 
   function reportStory(person: StoryPerson, story: Story) {
-    // El visor queda debajo de la hoja de reporte; se cierra para que el diálogo se vea.
-    setViewer(null);
     setReporting({ person, story });
   }
 
-  async function removeStory(person: StoryPerson, story: Story) {
-    if (!confirm("¿Borrar esta historia? No se puede deshacer.")) return;
+  async function removeStory(story: Story) {
+    if (!confirm("¿Borrar esta historia? No se puede deshacer.")) return false;
     try {
       await api(`/stories/${story.id}`, { method: "DELETE" });
       setPeople((current) => current.flatMap((entry) => {
-        if (entry.id !== person.id) return [entry];
         const stories = entry.stories.filter((item) => item.id !== story.id);
         return stories.length ? [{ ...entry, stories }] : [];
       }));
+      return true;
     } catch (err) {
       alert(err instanceof Error && err.message ? err.message : "No pudimos borrar la historia. Probá de nuevo.");
+      return false;
     }
   }
 
@@ -183,21 +121,24 @@ export function StoriesFeed() {
     mine: true,
     stories: [],
   } : null);
-  const cards = own ? [own, ...people.filter((person) => !person.mine)] : people;
-  const hasStories = people.some((person) => person.stories.length > 0);
-  const viewerPerson = viewer ? cards.find((person) => person.id === viewer.personId && person.stories.length > 0) : null;
+  const indexPeople = own ? [own, ...people.filter((person) => !person.mine)] : people.filter((person) => !person.mine);
+  const hasStories = indexPeople.some((person) => person.stories.length > 0);
+  const firstWithStories = indexPeople.find((person) => !person.mine && person.stories.length > 0)
+    ?? (own && own.stories.length > 0 ? own : null);
 
   useEffect(() => {
-    if (viewer && !viewerPerson) setViewer(null);
-  }, [viewer, viewerPerson]);
+    if (status !== "ready" || autoOpened.current || !firstWithStories) return;
+    autoOpened.current = true;
+    setPager({ personId: firstWithStories.id });
+  }, [status, firstWithStories]);
 
-  const viewerItems: Media[] = viewerPerson?.stories.map((story) => ({
-    url: story.url,
-    kind: "photo",
-    thumb: story.thumb,
-    seconds: null,
-    ai: story.ai,
-  })) ?? [];
+  function openPager(person: StoryPerson) {
+    if (!person.stories.length) {
+      if (person.mine) goCamera();
+      return;
+    }
+    setPager({ personId: person.id });
+  }
 
   return (
     <div ref={pageRef} className={`page stories-page ${enter}`}>
@@ -240,15 +181,22 @@ export function StoriesFeed() {
 
       {status === "ready" && hasStories && (
         <div className="stories-list">
-          {cards.map((person) => (
-            <StoryCard
-              key={person.id}
-              person={person}
-              hide={(story) => hide({ id: person.id, explicit: story.explicit === true })}
-              onOpen={(start) => setViewer({ personId: person.id, start })}
-              onAdd={person.mine ? goCamera : undefined}
-            />
-          ))}
+          {indexPeople.map((person) => {
+            const latest = person.stories[person.stories.length - 1];
+            const count = person.stories.length;
+            return (
+              <button type="button" key={person.id} className="story-row" onClick={() => openPager(person)}>
+                <StoryAvatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
+                <span className="story-row__who">
+                  <span className="story-row__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
+                  <span className="story-row__meta">
+                    {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
+                  </span>
+                </span>
+                {person.mine ? <CameraIcon /> : <ChevronRightIcon />}
+              </button>
+            );
+          })}
           {nextCursor && (
             <button type="button" className="btn stories-more" onClick={() => void loadMore()} disabled={loadingMore}>
               {loadingMore ? "Cargando…" : "Ver más historias"}
@@ -257,37 +205,31 @@ export function StoriesFeed() {
         </div>
       )}
 
-      {viewer && viewerPerson && (
-        <AlbumViewer
-          key={`${viewerPerson.id}-${viewer.start}`}
-          items={viewerItems}
-          start={viewer.start}
-          title="Historia"
-          ownerName={viewerPerson.mine ? undefined : viewerPerson.name}
-          onClose={() => setViewer(null)}
-          onDelete={viewerPerson.mine ? (index) => {
-            const story = viewerPerson.stories[index];
-            if (story) void removeStory(viewerPerson, story);
-          } : undefined}
-          onReport={viewerPerson.mine ? undefined : (index) => {
-            const story = viewerPerson.stories[index];
-            if (story) reportStory(viewerPerson, story);
-          }}
-          blurred={(index) => {
-            const story = viewerPerson.stories[index];
-            return Boolean(story?.explicit && hide({ id: viewerPerson.id, explicit: true }));
-          }}
+      {pager && hasStories && (
+        <StoryPager
+          people={indexPeople}
+          initialPersonId={pager.personId}
+          paused={Boolean(reporting)}
+          onClose={() => setPager(null)}
+          onAdd={goCamera}
+          onReport={reportStory}
+          onDelete={removeStory}
+          onLoadMore={() => void loadMore()}
+          loadingMore={loadingMore}
+          hasMore={Boolean(nextCursor)}
         />
       )}
 
       {reporting && (
-        <ReportDialog
-          userId={reporting.person.id}
-          name={reporting.person.name}
-          messageId={reporting.story.id}
-          messageKind="story"
-          onClose={() => setReporting(null)}
-        />
+        <div className="story-report-layer">
+          <ReportDialog
+            userId={reporting.person.id}
+            name={reporting.person.name}
+            messageId={reporting.story.id}
+            messageKind="story"
+            onClose={() => setReporting(null)}
+          />
+        </div>
       )}
     </div>
   );

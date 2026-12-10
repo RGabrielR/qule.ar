@@ -22,14 +22,16 @@ Hacé el recorrido completo en **Fotos del perfil** y en **Álbum privado**, des
 Repetí esta checklist cuando cambie la cámara, la pantalla de publicación, el visor o la limpieza de historias. La cámara del navegador **solo funciona por HTTPS** (o en `localhost`), así que no alcanza con abrir la app por IP.
 
 - [ ] Desde **Gente**, deslizá a la izquierda y comprobá que abre la cámara. También tiene que abrir con el botón **Agregar** de Historias, sin depender del gesto.
-- [ ] Aceptá el permiso de cámara y sacá una foto. Se ve la vista previa, **Repetir** vuelve a prender la cámara y **Publicar** lleva al feed con la historia propia primera.
+- [ ] Aceptá el permiso de cámara y sacá una foto. Se ve la vista previa, **Repetir** vuelve a prender la cámara y **Publicar** abre el visor. Si hay historias de otras personas, se empieza por la primera de ellas; con **Personas** podés saltar a **Tu historia**.
 - [ ] Rechazá el permiso (o probá en una compu sin cámara). Aparece el aviso y se puede **elegir una foto del dispositivo**; esa foto también se publica.
+- [ ] Con una persona que tenga dos o más fotos, comprobá que hay **una barra por foto**, que la barra de la foto actual se llena en **10 segundos** y que al terminar pasa sola a la siguiente. Deslizá para arriba y para abajo: cambia de foto y **no cierra** el visor. Al volver a una foto, su barra arranca de nuevo.
+- [ ] Mantené presionada la foto o cambiá de pestaña: el avance se pausa y sigue al volver. Si la foto está tapada por ser explícita, la barra no corre hasta que elijas verla.
 - [ ] Mientras la cámara está prendida, cambiá de app o bloqueá el teléfono. Al volver, la cámara está apagada y se puede volver a prender; no queda el indicador de cámara encendido.
-- [ ] Publicá, recargá la app y abrí la historia desde el feed. La foto se ve, se puede borrar desde el visor propio y deja de aparecer.
+- [ ] Publicá, recargá la app y abrí la historia desde la lista. La foto se ve, se puede borrar desde el visor propio con **Borrar esta historia** y deja de aparecer.
 - [ ] Si podés, adelantá el reloj del servidor de prueba o esperá el vencimiento: la historia deja de mostrarse y su archivo se borra. No alcanza con que desaparezca de la pantalla.
 - [ ] Probá con otra cuenta que no sea la dueña: la historia se ve, no aparece el botón de borrar y las bloqueadas o suspendidas no aparecen.
 - [ ] Desde esa otra cuenta, abrí el visor y **reportá la historia**. En Moderación tiene que aparecer como **Historia**, con la foto guardada como prueba y pixelada hasta destaparla. **Borrar esta historia** la saca del feed y conserva la copia.
-- [ ] Revisá el feed y la cámara a 375 px en **Oscuro** y **Penumbra**, con movimiento reducido, y en escritorio. La barra de abajo no se ve dentro de la cámara y nada se sale de la pantalla.
+- [ ] Revisá la lista, el visor y la cámara a 375 px en **Oscuro** y **Penumbra**, con movimiento reducido, y en escritorio. La barra de abajo no se ve dentro de la cámara ni del visor y nada se sale de la pantalla.
 - [ ] En iPhone (Safari y app instalada) y en Android (Chrome y app instalada), comprobá que la cámara no quede prendida al cerrar la pantalla y que el selector de archivos abra la galería.
 
 Usá una cuenta y fotos de prueba, sin datos personales. No adjuntes capturas con caras, ubicaciones ni credenciales.

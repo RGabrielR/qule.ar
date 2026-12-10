@@ -3,6 +3,9 @@ import { createAccount, signIn } from "./fixtures";
 
 test.use({ serviceWorkers: "block" });
 
+const STORY_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACgAAAAyCAIAAACh0Q7HAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAUklEQVRYhe3YwQkAMAhD0e6TYTJ/tukYPfSBd0HUT/5Z86SOxjXqWa44p3og8zIDEoXFwGJhcbAYWCwsDhalxQjmpSJGvoRuKsE2SjEk6j7B4gWU11kHi0SeIwAAAABJRU5ErkJggg==", "base64");
+const BLUE_STORY_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACgAAAAyCAIAAACh0Q7HAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAUklEQVRYhe3YwQkAMAhD0Y6TmTJnBuwYPfSBd0HUT/5J96SOxjXqWK45p3og8TIHEoXFwWJhMbA4WCwsBhalxQnmpSJCvoxuKsEWSnEkaj7B4gU6tnZoypFIGwAAAABJRU5ErkJggg==", "base64");
+
 /** Una cámara de mentira: un canvas rojo que entrega un video en vivo, como el de un celular. */
 function fakeCamera() {
   navigator.mediaDevices.getUserMedia = async (constraints) => {
@@ -84,18 +87,20 @@ test("saca una foto, la repite, publica y la puede borrar del visor", async ({ p
   await page.getByRole("button", { name: "Publicar", exact: true }).click();
 
   await expect(page).toHaveURL(/\/historias$/);
+  await expect(page.getByRole("dialog", { name: "Historias" })).toBeVisible();
+  await page.getByRole("button", { name: "Personas", exact: true }).click();
+  await page.locator(".story-person").filter({ hasText: "Tu historia" }).click();
   await expect(page.getByRole("heading", { name: "Tu historia" })).toBeVisible();
-  await expect(page.getByText("Se ve durante 24 horas")).toBeVisible();
+  await expect(page.locator(".story-pager__bar")).toHaveCount(1);
+  await expect(page.locator(".story-pager__bar-fill")).toHaveCSS("animation-duration", "10s");
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBeTruthy();
   expect(keys[0]).toBe(keys[1]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 
-  await page.getByRole("button", { name: /Ver la historia de tu cuenta, 1 de 1/ }).click();
-  await expect(page.getByRole("dialog", { name: "Historia" })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Borrar esta historia" }).click();
-  await expect(page.getByRole("dialog", { name: "Historia" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Historias" })).toHaveCount(0);
   await expect(page.getByText("Todavía no hay historias.")).toBeVisible();
 });
 
@@ -116,13 +121,49 @@ test("se puede reportar la historia de otra persona desde el visor", async ({ pa
   const reporter = await createAccount(baseURL!, "Quien Reporta");
   await signIn(page, reporter);
   await page.getByRole("link", { name: "Historias", exact: true }).click();
-  await page.getByRole("button", { name: new RegExp(`Ver la historia de ${author.name}, 1 de 1`) }).click();
+  await expect(page.getByRole("dialog", { name: "Historias" })).toBeVisible();
+  await page.getByRole("button", { name: "Personas", exact: true }).click();
+  await page.locator(".story-person").filter({ hasText: author.name }).click();
+  await expect(page.getByRole("heading", { name: author.name })).toBeVisible();
   await page.getByRole("button", { name: "Reportar esta historia" }).click();
   await expect(page.getByRole("heading", { name: `Reportar una historia de ${author.name}` })).toBeVisible();
   await page.getByRole("button", { name: "acoso", exact: true }).click();
   await page.getByLabel("Contanos qué pasó").fill("Contexto sintético para probar el reporte de una historia. ".repeat(3));
   await page.getByRole("button", { name: "Reportar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Gracias por avisar" })).toBeVisible();
+});
+
+test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, baseURL }) => {
+  const author = await createAccount(baseURL!, "Historia Doble");
+  const authorApi = await request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+  try {
+    expect(await authorApi.post("/api/auth/sign-in/email", { data: { email: author.email, password: author.password } })).toBeOK();
+    for (let i = 0; i < 2; i++) {
+      const published = await authorApi.post("/api/stories", {
+        multipart: { file: { name: `historia-${i}.png`, mimeType: "image/png", buffer: BLUE_STORY_PNG } },
+      });
+      expect(published).toBeOK();
+    }
+  } finally {
+    await authorApi.dispose();
+  }
+
+  const viewer = await createAccount(baseURL!, "Quien Mira");
+  await signIn(page, viewer);
+  await page.getByRole("link", { name: "Historias", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Historias" })).toBeVisible();
+  await page.getByRole("button", { name: "Personas", exact: true }).click();
+  await page.locator(".story-person").filter({ hasText: author.name }).click();
+
+  await expect(page.getByRole("heading", { name: author.name })).toBeVisible();
+  await expect(page.locator(".story-pager__bar")).toHaveCount(2);
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
+  await expect(page.locator(".story-pager__bar--done")).toHaveCount(0);
+
+  // Sin tocar nada, la primera barra se llena y pasa a la segunda foto.
+  await expect(page.locator(".story-pager__meta")).toContainText("2 de 2", { timeout: 12_000 });
+  await expect(page.locator(".story-pager__bar--done")).toHaveCount(1);
+  await expect(page.locator(".story-pager__bar-fill")).toHaveCount(1);
 });
 
 test("sin permiso de cámara se puede elegir una foto del dispositivo", async ({ page, baseURL }) => {
@@ -144,5 +185,8 @@ test("sin permiso de cámara se puede elegir una foto del dispositivo", async ({
   await expect(page.getByAltText("Vista previa de tu historia")).toBeVisible();
   await page.getByRole("button", { name: "Publicar", exact: true }).click();
   await expect(page).toHaveURL(/\/historias$/);
+  await expect(page.getByRole("dialog", { name: "Historias" })).toBeVisible();
+  await page.getByRole("button", { name: "Personas", exact: true }).click();
+  await page.locator(".story-person").filter({ hasText: "Tu historia" }).click();
   await expect(page.getByRole("heading", { name: "Tu historia" })).toBeVisible();
 });
