@@ -1581,6 +1581,11 @@ html:has(.legal) { overscroll-behavior: none; }
   .story-thumb, .story-camera__shutter { transition: none; }
   .story-camera__spinner { animation: none; }
 }
+/* El visor de Historias deja ver la barra de abajo: no la tapa. */
+@media (max-width: 1023px) {
+  .story-pager { bottom: calc(var(--tabbar-h) + var(--tabbar-inset)); }
+  .story-pager__foot { padding-bottom: 10px; }
+}
 
 /* ---------- Compu: barra lateral y lista y detalle lado a lado ----------
    Desde 1024 px (el mismo ancho que useDesktop en features/desktop/useDesktop.ts). La barra de abajo pasa a ser una
@@ -1589,8 +1594,8 @@ html:has(.legal) { overscroll-behavior: none; }
    pantallas de una sola columna (perfil, Yo, configuración) quedan centradas, a un ancho cómodo para leer. */
 @media (min-width: 1024px) {
   .shell { --sidebar-w: 232px; --split-list-w: 360px; --people-grid-columns: 6; max-width: none; border-inline: 0; padding-left: var(--sidebar-w); }
-  /* La cámara no tiene barra lateral: ocupa toda la pantalla, como el visor. */
-  .shell--camera { padding-left: 0; }
+  /* El visor también deja ver la barra lateral. */
+  .story-pager { left: var(--sidebar-w); }
 
   /* La barra de pestañas, al costado */
   .tabbar { position: fixed; inset-block: 0; left: 0; z-index: var(--z-sticky); width: var(--sidebar-w); display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; border-top: 0; border-right: 1px solid var(--line); }

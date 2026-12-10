@@ -262,7 +262,7 @@ function ShellContent() {
   const unreadLabel = unread > 99 ? "99+" : String(unread);
 
   return (
-    <div ref={chatShell} className={`shell${inThread ? " shell--thread" : ""}${inCamera ? " shell--camera" : ""}${canSwipeTabs ? " shell--swipe" : ""}`}>
+    <div ref={chatShell} className={`shell${inThread ? " shell--thread" : ""}${canSwipeTabs ? " shell--swipe" : ""}`}>
       <main className="shell__main" ref={main} {...swipeHandlers}>
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
@@ -273,7 +273,7 @@ function ShellContent() {
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}
         </div>
       )}
-      {!inThread && !inCamera && (
+      {!inThread && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
           <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item">

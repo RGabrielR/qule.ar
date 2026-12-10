@@ -63,11 +63,17 @@ test("Historias está entre Grupos y Mensajes, y el swipe desde Gente abre la c�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 
   await expect(page).toHaveURL(/\/cerca/);
-  await swipeLeft(page);
+  await touchSwipe(page, { x: 90, y: 160 }, { x: 300, y: 160 });
   await expect(page).toHaveURL(/\/historias\/nueva$/);
   await expect(page.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
-  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await expect(page.locator(".tabbar")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cerrar la cámara" })).toBeVisible();
+
+  // Hacia la izquierda sigue la navegación normal: Gente -> Grupos.
+  await page.getByRole("link", { name: "Gente", exact: true }).click();
+  await expect(page).toHaveURL(/\/cerca$/);
+  await swipeLeft(page);
+  await expect(page).toHaveURL(/\/grupos$/);
 });
 
 test("saca una foto, la repite, publica y la puede borrar del visor", async ({ page, baseURL }) => {
@@ -105,6 +111,7 @@ test("saca una foto, la repite, publica y la puede borrar del visor", async ({ p
 
   await expect(page).toHaveURL(/\/historias$/);
   await expect(page.getByRole("dialog", { name: "Historias" })).toBeVisible();
+  await expect(page.locator(".tabbar")).toBeVisible();
   await page.getByRole("button", { name: "Personas", exact: true }).click();
   await page.locator(".story-person").filter({ hasText: "Tu historia" }).click();
   await expect(page.getByRole("heading", { name: "Tu historia" })).toBeVisible();
@@ -257,6 +264,7 @@ test("sin permiso de cámara se puede elegir una foto del dispositivo", async ({
   await page.getByRole("button", { name: "Publicar", exact: true }).click();
   await expect(page).toHaveURL(/\/historias$/);
   await expect(page.getByRole("dialog", { name: "Historias" })).toBeVisible();
+  await expect(page.locator(".tabbar")).toBeVisible();
   await page.getByRole("button", { name: "Personas", exact: true }).click();
   await page.locator(".story-person").filter({ hasText: "Tu historia" }).click();
   await expect(page.getByRole("heading", { name: "Tu historia" })).toBeVisible();

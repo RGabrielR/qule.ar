@@ -6,7 +6,7 @@ export const TAB_PATHS = ["/cerca", "/grupos", "/historias", "/mensajes", "/yo"]
 const EDGE_GUTTER = 24;
 const SWIPE_DISTANCE = 64;
 const CAMERA_PATH = "/historias/nueva";
-/** Desde Gente, el gesto hacia la izquierda abre la cámara en vez de pasar a Grupos. */
+/** Desde Gente, el gesto hacia la derecha abre la cámara; hacia la izquierda sigue el orden normal de pestañas. */
 const CAMERA_FROM: Partial<Record<(typeof TAB_PATHS)[number], string>> = { "/cerca": CAMERA_PATH };
 const cameraFrom = (pathname: string) => (CAMERA_FROM as Record<string, string | undefined>)[pathname];
 
@@ -73,7 +73,7 @@ export function useTabSwipe() {
       if (Math.abs(dx) < 10 || Math.abs(dx) < dy * 1.5) return;
       from.horizontal = true;
     }
-    const target = dx < 0 ? cameraFrom(pathname) ?? TAB_PATHS[index + 1] : TAB_PATHS[index - 1];
+    const target = dx > 0 ? cameraFrom(pathname) ?? TAB_PATHS[index - 1] : TAB_PATHS[index + 1];
     const limit = target ? main.current.clientWidth * 0.55 : 36;
     offset.current = Math.sign(dx) * Math.min(Math.abs(dx) * (target ? 1 : 0.2), limit);
     main.current.style.translate = `${offset.current}px`;
@@ -88,7 +88,7 @@ export function useTabSwipe() {
     const dy = clientY - from.y;
     if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return cancel();
     const step = dx < 0 ? 1 : -1;
-    const camera = dx < 0 ? cameraFrom(pathname) : undefined;
+    const camera = dx > 0 ? cameraFrom(pathname) : undefined;
     const next = camera ?? TAB_PATHS[index + step];
     if (!next || !main.current) return cancel();
     start.current = null;
