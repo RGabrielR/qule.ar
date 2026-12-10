@@ -160,7 +160,17 @@ test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, 
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
   await expect(page.locator(".story-pager__bar--done")).toHaveCount(0);
 
-  // Sin tocar nada, la primera barra se llena y pasa a la segunda foto.
+  // Tocar a la derecha pasa a la siguiente; a la izquierda, a la anterior.
+  const scroller = page.locator(".story-pager__scroll");
+  const currentIndex = () => scroller.evaluate((el) => Math.round(el.scrollTop / el.clientHeight));
+  await page.mouse.click(330, 300);
+  await expect(page.locator(".story-pager__meta")).toContainText("2 de 2");
+  await expect.poll(currentIndex).toBe(1);
+  await page.mouse.click(40, 300);
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
+  await expect.poll(currentIndex).toBe(0);
+
+  // Al volver a la primera, la barra reinicia y avanza sola a los 10 segundos.
   await expect(page.locator(".story-pager__meta")).toContainText("2 de 2", { timeout: 12_000 });
   await expect(page.locator(".story-pager__bar--done")).toHaveCount(1);
   await expect(page.locator(".story-pager__bar-fill")).toHaveCount(1);

@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type { Story, StoryPerson } from "../../api";
 import { ChevronRightIcon, CloseIcon, FlagIcon, TrashIcon } from "../../components/Icons";
 import { UserName } from "../../components/UserName";
@@ -84,6 +93,8 @@ export function StoryPager({
   const peopleCloseRef = useRef<HTMLButtonElement>(null);
   const programmatic = useRef<number | null>(null);
   const scrollTimer = useRef<number | undefined>(undefined);
+  const tapStart = useRef<{ x: number; y: number; time: number } | null>(null);
+  const suppressClick = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -250,9 +261,48 @@ export function StoryPager({
     }
   }
 
-  function toggleChrome(event: ReactMouseEvent<HTMLDivElement>) {
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    setHolding(true);
+    tapStart.current = { x: event.clientX, y: event.clientY, time: Date.now() };
+    suppressClick.current = false;
+  }
+
+  function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = tapStart.current;
+    if (!start) return;
+    if (Math.abs(event.clientX - start.x) > 10 || Math.abs(event.clientY - start.y) > 10) {
+      suppressClick.current = true;
+    }
+  }
+
+  function onPointerUp() {
+    setHolding(false);
+    const start = tapStart.current;
+    if (start && Date.now() - start.time > 400) suppressClick.current = true;
+    tapStart.current = null;
+  }
+
+  function onPointerCancel() {
+    setHolding(false);
+    tapStart.current = null;
+    suppressClick.current = true;
+  }
+
+  function onStageClick(event: ReactMouseEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest("button, a, .explicit-veil")) return;
-    setChrome((visible) => !visible);
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    if (!activeSlide || !activePerson || activePerson.stories.length <= 1) {
+      setChrome((visible) => !visible);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    if (x < rect.width / 3) goTo(active - 1);
+    else if (x > (rect.width * 2) / 3) goTo(active + 1);
+    else setChrome((visible) => !visible);
   }
 
   if (!total) return null;
@@ -271,10 +321,11 @@ export function StoryPager({
         ref={scrollerRef}
         className="story-pager__scroll"
         onScroll={onScroll}
-        onClick={toggleChrome}
-        onPointerDown={() => setHolding(true)}
-        onPointerUp={() => setHolding(false)}
-        onPointerCancel={() => setHolding(false)}
+        onClick={onStageClick}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onPointerLeave={() => setHolding(false)}
       >
         {slides.map((slide, index) => {
