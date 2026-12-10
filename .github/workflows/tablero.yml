@@ -57,8 +57,18 @@ jobs:
             const issue = context.payload.issue;
             const number = Number(process.env.TABLERO_PROYECTO);
             if (!process.env.TABLERO_TOKEN || !number) return core.setFailed("Falta TABLERO_TOKEN o TABLERO_PROYECTO");
-            // github-script v7 no trae getOctokit: se usa el mismo cliente con el token del tablero
-            const gql = github.graphql.defaults({ headers: { authorization: `token ${process.env.TABLERO_TOKEN}` } });
+            // github-script v7 no trae getOctokit, y el cliente `github` pisa cualquier otro token con el GITHUB_TOKEN,
+            // que no puede escribir en el tablero: se llama directo a la API con el token del tablero
+            const gql = async (query, variables) => {
+              const res = await fetch("https://api.github.com/graphql", {
+                method: "POST",
+                headers: { authorization: `bearer ${process.env.TABLERO_TOKEN}`, "content-type": "application/json", "user-agent": "qule-tablero" },
+                body: JSON.stringify({ query, variables }),
+              });
+              const json = await res.json();
+              if (!res.ok || json.errors) throw new Error(`El tablero respondió ${res.status}: ${JSON.stringify(json.errors ?? json.message)}`);
+              return json.data;
+            };
 
             const normalizar = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
             const responder = (body) => github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body });
@@ -136,8 +146,18 @@ jobs:
           script: |
             const number = Number(process.env.TABLERO_PROYECTO);
             if (!process.env.TABLERO_TOKEN || !number) return core.setFailed("Falta TABLERO_TOKEN o TABLERO_PROYECTO");
-            // github-script v7 no trae getOctokit: se usa el mismo cliente con el token del tablero
-            const gql = github.graphql.defaults({ headers: { authorization: `token ${process.env.TABLERO_TOKEN}` } });
+            // github-script v7 no trae getOctokit, y el cliente `github` pisa cualquier otro token con el GITHUB_TOKEN,
+            // que no puede escribir en el tablero: se llama directo a la API con el token del tablero
+            const gql = async (query, variables) => {
+              const res = await fetch("https://api.github.com/graphql", {
+                method: "POST",
+                headers: { authorization: `bearer ${process.env.TABLERO_TOKEN}`, "content-type": "application/json", "user-agent": "qule-tablero" },
+                body: JSON.stringify({ query, variables }),
+              });
+              const json = await res.json();
+              if (!res.ok || json.errors) throw new Error(`El tablero respondió ${res.status}: ${JSON.stringify(json.errors ?? json.message)}`);
+              return json.data;
+            };
 
             const { user } = await gql(`query($owner: String!, $number: Int!) {
               user(login: $owner) { projectV2(number: $number) { id
