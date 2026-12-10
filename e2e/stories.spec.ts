@@ -35,6 +35,23 @@ async function swipeLeft(page: import("@playwright/test").Page) {
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
+async function touchSwipe(
+  page: import("@playwright/test").Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  for (let i = 1; i <= 10; i++) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: from.x + ((to.x - from.x) * i) / 10, y: from.y + ((to.y - from.y) * i) / 10 }],
+    });
+    await page.waitForTimeout(16);
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
 test("Historias está entre Grupos y Mensajes, y el swipe desde Gente abre la cámara", async ({ page, baseURL }) => {
   await page.addInitScript(fakeCamera);
   const account = await createAccount(baseURL!, "Cámara Orden");
@@ -160,20 +177,64 @@ test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, 
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
   await expect(page.locator(".story-pager__bar--done")).toHaveCount(0);
 
-  // Tocar a la derecha pasa a la siguiente; a la izquierda, a la anterior.
-  const scroller = page.locator(".story-pager__scroll");
-  const currentIndex = () => scroller.evaluate((el) => Math.round(el.scrollTop / el.clientHeight));
+  // Las fotos de una misma persona pasan en horizontal; el encabezado no se esconde.
+  const track = page.locator('.story-pager__person[data-active="true"] .story-pager__track');
+  const currentStory = () => track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
   await page.mouse.click(330, 300);
   await expect(page.locator(".story-pager__meta")).toContainText("2 de 2");
-  await expect.poll(currentIndex).toBe(1);
+  await expect.poll(currentStory).toBe(1);
+  await expect(page.locator(".story-pager__chrome")).toBeVisible();
   await page.mouse.click(40, 300);
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
-  await expect.poll(currentIndex).toBe(0);
+  await expect.poll(currentStory).toBe(0);
+  await expect(page.locator(".story-pager__chrome")).toBeVisible();
+
+  // El vertical cambia de persona y, al final de la última, muestra el cierre.
+  await page.locator(".story-pager").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByText("Eso es todo por ahora")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
 
   // Al volver a la primera, la barra reinicia y avanza sola a los 10 segundos.
   await expect(page.locator(".story-pager__meta")).toContainText("2 de 2", { timeout: 12_000 });
   await expect(page.locator(".story-pager__bar--done")).toHaveCount(1);
   await expect(page.locator(".story-pager__bar-fill")).toHaveCount(1);
+});
+
+test("las fotos pasan en horizontal y las personas en vertical", async ({ page, baseURL }) => {
+  const first = await createAccount(baseURL!, "Autora Horizontal");
+  const second = await createAccount(baseURL!, "Autor Vertical");
+  for (const [account, name] of [[first, "a1"], [second, "b1"], [first, "a2"]] as const) {
+    const api = await request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+    try {
+      expect(await api.post("/api/auth/sign-in/email", { data: { email: account.email, password: account.password } })).toBeOK();
+      expect(await api.post("/api/stories", {
+        multipart: { file: { name: `${name}.png`, mimeType: "image/png", buffer: BLUE_STORY_PNG } },
+      })).toBeOK();
+    } finally {
+      await api.dispose();
+    }
+  }
+
+  const viewer = await createAccount(baseURL!, "Quien Mira Gestos");
+  await signIn(page, viewer);
+  await page.getByRole("link", { name: "Historias", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Historias" })).toBeVisible();
+  await page.getByRole("button", { name: "Personas", exact: true }).click();
+  await page.locator(".story-person").filter({ hasText: first.name }).click();
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
+
+  // Con el dedo, las fotos de la misma persona pasan en horizontal.
+  await touchSwipe(page, { x: 320, y: 400 }, { x: 70, y: 400 });
+  await expect(page.locator(".story-pager__meta")).toContainText("2 de 2", { timeout: 5000 });
+  await expect(page.locator(".story-pager__chrome")).toBeVisible();
+
+  // El gesto vertical cambia de persona y el encabezado sigue visible.
+  await touchSwipe(page, { x: 187, y: 620 }, { x: 187, y: 180 });
+  await expect(page.getByRole("heading", { name: second.name })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
+  await expect(page.locator(".story-pager__chrome")).toBeVisible();
 });
 
 test("sin permiso de cámara se puede elegir una foto del dispositivo", async ({ page, baseURL }) => {
