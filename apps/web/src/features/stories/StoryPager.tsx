@@ -7,18 +7,24 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type TouchEvent as ReactTouchEvent,
   type UIEvent as ReactUIEvent,
 } from "react";
+import { useLocation, useNavigate } from "react-router";
 import type { Story, StoryPerson } from "../../api";
 import { ChevronRightIcon, CloseIcon, FlagIcon, TrashIcon } from "../../components/Icons";
 import { UserName } from "../../components/UserName";
 import { ExplicitVeil } from "../explicit/ExplicitVeil";
 import { useExplicitBlur } from "../explicit/useExplicitBlur";
+import { markTabSwipe } from "../navigation/pageTransition";
+import { TAB_PATHS } from "../navigation/useTabSwipe";
 import { AiChip } from "../photos/AiChip";
 import { StoryAvatar } from "./StoryAvatar";
 
 /** Cada foto se ve 10 segundos; la barra de arriba se llena en ese tiempo y pasa sola a la siguiente. */
 const STORY_MS = 10_000;
+const TAB_SWIPE_DISTANCE = 64;
+const TAB_EDGE_GUTTER = 24;
 
 export function agoLabel(iso: string) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -90,8 +96,12 @@ export function StoryPager({
   const storyTimer = useRef<number | undefined>(undefined);
   const tapStart = useRef<{ x: number; y: number; time: number } | null>(null);
   const suppressClick = useRef(false);
+  const tabSwipe = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const currentTabIndex = TAB_PATHS.indexOf(pathname as (typeof TAB_PATHS)[number]);
 
   const [personIndex, setPersonIndex] = useState(startPerson);
   const [storyIndex, setStoryIndex] = useState(0);
@@ -380,6 +390,55 @@ export function StoryPager({
     suppressClick.current = true;
   }
 
+  function onTabSwipeStart(event: ReactTouchEvent<HTMLDivElement>) {
+    if (paused || peopleOpen || currentTabIndex < 0 || event.touches.length !== 1) return;
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest("button, a, input, textarea, select, [contenteditable], .explicit-veil")) return;
+    const { clientX, clientY } = event.touches[0];
+    if (clientX <= TAB_EDGE_GUTTER || clientX >= document.documentElement.clientWidth - TAB_EDGE_GUTTER) return;
+    tabSwipe.current = { x: clientX, y: clientY, horizontal: false };
+  }
+
+  function onTabSwipeMove(event: ReactTouchEvent<HTMLDivElement>) {
+    const from = tabSwipe.current;
+    if (!from) return;
+    if (event.touches.length !== 1) {
+      tabSwipe.current = null;
+      return;
+    }
+    const { clientX, clientY } = event.touches[0];
+    const dx = clientX - from.x;
+    const dy = clientY - from.y;
+    if (!from.horizontal) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+        tabSwipe.current = null;
+        return;
+      }
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      from.horizontal = true;
+    }
+  }
+
+  function onTabSwipeEnd(event: ReactTouchEvent<HTMLDivElement>) {
+    const from = tabSwipe.current;
+    tabSwipe.current = null;
+    if (!from?.horizontal || paused || currentTabIndex < 0) return;
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - from.x;
+    const dy = touch.clientY - from.y;
+    if (Math.abs(dx) < TAB_SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const step = dx < 0 ? 1 : -1;
+    const next = TAB_PATHS[currentTabIndex + step];
+    if (!next) return;
+    markTabSwipe();
+    void navigate(next);
+  }
+
+  function onTabSwipeCancel() {
+    tabSwipe.current = null;
+  }
+
   function onStageClick(event: ReactMouseEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest("button, a, .explicit-veil")) return;
     if (suppressClick.current) {
@@ -416,6 +475,10 @@ export function StoryPager({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onPointerLeave={() => setHolding(false)}
+        onTouchStart={onTabSwipeStart}
+        onTouchMove={onTabSwipeMove}
+        onTouchEnd={onTabSwipeEnd}
+        onTouchCancel={onTabSwipeCancel}
       >
         {ordered.map((person, personPosition) => (
           <div

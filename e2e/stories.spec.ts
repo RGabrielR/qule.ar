@@ -184,7 +184,7 @@ test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, 
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
   await expect(page.locator(".story-pager__bar--done")).toHaveCount(0);
 
-  // Las fotos de una misma persona pasan en horizontal; el encabezado no se esconde.
+  // Las fotos de una misma persona se pasan tocando los costados; el encabezado no se esconde.
   const track = page.locator('.story-pager__person[data-active="true"] .story-pager__track');
   const currentStory = () => track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
   await page.mouse.click(330, 300);
@@ -209,7 +209,7 @@ test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, 
   await expect(page.locator(".story-pager__bar-fill")).toHaveCount(1);
 });
 
-test("las fotos pasan en horizontal y las personas en vertical", async ({ page, baseURL }) => {
+test("el swipe horizontal cambia de pestaña y el vertical de persona", async ({ page, baseURL }) => {
   const first = await createAccount(baseURL!, "Autora Horizontal");
   const second = await createAccount(baseURL!, "Autor Vertical");
   for (const [account, name] of [[first, "a1"], [second, "b1"], [first, "a2"]] as const) {
@@ -232,10 +232,15 @@ test("las fotos pasan en horizontal y las personas en vertical", async ({ page, 
   await page.locator(".story-person").filter({ hasText: first.name }).click();
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
 
-  // Con el dedo, las fotos de la misma persona pasan en horizontal.
+  // El swipe horizontal dentro del visor cambia de pestaña, no de foto.
   await touchSwipe(page, { x: 320, y: 400 }, { x: 70, y: 400 });
-  await expect(page.locator(".story-pager__meta")).toContainText("2 de 2", { timeout: 5000 });
-  await expect(page.locator(".story-pager__chrome")).toBeVisible();
+  await expect(page).toHaveURL(/\/mensajes$/, { timeout: 5000 });
+
+  await page.getByRole("link", { name: "Historias", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Historias" })).toBeVisible();
+  await page.getByRole("button", { name: "Personas", exact: true }).click();
+  await page.locator(".story-person").filter({ hasText: first.name }).click();
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
 
   // El gesto vertical cambia de persona y el encabezado sigue visible.
   await touchSwipe(page, { x: 187, y: 620 }, { x: 187, y: 180 });
