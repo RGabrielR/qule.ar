@@ -136,3 +136,46 @@ test("una foto temporal también se cierra deslizando, además de tocando", asyn
   await expect(temporal).toHaveCount(0);
   await expect(page.getByText("Foto temporal · ya la viste")).toBeVisible();
 });
+
+test("volver con el gesto del celular cierra la foto y te deja en el chat", async ({ page, browser, baseURL }) => {
+  const me = await createAccount(baseURL!, "Vuelve Foto");
+  const other = await createAccount(baseURL!, "Manda Otra");
+  await signIn(page, me);
+  const myId = (await (await page.request.get("/api/me")).json()).user.id as string;
+  const otherPage = await browser.newPage({ baseURL });
+  let chatId: string;
+  try {
+    await signIn(otherPage, other);
+    const headers = { Origin: baseURL! };
+    chatId = (await (await otherPage.request.post("/api/conversations", { headers, data: { userId: myId } })).json()).id;
+    const photo = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 140, g: 90, b: 120 } } }).png().toBuffer();
+    await expect(await otherPage.request.post(`/api/conversations/${chatId}/messages`, {
+      headers, multipart: { file: { name: "foto.png", mimeType: "image/png", buffer: photo } },
+    })).toBeOK();
+  } finally {
+    await otherPage.close();
+  }
+
+  await page.goto("/mensajes");
+  await page.goto(`/mensajes/${chatId}`);
+  const viewer = page.locator(".chat-photo-viewer[open]");
+  const open = page.getByRole("button", { name: "Abrir foto" });
+
+  // Volver cierra la foto y queda en el chat
+  await open.click();
+  await expect(viewer).toBeVisible();
+  await page.goBack();
+  await expect(viewer).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/mensajes/${chatId}$`));
+  await expect(open).toBeVisible();
+
+  // Cerrada con la cruz no deja pasos de más: volver sale del chat, como antes
+  await open.click();
+  await expect(viewer).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar foto" }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/mensajes/${chatId}$`));
+  await expect.poll(() => page.evaluate(() => history.state?.usr?.chatPhoto ?? null)).toBeNull();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/mensajes$/);
+});
