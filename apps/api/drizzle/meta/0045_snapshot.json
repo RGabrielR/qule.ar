@@ -1,6 +1,6 @@
 {
-  "id": "1f886c2b-2246-479c-ae1b-6d77eb9b25e9",
-  "prevId": "482e23dc-8d84-4abe-94ac-dcba544852c8",
+  "id": "506ecb9a-b92a-4e7c-a80b-b5133e8a3d20",
+  "prevId": "b1562296-cbf0-4ee7-893a-abe2a5c493e4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1153,6 +1153,13 @@
           "notNull": true,
           "default": false
         },
+        "audio_uploads_paused": {
+          "name": "audio_uploads_paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "photo_ai": {
           "name": "photo_ai",
           "type": "text",
@@ -1647,6 +1654,113 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.group_mention_recipient": {
+      "name": "group_mention_recipient",
+      "schema": "",
+      "columns": {
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "gmr_user_at_idx": {
+          "name": "gmr_user_at_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "group_mention_recipient_message_id_group_message_id_fk": {
+          "name": "group_mention_recipient_message_id_group_message_id_fk",
+          "tableFrom": "group_mention_recipient",
+          "tableTo": "group_message",
+          "columnsFrom": [
+            "message_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "group_mention_recipient_user_id_user_id_fk": {
+          "name": "group_mention_recipient_user_id_user_id_fk",
+          "tableFrom": "group_mention_recipient",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "group_mention_recipient_group_id_group_id_fk": {
+          "name": "group_mention_recipient_group_id_group_id_fk",
+          "tableFrom": "group_mention_recipient",
+          "tableTo": "group",
+          "columnsFrom": [
+            "group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "group_mention_recipient_message_id_user_id_pk": {
+          "name": "group_mention_recipient_message_id_user_id_pk",
+          "columns": [
+            "message_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.group_message": {
       "name": "group_message",
       "schema": "",
@@ -1681,6 +1795,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "mentions": {
+          "name": "mentions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "photo_key": {
           "name": "photo_key",
           "type": "text",
@@ -1695,6 +1816,24 @@
         },
         "photo_hidden_at": {
           "name": "photo_hidden_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_key": {
+          "name": "audio_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_seconds": {
+          "name": "audio_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_hidden_at": {
+          "name": "audio_hidden_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -1828,6 +1967,22 @@
           ],
           "isUnique": false,
           "where": "\"group_message\".\"photo_key\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "gm_audio_idx": {
+          "name": "gm_audio_idx",
+          "columns": [
+            {
+              "expression": "audio_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"group_message\".\"audio_key\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2452,6 +2607,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "instagram_username": {
+          "name": "instagram_username",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "x_username": {
+          "name": "x_username",
+          "type": "varchar(15)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "height_cm": {
           "name": "height_cm",
           "type": "integer",
@@ -2578,6 +2745,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "suspended_until": {
+          "name": "suspended_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "suspend_reason": {
           "name": "suspend_reason",
           "type": "text",
@@ -2658,6 +2831,22 @@
           ],
           "isUnique": false,
           "where": "\"profile\".\"incognito\" = false and \"profile\".\"suspended_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "profile_suspension_expiry_idx": {
+          "name": "profile_suspension_expiry_idx",
+          "columns": [
+            {
+              "expression": "suspended_until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"profile\".\"suspended_until\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3104,6 +3293,87 @@
             },
             {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "report_target_history_idx": {
+          "name": "report_target_history_idx",
+          "columns": [
+            {
+              "expression": "target_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "report_group_history_idx": {
+          "name": "report_group_history_idx",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "report_reporter_history_idx": {
+          "name": "report_reporter_history_idx",
+          "columns": [
+            {
+              "expression": "reporter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
