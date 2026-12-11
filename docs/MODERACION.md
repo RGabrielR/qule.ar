@@ -227,6 +227,16 @@ Quien está suspendido ve el motivo al entrar y puede **pedir una revisión** de
 - El panel muestra el motivo, lo que escribió la persona y los reportes que terminaron en la medida, **sin decir quién reportó**.
 - La respuesta es obligatoria y la persona la lee en la app. Si se levanta, la cuenta vuelve a funcionar enseguida.
 
+## Pedidos de supresión de datos
+
+Cualquier persona puede pedir que borremos su cuenta y sus datos (Ley 25.326), aunque esté suspendida. Lo más simple es "Borrar mi cuenta", en **Yo**. Si no puede entrar y escribe a privacidad@qule.ar:
+
+1. **Verificar:** el pedido tiene que llegar desde el mail de la cuenta. Si no, se le pide que escriba desde ese.
+2. **Acusar recibo** el mismo día. El plazo es de 5 días hábiles desde que llegó.
+3. **Revisar la cuenta** en **Personas**. Si tiene reportes urgentes abiertos (menores, contenido íntimo, amenazas), primero se resuelven: puede hacer falta conservar datos.
+4. **Borrar** con "Borrar cuenta" en **Personas** (solo la administración general). Usa el mismo código que "Borrar mi cuenta": lo que sea prueba de un reporte queda guardado y el resto se borra. Queda en el registro, sin el mail.
+5. **Confirmar por mail** qué se borró y qué queda (copias de seguridad, que se borran solas, y la prueba de un reporte, si la hay).
+
 ## Pendiente
 
 - **Un canal privado de contacto**, por mail, para quien quiere apelar una suspensión o pedir ayuda. Depende del servicio de mails (discusión #25).
