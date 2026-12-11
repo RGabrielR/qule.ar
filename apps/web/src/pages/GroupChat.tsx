@@ -1,4 +1,5 @@
 import { GroupTagList } from "../features/groups/GroupTags";
+import { copyText } from "../features/chat/copyText";
 import { groupOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -98,6 +99,12 @@ function GroupChatThread({ id }: { id: string }) {
     inputRef.current?.setSelectionRange(caret, caret);
   });
   const today = useChatToday();
+
+  async function copyMessage(text: string) {
+    setMenuFor(null);
+    const ok = await copyText(text);
+    setNotice(ok ? { kind: "info", text: "Mensaje copiado." } : { kind: "error", text: "No se pudo copiar el mensaje." });
+  }
 
   function startReply(m: GroupMessage) {
     setMenuFor(null);
@@ -864,6 +871,7 @@ function GroupChatThread({ id }: { id: string }) {
                 <div className="menu" id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
                   {m.status === "published" && <ReactionPicker current={myReaction(m.reactions ?? [], me?.user.id)} onPick={(k) => react(m, k)} />}
                   {m.status === "published" && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
+                  {m.body && !m.poll && <button role="menuitem" onClick={() => void copyMessage(m.body!)}>Copiar</button>}
                   {info.audioPilot && mine && m.status === "published" && m.audio && !m.audio.hidden && (
                     <button role="menuitem" onClick={() => { setMenuFor(null); setSavingAudio(m.id); }}>Guardar o compartir audio</button>
                   )}
