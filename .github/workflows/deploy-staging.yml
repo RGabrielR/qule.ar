@@ -1,0 +1,116 @@
+name: Deploy staging
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  authorize:
+    if: >-
+      github.run_attempt == '1' &&
+      github.event.issue.pull_request &&
+      github.event.comment.body == '/deploy-staging'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.pr.outputs.sha }}
+      repository: ${{ steps.pr.outputs.repository }}
+    steps:
+      - name: Verificar la cuenta y fijar el commit del PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOWED_USERS: ${{ vars.STAGING_DEPLOYER_USERS }}
+          COMMENT: ${{ github.event.comment.body }}
+          ACTOR_LOGIN: ${{ github.event.comment.user.login }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          test "$COMMENT" = /deploy-staging
+          if ! jq -e --arg login "$ACTOR_LOGIN" \
+            'type == "array" and (map(ascii_downcase) | index($login | ascii_downcase)) != null' \
+            <<< "$ALLOWED_USERS" >/dev/null; then
+            echo 'Esta cuenta no está autorizada a desplegar a staging.' >&2
+            exit 1
+          fi
+
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          jq -e --arg repo "$GITHUB_REPOSITORY" \
+            '.state == "open" and .base.repo.full_name == $repo and .head.repo != null' \
+            <<< "$pr" >/dev/null
+          sha=$(jq -er '.head.sha | select(test("^[a-f0-9]{40}$"))' <<< "$pr")
+          repository=$(jq -er '.head.repo.full_name | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))' <<< "$pr")
+          printf 'sha=%s\nrepository=%s\n' "$sha" "$repository" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: authorize
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ needs.authorize.outputs.repository }}
+          ref: ${{ needs.authorize.outputs.sha }}
+          persist-credentials: false
+      - name: Construir la imagen ARM64
+        env:
+          PR_SHA: ${{ needs.authorize.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PR_SHA"
+          docker build --platform linux/arm64 \
+            --build-arg APP_URL=https://staging.qule.ar \
+            --tag "qule-staging:$PR_SHA" .
+          docker save "qule-staging:$PR_SHA" | gzip > "$RUNNER_TEMP/qule-staging.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: qule-staging
+          path: ${{ runner.temp }}/qule-staging.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  deploy:
+    if: github.run_attempt == '1'
+    needs: [authorize, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: staging
+      url: https://staging.qule.ar
+    concurrency:
+      group: qule-staging-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: qule-staging
+          path: ${{ runner.temp }}/staging-image
+      - name: Actualizar staging por SSH
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ vars.STAGING_SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ vars.STAGING_SSH_HOST }}
+          PR_SHA: ${{ needs.authorize.outputs.sha }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          : "${SSH_KEY:?Configurá STAGING_SSH_KEY}"
+          : "${SSH_KNOWN_HOSTS:?Configurá STAGING_SSH_KNOWN_HOSTS}"
+          : "${SSH_HOST:?Configurá STAGING_SSH_HOST}"
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o ConnectTimeout=15 -- "qule-deploy@$SSH_HOST" "$PR_SHA" \
+            < "$RUNNER_TEMP/staging-image/qule-staging.tar.gz"
+          printf 'Staging actualizado desde el PR #%s, commit `%s`.\n' \
+            "$PR_NUMBER" "$PR_SHA" >> "$GITHUB_STEP_SUMMARY"
