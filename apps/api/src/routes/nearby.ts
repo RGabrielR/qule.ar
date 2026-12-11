@@ -17,6 +17,11 @@ import { limit } from "../ratelimit.js";
 const { profile } = schema;
 
 const MAX_OFFSET = 2000;
+/**
+ * Cuántas personas trae Postgres para ordenar en memoria. Con ubicación son las más cercanas (ver nearbyPage);
+ * se puede cambiar por entorno solo para probarlo con pocos perfiles.
+ */
+const CANDIDATES = Number(process.env.NEARBY_CANDIDATES) || 3000;
 /** Cuánto tiempo después de cerrar la app se te sigue mostrando como "hace un rato". */
 const RECENT_MS = 15 * 60_000;
 /** Cuántos días se ve una cuenta en la pestaña Nuevos de Gente. */
@@ -239,6 +244,16 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     );
   }
 
+  // Con ubicación, Postgres trae las más cercanas y no las que entraron más recientemente: si no, con muchas cuentas,
+  // alguien a 2 km que no entra hace unos días quedaba afuera, y aparecía recién al achicar la lista con un filtro
+  // (issue #404). Es una cuenta aproximada (plana, por celda) que solo elige quiénes entran; el orden exacto se hace
+  // en memoria. Quien no muestra su distancia va al final, igual que abajo.
+  const proximity = meHasLoc && me.showDistance
+    ? sql`(case when p.show_distance and p.cell_lat is not null and p.cell_lng is not null
+        then power(p.cell_lat - ${me.cellLat}, 2) + power((p.cell_lng - ${me.cellLng}) * ${Math.cos((me.cellLat! * Math.PI) / 180)}, 2)
+        end) asc nulls last,`
+    : sql``;
+
   // Sin pasar por el ORM: son miles de filas chicas y convertirlas una por una era lo que más tiempo llevaba
   const [hidden, unlisted, favorites, result] = await Promise.all([
     // Ocultos por precaución: varios reportes urgentes sin revisar (ver moderation.ts)
@@ -250,8 +265,8 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
       select p.user_id, p.cell_lat, p.cell_lng, p.show_distance, (extract(epoch from p.last_seen_at) * 1000)::float8 as seen
       from profile p
       where ${sql.join(conds, sql` and `)}
-      order by p.last_seen_at desc
-      limit 3000`),
+      order by ${proximity} p.last_seen_at desc
+      limit ${CANDIDATES}`),
   ]);
   const rows = (result as unknown as { rows: Candidate[] }).rows;
   const favs = new Set(favorites.map((r) => r.id));
@@ -272,7 +287,9 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
   candidates.sort((a, b) =>
     (a.km ?? far) - (b.km ?? far) ||
     Number(b.online) - Number(a.online) ||
-    b.seen - a.seen);
+    b.seen - a.seen ||
+    // Al final el id, para que el orden no dependa de cómo devuelve las filas Postgres (y las páginas no se pisen)
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const page = candidates.slice(f.offset, f.offset + f.limit);
   const end = f.offset + page.length;
