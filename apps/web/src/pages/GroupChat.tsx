@@ -1,6 +1,6 @@
 import { GroupTagList } from "../features/groups/GroupTags";
 import { groupOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 import { UserName } from "../components/UserName";
@@ -28,7 +28,7 @@ import { CreatePollButton, CreatePollDialog } from "../features/polls/CreatePoll
 import { PollCard } from "../features/polls/PollCard";
 import { applyMyVote, applyPollTotals } from "../features/polls/polls";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
-import { ChatPhotoViewer } from "../features/messages/ChatPhotoViewer";
+import { GroupPhotoFeed } from "../features/groups/GroupPhotoFeed";
 import { PHOTO_ACCEPT, preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { useSectionBack } from "../useSectionBack";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
@@ -204,6 +204,13 @@ function GroupChatThread({ id }: { id: string }) {
   const groupPhotoInput = useRef<HTMLInputElement>(null);
   const [sendingPhoto, setSendingPhoto] = useState(false);
   const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
+  // El visor de fotos muestra todas las del grupo, de la más nueva a la más vieja
+  const feedPhotos = useMemo(
+    () => visibleMessages.filter((m) => m.photo === "available" && m.status === "published").reverse(),
+    [visibleMessages],
+  );
+  const loadOlderRef = useRef<() => void>(() => {});
+  const loadOlderPhotos = useCallback(() => loadOlderRef.current(), []);
   const [reporting, setReporting] = useState<GroupMessage | null>(null);
   const [savingAudio, setSavingAudio] = useState<string | null>(null);
   const [reportingGroupId, setReportingGroupId] = useState<string | null>(null);
@@ -487,6 +494,8 @@ function GroupChatThread({ id }: { id: string }) {
     const el = listRef.current;
     if (el) stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   }
+
+  loadOlderRef.current = () => void loadHistory("before");
 
   async function loadHistory(direction: "before" | "after") {
     const older = direction === "before";
@@ -1008,11 +1017,17 @@ function GroupChatThread({ id }: { id: string }) {
       </form>
 
       {info.photoPilot && viewingPhoto && visibleMessages.some((m) => m.id === viewingPhoto && m.photo === "available") && (
-        <ChatPhotoViewer
-          src={`/api/groups/${id}/messages/${viewingPhoto}/photo`}
-          ai={visibleMessages.find((m) => m.id === viewingPhoto)?.photoAi}
+        <GroupPhotoFeed
+          groupId={id}
+          photos={feedPhotos}
+          startId={viewingPhoto}
+          myId={me?.user.id}
+          blurOf={blurOf}
+          hasOlder={quoteWindow?.hasMore ?? hasMore}
+          onLoadOlder={loadOlderPhotos}
+          onWrite={(userId) => void writePrivately(userId)}
+          onReport={(m) => { setViewingPhoto(null); setReporting(m); }}
           onClose={() => setViewingPhoto(null)}
-          watermark
         />
       )}
       {pollOpen && (
