@@ -1,0 +1,27 @@
+{
+  "thresholds": {
+    "autoHideReporters": 3,
+    "autoSuspendReporters": 5,
+    "autoSuspendDays": 21,
+    "autoSuspendGraceHours": 24,
+    "autoSuspendReporterMinAgeHours": 48,
+    "groupPhotoReporters": 3,
+    "groupPhotoReporterMinAgeHours": 48,
+    "reportSpamTargets": 5,
+    "reportSpamWindowMinutes": 60,
+    "dismissedMinResolved": 5,
+    "dismissedRatio": 0.8,
+    "noActionMinReports": 15,
+    "pileOnWindowHours": 24,
+    "pileOnReporters": 3,
+    "newAccountDays": 7,
+    "signupClusterMinutes": 60,
+    "explicitMinScore": 0.5
+  },
+  "patterns": {
+    "minorSignals": ["\\bejemplo-de-senal\\b"],
+    "groupSale": [],
+    "groupServices": [],
+    "groupPublicSex": []
+  }
+}

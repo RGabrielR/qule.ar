@@ -5,6 +5,7 @@ import { and, desc, eq, gte, inArray, isNotNull, notInArray, sql, type SQL } fro
 import { dataKey } from "./crypt.js";
 import { db, schema } from "./db/index.js";
 import { URGENT_REASONS } from "./moderation.js";
+import { threshold } from "./moderationConfig.js";
 
 /**
  * Reportes de mala fe: cuentas que reportan de una forma que vale la pena mirar.
@@ -36,16 +37,17 @@ import { URGENT_REASONS } from "./moderation.js";
  * no mandan avisos urgentes, no suman personas en las tarjetas y no alcanzan para una suspensión preventiva.
  * A quien reporta no se le dice nada: ni a quien reporta de buena fe ni a quien quedó marcado.
  */
-export const REPORT_SPAM_TARGETS = 5;
-export const REPORT_SPAM_WINDOW_MS = 60 * 60 * 1000;
+// Valores por defecto: cada instancia los puede ajustar en su configuración privada (moderationConfig.ts)
+export const REPORT_SPAM_TARGETS = threshold("reportSpamTargets", 5);
+export const REPORT_SPAM_WINDOW_MS = threshold("reportSpamWindowMinutes", 60) * 60 * 1000;
 export const HISTORY_DAYS = 90;
-export const DISMISSED_MIN_RESOLVED = 5;
-export const DISMISSED_RATIO = 0.8;
-export const NO_ACTION_MIN_REPORTS = 15;
-export const PILE_ON_WINDOW_MS = 24 * 60 * 60 * 1000;
-export const PILE_ON_REPORTERS = 3;
-export const NEW_ACCOUNT_DAYS = 7;
-export const SIGNUP_CLUSTER_MS = 60 * 60 * 1000;
+export const DISMISSED_MIN_RESOLVED = threshold("dismissedMinResolved", 5);
+export const DISMISSED_RATIO = threshold("dismissedRatio", 0.8);
+export const NO_ACTION_MIN_REPORTS = threshold("noActionMinReports", 15);
+export const PILE_ON_WINDOW_MS = threshold("pileOnWindowHours", 24) * 60 * 60 * 1000;
+export const PILE_ON_REPORTERS = threshold("pileOnReporters", 3);
+export const NEW_ACCOUNT_DAYS = threshold("newAccountDays", 7);
+export const SIGNUP_CLUSTER_MS = threshold("signupClusterMinutes", 60) * 60 * 1000;
 
 /**
  * Acción en el registro de moderación con la que se ignora una tarjeta. Vuelve cuando pasó la ventana de una hora, la

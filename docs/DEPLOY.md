@@ -163,6 +163,20 @@ docker logs -f mortero-fotos   # tiene que decir "Fotos explícitas: revisando (
 - `EXPLICIT_CHECK` en el API queda sin poner (en producción el API no corre el modelo). En desarrollo corre adentro del API si bajaste el modelo con `npm run model --workspace api`; sin el modelo, no revisa nada.
 - Moderación corrige al modelo en el panel, pestaña **Fotos tapadas** (permiso Reportes): ve los pedidos de revisión y las últimas fotos marcadas. Lo que decide moderación, el modelo no lo pisa.
 
+### Configuración privada de moderación (opcional)
+
+Los umbrales de moderación (cuántos reportes ocultan o suspenden una cuenta, cuándo los reportes de alguien dejan de contar, qué tan seguro tiene que estar el detector de fotos) y las señales automáticas (palabras que alertan sobre menores o frenan grupos de venta) tienen valores por defecto en el código. Cada instancia los puede ajustar sin publicarlos: si las reglas exactas fueran públicas, sería fácil esquivarlas.
+
+- Armá un JSON como `docs/moderacion-config.example.json`, fuera del repo, y montalo de solo lectura en **los dos** contenedores (el API y el de fotos):
+
+  ```bash
+  -v ~/mortero/moderacion.json:/config/moderacion.json:ro -e MODERATION_CONFIG=/config/moderacion.json
+  ```
+
+- Los umbrales del archivo reemplazan a los de por defecto. Los patrones **se suman** a los del código, nunca los sacan.
+- Al arrancar, el log dice cuántos valores cargó ("Moderación: configuración privada cargada (N umbrales, M patrones)"), nunca cuáles.
+- Si el archivo no es válido, la app no arranca y dice qué campo falla. `EXPLICIT_MIN_SCORE`, si está puesto, sigue ganándole al archivo.
+
 ## 5. nginx y HTTPS
 
 ```bash
