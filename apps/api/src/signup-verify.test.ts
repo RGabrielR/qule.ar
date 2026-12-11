@@ -115,6 +115,10 @@ test("el registro pide el chequeo anti-bots y bloquea la app hasta confirmar el 
   const [row] = await db.select().from(schema.user).where(eq(schema.user.email, "ana@example.test"));
   assert.equal(row.emailVerified, true);
   assert.equal((await me()).user.listed, true);
+  // Un año imposible (alguien de 243 años) no se acepta
+  const typo = await request("/api/me/profile", { method: "PUT", body: JSON.stringify({ displayName: "Ana", birthdate: "1782-01-01", acceptTerms: true }) });
+  assert.equal(typo.status, 400);
+  assert.equal(await typo.text(), "Revisá el año de tu fecha de nacimiento");
   const profile = await createProfile();
   assert.equal(profile.status, 200, await profile.clone().text());
   assert.ok((await me()).profile);

@@ -1,3 +1,4 @@
+import { MAX_AGE, MIN_AGE } from "@mortero/shared/age";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
@@ -188,7 +189,9 @@ meRoutes.put("/me/profile", requireUser, async (c) => {
   if (!existing) {
     // Alta del perfil: acá se verifica la edad y se registra la aceptación de los términos
     if (!data.birthdate) throw new HTTPException(400, { message: "Falta la fecha de nacimiento" });
-    if (ageFrom(data.birthdate) < 18) throw new HTTPException(403, { message: `${APP_NAME} es solo para mayores de 18` });
+    if (ageFrom(data.birthdate) < MIN_AGE) throw new HTTPException(403, { message: `${APP_NAME} es solo para mayores de 18` });
+    // Un año mal elegido (2 en vez de 1) daba perfiles de 243 años, y la fecha no se puede cambiar después (issue #400)
+    if (ageFrom(data.birthdate) > MAX_AGE) throw new HTTPException(400, { message: "Revisá el año de tu fecha de nacimiento" });
     if (data.acceptTerms !== true) throw new HTTPException(400, { message: "Para entrar tenés que aceptar los términos y la política de privacidad" });
     const { acceptTerms: _accepted, ...fields } = data;
     await db.insert(profile).values({

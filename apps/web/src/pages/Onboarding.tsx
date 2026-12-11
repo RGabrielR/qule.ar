@@ -1,3 +1,4 @@
+import { MAX_AGE, MIN_AGE } from "@mortero/shared/age";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, authClient } from "../api";
@@ -8,9 +9,9 @@ import { Logo } from "../components/Logo";
 import { Markdown } from "../components/Markdown";
 import terminos from "../legal/terminos.md?raw";
 
-function maxBirthdate() {
+function yearsAgo(years: number) {
   const d = new Date();
-  d.setFullYear(d.getFullYear() - 18);
+  d.setFullYear(d.getFullYear() - years);
   return d.toISOString().slice(0, 10);
 }
 
@@ -54,7 +55,7 @@ export function Onboarding() {
         </label>
         <label className="field">
           <span>Fecha de nacimiento</span>
-          <input className="input" type="date" required max={maxBirthdate()} value={birthdate} onChange={(e) => setBirthdate(e.target.value)} />
+          <input className="input" type="date" required min={yearsAgo(MAX_AGE + 1)} max={yearsAgo(MIN_AGE)} value={birthdate} onChange={(e) => setBirthdate(e.target.value)} />
           <small className="muted">Solo mostramos tu edad. La fecha no se puede cambiar después.</small>
         </label>
         <label className="check">
