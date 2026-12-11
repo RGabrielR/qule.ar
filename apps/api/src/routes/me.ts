@@ -26,6 +26,7 @@ import { APP_NAME } from "../brand.js";
 import { expiringIsOver } from "../expiring.js";
 import { checkMinorSignals, deleteImageUnlessEvidence, isEvidence } from "../moderation.js";
 import { limit } from "../ratelimit.js";
+import { deleteAccount } from "../deleteAccount.js";
 import { TERMS_VERSION } from "../legal.js";
 import { NOTIFY_KINDS } from "../push.js";
 import { HAS_PLACE } from "../db/schema.js";
@@ -408,25 +409,6 @@ meRoutes.put("/me/photos/order", requireUser, async (c) => {
 
 /** Borra la cuenta y todo lo asociado. No se puede deshacer. */
 meRoutes.delete("/me", requireUser, async (c) => {
-  const u = c.get("user");
-  const photos = await db.select().from(photo).where(eq(photo.userId, u.id));
-  const dmPhotos = await db.select().from(directMessage).where(eq(directMessage.senderId, u.id));
-  const groupAttachments = await db.transaction(async (tx) => {
-    await tx.select({ id: profile.userId }).from(profile).where(eq(profile.userId, u.id)).for("update");
-    const files = await tx.select({ photo: schema.groupMessage.photoKey, audio: schema.groupMessage.audioKey }).from(schema.groupMessage)
-      .where(eq(schema.groupMessage.userId, u.id));
-    await tx.delete(user).where(eq(user.id, u.id)); // en cascada: perfil, fotos, mensajes, sesiones, etc.
-    return files;
-  });
-  for (const { photo, audio } of groupAttachments) {
-    if (photo) await deleteImageUnlessEvidence(photo);
-    if (audio) await deleteImageUnlessEvidence(audio);
-  }
-  for (const p of photos) {
-    await deleteImageUnlessEvidence(p.key);
-    if (p.posterKey) await deleteImageUnlessEvidence(p.posterKey);
-  }
-  // Lo que sea prueba de un reporte queda guardado para moderación (Ley 25.326, art. 16 inc. 5)
-  for (const m of dmPhotos) if (m.photoKey) await deleteImageUnlessEvidence(m.photoKey);
+  await deleteAccount(c.get("user").id);
   return c.json({ ok: true });
 });
