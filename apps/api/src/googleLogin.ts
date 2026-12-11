@@ -1,3 +1,4 @@
+import { IN_APP_BROWSER } from "@mortero/shared/inAppBrowser";
 import type { Context, MiddlewareHandler } from "hono";
 
 /**
@@ -43,8 +44,7 @@ function attemptCookie(c: Context) {
 }
 
 const BROWSERS: [RegExp, string][] = [
-  [/Instagram|FBAN|FBAV|FB_IAB|Twitter|BytedanceWebview|musical_ly|Line\//i, "dentro de otra app"],
-  [/; wv\)/, "dentro de otra app"],
+  [IN_APP_BROWSER, "dentro de otra app"],
   [/SamsungBrowser/, "Samsung"],
   [/Firefox|FxiOS/, "Firefox"],
   [/Edg(e|A|iOS)?\//, "Edge"],
