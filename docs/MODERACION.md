@@ -19,10 +19,12 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 | Prioridad | Motivo del reporte | Tiempo para revisarlo |
 |---|---|---|
-| **Urgente** | Menor de edad · Abuso o explotación de menores · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
+| **Urgente** | Menor de edad · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
 | Normal | Venta o drogas · Acoso · Perfil falso · Otro | Dentro de las 72 h |
 
-**Dos motivos sobre menores.** "Menor de edad" es para alguien que parece tener menos de 18. "Abuso o explotación de menores" es para una persona adulta que busca menores, o que comparte u ofrece imágenes de menores. Los dos tienen el mismo cuidado: cuentan siempre, avisan siempre a la administración general, permiten la suspensión preventiva, no admiten plazo y no muestran fotos. En el resto del documento, "por menor de edad" vale para los dos.
+**Motivos sobre menores.** "Menor de edad" (en la app, "Parece menor de 18") es para alguien que parece tener menos de 18, y también para una persona adulta que busca menores o que comparte u ofrece imágenes de menores: quien reporta lo cuenta en el detalle. Hasta el 11/12/2026 había un motivo aparte, "abuso o explotación de menores"; salió del menú para que la app no califique los reportes como delitos (quien reporta cuenta lo que vio y moderación decide), pero los reportes viejos con ese motivo se siguen tratando igual. Los dos tienen el mismo cuidado: cuentan siempre, avisan siempre a la administración general, permiten la suspensión preventiva, no admiten plazo y no muestran fotos. En el resto del documento, "por menor de edad" vale para los dos.
+
+**Cómo se ven los motivos en la app.** Para no calificar nada como delito, quien reporta ve textos que describen lo que vio: "Parece menor de 18", "Contenido íntimo de otra persona", "Agresiones o amenazas", "Ofrece ventas o servicios", "Molesta o insiste", "Perfil falso" y "Otra cosa". En la base y en este panel se siguen guardando con los nombres de siempre.
 
 **Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir.
 
