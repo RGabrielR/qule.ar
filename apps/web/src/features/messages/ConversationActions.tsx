@@ -4,6 +4,19 @@ import { ReportDialog } from "../../components/ReportDialog";
 import { useTabData } from "../navigation/tabData";
 import { ConversationActionDialog } from "./ConversationActionDialog";
 
+/** Cuántos pedidos salen a la vez al silenciar o vaciar varios chats seleccionados. */
+const BATCH = 4;
+
+/**
+ * Hace `run` con cada chat, pero de a BATCH a la vez: con "Seleccionar todos" pueden ser más de cien chats, y
+ * mandarlos todos juntos le pega de golpe al servidor (y lo frena el límite de pedidos). Si alguno falla, falla todo.
+ */
+async function inBatches<T>(items: T[], run: (item: T) => Promise<unknown>) {
+  for (let i = 0; i < items.length; i += BATCH) {
+    await Promise.all(items.slice(i, i + BATCH).map(run));
+  }
+}
+
 export type ConversationAction = "remove" | "mute" | "block" | "report";
 type Chat = Pick<ConversationSummary, "id" | "other" | "muted">;
 type Selection =
@@ -17,7 +30,7 @@ export function useConversationActions(onExit?: () => void) {
   const close = () => setSelection(null);
 
   async function setMuted(chats: Chat[], muted: boolean) {
-    await Promise.all(chats.map((chat) => api(`/conversations/${chat.id}/notifications`, { method: "PUT", json: { muted } })));
+    await inBatches(chats, (chat) => api(`/conversations/${chat.id}/notifications`, { method: "PUT", json: { muted } }));
   }
 
   async function act(action: ConversationAction, chat: Chat, onMuted?: (muted: boolean) => void) {
@@ -58,7 +71,7 @@ export function useConversationActions(onExit?: () => void) {
     if (!selection) return;
     if (selection.action === "remove-many") {
       try {
-        await Promise.all(selection.chats.map((chat) => api(`/conversations/${chat.id}`, { method: "DELETE" })));
+        await inBatches(selection.chats, (chat) => api(`/conversations/${chat.id}`, { method: "DELETE" }));
         selection.onDone?.();
       } finally {
         refreshConversations("refresh");
