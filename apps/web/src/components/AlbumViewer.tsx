@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useId, useRef, useState, type TouchEvent } from "react";
 import type { Media } from "../api";
+import { UserName } from "./UserName";
 import { Watermark } from "../features/photos/Watermark";
+import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { AiChip } from "../features/photos/AiChip";
 
 /** "por 3 h más", "hasta el lunes 14:30", etc. Para mostrar cuánto falta para que venza un acceso. */
@@ -29,14 +31,31 @@ type Gesture = { x: number; y: number; at: number; width: number; horizontal: bo
  * No se puede evitar una captura de pantalla, pero al menos no se ofrece descargar. Con `watermark` (álbum ajeno), lleva
  * la marca de quién mira y se esconde cuando la app pierde el foco (ver features/photos/Watermark.tsx).
  */
-export function AlbumViewer({ items, start = 0, title, onClose, watermark = false }: {
-  items: Media[]; start?: number; title?: string; onClose: () => void; watermark?: boolean;
+export function AlbumViewer({ items, start = 0, title, ownerName, onClose, watermark = false }: {
+  items: Media[]; start?: number; title?: string; ownerName?: string; onClose: () => void; watermark?: boolean;
 }) {
+  const titleId = useId();
   const n = items.length;
   const [i, setI] = useState(Math.max(0, Math.min(start, n - 1)));
   const [drag, setDrag] = useState(0);
   const [sliding, setSliding] = useState(false);
   const track = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLElement>(null);
+  const prevRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  // Deslizar para arriba o para abajo cierra el álbum, como las fotos del chat (de costado sigue pasando de foto).
+  // En la barra de controles de un video, el arrastre es del video.
+  useSwipeToDismiss({
+    stage: stageRef, photo: track, fade: [shadeRef, barRef, prevRef, nextRef], onDismiss: () => onCloseRef.current(),
+    skip: (target, y) => {
+      const video = target.closest("video");
+      return Boolean(video && y > video.getBoundingClientRect().bottom - 52);
+    },
+  });
   const gesture = useRef<Gesture | null>(null);
   const committed = useRef<0 | 1 | -1>(0);
   const animating = useRef(false);
@@ -184,13 +203,15 @@ export function AlbumViewer({ items, start = 0, title, onClose, watermark = fals
   if (!n) return null;
   const dragCss = `calc(${-i * 100}% ${drag < 0 ? "-" : "+"} ${Math.abs(drag)}px)`;
   return (
-    <div className={`lightbox${watermark ? " private-media" : ""}`} role="dialog" aria-modal="true" aria-label={title ?? "Álbum"} onContextMenu={(e) => e.preventDefault()}>
-      <header className="lightbox__bar">
-        <span>{title}{n > 1 && <span className="muted"> · {i + 1} de {n}</span>}</span>
+    <div className={`lightbox lightbox--swipe${watermark ? " private-media" : ""}`} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "Álbum"} onContextMenu={(e) => e.preventDefault()}>
+      <div className="lightbox__shade" ref={shadeRef} aria-hidden="true" />
+      <header className="lightbox__bar" ref={barRef}>
+        <span><span id={titleId}>{title}{ownerName && <> · <UserName name={ownerName} /></>}</span>{n > 1 && <span className="muted"> · {i + 1} de {n}</span>}</span>
         <button className="iconbtn" onClick={onClose} aria-label="Cerrar">✕</button>
       </header>
       <div
         className="lightbox__stage"
+        ref={stageRef}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
@@ -236,10 +257,10 @@ export function AlbumViewer({ items, start = 0, title, onClose, watermark = fals
         <AiChip origin={items[i]?.ai} className="ai-chip--viewer" />
       </div>
       {i > 0 && (
-        <button className="lightbox__nav lightbox__nav--prev" onClick={() => go(-1)} aria-label="Anterior">‹</button>
+        <button ref={prevRef} className="lightbox__nav lightbox__nav--prev" onClick={() => go(-1)} aria-label="Anterior">‹</button>
       )}
       {i < n - 1 && (
-        <button className="lightbox__nav lightbox__nav--next" onClick={() => go(1)} aria-label="Siguiente">›</button>
+        <button ref={nextRef} className="lightbox__nav lightbox__nav--next" onClick={() => go(1)} aria-label="Siguiente">›</button>
       )}
     </div>
   );

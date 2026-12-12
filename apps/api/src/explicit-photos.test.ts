@@ -116,6 +116,13 @@ test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", 
   assert.equal(gridTapa.people.find((p) => p.id === autor.id)?.blur, true);
   assert.equal(gridMira.people.find((p) => p.id === autor.id)?.blur, false);
 
+  // Fotitos del chat general, toques, visitas y mensajes: el autor lleva la marca y cada quien la tapa según su
+  // configuración (features/explicit/useExplicitBlur). Sin marca, el campo no va.
+  const { authorsFor } = await import("./lib.js");
+  const authors = await authorsFor([autor.id, tapa.id]);
+  assert.equal(authors.get(autor.id)?.explicit, true);
+  assert.equal("explicit" in authors.get(tapa.id)!, false);
+
   // Perfil: borrosa solo la roja, solo para quien eligió taparlas, nunca para quien la subió
   const blurOf = async (cookie: string) => ((await (await json(cookie, `/users/${autor.id}`)).json()) as { photosBlur: boolean[] }).photosBlur;
   assert.deepEqual(await blurOf(tapa.cookie), [true, false]);

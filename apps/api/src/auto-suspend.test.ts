@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { Hono } from "hono";
 import type { AppEnv } from "./lib.js";
 
+const REPORT_DETAILS = "Contexto sintético para el reporte: qué pasó, dónde fue y cuándo. ".repeat(2);
+
 /**
  * Suspensión automática (autoSuspend.ts): 5 personas distintas que reportan a la misma cuenta por lo mismo en 3
  * semanas, sin que moderación lo revise en 24 h, la suspenden. Cuentas recién creadas, "otro", reportes descartados
@@ -161,7 +163,17 @@ test("suspensión automática por reportes de varias personas", async (t) => {
   await db.update(schema.report).set({ status: "dismissed" }).where(and(eq(schema.report.targetUserId, lola.id), eq(schema.report.reporterId, people[0].id), eq(schema.report.reason, "acoso")));
   assert.equal(await runAutoSuspensions(later), 0);
 
+  // Sin contar qué pasó, o con un motivo que ya no existe, el reporte no entra
+  for (const bad of [
+    { reason: "acoso" }, { reason: "acoso", details: "Muy corto" }, { reason: "acoso", details: " ".repeat(120) },
+    { reason: "spam", details: REPORT_DETAILS }, { reason: "fotos inapropiadas", details: REPORT_DETAILS },
+  ]) {
+    const refused = await request("/api/reports", people[1], json("POST", { userId: vieja.id, ...bad }));
+    assert.equal(refused.status, 400);
+    assert.match(await refused.text(), bad.reason === "acoso" ? /al menos 100 caracteres/ : /Elegí un motivo/);
+  }
+
   // Por la API: el reporte se guarda igual y avisa a moderación sin romper nada
-  const res = await request("/api/reports", people[0], json("POST", { userId: vieja.id, reason: "perfil falso" }));
+  const res = await request("/api/reports", people[0], json("POST", { userId: vieja.id, reason: "perfil falso", details: REPORT_DETAILS }));
   assert.equal(res.status, 200);
 });
