@@ -50,7 +50,7 @@ export function useTabSwipe() {
     cancel();
     if (index < 0 || event.touches.length !== 1) return;
     const target = event.target;
-    if (!(target instanceof Element) || target.closest("input, textarea, select, [contenteditable], [role=dialog], .sheet-backdrop, .lightbox")) return;
+    if (!(target instanceof Element) || target.closest("input, textarea, select, [contenteditable], [role=dialog], .sheet-backdrop, .lightbox, [data-swipe-row]")) return;
     const { clientX, clientY } = event.touches[0];
     if (clientX <= EDGE_GUTTER || clientX >= document.documentElement.clientWidth - EDGE_GUTTER) return;
     animation.current?.cancel();

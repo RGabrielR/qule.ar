@@ -198,6 +198,8 @@ export const motion = {
   "ease-in-out": "cubic-bezier(0.77, 0, 0.175, 1)",
   /** Hojas que suben desde abajo, como en iOS. */
   "ease-sheet": "cubic-bezier(0.32, 0.72, 0, 1)",
+  /** Algo que soltaste con el dedo y vuelve a su lugar (una fila deslizada): frena largo, sin golpe. */
+  "ease-settle": "cubic-bezier(0.22, 1, 0.36, 1)",
   /** Respuesta a un toque (botones, chips). */
   "dur-press": "120ms",
   /** Fundidos chicos: fotos que terminan de cargar, avisos. */
@@ -213,6 +215,8 @@ export const motion = {
    * 400 ms es lo que usa Android (ViewConfiguration.DEFAULT_LONG_PRESS_TIMEOUT); iOS no publica un valor fijo.
    */
   "dur-hold": "400ms",
+  /** Lo que se acomoda al soltarlo (con `--ease-settle`). */
+  "dur-settle": "520ms",
   /** Separación entre elementos que entran escalonados. */
   stagger: "35ms",
   /** Pulso de los esqueletos mientras se espera (una ida; vuelve con `alternate`). */
