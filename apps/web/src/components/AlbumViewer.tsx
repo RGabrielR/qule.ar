@@ -3,6 +3,7 @@ import type { Media } from "../api";
 import { UserName } from "./UserName";
 import { Watermark } from "../features/photos/Watermark";
 import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
+import { usePinchZoom } from "../features/photos/usePinchZoom";
 import { AiChip } from "../features/photos/AiChip";
 
 /** "por 3 h más", "hasta el lunes 14:30", etc. Para mostrar cuánto falta para que venza un acceso. */
@@ -49,8 +50,15 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
   const nextRef = useRef<HTMLButtonElement>(null);
   // Deslizar para arriba o para abajo cierra el álbum, como las fotos del chat (de costado sigue pasando de foto).
   // En la barra de controles de un video, el arrastre es del video.
+  // Pellizcar o doble toque amplía la foto que se ve (los videos no); ampliada, el dedo la mueve: no cierra ni pasa
+  // de foto. Al cambiar de foto vuelve al tamaño normal
+  const { zoomed } = usePinchZoom({
+    stage: stageRef, resetKey: i,
+    target: () => stageRef.current?.querySelector<HTMLElement>('.lightbox__slide:not([aria-hidden="true"]) img.zoomable') ?? null,
+  });
   useSwipeToDismiss({
     stage: stageRef, photo: track, fade: [shadeRef, barRef, prevRef, nextRef], onDismiss: () => onCloseRef.current(),
+    blocked: () => zoomed.current,
     skip: (target, y) => {
       const video = target.closest("video");
       return Boolean(video && y > video.getBoundingClientRect().bottom - 52);
@@ -127,7 +135,7 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
   }, []);
 
   function onTouchStart(e: TouchEvent<HTMLDivElement>) {
-    if (n < 2 || animating.current || e.touches.length !== 1) return;
+    if (n < 2 || animating.current || e.touches.length !== 1 || zoomed.current) return;
     const target = e.target;
     if (!(target instanceof Element)) return;
     if (target.closest("button, a, input, [role=button]")) return;
@@ -150,7 +158,7 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
   function onTouchMove(e: TouchEvent<HTMLDivElement>) {
     const g = gesture.current;
     if (!g) return;
-    if (e.touches.length !== 1) {
+    if (e.touches.length !== 1 || zoomed.current) {
       gesture.current = null;
       setDrag(0);
       return;
@@ -246,7 +254,7 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
                     <img src={item.thumb} alt="" draggable={false} />
                   ) : null
                 ) : near ? (
-                  <img src={item.url} alt={current ? `Foto ${idx + 1} de ${n}` : ""} draggable={false} />
+                  <img className="zoomable" src={item.url} alt={current ? `Foto ${idx + 1} de ${n}` : ""} draggable={false} />
                 ) : null}
               </div>
             );

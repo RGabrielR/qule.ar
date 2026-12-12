@@ -924,7 +924,11 @@ a.gcard:active { background: var(--surface); }
 .lightbox--swipe { background: none; }
 .lightbox__shade { position: absolute; inset: 0; background: var(--media-bg); }
 .lightbox--swipe .lightbox__bar { position: relative; }
-.lightbox--swipe .lightbox__stage { touch-action: pinch-zoom; }
+/* Los gestos de la foto (deslizar para cerrar, pellizcar y doble toque para ampliar) los maneja la app, no el navegador */
+.lightbox--swipe .lightbox__stage { touch-action: none; }
+/* Foto que se amplía (features/photos/usePinchZoom): sigue a los dedos y, al soltar, se acomoda con la curva de las hojas */
+.zoomable { transform-origin: center; will-change: transform; }
+.zoomable--settle { transition: transform var(--dur-base) var(--ease-sheet); }
 /* Abierto con el dedo, el foco queda en el visor (no en la cruz): no lleva anillo, porque no es algo que se elija */
 .chat-photo-viewer:focus { outline: none; }
 
