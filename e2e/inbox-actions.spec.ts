@@ -120,8 +120,13 @@ test("mantener apretado un chat permite silenciar, eliminar, reportar y bloquear
     await headerMenu.tap();
     await menu.getByRole("menuitem", { name: "Reportar" }).tap();
     const report = inbox.getByRole("dialog", { name: `Reportar a ${sender.name}` });
-    await report.getByRole("button", { name: "spam", exact: true }).tap();
-    await report.getByRole("button", { name: "Reportar", exact: true }).tap();
+    await report.getByRole("button", { name: "Molesta o insiste", exact: true }).tap();
+    const sendReport = report.getByRole("button", { name: "Reportar", exact: true });
+    await report.getByLabel("Contanos qué pasó").fill("Muy corto");
+    await expect(sendReport).toBeDisabled();
+    await expect(report.getByText("Faltan 91 caracteres.")).toBeVisible();
+    await report.getByLabel("Contanos qué pasó").fill("Me escribió varias veces aunque le pedí que no lo hiciera más. ".repeat(2));
+    await sendReport.tap();
     await expect(inbox.getByRole("heading", { name: "Gracias por avisar" })).toBeVisible();
     await inbox.getByRole("button", { name: "Listo" }).tap();
 

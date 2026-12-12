@@ -1,0 +1,2 @@
+ALTER TABLE "profile" ADD COLUMN "suspended_until" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "profile_suspension_expiry_idx" ON "profile" USING btree ("suspended_until") WHERE "profile"."suspended_until" is not null;
