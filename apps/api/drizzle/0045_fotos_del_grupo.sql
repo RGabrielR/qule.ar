@@ -1,0 +1,1 @@
+CREATE INDEX "gm_group_photo_idx" ON "group_message" USING btree ("group_id","scheduled_at","id") WHERE "group_message"."photo_key" is not null;

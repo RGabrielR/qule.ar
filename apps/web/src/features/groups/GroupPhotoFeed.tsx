@@ -1,52 +1,54 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { api, getSocket, type GroupMessage, type ReactionEvent } from "../../api";
 import { Avatar } from "../../components/Avatar";
-import { CloseIcon } from "../../components/Icons";
+import { CloseIcon, ReactIcon } from "../../components/Icons";
+import { myReaction, ReactionBar, ReactionPicker } from "../../components/Reactions";
 import { UserName } from "../../components/UserName";
-import type { GroupMessage } from "../../api";
-import { AiChip } from "../photos/AiChip";
 import { usingKeyboard } from "../../inputModality";
+import { AiChip } from "../photos/AiChip";
 
-/** Cuántas páginas de mensajes sin ninguna foto se piden solas antes de esperar a que la persona toque el botón. */
-const MAX_EMPTY_PAGES = 3;
+type Page = { photos: GroupMessage[]; hasOlder: boolean; hasNewer: boolean };
 
 type Props = {
   groupId: string;
-  /** Las fotos del grupo que ya están cargadas, de la más nueva a la más vieja. */
-  photos: GroupMessage[];
-  /** La foto que se tocó: el visor arranca ahí. */
-  startId: string;
+  /** La foto que se tocó: el visor arranca ahí. Sin foto, arranca en la última del grupo. */
+  start: GroupMessage | null;
   myId: string | undefined;
   blurOf: (author: GroupMessage["author"]) => boolean;
-  /** Hay mensajes más viejos sin cargar: al llegar a la última foto se piden. */
-  hasOlder: boolean;
-  onLoadOlder: () => Promise<void>;
   onWrite: (userId: string) => void;
   onReport: (message: GroupMessage) => void;
   onClose: () => void;
 };
 
+/** A cuántas fotos de cada punta se pide la página que sigue, para que no haya que esperar. */
+const PRELOAD = 4;
+
 /**
- * Las fotos del grupo una abajo de la otra, a pantalla completa: se pasa de una a otra deslizando para arriba, como en
- * las redes. Cada foto dice quién la mandó, con atajos para ver su perfil o escribirle.
+ * Las fotos del grupo una abajo de la otra, a pantalla completa y de la más nueva a la más vieja: para abajo siguen las
+ * viejas y para arriba las nuevas, como en las redes. En cada foto se ve quién la mandó y se puede reaccionar, ver el
+ * perfil, escribirle o reportarla.
  */
-export function GroupPhotoFeed({ groupId, photos, startId, myId, blurOf, hasOlder, onLoadOlder, onWrite, onReport, onClose }: Props) {
+export function GroupPhotoFeed({ groupId, start, myId, blurOf, onWrite, onReport, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const [photos, setPhotos] = useState<GroupMessage[]>(start ? [start] : []);
+  const [more, setMore] = useState({ older: true, newer: Boolean(start) });
+  const [ready, setReady] = useState(false);
+  // Qué pedido falló, para poder repetirlo
+  const [failed, setFailed] = useState<{ direction: "start" | "older" | "newer"; from?: string } | null>(null);
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const loading = useRef(false);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!usingKeyboard() && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     dialog?.showModal();
     if (dialog && !usingKeyboard()) dialog.focus();
-    document.getElementById(`gpf-${startId}`)?.scrollIntoView({ block: "start" });
-    // Solo al abrir: después cada uno se mueve solo
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Volver (el gesto del celular o el botón del navegador) cierra las fotos y te deja en el grupo: abrirlas suma un paso
-  // al historial, con una marca propia para reconocerlo. Igual que en ChatPhotoViewer.
+  // al historial, con una marca propia para reconocerlo.
   const nav = useNavigate();
   const location = useLocation();
   const [mark] = useState(() => Math.random().toString(36).slice(2));
@@ -66,29 +68,90 @@ export function GroupPhotoFeed({ groupId, photos, startId, myId, blurOf, hasOlde
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Cerca de la última foto se piden mensajes más viejos. Una página puede no traer ninguna foto: se sigue con la
-  // siguiente, pero con un tope, para no recorrer todo el historial de un grupo que casi no tiene fotos.
-  const [loading, setLoading] = useState(false);
-  const [emptyPages, setEmptyPages] = useState(0);
-  const count = useRef(photos.length);
-  count.current = photos.length;
-  const loadOlder = useCallback(async () => {
-    const before = count.current;
-    setLoading(true);
-    await onLoadOlder();
-    setLoading(false);
-    setEmptyPages((pages) => (count.current > before ? 0 : pages + 1));
-  }, [onLoadOlder]);
-  const auto = hasOlder && !loading && emptyPages < MAX_EMPTY_PAGES;
+  // Dónde está parada la persona: al sumar fotos arriba o sacar una, la que se está mirando no se mueve
+  const current = useRef<{ id: string | null; offset: number }>({ id: start?.id ?? null, offset: 0 });
+  const itemHeight = () => listRef.current?.querySelector(".photo-feed__item")?.getBoundingClientRect().height ?? 0;
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const height = itemHeight();
+    // Sin una foto de partida (desde el menú), arranca en la más nueva
+    if (!current.current.id && photos.length) current.current = { id: photos[0].id, offset: 0 };
+    const index = photos.findIndex((m) => m.id === current.current.id);
+    if (!list || !height || index < 0) return;
+    const top = index * height + current.current.offset;
+    if (Math.abs(list.scrollTop - top) > 1) list.scrollTop = top;
+  }, [photos]);
+
+  const load = useCallback(async (direction: "start" | "older" | "newer", from?: string) => {
+    if (loading.current) return;
+    loading.current = true;
+    setFailed(null);
+    const param = { start: "around", older: "before", newer: "after" }[direction];
+    try {
+      const page = await api<Page>(`/groups/${groupId}/photos${from ? `?${param}=${from}` : ""}`);
+      setPhotos((list) => {
+        if (direction === "start") return page.photos;
+        const known = new Set(list.map((m) => m.id));
+        const fresh = page.photos.filter((m) => !known.has(m.id));
+        return direction === "older" ? [...list, ...fresh] : [...fresh, ...list];
+      });
+      setMore((m) => direction === "start" ? { older: page.hasOlder, newer: page.hasNewer }
+        : direction === "older" ? { ...m, older: page.hasOlder } : { ...m, newer: page.hasNewer });
+      setReady(true);
+    } catch {
+      setFailed({ direction, from });
+    } finally {
+      loading.current = false;
+    }
+  }, [groupId]);
+
+  const startId = start?.id;
+  useEffect(() => { void load("start", startId); }, [load, startId]);
+
+  /** Anota qué foto se está mirando y, cerca de una punta, pide las que siguen. */
+  const track = useCallback(() => {
+    const list = listRef.current;
+    const height = itemHeight();
+    if (!list || !height || !photos.length) return;
+    const index = Math.min(photos.length - 1, Math.max(0, Math.round(list.scrollTop / height)));
+    if (current.current.id !== photos[index].id) setPickerFor(null);
+    current.current = { id: photos[index].id, offset: list.scrollTop - index * height };
+    if (!ready || failed) return;
+    if (more.older && index >= photos.length - PRELOAD) void load("older", photos[photos.length - 1].id);
+    else if (more.newer && index < PRELOAD) void load("newer", photos[0].id);
+  }, [photos, more, ready, failed, load]);
+  // También al llegar una página: puede hacer falta la que sigue sin que nadie deslice
+  useEffect(() => { track(); }, [track]);
+
   useEffect(() => {
-    const end = endRef.current;
-    if (!end || !auto) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) void loadOlder();
-    }, { root: listRef.current, rootMargin: "0px 0px 100% 0px" });
-    observer.observe(end);
-    return () => observer.disconnect();
-  }, [auto, emptyPages, photos.length, loadOlder]);
+    const s = getSocket();
+    const drop = (id: string) => setPhotos((list) => list.some((m) => m.id === id) ? list.filter((m) => m.id !== id) : list);
+    const onDeleted = (p: { id: string; groupId: string }) => { if (p.groupId === groupId) drop(p.id); };
+    const onVisibility = (p: { id: string; groupId: string; hidden: boolean }) => { if (p.groupId === groupId && p.hidden) drop(p.id); };
+    const onReaction = (p: ReactionEvent) => { if (p.scope === "group" && p.groupId === groupId) setReactions(p.messageId, p.reactions); };
+    s.on("group:deleted", onDeleted);
+    s.on("group:photo-visibility", onVisibility);
+    s.on("reaction", onReaction);
+    return () => {
+      s.off("group:deleted", onDeleted);
+      s.off("group:photo-visibility", onVisibility);
+      s.off("reaction", onReaction);
+    };
+  }, [groupId]);
+
+  function setReactions(id: string, reactions: GroupMessage["reactions"]) {
+    setPhotos((list) => list.some((m) => m.id === id) ? list.map((m) => m.id === id ? { ...m, reactions } : m) : list);
+  }
+
+  async function react(m: GroupMessage, kind: string) {
+    setPickerFor(null);
+    try {
+      const { reactions } = await api<{ reactions: GroupMessage["reactions"] }>(`/reactions/group/${m.id}`, { method: "PUT", json: { kind } });
+      setReactions(m.id, reactions);
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  }
 
   function closed() {
     // Cerradas con la cruz: se saca el paso que sumaron al abrirse
@@ -101,21 +164,30 @@ export function GroupPhotoFeed({ groupId, photos, startId, myId, blurOf, hasOlde
   // quedaría encima de la pantalla nueva
   return (
     <dialog ref={dialogRef} className="lightbox photo-feed private-media" aria-label="Fotos del grupo" tabIndex={-1} onClose={closed}>
-      <div className="photo-feed__list" ref={listRef}>
+      <div className="photo-feed__list" ref={listRef} onScroll={track}>
         {photos.map((m) => {
           const mine = m.author.id === myId;
           return (
-            <article className="photo-feed__item" id={`gpf-${m.id}`} key={m.id} aria-label={`Foto de ${m.author.name}`}>
+            <article className="photo-feed__item" key={m.id} aria-label={`Foto de ${m.author.name}`}>
               <div className="photo-feed__photo">
                 {/* La foto ajena ya trae escrito quién la mira (lo hace el servidor) */}
                 <img src={`/api/groups/${groupId}/messages/${m.id}/photo`} alt={`Foto de ${m.author.name}`} loading="lazy" draggable={false} onContextMenu={(e) => e.preventDefault()} />
                 <AiChip origin={m.photoAi} className="ai-chip--viewer" />
               </div>
               <footer className="photo-feed__author">
+                {pickerFor === m.id && (
+                  <div className="photo-feed__picker">
+                    <ReactionPicker current={myReaction(m.reactions, myId)} onPick={(kind) => void react(m, kind)} />
+                  </div>
+                )}
                 <Link to={`/perfil/${m.author.id}`} className="photo-feed__who" replace onClick={onClose} aria-label={`Ver perfil de ${m.author.name}`}>
                   <Avatar src={m.author.photo} name={m.author.name} size={36} blur={blurOf(m.author)} />
                   <UserName name={m.author.name} />
                 </Link>
+                <button type="button" className="iconbtn" aria-label="Reaccionar" aria-expanded={pickerFor === m.id} onClick={() => setPickerFor((id) => id === m.id ? null : m.id)}>
+                  <ReactIcon />
+                </button>
+                <ReactionBar reactions={m.reactions} myId={myId} onToggle={(kind) => void react(m, kind)} />
                 {!mine && (
                   <div className="photo-feed__actions">
                     <Link to={`/perfil/${m.author.id}`} className="btn btn--small" replace onClick={onClose}>Ver perfil</Link>
@@ -127,10 +199,11 @@ export function GroupPhotoFeed({ groupId, photos, startId, myId, blurOf, hasOlde
             </article>
           );
         })}
-        <div ref={endRef} className="photo-feed__end">
-          {!hasOlder ? <p className="muted small">No hay más fotos en este grupo.</p>
-            : loading || auto ? <p className="muted small">Buscando fotos anteriores…</p>
-            : <button type="button" className="btn btn--small" onClick={() => void loadOlder()}>Buscar fotos más viejas</button>}
+        {/* Solo frena ahí si es el final de verdad: si no, al sumar fotos el navegador lo seguiría hasta abajo de todo */}
+        <div className={`photo-feed__end${failed || (ready && !more.older) ? " photo-feed__end--stop" : ""}`}>
+          {failed ? <button type="button" className="btn btn--small" onClick={() => void load(failed.direction, failed.from)}>No se pudo cargar. Probar de nuevo</button>
+            : !ready || more.older ? <p className="muted small">Buscando más fotos…</p>
+            : <p className="muted small">{photos.length ? "No hay más fotos en este grupo." : "Todavía no hay fotos en este grupo."}</p>}
         </div>
       </div>
       {/* Después de la lista para quedar encima sin z-index */}

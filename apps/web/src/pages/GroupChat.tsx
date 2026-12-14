@@ -1,6 +1,6 @@
 import { GroupTagList } from "../features/groups/GroupTags";
 import { groupOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 import { UserName } from "../components/UserName";
@@ -203,14 +203,8 @@ function GroupChatThread({ id }: { id: string }) {
   }
   const groupPhotoInput = useRef<HTMLInputElement>(null);
   const [sendingPhoto, setSendingPhoto] = useState(false);
-  const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
-  // El visor de fotos muestra todas las del grupo, de la más nueva a la más vieja
-  const feedPhotos = useMemo(
-    () => visibleMessages.filter((m) => m.photo === "available" && m.status === "published").reverse(),
-    [visibleMessages],
-  );
-  const loadOlderRef = useRef<() => Promise<void>>(async () => {});
-  const loadOlderPhotos = useCallback(() => loadOlderRef.current(), []);
+  // El visor de fotos del grupo: la foto que se tocó, o "todas" si se abrió desde el menú
+  const [viewingPhoto, setViewingPhoto] = useState<GroupMessage | "todas" | null>(null);
   const [reporting, setReporting] = useState<GroupMessage | null>(null);
   const [savingAudio, setSavingAudio] = useState<string | null>(null);
   const [reportingGroupId, setReportingGroupId] = useState<string | null>(null);
@@ -413,7 +407,6 @@ function GroupChatThread({ id }: { id: string }) {
     const onPhotoVisibility = (p: { id: string; groupId: string; hidden: boolean }) => {
       if (p.groupId !== id) return;
       livePublished((list) => list.map((m) => m.id === p.id ? { ...m, photo: p.hidden ? "hidden" : "available" } : m), true);
-      if (p.hidden) setViewingPhoto((current) => current === p.id ? null : current);
     };
     const onPhotoPilot = (p: { groupId: string; paused: boolean }) => {
       if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, photoUploadsPaused: p.paused } : current);
@@ -494,8 +487,6 @@ function GroupChatThread({ id }: { id: string }) {
     const el = listRef.current;
     if (el) stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   }
-
-  loadOlderRef.current = () => loadHistory("before");
 
   async function loadHistory(direction: "before" | "after") {
     const older = direction === "before";
@@ -785,6 +776,7 @@ function GroupChatThread({ id }: { id: string }) {
             // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
             markGroupMuted(id, muted);
           }}
+          onViewPhotos={info.photoPilot ? () => setViewingPhoto("todas") : undefined}
           onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
           onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
@@ -856,7 +848,7 @@ function GroupChatThread({ id }: { id: string }) {
                 {info.photoPilot && m.photo === "available" && (
                   <div className="row">
                     <AiChip origin={m.photoAi} className="ai-chip--row" />
-                    <button type="button" className="btn btn--small" onClick={() => setViewingPhoto(m.id)}>Ver foto</button>
+                    <button type="button" className="btn btn--small" onClick={() => setViewingPhoto(m)}>Ver foto</button>
                     {!mine && <button type="button" className="btn btn--small btn--ghost" onClick={() => setReporting(m)}>Reportar foto</button>}
                   </div>
                 )}
@@ -1016,15 +1008,12 @@ function GroupChatThread({ id }: { id: string }) {
         </GroupAudioComposer>
       </form>
 
-      {info.photoPilot && viewingPhoto && visibleMessages.some((m) => m.id === viewingPhoto && m.photo === "available") && (
+      {info.photoPilot && viewingPhoto && (
         <GroupPhotoFeed
           groupId={id}
-          photos={feedPhotos}
-          startId={viewingPhoto}
+          start={viewingPhoto === "todas" ? null : viewingPhoto}
           myId={me?.user.id}
           blurOf={blurOf}
-          hasOlder={quoteWindow?.hasMore ?? hasMore}
-          onLoadOlder={loadOlderPhotos}
           onWrite={(userId) => void writePrivately(userId)}
           onReport={setReporting}
           onClose={() => setViewingPhoto(null)}
