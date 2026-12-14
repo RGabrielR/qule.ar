@@ -1,7 +1,9 @@
 // Limpieza de grupos que ya no usa nadie, para que no queden para siempre.
 //
 // - Sin integrantes: un grupo que queda vacío (por ejemplo, porque se borraron las cuentas de quienes estaban) se
-//   cierra después de EMPTY_GROUP_DAYS. Cuando se va la última persona a mano ya se cierra en el momento (ver leave).
+//   cierra en la siguiente pasada, igual que cuando se va la última persona a mano (ver leave): si no queda nadie, no
+//   hay a quién perjudicar. Solo se respeta EMPTY_GRACE_MS desde que se creó, porque al crearlo el grupo existe un
+//   instante antes de que entre su dueño.
 // - Sin mensajes: un grupo en el que nadie escribe hace INACTIVE_GROUP_DAYS se cierra. INACTIVE_WARNING_DAYS antes se
 //   le avisa a quien lo administra, así puede escribir y mantenerlo.
 // - El general nunca se toca, y los que moderación ya dio de baja siguen su propio plazo (purgeRemovedGroups).
@@ -16,7 +18,8 @@ import { hit } from "./shared.js";
 const { group, groupMember } = schema;
 const DAY = 86_400_000;
 
-export const EMPTY_GROUP_DAYS = 7;
+/** Margen para un grupo recién creado: entre que se crea y entra su dueño hay un instante sin integrantes. */
+export const EMPTY_GRACE_MS = 3_600_000;
 export const INACTIVE_GROUP_DAYS = 90;
 export const INACTIVE_WARNING_DAYS = 7;
 
@@ -25,7 +28,7 @@ const quietSince = sql<Date>`coalesce(${group.lastMessageAt}, ${group.createdAt}
 const memberCount = sql<number>`(select count(*)::int from ${groupMember} gm where gm.group_id = ${group.id})`;
 
 export async function sweepGroups(now = new Date()) {
-  const emptyBefore = new Date(now.getTime() - EMPTY_GROUP_DAYS * DAY);
+  const emptyBefore = new Date(now.getTime() - EMPTY_GRACE_MS);
   const inactiveBefore = new Date(now.getTime() - INACTIVE_GROUP_DAYS * DAY);
   const warnBefore = new Date(inactiveBefore.getTime() + INACTIVE_WARNING_DAYS * DAY);
 

@@ -18,7 +18,7 @@ test("Grupos: nombres sin repetir y limpieza de los que no usa nadie", async (t)
   await runMigrations();
   const { auth } = await import("./auth.js");
   const { groupRoutes, groupNameKey } = await import("./routes/groups.js");
-  const { sweepGroups, EMPTY_GROUP_DAYS, INACTIVE_GROUP_DAYS, INACTIVE_WARNING_DAYS } = await import("./groupCleanup.js");
+  const { sweepGroups, EMPTY_GRACE_MS, INACTIVE_GROUP_DAYS, INACTIVE_WARNING_DAYS } = await import("./groupCleanup.js");
   const app = new Hono().route("/", groupRoutes);
 
   async function account(name: string) {
@@ -66,16 +66,17 @@ test("Grupos: nombres sin repetir y limpieza de los que no usa nadie", async (t)
   await db.delete(schema.groupMember).where(eq(schema.groupMember.groupId, cafe));
   await db.delete(schema.group).where(eq(schema.group.id, cafe));
   await db.insert(schema.group).values([
-    { id: "vacio-viejo", name: "Vacío viejo", createdAt: ago(EMPTY_GROUP_DAYS + 1) },
-    { id: "vacio-nuevo", name: "Vacío nuevo", createdAt: ago(EMPTY_GROUP_DAYS - 2) },
+    // Creado hace un mes con mensajes recientes, pero recién se quedó sin nadie: se cierra igual (no cuenta la creación)
+    { id: "vacio-hace-poco", name: "Vacío hace poco", createdAt: ago(30), lastMessageAt: ago(1) },
+    { id: "vacio-de-dias", name: "Vacío de días", createdAt: ago(3) },
+    { id: "recien-creado", name: "Recién creado", createdAt: new Date(now.getTime() - EMPTY_GRACE_MS / 2) },
     { id: "callado", name: "Callado", createdAt: ago(200), lastMessageAt: ago(INACTIVE_GROUP_DAYS + 1) },
     { id: "nunca-escribio", name: "Nunca escribió", createdAt: ago(INACTIVE_GROUP_DAYS + 5) },
     { id: "por-cerrarse", name: "Por cerrarse", createdAt: ago(200), lastMessageAt: ago(INACTIVE_GROUP_DAYS - INACTIVE_WARNING_DAYS + 1) },
     { id: "activo", name: "Activo", createdAt: ago(200), lastMessageAt: ago(3) },
     { id: "prueba", name: "Prueba de un reporte", createdAt: ago(200), lastMessageAt: ago(INACTIVE_GROUP_DAYS + 10) },
   ]);
-  for (const groupId of ["vacio-nuevo", "callado", "nunca-escribio", "por-cerrarse", "activo", "prueba", "general"]) {
-    if (groupId === "vacio-nuevo") continue;
+  for (const groupId of ["callado", "nunca-escribio", "por-cerrarse", "activo", "prueba", "general"]) {
     await db.insert(schema.groupMember).values({ groupId, userId: ana.id, role: groupId === "general" ? "member" : "owner" });
   }
   // El grupo "prueba" tiene un reporte abierto: no se borra, se da de baja y queda para moderación
@@ -83,15 +84,16 @@ test("Grupos: nombres sin repetir y limpieza de los que no usa nadie", async (t)
 
   const closed = await sweepGroups(now);
   const left = new Map((await db.select({ id: schema.group.id, removedAt: schema.group.removedAt }).from(schema.group)).map((g) => [g.id, g.removedAt]));
-  assert.equal(left.has("vacio-viejo"), false, "vacío hace más de una semana: se borra");
+  assert.equal(left.has("vacio-hace-poco"), false, "se quedó sin nadie: se borra, aunque el grupo sea viejo y tenga mensajes recientes");
+  assert.equal(left.has("vacio-de-dias"), false, "vacío: se borra");
+  assert.equal(left.get("recien-creado"), null, "recién creado: todavía puede estar entrando su dueño");
   assert.equal(left.has("callado"), false, "sin mensajes hace más de 90 días: se borra");
   assert.equal(left.has("nunca-escribio"), false, "nunca tuvo mensajes y se creó hace más de 90 días: se borra");
-  assert.equal(left.get("vacio-nuevo"), null, "vacío hace pocos días: todavía no");
   assert.equal(left.get("por-cerrarse"), null, "a una semana de cerrarse: solo se avisa");
   assert.equal(left.get("activo"), null);
   assert.equal(left.get("general"), null, "el general nunca se toca");
   assert.ok(left.get("prueba"), "si es prueba de un reporte, se da de baja en vez de borrarse");
-  assert.equal(closed, 4);
+  assert.equal(closed, 5);
 
   // Correr de nuevo no hace nada más
   assert.equal(await sweepGroups(now), 0);

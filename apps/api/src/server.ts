@@ -65,7 +65,7 @@ if (leader) {
   // Grupos que ya existían con nombres que ahora no se permiten: van a moderación (no se repite si ya se revisó)
   await scanExistingGroups().catch((e) => console.error("scanExistingGroups", e));
   setInterval(() => purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e)), 6 * 3_600_000).unref();
-  // Grupos vacíos hace una semana o sin mensajes hace 90 días: se cierran solos (avisando antes; ver groupCleanup.ts)
+  // Grupos que quedaron sin nadie o sin mensajes hace 90 días: se cierran solos (avisando antes; ver groupCleanup.ts)
   const groupSweep = () => sweepGroups().then((n) => n && console.log(`Grupos cerrados por falta de uso: ${n}`))
     .catch((e) => console.error("sweepGroups", e));
   setInterval(groupSweep, 6 * 3_600_000).unref();
