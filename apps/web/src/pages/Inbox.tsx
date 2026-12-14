@@ -11,7 +11,7 @@ import { Avatar } from "../components/Avatar";
 import { Skeleton, SkeletonRows } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
 import { useConversationActions } from "../features/messages/ConversationActions";
-import { ConversationRow, type RowSide } from "../features/messages/ConversationRow";
+import { ConversationRow } from "../features/messages/ConversationRow";
 import { SelectionBar } from "../features/messages/SelectionBar";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
 import { useTabData } from "../features/navigation/tabData";
@@ -85,10 +85,9 @@ export function Inbox() {
     && (!matching || (chat.other != null && matching.has(chat.other.id)))
     && words.every((word) => normalize(chat.other?.name ?? "").includes(word)));
   const enter = useTabTransition();
-  const { act, actMany, dialog, errorNotice, pendingId } = useConversationActions();
-  // Chats seleccionados al mantener apretado (null: no se está seleccionando) y la fila abierta al deslizar
+  const { act, actMany, dialog, errorNotice } = useConversationActions();
+  // Chats seleccionados al mantener apretado (null: no se está seleccionando)
   const [selected, setSelected] = useState<Set<string> | null>(null);
-  const [revealed, setRevealed] = useState<{ id: string; side: RowSide } | null>(null);
   const exitSelection = useCallback(() => setSelected(null), []);
   const toggle = (id: string) => setSelected((current) => {
     const next = new Set(current);
@@ -171,9 +170,7 @@ export function Inbox() {
             return (
               <ConversationRow key={c.id} chat={c} positionMenu={positionMenu} onAction={(action) => void act(action, c)}
                 className={className} style={style}
-                selecting={selected != null} selected={!!selected?.has(c.id)} onSelect={() => { setRevealed(null); toggle(c.id); }}
-                revealed={revealed?.id === c.id ? revealed.side : null} pending={pendingId === c.id}
-                onReveal={(side) => setRevealed((current) => side ? { id: c.id, side } : current?.id === c.id ? null : current)}
+                selecting={selected != null} selected={!!selected?.has(c.id)} onSelect={() => toggle(c.id)}
                 avatar={c.other ? (
                   <Link to={`/perfil/${c.other.id}`} className="inbox__avatar" aria-label={`Ver perfil de ${c.other.name}${c.favorite ? ", en favoritos" : ""}`}>
                     <span className="inbox__photo">

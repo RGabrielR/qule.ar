@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createAccount, openProfile, signIn } from "./fixtures";
 
-test("en el celu, deslizar un chat muestra sus acciones y mantenerlo apretado lo selecciona; con el teclado sigue el menú", async ({ page, browser, baseURL }) => {
+test("en el celu, mantener apretado un chat lo selecciona y la barra de arriba tiene sus acciones; con el teclado sigue el menú", async ({ page, browser, baseURL }) => {
   test.setTimeout(60_000);
   const receiver = await createAccount(baseURL!, "Alex Acciones");
   const sender = await createAccount(baseURL!, "Juli Acciones");
@@ -35,28 +35,17 @@ test("en el celu, deslizar un chat muestra sus acciones y mantenerlo apretado lo
     const touch = await mobile.newCDPSession(inbox);
     const menu = inbox.getByRole("menu", { name: "Opciones del chat" });
     const row = inbox.locator(".inbox__row").filter({ has: item });
-    // Deslizar la fila: a la izquierda muestra Silenciar y Vaciar (dx < 0); a la derecha, Bloquear y Reportar
-    async function swipeChat(dx: number) {
+    // Mantener apretada la fila (con el reloj de verdad): la selecciona y aparece la barra de selección
+    async function holdChat() {
       await item.scrollIntoViewIfNeeded();
       const box = (await item.boundingBox())!;
-      const y = box.y + box.height / 2;
-      const x = box.x + box.width / 2;
-      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-      for (let i = 1; i <= 8; i++) {
-        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (dx * i) / 8, y }] });
-      }
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+      await inbox.waitForTimeout(600);
       await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await inbox.waitForTimeout(700);
+      await expect(row).toHaveClass(/inbox__row--selected/);
     }
-
-    // El botón de más adentro se estira por detrás de la fila (para que no quede hueco si se desliza de más): se toca
-    // la parte que se ve, a 36 px de su borde de afuera
-    async function tapAction(selector: string) {
-      const button = row.locator(selector);
-      await expect(button).toBeVisible();
-      const box = (await button.boundingBox())!;
-      await button.tap({ position: { x: box.width - 36, y: box.height / 2 } });
-    }
+    const bar = inbox.locator(".topbar--select");
 
     await inbox.clock.install();
     // Tocar y soltar enseguida no hace nada raro; mantener apretado selecciona el chat (sin abrir un menú)
@@ -74,17 +63,12 @@ test("en el celu, deslizar un chat muestra sus acciones y mantenerlo apretado lo
     // El reloj quieto solo hacía falta para medir el mantener apretado: de acá en más corre normal
     await inbox.clock.resume();
 
-    // Deslizar a la derecha muestra Bloquear y Reportar; a la izquierda, Silenciar y Vaciar
-    await swipeChat(150);
-    await expect(row.locator(".inbox__action--block")).toBeVisible();
-    await expect(row.locator(".inbox__action--report")).toBeVisible();
-    // Tocar en otro lado solo la cierra
-    await inbox.locator(".topbar").tap();
-    await expect(row).not.toHaveClass(/inbox__row--open/);
-    await swipeChat(-150);
-    await expect(row.locator(".inbox__action--mute")).toBeVisible();
+    // Silenciar desde la barra de selección
+    await holdChat();
+    await expect(bar.getByRole("button", { name: "Silenciar" })).toBeVisible();
+    await bar.getByRole("button", { name: "Silenciar" }).tap();
+    await expect(row).not.toHaveClass(/inbox__row--selected/);
     await expect(inbox).toHaveURL(/\/mensajes$/);
-    await tapAction(".inbox__action--mute");
     await expect(item.getByRole("img", { name: "Chat silenciado" })).toBeVisible();
     await expect(item.locator(".badge--inline")).toHaveText("1");
     expect(await (await page.request.get(`${apiPath}/summary`)).json()).toMatchObject({ muted: false });
@@ -111,13 +95,14 @@ test("en el celu, deslizar un chat muestra sus acciones y mantenerlo apretado lo
     await expect(menu).toHaveCount(0);
     await expect(item).toBeFocused();
 
-    await swipeChat(-150);
-    await tapAction(".inbox__action--remove");
+    await holdChat();
+    await bar.getByRole("button", { name: "Vaciar" }).tap();
     const remove = inbox.getByRole("dialog", { name: "¿Vaciar este chat?" });
     await remove.getByRole("button", { name: "Cancelar" }).tap();
     await expect(item).toBeVisible();
-    await swipeChat(-150);
-    await tapAction(".inbox__action--remove");
+    await inbox.getByRole("button", { name: "Salir de la selección" }).tap();
+    await holdChat();
+    await bar.getByRole("button", { name: "Vaciar" }).tap();
     await remove.getByRole("button", { name: "Vaciar chat" }).tap();
     await expect(item).toHaveCount(0);
     expect(await (await mobile.request.get(`${apiPath}/messages`)).json()).toMatchObject({ messages: [] });

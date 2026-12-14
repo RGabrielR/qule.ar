@@ -128,6 +128,10 @@ export const BellOffIcon = ({ size = 16 }: { size?: number }) => (
 export const CheckAllIcon = () => (
   <svg {...base}><path d="m2 12.5 4.5 4.5L15 8" /><path d="m11 16 1 1 9-9" /></svg>
 );
+/** Salir de un grupo (una puerta con una flecha hacia afuera). */
+export const LeaveIcon = () => (
+  <svg {...base}><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M9 16l-4-4 4-4" /><path d="M5 12h11" /></svg>
+);
 /** Bloquear: círculo tachado. */
 export const BlockIcon = () => (
   <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg>

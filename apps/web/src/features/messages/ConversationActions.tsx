@@ -1,21 +1,9 @@
 import { useState } from "react";
+import { inBatches } from "../../inBatches";
 import { api, type ConversationSummary } from "../../api";
 import { ReportDialog } from "../../components/ReportDialog";
 import { useTabData } from "../navigation/tabData";
 import { ConversationActionDialog } from "./ConversationActionDialog";
-
-/** Cuántos pedidos salen a la vez al silenciar o vaciar varios chats seleccionados. */
-const BATCH = 4;
-
-/**
- * Hace `run` con cada chat, pero de a BATCH a la vez: con "Seleccionar todos" pueden ser más de cien chats, y
- * mandarlos todos juntos le pega de golpe al servidor (y lo frena el límite de pedidos). Si alguno falla, falla todo.
- */
-async function inBatches<T>(items: T[], run: (item: T) => Promise<unknown>) {
-  for (let i = 0; i < items.length; i += BATCH) {
-    await Promise.all(items.slice(i, i + BATCH).map(run));
-  }
-}
 
 export type ConversationAction = "remove" | "mute" | "block" | "report";
 type Chat = Pick<ConversationSummary, "id" | "other" | "muted">;
@@ -101,6 +89,5 @@ export function useConversationActions(onExit?: () => void) {
     <div className="notice notice--error" role="alert">No se pudieron cambiar los avisos del chat. Probá de nuevo.</div>
   );
   /** El chat que espera una confirmación (para que su fila se quede corrida mientras tanto). */
-  const pendingId = selection && "chat" in selection ? selection.chat.id : null;
-  return { act, actMany, dialog, errorNotice, pendingId };
+  return { act, actMany, dialog, errorNotice };
 }
