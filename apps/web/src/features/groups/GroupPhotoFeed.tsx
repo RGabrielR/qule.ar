@@ -1,11 +1,14 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { Link } from "react-router";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Avatar } from "../../components/Avatar";
 import { CloseIcon } from "../../components/Icons";
 import { UserName } from "../../components/UserName";
 import type { GroupMessage } from "../../api";
 import { AiChip } from "../photos/AiChip";
 import { usingKeyboard } from "../../inputModality";
+
+/** Cuántas páginas de mensajes sin ninguna foto se piden solas antes de esperar a que la persona toque el botón. */
+const MAX_EMPTY_PAGES = 3;
 
 type Props = {
   groupId: string;
@@ -17,7 +20,7 @@ type Props = {
   blurOf: (author: GroupMessage["author"]) => boolean;
   /** Hay mensajes más viejos sin cargar: al llegar a la última foto se piden. */
   hasOlder: boolean;
-  onLoadOlder: () => void;
+  onLoadOlder: () => Promise<void>;
   onWrite: (userId: string) => void;
   onReport: (message: GroupMessage) => void;
   onClose: () => void;
@@ -31,7 +34,6 @@ export function GroupPhotoFeed({ groupId, photos, startId, myId, blurOf, hasOlde
   const dialogRef = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const asked = useRef(0);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -43,21 +45,54 @@ export function GroupPhotoFeed({ groupId, photos, startId, myId, blurOf, hasOlde
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Al llegar a la última foto se piden mensajes más viejos, una vez por cada tanda de fotos
+  // Volver (el gesto del celular o el botón del navegador) cierra las fotos y te deja en el grupo: abrirlas suma un paso
+  // al historial, con una marca propia para reconocerlo. Igual que en ChatPhotoViewer.
+  const nav = useNavigate();
+  const location = useLocation();
+  const [mark] = useState(() => Math.random().toString(36).slice(2));
+  const ownEntry = () => (window.history.state?.usr as { chatPhoto?: string } | null)?.chatPhoto === mark;
+  const pushed = useRef(false);
+  useEffect(() => {
+    // Una sola vez, aunque React monte dos veces en desarrollo
+    if (!pushed.current) {
+      pushed.current = true;
+      nav(`${location.pathname}${location.search}`, { state: { ...(location.state ?? {}), chatPhoto: mark }, preventScrollReset: true });
+    }
+    const back = () => {
+      if (!ownEntry()) dialogRef.current?.close();
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Cerca de la última foto se piden mensajes más viejos. Una página puede no traer ninguna foto: se sigue con la
+  // siguiente, pero con un tope, para no recorrer todo el historial de un grupo que casi no tiene fotos.
+  const [loading, setLoading] = useState(false);
+  const [emptyPages, setEmptyPages] = useState(0);
+  const count = useRef(photos.length);
+  count.current = photos.length;
+  const loadOlder = useCallback(async () => {
+    const before = count.current;
+    setLoading(true);
+    await onLoadOlder();
+    setLoading(false);
+    setEmptyPages((pages) => (count.current > before ? 0 : pages + 1));
+  }, [onLoadOlder]);
+  const auto = hasOlder && !loading && emptyPages < MAX_EMPTY_PAGES;
   useEffect(() => {
     const end = endRef.current;
-    if (!end || !hasOlder) return;
+    if (!end || !auto) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && asked.current !== photos.length) {
-        asked.current = photos.length;
-        onLoadOlder();
-      }
+      if (entry.isIntersecting) void loadOlder();
     }, { root: listRef.current, rootMargin: "0px 0px 100% 0px" });
     observer.observe(end);
     return () => observer.disconnect();
-  }, [hasOlder, photos.length, onLoadOlder]);
+  }, [auto, emptyPages, photos.length, loadOlder]);
 
   function closed() {
+    // Cerradas con la cruz: se saca el paso que sumaron al abrirse
+    if (ownEntry()) nav(-1);
     if (!usingKeyboard() && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     onClose();
   }
@@ -77,15 +112,15 @@ export function GroupPhotoFeed({ groupId, photos, startId, myId, blurOf, hasOlde
                 <AiChip origin={m.photoAi} className="ai-chip--viewer" />
               </div>
               <footer className="photo-feed__author">
-                <Link to={`/perfil/${m.author.id}`} className="photo-feed__who" onClick={onClose} aria-label={`Ver perfil de ${m.author.name}`}>
+                <Link to={`/perfil/${m.author.id}`} className="photo-feed__who" replace onClick={onClose} aria-label={`Ver perfil de ${m.author.name}`}>
                   <Avatar src={m.author.photo} name={m.author.name} size={36} blur={blurOf(m.author)} />
                   <UserName name={m.author.name} />
                 </Link>
                 {!mine && (
                   <div className="photo-feed__actions">
-                    <Link to={`/perfil/${m.author.id}`} className="btn btn--small" onClick={onClose}>Ver perfil</Link>
-                    <button type="button" className="btn btn--small" onClick={() => { onClose(); onWrite(m.author.id); }}>Escribirle</button>
-                    <button type="button" className="btn btn--small btn--ghost photo-feed__report" onClick={() => onReport(m)}>Reportar</button>
+                    <Link to={`/perfil/${m.author.id}`} className="btn btn--small" replace onClick={onClose}>Ver perfil</Link>
+                    <button type="button" className="btn btn--small" onClick={() => { dialogRef.current?.close(); onWrite(m.author.id); }}>Escribirle</button>
+                    <button type="button" className="btn btn--small btn--ghost photo-feed__report" onClick={() => { dialogRef.current?.close(); onReport(m); }}>Reportar</button>
                   </div>
                 )}
               </footer>
@@ -93,7 +128,9 @@ export function GroupPhotoFeed({ groupId, photos, startId, myId, blurOf, hasOlde
           );
         })}
         <div ref={endRef} className="photo-feed__end">
-          {hasOlder ? <p className="muted small">Buscando fotos anteriores…</p> : <p className="muted small">No hay más fotos en este grupo.</p>}
+          {!hasOlder ? <p className="muted small">No hay más fotos en este grupo.</p>
+            : loading || auto ? <p className="muted small">Buscando fotos anteriores…</p>
+            : <button type="button" className="btn btn--small" onClick={() => void loadOlder()}>Buscar fotos más viejas</button>}
         </div>
       </div>
       {/* Después de la lista para quedar encima sin z-index */}

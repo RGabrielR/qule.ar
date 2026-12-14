@@ -209,7 +209,7 @@ function GroupChatThread({ id }: { id: string }) {
     () => visibleMessages.filter((m) => m.photo === "available" && m.status === "published").reverse(),
     [visibleMessages],
   );
-  const loadOlderRef = useRef<() => void>(() => {});
+  const loadOlderRef = useRef<() => Promise<void>>(async () => {});
   const loadOlderPhotos = useCallback(() => loadOlderRef.current(), []);
   const [reporting, setReporting] = useState<GroupMessage | null>(null);
   const [savingAudio, setSavingAudio] = useState<string | null>(null);
@@ -495,7 +495,7 @@ function GroupChatThread({ id }: { id: string }) {
     if (el) stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   }
 
-  loadOlderRef.current = () => void loadHistory("before");
+  loadOlderRef.current = () => loadHistory("before");
 
   async function loadHistory(direction: "before" | "after") {
     const older = direction === "before";
@@ -1026,7 +1026,7 @@ function GroupChatThread({ id }: { id: string }) {
           hasOlder={quoteWindow?.hasMore ?? hasMore}
           onLoadOlder={loadOlderPhotos}
           onWrite={(userId) => void writePrivately(userId)}
-          onReport={(m) => { setViewingPhoto(null); setReporting(m); }}
+          onReport={setReporting}
           onClose={() => setViewingPhoto(null)}
         />
       )}
