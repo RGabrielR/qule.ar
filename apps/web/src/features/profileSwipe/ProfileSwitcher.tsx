@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "../../components/Icons";
+import { UserName } from "../../components/UserName";
 import type { ProfileSwipe } from "./useProfileSwipe";
 
 /** Botones para pasar al perfil anterior o siguiente de la grilla. También se puede deslizar o usar las flechas. */
@@ -22,7 +23,7 @@ export function ProfileSwitcher({ swipe, className = "" }: { swipe: ProfileSwipe
   return (
     <nav className={`profile-switch ${className}`} aria-label="Perfiles de Gente">
       <p id={describedBy} className="sr-only">
-        {`Estás viendo a ${current.name}, ${position} de ${total}${hasMore ? " por ahora" : ""}. También podés deslizar o usar las flechas.`}
+        Estás viendo a <UserName name={current.name} />, {position} de {total}{hasMore ? " por ahora" : ""}. También podés deslizar o usar las flechas.
       </p>
       <button
         ref={prevRef}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { api, type Author } from "../api";
+import { UserName } from "../components/UserName";
 import { motionMs } from "../motion";
 import { Avatar } from "../components/Avatar";
 import { BackIcon } from "../components/Icons";
@@ -130,7 +131,7 @@ export function BlockedPeople() {
               >
                 <div className="blocked__inner">
                   <Avatar src={person.photo} name={person.name} size={44} appear />
-                  <span className="blocked__name">{person.name}</span>
+                  <span className="blocked__name"><UserName name={person.name} /></span>
                   <button className="linkbtn" disabled={busyId === person.id || leaving.has(person.id)} onClick={() => void unblock(person)}>
                     Desbloquear
                   </button>

@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "./db/index.js";
 import { authorsFor } from "./lib.js";
+import { profileNameMatches } from "./profileNameSearch.js";
 
 const { block, profile } = schema;
 
@@ -13,19 +14,13 @@ export const blocksQuerySchema = z.object({
   limit: z.coerce.number().int().min(0).max(BLOCKS_PAGE).default(BLOCKS_PAGE),
 });
 
-/** Minúsculas y sin tildes, igual en la base y en lo que se busca: "Rocío" se encuentra con "rocio". */
-const FROM = "áàäâéèëêíìïîóòöôúùüûñç";
-const TO = "aaaaeeeeiiiioooouuuunc";
-const plain = (s: string) => s.toLowerCase().replace(/[\\%_]/g, (ch) => `\\${ch}`)
-  .replace(new RegExp(`[${FROM}]`, "g"), (ch) => TO[FROM.indexOf(ch)]);
-
 /**
  * Personas que `meId` bloqueó, de la más reciente a la más vieja, de a una página. `q` busca por nombre.
  * `total` cuenta todas las que coinciden, para mostrar cuántas hay sin traer la lista entera.
  */
 export async function blockedPage(meId: string, { q, offset, limit }: z.infer<typeof blocksQuerySchema>) {
   const conds = [eq(block.blockerId, meId)];
-  if (q) conds.push(sql`translate(lower(${profile.displayName}), ${FROM}, ${TO}) like ${`%${plain(q)}%`}`);
+  if (q) conds.push(profileNameMatches(q, "%"));
   const where = and(...conds);
   const [rows, [{ total }]] = await Promise.all([
     limit

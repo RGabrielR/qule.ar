@@ -1,10 +1,12 @@
 import { GroupTagList } from "../features/groups/GroupTags";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, getSocket, ROLE_LABEL, type GroupInfo as Info, type Member, type MemberPage } from "../api";
 import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
 import { BackIcon } from "../components/Icons";
+import { GeneralPace } from "../features/groups/GeneralPace";
 import { GroupActionMenu } from "../features/groups/GroupActionMenu";
 import { setGroupMuted } from "../features/groups/groupNotifications";
 import { ReportDialog } from "../components/ReportDialog";
@@ -14,11 +16,13 @@ import { markBack, usePageTransition } from "../features/navigation/pageTransiti
 import { GroupAvatar } from "../components/GroupAvatar";
 import { Skeleton, SkeletonRows, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { useInstalledAndroidBack } from "../useSectionBack";
+import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 import { AiChip } from "../features/photos/AiChip";
 
 export function GroupInfo() {
   const { id = "" } = useParams();
   const { me } = useMe();
+  const blurOf = useExplicitBlur();
   const { refreshGroups, markGroupMuted } = useTabData();
   const nav = useNavigate();
   const location = useLocation();
@@ -128,7 +132,7 @@ export function GroupInfo() {
     <div className={`page ${enter}`}>
       <header className="topbar topbar--thread">
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
-        <h1 className="topbar__grow topbar__title topbar__title--sm">{info.isGeneral ? "# " : ""}{info.name}</h1>
+        <h1 className="topbar__grow topbar__title topbar__title--sm">{info.isGeneral ? "# " : ""}<UserName name={info.name} /></h1>
         {(canManageGroup || showChatLink) && (
           <GroupActionMenu hasPendingRequests={hasPendingRequests}>
             {(close) => (
@@ -169,6 +173,10 @@ export function GroupInfo() {
         <p className="muted small">{slowModeText(info.rules)}</p>
       </section>
 
+      {info.isGeneral && me?.user.access.includes("owner") && (
+        <GeneralPace rules={info.rules} onChange={(rules) => setInfo((current) => current && { ...current, rules })} />
+      )}
+
       {error && <div className="notice notice--error" role="alert">{error}</div>}
 
       {!info.isGeneral && (
@@ -183,9 +191,9 @@ export function GroupInfo() {
               return (
                 <li key={m.id} className="member">
                   <Link to={`/perfil/${m.id}`} className="member__who">
-                    <Avatar src={m.photo} name={m.name} size={40} appear />
+                    <Avatar src={m.photo} name={m.name} size={40} appear blur={blurOf(m)} />
                     <span>
-                      <b>{m.name}</b>{isMe && <span className="muted"> (vos)</span>}
+                      <b><UserName name={m.name} /></b>{isMe && <span className="muted"> (vos)</span>}
                       {m.role !== "member" && <span className="pill pill--role">{ROLE_LABEL[m.role]}</span>}
                     </span>
                   </Link>
@@ -258,7 +266,7 @@ export function GroupInfo() {
           <div className="stack">
             {confirmLeave ? (
               <div className="confirm">
-                <p>¿Salir de {info.name}? Para volver vas a tener que pedir ingreso de nuevo.{isOwner && " Como sos el dueño, el grupo pasa a un moderador o al miembro más antiguo. Si no queda nadie, se cierra."}</p>
+                <p>¿Salir de <UserName name={info.name} />? Para volver vas a tener que pedir ingreso de nuevo.{isOwner && " Como sos el dueño, el grupo pasa a un moderador o al miembro más antiguo. Si no queda nadie, se cierra."}</p>
                 <div className="row">
                   <button className="btn" onClick={() => setConfirmLeave(false)}>Cancelar</button>
                   <button className="btn btn--danger" onClick={() => act(async () => {

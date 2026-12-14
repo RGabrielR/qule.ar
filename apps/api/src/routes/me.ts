@@ -1,14 +1,16 @@
+import { serveRangedMedia } from "../rangedMedia.js";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { mailEnabled } from "../mail.js";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { stripBidiControls } from "../names.js";
 import { db, schema } from "../db/index.js";
 import { aiOriginOf } from "../aiOrigin.js";
 import { ageFrom, mediaOut, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { syncGroupRoom } from "../realtime.js";
-import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, saveImage, saveVideo, videoEnabled, videoFile, type VideoSource } from "../storage.js";
+import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, saveImage, saveVideo, videoEnabled, videoFile } from "../storage.js";
 import { googleEnabled } from "../auth.js";
 import { env } from "../env.js";
 import { issueChallenge } from "../botCheck.js";
@@ -36,10 +38,20 @@ const albumWatermarkKey = parseWatermarkKey(process.env.ALBUM_WATERMARK_KEY);
 const albumFullMessage = `Entre todos tus álbumes podés tener hasta ${MAX_ALBUM_ITEMS} fotos y videos`;
 
 const shortText = z.string().trim().max(60);
+function socialUsername(max: number, format: RegExp, network: string) {
+  const message = `Poné un nombre de usuario válido de ${network}.`;
+  return z.string().trim().transform((value) => value.replace(/^@/, ""))
+    .pipe(z.union([z.literal(""), z.string().max(max, message).regex(format, message)]))
+    .transform((value) => value || null)
+    .nullish();
+}
+
 const profileInput = z.object({
-  displayName: z.string().trim().min(1, "Poné un nombre").max(40),
+  displayName: z.string().transform(stripBidiControls).pipe(z.string().trim().min(1, "Poné un nombre").max(40)),
   birthdate: z.iso.date().optional(),
   about: z.string().trim().max(500).nullish(),
+  instagramUsername: socialUsername(30, /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/, "Instagram"),
+  xUsername: socialUsername(15, /^[A-Za-z0-9_]+$/, "X"),
   heightCm: z.number().int().min(120).max(230).nullish(),
   weightKg: z.number().int().min(35).max(250).nullish(),
   bodyType: shortText.nullish(),
@@ -84,7 +96,7 @@ meRoutes.get("/files/:key", requireUserForFiles, async (c) => {
   const video = await videoFile(key);
   if (video) {
     if (!ph) return c.notFound();
-    return serveVideo(c.req.header("range"), video);
+    return serveRangedMedia(c.req.header("range"), video, "video/mp4");
   }
   // Foto de mensaje privado: solo las dos personas de la charla; si es temporal, solo quien la recibe tras abrirla
   const [dm] = await db.select().from(directMessage).where(eq(directMessage.photoKey, key));
@@ -133,31 +145,6 @@ async function sendImage(
     "Content-Type": "image/webp",
     "Cache-Control": noStore ? "no-store" : "private, max-age=31536000, immutable",
   });
-}
-
-/** Sirve un video por partes (Range): Safari no reproduce videos sin esto, y así se puede adelantar. */
-async function serveVideo(range: string | undefined, v: VideoSource) {
-  const headers: Record<string, string> = { "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
-  let start = 0;
-  let end = v.size - 1;
-  let status = 200;
-  const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
-  if (m) {
-    if (m[1]) {
-      start = Number(m[1]);
-      if (m[2]) end = Math.min(Number(m[2]), v.size - 1);
-    } else if (m[2]) {
-      start = Math.max(0, v.size - Number(m[2]));
-    }
-    if (start > end || start >= v.size) {
-      return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${v.size}` } });
-    }
-    status = 206;
-    headers["Content-Range"] = `bytes ${start}-${end}/${v.size}`;
-  }
-  headers["Content-Length"] = String(end - start + 1);
-  const body = await v.open(start, end);
-  return new Response(body, { status, headers });
 }
 
 meRoutes.get("/me", requireUser, async (c) => {
@@ -424,14 +411,17 @@ meRoutes.delete("/me", requireUser, async (c) => {
   const u = c.get("user");
   const photos = await db.select().from(photo).where(eq(photo.userId, u.id));
   const dmPhotos = await db.select().from(directMessage).where(eq(directMessage.senderId, u.id));
-  const groupPhotos = await db.transaction(async (tx) => {
+  const groupAttachments = await db.transaction(async (tx) => {
     await tx.select({ id: profile.userId }).from(profile).where(eq(profile.userId, u.id)).for("update");
-    const files = await tx.select({ key: schema.groupMessage.photoKey }).from(schema.groupMessage)
+    const files = await tx.select({ photo: schema.groupMessage.photoKey, audio: schema.groupMessage.audioKey }).from(schema.groupMessage)
       .where(eq(schema.groupMessage.userId, u.id));
     await tx.delete(user).where(eq(user.id, u.id)); // en cascada: perfil, fotos, mensajes, sesiones, etc.
     return files;
   });
-  for (const { key } of groupPhotos) if (key) await deleteImageUnlessEvidence(key);
+  for (const { photo, audio } of groupAttachments) {
+    if (photo) await deleteImageUnlessEvidence(photo);
+    if (audio) await deleteImageUnlessEvidence(audio);
+  }
   for (const p of photos) {
     await deleteImageUnlessEvidence(p.key);
     if (p.posterKey) await deleteImageUnlessEvidence(p.posterKey);

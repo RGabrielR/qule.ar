@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DialogFocus } from "../../components/DialogFocus";
+import { UserName } from "../../components/UserName";
 
 export function ConversationActionDialog({ action, name, onConfirm, onClose }: {
   action: "remove" | "block";
@@ -28,7 +29,7 @@ export function ConversationActionDialog({ action, name, onConfirm, onClose }: {
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="chat-action-title" onClick={(event) => event.stopPropagation()}>
         <DialogFocus onClose={close} />
-        <h2 id="chat-action-title">{blocking ? `¿Bloquear a ${name}?` : "¿Vaciar este chat?"}</h2>
+        <h2 id="chat-action-title">{blocking ? <>¿Bloquear a <UserName name={name ?? "esta cuenta"} />?</> : "¿Vaciar este chat?"}</h2>
         <p className="muted">
           {blocking
             ? "El bloqueo impide que se vean o se escriban y oculta sus mensajes en los grupos."

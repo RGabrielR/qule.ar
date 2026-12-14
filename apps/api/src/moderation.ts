@@ -1,3 +1,4 @@
+import { REPORT_REASONS, URGENT_REASONS, isMinorReason } from "@mortero/shared/reports";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { pushTo } from "./push.js";
@@ -8,23 +9,7 @@ import { reportCounts } from "./reportSpam.js";
 
 const { report } = schema;
 
-/**
- * Motivos de reporte. Los tres primeros son urgentes: se revisan primero, avisan a moderación al instante
- * y, si varias personas los reportan, ocultan el perfil de la grilla hasta que alguien lo revise.
- * Tiene que coincidir con REPORT_REASONS en apps/web/src/options.ts. Ver docs/MODERACION.md.
- */
-export const REPORT_REASONS = [
-  "menor de edad",
-  "contenido íntimo sin consentimiento",
-  "amenazas o violencia",
-  "venta o drogas",
-  "acoso",
-  "fotos inapropiadas",
-  "perfil falso",
-  "spam",
-  "otro",
-] as const;
-export const URGENT_REASONS: readonly string[] = REPORT_REASONS.slice(0, 3);
+export { REPORT_REASONS, URGENT_REASONS };
 export const isUrgent = (reason: string) => URGENT_REASONS.includes(reason);
 
 /** Cuántas personas distintas tienen que reportar algo urgente para ocultar el perfil de la grilla. */
@@ -38,7 +23,7 @@ export async function notifyModeratorsUrgent(reason: string) {
   await notifyStaff(
     "reports",
     { title: "Reporte urgente", body: "Abrí Moderación para revisarlo.", url: "/admin", tag: "reporte-urgente" },
-    { ownersAlways: reason === "menor de edad" },
+    { ownersAlways: isMinorReason(reason) },
   );
 }
 
@@ -88,7 +73,7 @@ async function stillInUse(key: string) {
     .where(eq(schema.directMessage.photoKey, key)).limit(1);
   if (m) return true;
   const [gm] = await db.select({ id: schema.groupMessage.id }).from(schema.groupMessage)
-    .where(eq(schema.groupMessage.photoKey, key)).limit(1);
+    .where(or(eq(schema.groupMessage.photoKey, key), eq(schema.groupMessage.audioKey, key))).limit(1);
   if (gm) return true;
   const [p] = await db.select({ id: schema.photo.id }).from(schema.photo)
     .where(or(eq(schema.photo.key, key), eq(schema.photo.posterKey, key))).limit(1);
@@ -147,13 +132,16 @@ export async function purgeRemovedGroups() {
   const gone = await db.transaction(async (tx) => {
     const groups = await tx.select({ id: group.id, photoKey: group.photoKey }).from(group)
       .where(sql`${group.removedAt} < now() - make_interval(days => ${REMOVED_GROUP_DAYS})`).for("update");
-    if (!groups.length) return { groups, photos: [] };
+    if (!groups.length) return { groups, attachments: [] };
     const ids = groups.map(({ id }) => id);
-    const photos = await tx.select({ key: groupMessage.photoKey }).from(groupMessage).where(inArray(groupMessage.groupId, ids));
+    const attachments = await tx.select({ photo: groupMessage.photoKey, audio: groupMessage.audioKey }).from(groupMessage).where(inArray(groupMessage.groupId, ids));
     await tx.delete(group).where(inArray(group.id, ids));
-    return { groups, photos };
+    return { groups, attachments };
   });
-  for (const { key } of gone.photos) if (key) await deleteImageUnlessEvidence(key);
+  for (const { photo, audio } of gone.attachments) {
+    if (photo) await deleteImageUnlessEvidence(photo);
+    if (audio) await deleteImageUnlessEvidence(audio);
+  }
   for (const g of gone.groups) if (g.photoKey) await deleteImageUnlessEvidence(g.photoKey);
 }
 

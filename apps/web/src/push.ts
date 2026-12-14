@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { isInAppBrowser } from "./inAppBrowser";
 
 /**
  * - in-app: el navegador interno de Instagram, X, TikTok, etc. No permite avisos: hay que abrir el link en Chrome o Safari.
@@ -8,7 +9,6 @@ export type PushState = "unsupported" | "in-app" | "ios-install" | "denied" | "o
 
 const ua = () => navigator.userAgent;
 const isIos = () => /iphone|ipad|ipod/i.test(ua());
-const isInApp = () => /Instagram|FBAN|FBAV|FB_IAB|Twitter|TwitterAndroid|BytedanceWebview|musical_ly|Line\/|GSA\//i.test(ua());
 const isStandalone = () =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
@@ -27,7 +27,7 @@ async function swReady(): Promise<ServiceWorkerRegistration | null> {
 }
 
 export async function pushState(): Promise<PushState> {
-  if (isInApp()) return "in-app";
+  if (isInAppBrowser()) return "in-app";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     return isIos() && !isStandalone() ? "ios-install" : "unsupported";
   }

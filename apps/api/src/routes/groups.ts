@@ -1,9 +1,12 @@
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { isSuspended } from "../suspensionStatus.js";
+import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { aiOriginOf, aiOut } from "../aiOrigin.js";
+import { stripBidiControls } from "../names.js";
 import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
@@ -12,13 +15,16 @@ import { distanceLabel, visibleKm } from "../geo.js";
 import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
 import { BULK_MAX, bulkInput, pendingConds, requestFilters, requestPage } from "../joinRequests.js";
 import { limit } from "../ratelimit.js";
-import { deleteImage, MAX_UPLOAD_BYTES, readImage, saveImage } from "../storage.js";
+import { AudioBusyError, deleteImage, groupAudioFile, MAX_UPLOAD_BYTES, readImage, saveGroupAudio, saveImage } from "../storage.js";
+import { serveRangedMedia } from "../rangedMedia.js";
+import { groupAudioVideo } from "../groupAudioShare.js";
 import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, isOnline, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
 import { broadcast, onBroadcast } from "../shared.js";
 import { pushTo } from "../push.js";
+import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateGroupMentions } from "../groupMentions.js";
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
-import { canOpenGroupPhoto, groupPhotoPilot } from "../groupPhotos.js";
+import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../groupAttachments.js";
 import { burnViewerMark } from "../viewerMark.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
@@ -148,7 +154,9 @@ async function notifyMods(groupId: string, event: string, payload: unknown) {
 }
 
 const groupInput = z.object({
-  name: z.string().trim().min(3, "El nombre tiene que tener al menos 3 letras").max(40, "Máximo 40 caracteres"),
+  name: z.string().transform(stripBidiControls).pipe(
+    z.string().trim().min(3, "El nombre tiene que tener al menos 3 letras").max(40, "Máximo 40 caracteres"),
+  ),
   description: z.string().trim().max(300, "Máximo 300 caracteres").nullish(),
   tags: z.array(z.string().refine(isGroupTag, "Elegí una etiqueta de la lista"))
     .max(GROUP_TAG_COUNT).transform((tags) => [...new Set(tags)]).optional(),
@@ -216,11 +224,14 @@ async function closeGroup(groupId: string, reason: string) {
   await kickAll(groupId);
   const files = await db.transaction(async (tx) => {
     await tx.select({ id: group.id }).from(group).where(eq(group.id, groupId)).for("update");
-    const files = await tx.select({ key: groupMessage.photoKey }).from(groupMessage).where(eq(groupMessage.groupId, groupId));
+    const files = await tx.select({ photo: groupMessage.photoKey, audio: groupMessage.audioKey }).from(groupMessage).where(eq(groupMessage.groupId, groupId));
     await tx.delete(group).where(eq(group.id, groupId));
     return files;
   });
-  for (const { key } of files) if (key) await deleteImageUnlessEvidence(key);
+  for (const { photo, audio } of files) {
+    if (photo) await deleteImageUnlessEvidence(photo);
+    if (audio) await deleteImageUnlessEvidence(audio);
+  }
 }
 
 // ---------- Listados ----------
@@ -244,6 +255,7 @@ groupRoutes.get("/groups", async (c) => {
   const ids = rows.map((r) => r.id);
   const counts = await memberCounts(ids);
   const pending = await pendingCounts(rows.filter((r) => canModerate(r.role)).map((r) => r.id));
+  const mentions = await unreadGroupMentions(u.id);
   return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
     ...r,
     photo: thumbUrl(photoKey),
@@ -251,8 +263,10 @@ groupRoutes.get("/groups", async (c) => {
     pendingCount: pending.get(r.id) ?? 0,
     lastMessageAt: lastMessageAt?.toISOString() ?? null,
     unread: !r.isGeneral && lastMessageAt != null && lastMessageAt > lastReadAt,
+    mentions: mentions.get(r.id) ?? [],
   })));
 });
+
 
 /** Grupos por página en Explorar. */
 export const EXPLORE_PAGE = 60;
@@ -326,9 +340,14 @@ groupRoutes.post("/groups", async (c) => {
 groupRoutes.get("/groups/:id", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
-  const counts = await memberCounts([g.id]);
-  const state = (await requestStateFor(u.id, [g.id])).get(g.id);
-  const pending = canModerate(member?.role) ? (await pendingCounts([g.id])).get(g.id) ?? 0 : 0;
+  // Las tres consultas no dependen entre sí: van juntas para que el grupo abra antes
+  const [counts, states, pendings] = await Promise.all([
+    memberCounts([g.id]),
+    requestStateFor(u.id, [g.id]),
+    canModerate(member?.role) ? pendingCounts([g.id]) : Promise.resolve(new Map<string, number>()),
+  ]);
+  const state = states.get(g.id);
+  const pending = pendings.get(g.id) ?? 0;
   return c.json({
     id: g.id,
     name: g.name,
@@ -346,6 +365,8 @@ groupRoutes.get("/groups/:id", async (c) => {
     pendingCount: pending,
     photoPilot: Boolean(member && groupPhotoPilot(g)),
     photoUploadsPaused: g.photoUploadsPaused,
+    audioPilot: Boolean(member && groupAudioPilot(g)),
+    audioUploadsPaused: g.audioUploadsPaused,
     muted: member?.muted ?? false,
   });
 });
@@ -360,7 +381,7 @@ groupRoutes.put("/groups/:id/notifications", async (c) => {
   return c.json({ muted });
 });
 
-/** Editar nombre, descripción y reglas antispam (solo el dueño; el general solo se puede ajustar en código). */
+/** Editar nombre, descripción y reglas antispam (solo el dueño; el ritmo del general se cambia en /admin/general/pace). */
 groupRoutes.patch("/groups/:id", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
@@ -960,6 +981,15 @@ groupRoutes.get("/groups/:id/members", async (c) => {
   });
 });
 
+groupRoutes.get("/groups/:id/mention-candidates", async (c) => {
+  const u = c.get("user");
+  const { group: g, member } = await membership(c.req.param("id"), u.id);
+  if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
+  const query = parse(z.string().trim().max(40), c.req.query("q") ?? "");
+  await limit(u.id, "groupMentionSearch");
+  return c.json(await searchGroupMentions(g, u.id, query));
+});
+
 /** Nombrar o sacar moderadores (solo el dueño). */
 groupRoutes.patch("/groups/:id/members/:uid", async (c) => {
   const u = c.get("user");
@@ -1047,14 +1077,14 @@ groupRoutes.put("/groups/:id/read", async (c) => {
 groupRoutes.get("/groups/:id/messages", async (c) => {
   const u = c.get("user");
   const groupId = c.req.param("id");
-  const { member } = await membership(groupId, u.id);
+  const [{ member }, blockedSet] = await Promise.all([membership(groupId, u.id), blockedWith(u.id)]);
   if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
 
   const before = c.req.query("before");
   const after = c.req.query("after");
   const around = c.req.query("around");
   const cursorId = c.req.query("cursorId");
-  const blocked = [...(await blockedWith(u.id))];
+  const blocked = [...blockedSet];
   const conds = [eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published")];
   if (blocked.length) conds.push(notInArray(groupMessage.userId, blocked));
 
@@ -1092,28 +1122,56 @@ groupRoutes.get("/groups/:id/messages", async (c) => {
     }
   }
   const order = after ? asc : desc;
-  const rows = await db.select().from(groupMessage).where(and(...conds))
-    .orderBy(order(groupMessage.scheduledAt), order(groupMessage.id)).limit(51);
+  // Los publicados y mi cola, a la vez
+  const [rows, queued] = await Promise.all([
+    db.select().from(groupMessage).where(and(...conds))
+      .orderBy(order(groupMessage.scheduledAt), order(groupMessage.id)).limit(51),
+    before || after
+      ? Promise.resolve([] as (typeof groupMessage.$inferSelect)[])
+      : db.select().from(groupMessage)
+          .where(and(eq(groupMessage.groupId, groupId), eq(groupMessage.userId, u.id), eq(groupMessage.status, "queued")))
+          .orderBy(asc(groupMessage.scheduledAt)),
+  ]);
   const published = rows.slice(0, 50);
   const hasMore = rows.length > 50;
   if (after) return c.json({ messages: await serializeGroupMessages(published, u.id), hasMore, hasNewer: hasMore });
 
-  const queued = before
-    ? []
-    : await db
-        .select()
-        .from(groupMessage)
-        .where(and(eq(groupMessage.groupId, groupId), eq(groupMessage.userId, u.id), eq(groupMessage.status, "queued")))
-        .orderBy(asc(groupMessage.scheduledAt));
-
-  return c.json({
-    messages: await serializeGroupMessages(published.reverse(), u.id),
-    queued: await serializeGroupMessages(queued, u.id),
-    hasMore,
-  });
+  const [messages, queuedOut] = await Promise.all([
+    serializeGroupMessages(published.reverse(), u.id),
+    queued.length ? serializeGroupMessages(queued, u.id) : Promise.resolve([]),
+  ]);
+  return c.json({ messages, queued: queuedOut, hasMore });
 });
 
-const bodySchema = z.object({ body: z.string().trim().min(1, "Mensaje vacío").max(1000, "Máximo 1000 caracteres") });
+/** Resuelve el perfil mencionado para quien puede ver el mensaje. */
+groupRoutes.get("/groups/:id/messages/:mid/mentions/:start", async (c) => {
+  const u = c.get("user");
+  const groupId = c.req.param("id");
+  const { member } = await membership(groupId, u.id);
+  if (!member) return c.notFound();
+  const start = Number(c.req.param("start"));
+  const [message] = await db.select({
+    userId: groupMessage.userId, mentions: groupMessage.mentions,
+  }).from(groupMessage).where(and(
+    eq(groupMessage.id, c.req.param("mid")),
+    eq(groupMessage.groupId, groupId),
+    or(
+      eq(groupMessage.status, "published"),
+      and(eq(groupMessage.status, "queued"), eq(groupMessage.userId, u.id)),
+    ),
+  ));
+  const mention = message?.mentions.find((entry) => entry.start === start);
+  if (!mention || "everyone" in mention) return c.notFound();
+  const blocked = await blockedWith(u.id);
+  if (blocked.has(message.userId) || blocked.has(mention.userId)) return c.notFound();
+  const [target] = await db.select({ id: profile.userId }).from(profile)
+    .where(and(eq(profile.userId, mention.userId), isNull(profile.suspendedAt)));
+  if (!target) return c.notFound();
+  c.header("Cache-Control", "no-store");
+  return c.json(target);
+});
+
+const bodySchema = z.object({ body: z.string().trim().min(1, "Mensaje vacío").max(1000, "Máximo 1000 caracteres"), mentions: groupMentionsInput });
 
 groupRoutes.post("/groups/:id/messages", async (c) => {
   const u = c.get("user");
@@ -1121,12 +1179,13 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
   const { group: g, member } = await membership(groupId, u.id);
   if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
   const raw = await c.req.json();
-  const { body } = parse(bodySchema, raw);
+  const { body, mentions } = parse(bodySchema, raw);
   // Encuesta: el texto es la pregunta y van entre 2 y 5 opciones (ver polls.ts)
   const options = raw?.poll === undefined ? null : parse(z.object({ options: pollOptionsInput }), raw.poll).options;
   if (options && body.length > POLL_QUESTION_MAX) {
     throw new HTTPException(400, { message: `La pregunta puede tener hasta ${POLL_QUESTION_MAX} caracteres` });
   }
+  const validMentions = options ? [] : await validateGroupMentions(g, u.id, body, mentions);
   const idempotencyKey = messageKey(c.req.header("Idempotency-Key"));
   const { row, slot } = await db.transaction(async (tx) => {
     await tx.select({ id: group.id }).from(group).where(eq(group.id, groupId)).for("update");
@@ -1163,6 +1222,7 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
         groupId,
         userId: u.id,
         body,
+        mentions: validMentions,
         replyToId,
         status: publishNow ? "published" : "queued",
         scheduledAt: publishNow ? now : slot.at,
@@ -1227,8 +1287,8 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
     const [current] = await tx.select().from(group).where(eq(group.id, g.id)).for("update");
     const [currentMember] = await tx.select().from(groupMember)
       .where(and(eq(groupMember.groupId, g.id), eq(groupMember.userId, u.id))).for("share");
-    const [sender] = await tx.select({ suspendedAt: profile.suspendedAt }).from(profile).where(eq(profile.userId, u.id)).for("share");
-    if (!current || current.removedAt || current.photoUploadsPaused || !currentMember || !sender || sender.suspendedAt) {
+    const [sender] = await tx.select({ suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil }).from(profile).where(eq(profile.userId, u.id)).for("share");
+    if (!current || current.removedAt || current.photoUploadsPaused || !currentMember || !sender || isSuspended(sender)) {
       throw new HTTPException(409, { message: "Por ahora no podés mandar fotos en este grupo" });
     }
     const slot = await nextSlot({ groupId: g.id, userId: u.id, userCreatedAt: new Date(u.createdAt), rules: current.spamRules }, tx);
@@ -1257,32 +1317,161 @@ groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
   if (!groupPhotoPilot({ id: groupId, isGeneral: false })) return c.notFound();
   const messageId = c.req.param("mid");
   const viewer = c.get("user").id;
-  const key = await canOpenGroupPhoto(groupId, messageId, viewer);
+  const key = await canOpenGroupAttachment("photo", groupId, messageId, viewer);
   if (!key) return c.notFound();
   const image = await readImage(key);
   // El estado puede cambiar mientras se obtiene el archivo del almacenamiento.
-  if (!image || await canOpenGroupPhoto(groupId, messageId, viewer) !== key) return c.notFound();
+  if (!image || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   // A quien no la mandó le llega con su nombre escrito en la foto (ver viewerMark.ts)
   const [sent] = await db.select({ userId: groupMessage.userId }).from(groupMessage).where(eq(groupMessage.id, messageId));
   const body = sent?.userId === viewer ? image : await burnViewerMark(image, await viewerLabel(viewer));
   return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp" });
 });
 
+groupRoutes.put("/groups/:id/audio-pilot", async (c) => {
+  const { group: g } = await requireMod(c.req.param("id"), c.get("user").id);
+  if (!groupAudioPilot(g)) return c.notFound();
+  const { paused } = parse(z.object({ paused: z.boolean() }), await c.req.json());
+  await db.update(group).set({ audioUploadsPaused: paused }).where(eq(group.id, g.id));
+  emitToGroupRoom(g.id, "group:audio-pilot", { groupId: g.id, paused });
+  return c.json({ ok: true });
+});
+
+groupRoutes.post("/groups/:id/messages/audio", async (c) => {
+  const u = c.get("user");
+  const groupId = c.req.param("id");
+  const { group: g, member } = await membership(groupId, u.id);
+  if (!member || !groupAudioPilot(g)) return c.notFound();
+  const idempotencyKey = messageKey(c.req.header("Idempotency-Key"));
+  if (!idempotencyKey) throw new HTTPException(400, { message: "Falta la clave de envío" });
+  const prior = and(eq(groupMessage.userId, u.id), eq(groupMessage.idempotencyKey, idempotencyKey));
+  const [existing] = await db.select().from(groupMessage).where(prior);
+  if (existing) {
+    if (existing.groupId !== groupId || !existing.audioKey) throw new HTTPException(409);
+    const [message] = await serializeGroupMessages([existing], u.id);
+    return c.json({ message });
+  }
+  if (g.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
+  const newAccountHours = Math.max(g.spamRules.newAccountHours, DEFAULT_SPAM_RULES.newAccountHours);
+  if (Date.now() - u.createdAt.getTime() < newAccountHours * 3_600_000) {
+    throw new HTTPException(403, { message: `Las cuentas nuevas pueden mandar audios después de ${newAccountHours} h` });
+  }
+  await limit(u.id, "upload");
+  const form = await c.req.parseBody();
+  const file = form.file;
+  if (!(file instanceof File) || !file.size) throw new HTTPException(400, { message: "Falta la nota de voz" });
+  if (file.size > GROUP_AUDIO_MAX_BYTES) throw new HTTPException(413, { message: "La nota de voz pesa demasiado" });
+  const replyToId = typeof form.replyToId === "string" && form.replyToId ? form.replyToId : null;
+  const early = await nextSlot({ groupId, userId: u.id, userCreatedAt: u.createdAt, rules: g.spamRules });
+  if (!early.ok) throw new HTTPException(429, { message: early.error });
+  const audio = await saveGroupAudio(Buffer.from(await file.arrayBuffer())).catch((error) => {
+    if (error instanceof AudioBusyError) throw new HTTPException(503, { message: error.message });
+    throw new HTTPException(400, { message: `No se pudo leer la nota. Probá grabar una de hasta ${GROUP_AUDIO_MAX_SECONDS} segundos.` });
+  });
+  const { row, fresh } = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(group).where(eq(group.id, groupId)).for("update");
+    const [currentMember] = await tx.select({ id: groupMember.userId }).from(groupMember)
+      .where(and(eq(groupMember.groupId, groupId), eq(groupMember.userId, u.id))).for("share");
+    const [sender] = await tx.select({ suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil }).from(profile).where(eq(profile.userId, u.id)).for("share");
+    if (!current || current.removedAt || !groupAudioPilot(current) || !currentMember || !sender || isSuspended(sender)) {
+      throw new HTTPException(403);
+    }
+    const [retry] = await tx.select().from(groupMessage).where(prior);
+    if (retry) {
+      if (retry.groupId !== groupId || !retry.audioKey) throw new HTTPException(409);
+      return { row: retry, fresh: false };
+    }
+    if (current.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
+    if (replyToId) {
+      const [quoted] = await tx.select({ id: groupMessage.id }).from(groupMessage).where(and(
+        eq(groupMessage.id, replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"),
+      ));
+      if (!quoted) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
+    }
+    const slot = await nextSlot({ groupId, userId: u.id, userCreatedAt: u.createdAt, rules: current.spamRules }, tx);
+    if (!slot.ok) throw new HTTPException(429, { message: slot.error });
+    const now = new Date();
+    const publishNow = slot.at <= now;
+    const [row] = await tx.insert(groupMessage).values({
+      id: newId(), idempotencyKey, groupId, userId: u.id, body: "", replyToId,
+      audioKey: audio.key, audioSeconds: audio.seconds,
+      status: publishNow ? "published" : "queued", scheduledAt: publishNow ? now : slot.at,
+    }).onConflictDoNothing({ target: [groupMessage.userId, groupMessage.idempotencyKey] }).returning();
+    if (!row) throw new HTTPException(409);
+    if (publishNow) await markGroupPublished(row, tx);
+    return { row, fresh: true };
+  }).catch(async (error) => {
+    await deleteImage(audio.key);
+    throw error;
+  });
+  if (!fresh) await deleteImage(audio.key);
+  const [message] = await serializeGroupMessages([row], u.id);
+  if (fresh && row.status === "published") {
+    await emitPublishedMessage(message, row.idempotencyKey);
+    void notifyGroupMessage(row).catch((error) => console.error("notifyGroupMessage", error));
+  } else if (fresh) emitToUser(u.id, "group:queued", message);
+  return c.json({ message });
+});
+
+groupRoutes.get("/groups/:id/messages/:mid/audio", async (c) => {
+  c.header("Cache-Control", "private, no-store");
+  const groupId = c.req.param("id");
+  if (!groupAudioPilot({ id: groupId, isGeneral: groupId === "general" })) return c.notFound();
+  const messageId = c.req.param("mid");
+  const viewer = c.get("user").id;
+  const key = await canOpenGroupAttachment("audio", groupId, messageId, viewer);
+  if (!key) return c.notFound();
+  const source = await groupAudioFile(key);
+  if (!source || await canOpenGroupAttachment("audio", groupId, messageId, viewer) !== key) return c.notFound();
+  return serveRangedMedia(c.req.header("range"), source, "audio/mp4");
+});
+
+/**
+ * Tu audio para guardar o compartir: un video con la onda, "qule.ar" y tus datos. Solo el de quien lo grabó: la voz
+ * identifica a una persona y el sonido se separa fácil de la marca (discusión #395).
+ */
+groupRoutes.get("/groups/:id/messages/:mid/audio/video", async (c) => {
+  c.header("Cache-Control", "private, no-store");
+  const groupId = c.req.param("id");
+  if (!groupAudioPilot({ id: groupId, isGeneral: groupId === "general" })) return c.notFound();
+  const messageId = c.req.param("mid");
+  const viewer = c.get("user").id;
+  const key = await canOpenGroupAttachment("audio", groupId, messageId, viewer);
+  if (!key) return c.notFound();
+  const [own] = await db.select({ id: schema.groupMessage.id }).from(schema.groupMessage)
+    .where(and(eq(schema.groupMessage.id, messageId), eq(schema.groupMessage.userId, viewer)));
+  if (!own) throw new HTTPException(403, { message: "Solo podés guardar tus propios audios." });
+  await limit(viewer, "audioSave");
+  const video = await groupAudioVideo(key, await viewerLabel(viewer)).catch((error) => {
+    if (error instanceof AudioBusyError) throw new HTTPException(503, { message: error.message });
+    throw error;
+  });
+  // Mientras se armaba, lo pueden haber borrado u ocultado
+  if (!video || await canOpenGroupAttachment("audio", groupId, messageId, viewer) !== key) return c.notFound();
+  return c.body(new Uint8Array(video), 200, { "Content-Type": "video/mp4", "Content-Disposition": 'attachment; filename="audio-qule-ar.mp4"' });
+});
+
 /** Editar un mensaje propio mientras está en cola. */
 groupRoutes.patch("/groups/:id/messages/:mid", async (c) => {
   const u = c.get("user");
-  const { body } = parse(bodySchema, await c.req.json());
+  const { body, mentions } = parse(bodySchema, await c.req.json());
   const [poll] = await db.select({ id: groupPoll.messageId }).from(groupPoll).where(eq(groupPoll.messageId, c.req.param("mid")));
   if (poll && body.length > POLL_QUESTION_MAX) {
     throw new HTTPException(400, { message: `La pregunta puede tener hasta ${POLL_QUESTION_MAX} caracteres` });
   }
+  let validMentions: NonNullable<typeof mentions> = [];
+  if (!poll && mentions?.length) {
+    const { group: g, member } = await membership(c.req.param("id"), u.id);
+    if (member) validMentions = await validateGroupMentions(g, u.id, body, mentions);
+  }
   const [row] = await db
     .update(groupMessage)
-    .set({ body })
+    .set({ body, mentions: validMentions })
     .where(and(
       eq(groupMessage.id, c.req.param("mid")),
       eq(groupMessage.groupId, c.req.param("id")),
       isNull(groupMessage.photoKey),
+      isNull(groupMessage.audioKey),
       eq(groupMessage.userId, u.id),
       eq(groupMessage.status, "queued"),
     ))
@@ -1314,7 +1503,7 @@ groupRoutes.delete("/groups/:id/messages/:mid", async (c) => {
   if (cancelOnly && row.status === "published") throw new HTTPException(409, { message: "El mensaje ya se publicó." });
   if (row.status === "queued" && mine) {
     // Borrado de verdad: no queda el texto (si alguien lo había reportado, la copia está en el reporte)
-    const [cancelled] = await db.update(groupMessage).set({ status: "cancelled", body: "", photoKey: null })
+    const [cancelled] = await db.update(groupMessage).set({ status: "cancelled", body: "", mentions: [], photoKey: null, audioKey: null, audioSeconds: null })
       .where(and(eq(groupMessage.id, row.id), eq(groupMessage.status, "queued")))
       .returning({ id: groupMessage.id });
     if (!cancelled) {
@@ -1323,11 +1512,13 @@ groupRoutes.delete("/groups/:id/messages/:mid", async (c) => {
       return c.json({ ok: true });
     }
     if (row.photoKey) await deleteImageUnlessEvidence(row.photoKey);
+    if (row.audioKey) await deleteImageUnlessEvidence(row.audioKey);
     await dropPolls([row.id]);
     emitToUser(u.id, "group:cancelled", { id: row.id, groupId: row.groupId });
   } else if (row.status === "published") {
-    await db.update(groupMessage).set({ status: "deleted", body: "", photoKey: null }).where(eq(groupMessage.id, row.id));
+    await db.update(groupMessage).set({ status: "deleted", body: "", mentions: [], photoKey: null, audioKey: null, audioSeconds: null }).where(eq(groupMessage.id, row.id));
     if (row.photoKey) await deleteImageUnlessEvidence(row.photoKey);
+    if (row.audioKey) await deleteImageUnlessEvidence(row.audioKey);
     await db.delete(schema.reaction).where(eq(schema.reaction.messageId, row.id));
     await dropPolls([row.id]);
     await emitToGroup(row.groupId, row.userId, "group:deleted", { id: row.id, groupId: row.groupId });

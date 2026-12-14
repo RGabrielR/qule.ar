@@ -10,6 +10,10 @@ export const GroupIcon = () => (
 export const ReplyIcon = () => (
   <svg {...base}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
 );
+/** Te mencionaron (la @ de Mis grupos y del chat). */
+export const AtIcon = () => (
+  <svg {...base}><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.9 7.9" /></svg>
+);
 export const ChatIcon = () => (
   <svg {...base}><path d="M21 12a8 8 0 0 1-11.8 7L4 20.5l1.5-4.6A8 8 0 1 1 21 12z" /></svg>
 );
@@ -24,6 +28,15 @@ export const SendIcon = () => (
 );
 export const ImageIcon = () => (
   <svg {...base}><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
+);
+export const MicrophoneIcon = () => (
+  <svg {...base}><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6" /></svg>
+);
+export const PlayIcon = () => (
+  <svg {...base}><path d="m8 5 12 7-12 7z" /></svg>
+);
+export const PauseIcon = () => (
+  <svg {...base}><path d="M9 5v14M15 5v14" /></svg>
 );
 export const ClockIcon = () => (
   <svg {...base} width={14} height={14}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>

@@ -1,8 +1,10 @@
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { zodiacLabel } from "../features/profile/zodiac";
+import { isolateText } from "../bidi";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { UserName } from "../components/UserName";
 import { api, ApiError, upload, type AlbumGrant, type Me, type MyAlbum, type Profile } from "../api";
 import { useMe } from "../App";
 import { APP_NAME } from "../brand";
@@ -10,7 +12,7 @@ import { AlbumViewer, duration, untilLabel } from "../components/AlbumViewer";
 import { Avatar } from "../components/Avatar";
 import { BackIcon, ChevronRightIcon, LockIcon, PlusIcon } from "../components/Icons";
 import { PhotoCrop } from "../components/PhotoCrop";
-import { preparePhotoForCrop } from "../features/photos/preparePhoto";
+import { PHOTO_ACCEPT, preparePhotoForCrop } from "../features/photos/preparePhoto";
 import { HasPlaceSelect } from "../features/place/hasPlace";
 import { AlbumHeader, MoveTo, NewAlbum } from "../features/photos/AlbumHeader";
 import { useEditorKeyboard } from "../features/profile/useEditorKeyboard";
@@ -19,6 +21,8 @@ import { markBack, usePageTransition } from "../features/navigation/pageTransiti
 import { BODY_TYPES, HIV_STATUS, LOOKING_FOR, POSITIONS, PRONOUNS, RELATIONSHIP, TRIBES } from "../options";
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
+
+import { SocialUsernameFields } from "../features/profile/SocialUsernames";
 
 type Form = Omit<Profile, "birthdate" | "age">;
 
@@ -79,6 +83,7 @@ const batchSpot = (b: { isPrivate: boolean; albumId: string | null }) => (b.isPr
 
 function profileForm(p: Profile): Form {
   return {
+    instagramUsername: p.instagramUsername ?? null, xUsername: p.xUsername ?? null,
     displayName: p.displayName, about: p.about, heightCm: p.heightCm, weightKg: p.weightKg,
     bodyType: p.bodyType, position: p.position, tribes: p.tribes, lookingFor: p.lookingFor,
     relationship: p.relationship, pronouns: p.pronouns, zodiacSign: p.zodiacSign,
@@ -270,7 +275,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   }
 
   function blockFromAlbum(g: AlbumGrant) {
-    if (!confirm(`¿Bloquear a ${g.name}? Pierde el acceso a todos tus álbumes y no van a poder verse ni escribirse.`)) return;
+    if (!confirm(`¿Bloquear a ${isolateText(g.name)}? Pierde el acceso a todos tus álbumes y no van a poder verse ni escribirse.`)) return;
     return changeMedia(async () => {
       await api("/blocks", { method: "POST", json: { userId: g.id } });
       setGrants((x) => x.filter((y) => y.id !== g.id));
@@ -414,7 +419,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
             )
           )}
         </div>
-        <input ref={publicFileRef} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => selectFiles(e, false)} />
+        <input ref={publicFileRef} type="file" accept={PHOTO_ACCEPT} multiple hidden onChange={(e) => selectFiles(e, false)} />
         <p className="muted small">Al subir una foto le borramos los metadatos, incluida la ubicación GPS.</p>
       </section>
 
@@ -482,7 +487,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
                 <li key={`${g.id}-${g.albumId}`}>
                   <Avatar src={g.photo} name={g.name} size={36} />
                   <span className="grants__who">
-                    <Link to={`/perfil/${g.id}`}>{g.name}</Link>
+                    <Link to={`/perfil/${g.id}`}><UserName name={g.name} /></Link>
                     <small className="muted">{g.albumName} · {untilLabel(g.expiresAt)}</small>
                   </span>
                   <button className="linkbtn" disabled={mediaLocked} onClick={() => revoke(g)} aria-label={`Quitarle ${g.albumName} a ${g.name}`}>Quitar</button>
@@ -492,7 +497,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
             </ul>
           </>
         )}
-        <input ref={privateFileRef} type="file" accept="image/*,.heic,.heif,video/*" multiple hidden onChange={(e) => selectFiles(e, true)} />
+        <input ref={privateFileRef} type="file" accept={`${PHOTO_ACCEPT},video/*`} multiple hidden onChange={(e) => selectFiles(e, true)} />
         {cropBatch && (
           <PhotoCrop
             key={`${cropBatch.isPrivate}-${cropBatch.index}`}
@@ -517,12 +522,13 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
         <h2 className="section__title">Sobre vos <span className="muted">{profile.age} años</span></h2>
         <label className="field">
           <span>Nombre</span>
-          <input className="input" required maxLength={40} value={form.displayName} onChange={(e) => set("displayName", e.target.value)} />
+          <input className="input" required maxLength={40} dir="auto" value={form.displayName} onChange={(e) => set("displayName", e.target.value)} />
         </label>
         <label className="field">
           <span>Sobre mí</span>
           <textarea className="input" rows={3} maxLength={500} value={form.about ?? ""} onChange={(e) => set("about", e.target.value || null)} />
         </label>
+        <SocialUsernameFields values={form} onChange={set} />
         <div className="grid2">
           <label className="field">
             <span>Altura (cm)</span>

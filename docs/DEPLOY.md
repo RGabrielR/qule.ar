@@ -77,6 +77,10 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 `ALBUM_WATERMARK_KEY` activa el piloto de fotos de álbumes privados compartidos. Consultá la [guía para configurarlo y verificar una copia](ALBUM-WATERMARK.md).
 
+### Links peligrosos en los chats
+
+En producción, el API baja cada 6 horas dos listas públicas de sitios de phishing ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)) y las guarda en `DATA_DIR/link-lists`. Al tocar un link de un chat, la web le pregunta al API si figura: si figura, no se abre. El link no sale del servidor ni se guarda. Ocupa unos 20 MB de memoria por proceso. `LINK_LISTS=off` lo apaga; `LINK_LISTS=on` lo prende fuera de producción. El servidor necesita salida a internet hacia esos dos sitios.
+
 ### Confirmar el mail y chequeo anti-bots
 
 - Al crear una cuenta con mail se manda un link para confirmarlo (en producción necesita `SMTP_URL`). Las cuentas creadas desde `EMAIL_VERIFY_SINCE` (por defecto en producción, 25/11/2026) quedan en la pantalla de confirmación hasta abrir el link. A partir de ahí pueden usar la app y aparecer en Gente. Las de antes conservan el acceso y ven un aviso en Yo. Fuera de producción, configurá esa fecha para probar el bloqueo.

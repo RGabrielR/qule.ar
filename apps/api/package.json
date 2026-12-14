@@ -20,6 +20,7 @@
     "@socket.io/cluster-adapter": "^0.3.0",
     "@types/nodemailer": "^8.0.2",
     "better-auth": "^1.7.27",
+    "disposable-email-domains-js": "2.6.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.19",
     "nodemailer": "^10.6.1",

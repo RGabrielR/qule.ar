@@ -141,3 +141,60 @@ test("silenciar un grupo lo saca del número de la barra en el momento, y sin av
     await memberPage.close();
   }
 });
+
+test("mantener apretado un grupo de Mis grupos deja silenciarlo o salir sin entrar", async ({ page, browser, baseURL }) => {
+  const headers = { Origin: baseURL! };
+  const owner = await createAccount(baseURL!, "Pia Apretado");
+  const member = await createAccount(baseURL!, "Leo Apretado");
+  await signIn(page, owner);
+  const created = await page.request.post("/api/groups", { data: { name: "Grupo apretado" }, headers });
+  await expect(created).toBeOK();
+  const id = (await created.json()).id as string;
+
+  const memberPage = await browser.newPage({ baseURL, viewport: { width: 375, height: 812 } });
+  try {
+    await signIn(memberPage, member);
+    await join(page, memberPage, id, headers);
+    await expect(await page.request.post(`/api/groups/${id}/messages`, { data: { body: "Hola" }, headers })).toBeOK();
+    await memberPage.goto("/grupos");
+    const row = memberPage.locator(".glist a.gcard", { hasText: "Grupo apretado" });
+    const badge = memberPage.locator(".tabbar").getByRole("link", { name: /Grupos/ }).locator(".badge");
+    await expect(badge).toHaveText("1");
+
+    // Mantener apretado abre el menú y no entra al grupo
+    const box = (await row.boundingBox())!;
+    await memberPage.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await memberPage.mouse.down();
+    await memberPage.waitForTimeout(700);
+    await memberPage.mouse.up();
+    const menu = memberPage.getByRole("menu", { name: "Opciones de Grupo apretado" });
+    await expect(menu).toBeVisible();
+    await expect(memberPage).toHaveURL(/\/grupos$/);
+
+    await menu.getByRole("menuitem", { name: "Silenciar" }).click();
+    await expect(row.getByRole("img", { name: "Grupo silenciado" })).toBeVisible();
+    await expect(badge).toHaveCount(0);
+    const info = await memberPage.request.get(`/api/groups/${id}`);
+    expect((await info.json()).muted).toBe(true);
+
+    // Con el teclado también (Shift+F10), y el general no ofrece salir
+    const general = memberPage.locator(".glist a.gcard").first();
+    await general.focus();
+    await memberPage.keyboard.press("Shift+F10");
+    const generalMenu = memberPage.getByRole("menu");
+    await expect(generalMenu.getByRole("menuitem", { name: "Silenciar" })).toBeVisible();
+    await expect(generalMenu.getByRole("menuitem", { name: "Salir del grupo" })).toHaveCount(0);
+    await memberPage.keyboard.press("Escape");
+
+    await row.focus();
+    await memberPage.keyboard.press("Shift+F10");
+    await menu.getByRole("menuitem", { name: "Salir del grupo" }).click();
+    const dialog = memberPage.getByRole("dialog", { name: "¿Salir de Grupo apretado?" });
+    await dialog.getByRole("button", { name: "Salir" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    expect((await (await memberPage.request.get(`/api/groups/${id}`)).json()).role).toBeNull();
+  } finally {
+    await memberPage.close();
+  }
+});

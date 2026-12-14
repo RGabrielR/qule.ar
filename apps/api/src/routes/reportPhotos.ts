@@ -1,3 +1,4 @@
+import { isMinorReason } from "@mortero/shared/reports";
 import { REPORT_RESPONSE_EVENT } from "@mortero/shared/realtime";
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
@@ -6,6 +7,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { parseWatermarkKey, verifyAlbumImage } from "../albumWatermark.js";
 import { db, schema } from "../db/index.js";
+import { isAudioReport } from "../groupAttachments.js";
 import type { AppEnv } from "../lib.js";
 import { emitToUser } from "../realtime.js";
 import { pushTo } from "../push.js";
@@ -22,7 +24,8 @@ reportPhotoRoutes.use("*", requireAccess("reports"), requireAccess("photoVerific
 
 export function canVerifyReportPhoto(r: typeof report.$inferSelect, actorId: string) {
   return Boolean(secret && r.reporterId && r.targetUserId && !r.groupId && r.status !== "dismissed" &&
-    r.reason !== "menor de edad" && r.reporterId !== actorId && r.targetUserId !== actorId);
+    !isMinorReason(r.reason) && r.reporterId !== actorId && r.targetUserId !== actorId &&
+    !isAudioReport(r));
 }
 
 async function verifiableReport(reportId: string, actorId: string) {

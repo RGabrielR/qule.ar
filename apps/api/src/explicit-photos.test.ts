@@ -139,6 +139,13 @@ test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", 
   assert.equal(gridTapa.people.find((p) => p.id === autor.id)?.blur, true);
   assert.equal(gridMira.people.find((p) => p.id === autor.id)?.blur, false);
 
+  // Fotitos del chat general, toques, visitas y mensajes: el autor lleva la marca y cada quien la tapa según su
+  // configuración (features/explicit/useExplicitBlur). Sin marca, el campo no va.
+  const { authorsFor } = await import("./lib.js");
+  const authors = await authorsFor([autor.id, tapa.id]);
+  assert.equal(authors.get(autor.id)?.explicit, true);
+  assert.equal("explicit" in authors.get(tapa.id)!, false);
+
   // Perfil: borrosa solo la roja, solo para quien eligió taparlas, nunca para quien la subió
   const blurOf = async (cookie: string) => ((await (await json(cookie, `/users/${autor.id}`)).json()) as { photosBlur: boolean[] }).photosBlur;
   assert.deepEqual(await blurOf(tapa.cookie), [true, false]);
@@ -213,11 +220,12 @@ test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", 
   for (let i = 0; i < 3; i++) await upload(tapa.cookie, "blue");
   assert.equal(await pendingCount(), 3);
   const stop = new AbortController();
-  const running = runQueue({ detect: testDetector, perMinute: 240, signal: stop.signal });
+  // Se mide cuándo arranca cada foto en el modelo, que es lo que limita la cola. Guardarla después tarda distinto cada vez.
+  const starts: number[] = [];
+  const running = runQueue({ detect: (image) => { starts.push(Date.now()); return testDetector(image); }, perMinute: 240, signal: stop.signal });
   while (await pendingCount()) await new Promise((r) => setTimeout(r, 50));
   stop.abort();
   await running;
-  const times = (await db.select({ at: schema.photo.explicitCheckedAt }).from(schema.photo).where(eq(schema.photo.userId, tapa.id)))
-    .map((r) => r.at!.getTime()).sort((a, b) => a - b);
-  for (let i = 1; i < times.length; i++) assert.ok(times[i] - times[i - 1] >= 200, `revisó dos fotos con ${times[i] - times[i - 1]} ms de diferencia`);
+  assert.equal(starts.length, 3);
+  for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= 245, `revisó dos fotos con ${starts[i] - starts[i - 1]} ms de diferencia`);
 });

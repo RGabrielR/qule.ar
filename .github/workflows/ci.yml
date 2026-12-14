@@ -37,6 +37,9 @@ jobs:
       - run: docker build -t qule-ci .
       - name: El API encuentra la marca dentro de la imagen
         run: docker run --rm --entrypoint node qule-ci --import tsx -e "import('@mortero/brand').then((b) => console.log('Marca OK:', b.APP_NAME))"
+      # Con el ffmpeg de producción: en el job check no hay ffmpeg y esta prueba se saltea
+      - name: Audios de grupos
+        run: docker run --rm --entrypoint node qule-ci --import tsx --test src/group-audio.test.ts
 
   e2e:
     runs-on: ubuntu-latest

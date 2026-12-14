@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, getSocket, type JoinRequest, type JoinRequestPage } from "../../api";
+import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
+import { useExplicitBlur } from "../../features/explicit/useExplicitBlur";
 
 type Filters = { foto: "" | "con" | "sin"; nueva: boolean; edadMin: string; edadMax: string };
 const NO_FILTERS: Filters = { foto: "", nueva: false, edadMin: "", edadMax: "" };
@@ -45,6 +47,7 @@ const BULK_MAX = 200;
  * de la más nueva a la más vieja, de a páginas y con filtros.
  */
 export function JoinRequests({ groupId, onChanged }: { groupId: string; onChanged: () => void }) {
+  const blurOf = useExplicitBlur();
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const [ageOpen, setAgeOpen] = useState(false);
   const [data, setData] = useState<State | null>(null);
@@ -265,9 +268,9 @@ export function JoinRequests({ groupId, onChanged }: { groupId: string; onChange
               <div className="req__top">
                 <input type="checkbox" className="req__pick" checked={picked.has(r.id)} onChange={() => toggle(r.id)} disabled={busy} aria-label={`Elegir a ${r.user.name}`} />
                 <Link to={`/perfil/${r.user.id}`} className="req__who">
-                  <Avatar src={r.user.photo} name={r.user.name} size={44} />
+                  <Avatar src={r.user.photo} name={r.user.name} size={44} blur={blurOf(r.user)} />
                   <span className="req__name">
-                    <span><b>{r.user.name}</b></span>
+                    <span><b><UserName name={r.user.name} /></b></span>
                     <span className="muted small">{since(r.createdAt)}{r.newAccount ? " · cuenta nueva" : ""}</span>
                   </span>
                 </Link>

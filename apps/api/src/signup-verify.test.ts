@@ -59,6 +59,19 @@ test("el registro pide el chequeo anti-bots y bloquea la app hasta confirmar el 
   assert.equal(trap.status, 400);
   assert.equal((await db.select().from(schema.user)).length, 0);
 
+  // Cada dominio temporal se rechaza aunque el desafío sea válido.
+  for (const email of ["ana@YOPMAIL.COM", "ana@sub.yopmail.fr", "ana@mailinator.com"]) {
+    const c = await challenge();
+    const disposable = await signUp(email, { "x-qule-desafio": `${c.challenge}:${solve(c.challenge, c.bits)}` });
+    assert.equal(disposable.status, 400);
+    const error = await disposable.json() as { code: string; message: string };
+    assert.equal(error.code, "DISPOSABLE_EMAIL");
+    assert.equal(error.message, "Ese correo es temporal. Usá tu correo habitual.");
+  }
+  assert.equal((await db.select().from(schema.user)).length, 0);
+  assert.equal((await db.select().from(schema.account)).length, 0);
+  assert.equal(logs.length, 0);
+
   // Con el desafío resuelto, sí
   const c1 = await challenge();
   assert.equal(c1.bits, 8);

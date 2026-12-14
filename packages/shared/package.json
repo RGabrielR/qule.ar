@@ -3,11 +3,17 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./generalPace": "./src/generalPace.ts",
+    "./groupMentions": "./src/groupMentions.ts",
+    "./groupAudio": "./src/groupAudio.ts",
     "./groupTags": "./src/groupTags.ts",
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",
     "./realtime": "./src/realtime.ts",
     "./aiProvenance": "./src/aiProvenance.ts",
-    "./zodiac": "./src/zodiac.ts"
+    "./zodiac": "./src/zodiac.ts",
+    "./wrapped": "./src/wrapped.ts",
+    "./reports": "./src/reports.ts",
+    "./suspension": "./src/suspension.ts"
   }
 }

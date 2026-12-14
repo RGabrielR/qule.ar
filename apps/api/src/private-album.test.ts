@@ -283,10 +283,10 @@ test("accesos al álbum privado", async (t) => {
     const evidence = new FormData();
     evidence.append("userId", person.id);
     evidence.append("reason", "otro");
-    evidence.append("details", "Captura adjunta al reportar");
+    evidence.append("details", "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo.");
     evidence.append("file", new File([capture], "captura.webp", { type: "image/webp" }));
     assert.equal((await request("/api/reports", owner, { method: "POST", body: evidence })).status, 200);
-    const [attachment] = await db.select().from(schema.report).where(eq(schema.report.details, "Captura adjunta al reportar"));
+    const [attachment] = await db.select().from(schema.report).where(eq(schema.report.details, "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo."));
     assert.ok(attachment.captureKey);
     const stored = await getRawBlob(attachment.captureKey);
     assert.ok(stored && isEncryptedBlob(stored));
@@ -307,7 +307,7 @@ test("accesos al álbum privado", async (t) => {
     const ownThread = await request(ownPath, owner);
     assert.equal(ownThread.headers.get("cache-control"), "no-store");
     const pending = await ownThread.json() as { details: string; response: null; hasCapture: boolean };
-    assert.equal(pending.details, "Captura adjunta al reportar");
+    assert.equal(pending.details, "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo.");
     assert.equal(pending.response, null);
     assert.equal(pending.hasCapture, true);
     assert.equal((await request(ownPath, person)).status, 404);
@@ -353,7 +353,7 @@ test("accesos al álbum privado", async (t) => {
     await db.insert(schema.directMessage).values({ id: messageId, conversationId: conversation.id, senderId: person.id, body: "Mensaje de prueba" });
     evidence.set("messageId", messageId);
     evidence.set("messageKind", "dm");
-    evidence.set("details", "Reporte de mensaje con captura");
+    evidence.set("details", "Reporte de mensaje con captura. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo.");
     assert.equal((await request("/api/reports", owner, { method: "POST", body: evidence })).status, 200);
     const [messageReport] = await db.select().from(schema.report).where(eq(schema.report.messageId, messageId));
     const messageUrl = `/api/admin/reports/${messageReport.id}`;

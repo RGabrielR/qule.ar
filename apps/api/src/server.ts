@@ -24,13 +24,19 @@ import { premiumRoutes } from "./routes/premium.js";
 import { adminRoutes } from "./routes/admin.js";
 import { toqueRoutes } from "./routes/toques.js";
 import { appealRoutes } from "./routes/appeals.js";
+import { linkRoutes } from "./routes/links.js";
+import { startLinkLists } from "./linkSafety.js";
+import { wrappedRoutes } from "./routes/wrapped.js";
 import { canonicalRedirect, securityHeaders } from "./security.js";
+import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
+import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
 import { explicitMode, startExplicitQueue } from "./explicit/index.js";
+import { audioEnabled } from "./storage.js";
 
 checkDataKey();
 
@@ -66,6 +72,11 @@ if (leader) {
   await autoSuspend();
   setInterval(autoSuspend, 15 * 60_000).unref();
 
+  // El acceso vuelve al vencer el plazo. La grilla vuelve a mostrar la cuenta cuando se limpia la suspensión.
+  const clearExpired = () => expireSuspensions().catch((e) => console.error("expireSuspensions", e));
+  await clearExpired();
+  setInterval(clearExpired, EXPIRE_EVERY_MINUTES * 60_000).unref();
+
   // Fotos explícitas: en desarrollo y en las pruebas, el modelo corre acá. En producción, en su propio contenedor
   // (ver src/explicitWorker.ts y docs/DEPLOY.md). Nunca frena el arranque.
   const explicit = explicitMode();
@@ -79,11 +90,14 @@ if (leader) {
     await db.insert(schema.group).values({
       id: "general",
       name: "General",
-      description: "El chat de toda la app. Modo lento activado: un mensaje por minuto, ráfagas de dos.",
+      description: "El chat de toda la app, en modo lento para que nadie lo acapare.",
       isGeneral: true,
     });
   }
 }
+
+// Listas de sitios de phishing para los links de los chats: el líder las baja, todos las leen (ver linkSafety.ts)
+startLinkLists(leader);
 
 const app = new Hono<AppEnv>();
 
@@ -97,12 +111,14 @@ app.use("/icon-*", async (c, next) => {
   await next();
   if (/^\/icon-[\w-]+\.png$/.test(c.req.path)) c.res.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
 });
-app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(indexPath, "utf8") : null));
+app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(indexPath, "utf8") : null, audioEnabled));
 
 // Si entran por otra dirección (www, el túnel provisorio viejo) o por http, van al dominio principal con https (ver security.ts)
 app.use("*", canonicalRedirect(env.APP_URL));
 
 app.use("/api/*", limitApiBody);
+app.use("/api/auth/sign-in/social", logGoogleLogin);
+app.use("/api/auth/callback/google", logGoogleLogin);
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.route("/api", meRoutes);
 app.route("/api", groupRoutes);
@@ -112,6 +128,8 @@ app.route("/api", premiumRoutes);
 app.route("/api", adminRoutes);
 app.route("/api", toqueRoutes);
 app.route("/api", appealRoutes);
+app.route("/api", linkRoutes);
+app.route("/api", wrappedRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)

@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { Hono } from "hono";
 import type { AppEnv } from "./lib.js";
 
+const REPORT_DETAILS = "Contexto sintético para el reporte: qué pasó, dónde fue y cuándo. ".repeat(2);
+
 /**
  * Alerta de spam de reportes (reportSpam.ts, discusión #219): salta con 5 personas distintas en una hora, no esconde
  * nada, y moderación puede descartar sus reportes de la hora (sin tocar los urgentes), ignorarla o suspender a quien
@@ -72,7 +74,7 @@ test("alerta de spam de reportes", async (t) => {
   ]);
 
   const report = (who: Account, target: Account, reason = "perfil falso") =>
-    request("/api/reports", who, json("POST", { userId: target.id, reason }));
+    request("/api/reports", who, json("POST", { userId: target.id, reason, details: REPORT_DETAILS }));
 
   // Reportar varias veces a la misma persona no cuenta: Ana reporta 6 veces a Uno
   for (let i = 0; i < 6; i++) assert.equal((await report(ana, people[0])).status, 200);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, upload, type AiOrigin } from "../api";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
-import { preparePhotoForUpload } from "../features/photos/preparePhoto";
+import { PHOTO_ACCEPT, preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { GroupAvatar } from "./GroupAvatar";
 
 /** Botón que abre el selector de fotos del celu. */
@@ -13,7 +13,7 @@ function PickButton({ label, disabled, onFile }: { label: string; disabled?: boo
       <input
         ref={input}
         type="file"
-        accept="image/*"
+        accept={PHOTO_ACCEPT}
         hidden
         onChange={(e) => {
           const f = e.currentTarget.files?.[0];
@@ -25,24 +25,47 @@ function PickButton({ label, disabled, onFile }: { label: string; disabled?: boo
   );
 }
 
+export type PreparedGroupPhoto = { file: File; aiFields: Record<string, string> };
+
 /** Al crear un grupo: elegir una foto (opcional). Se sube recién cuando el grupo existe. */
-export function PhotoPicker({ name, file, onPick }: { name: string; file: File | null; onPick: (f: File | null) => void }) {
+export function PhotoPicker({ name, file, onPick, preparing, onPreparing }: {
+  name: string;
+  file: File | null;
+  onPick: (photo: PreparedGroupPhoto | null) => void;
+  preparing: boolean;
+  onPreparing: (preparing: boolean) => void;
+}) {
   const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState("");
   useEffect(() => {
     if (!file) return setPreview(null);
     const url = URL.createObjectURL(file);
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
+  async function prepare(file: File) {
+    onPreparing(true);
+    setError("");
+    try {
+      const prepared = await preparePhotoForUpload(file);
+      onPick({ file: prepared, aiFields: await aiFieldsFor(file) });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      onPreparing(false);
+    }
+  }
+
   return (
     <div className="group-photo">
       <GroupAvatar name={name} photo={preview} />
-      <PickButton label={file ? "Cambiar foto" : "Elegir foto"} onFile={onPick} />
+      <PickButton label={preparing ? "Preparando foto…" : file ? "Cambiar foto" : "Elegir foto"} disabled={preparing} onFile={prepare} />
       {file ? (
-        <button type="button" className="linkbtn" onClick={() => onPick(null)}>Sacar</button>
+        <button type="button" className="linkbtn" disabled={preparing} onClick={() => { setError(""); onPick(null); }}>Sacar</button>
       ) : (
         <span className="muted small">Opcional</span>
       )}
+      {error && <p className="error small" role="alert">{error}</p>}
     </div>
   );
 }

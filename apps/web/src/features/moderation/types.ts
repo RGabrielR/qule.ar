@@ -30,7 +30,7 @@ export type Report = {
   createdAt: string;
   messageId: string | null;
   messageKind: "group" | "dm" | null;
-  message: { body: string | null; photo: boolean; deleted: boolean; hidden?: boolean } | null;
+  message: { body: string | null; photo: boolean; deleted: boolean; hidden?: boolean; audio?: boolean; audioEvidence?: boolean } | null;
   reporter: Author | null;
   /** Quién reportó solo lo ve la administración general */
   reporterHidden: boolean;
@@ -40,7 +40,10 @@ export type Report = {
   evidenceFiles: number;
   photoVerification: boolean;
   photoEvidence: boolean;
+  /** Fotos que se pueden mirar pixeladas (0 en los reportes por menores, que no se muestran) */
+  photos: number;
   targetSuspendedAt: string | null;
+  targetSuspendedUntil?: string | null;
   targetReportCount: number;
 };
 
