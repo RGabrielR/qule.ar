@@ -11,14 +11,14 @@ import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
 import { ageFrom, authorsFor, blockedWith, messageKey, newId, requireProfile, requireUser, thumbUrl, type AppEnv } from "../lib.js";
-import { distanceLabel, visibleKm } from "../geo.js";
+import { inviteCandidates, parseInviteFilters } from "../inviteCandidates.js";
 import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
 import { BULK_MAX, bulkInput, pendingConds, requestFilters, requestPage } from "../joinRequests.js";
 import { limit } from "../ratelimit.js";
 import { AudioBusyError, deleteImage, groupAudioFile, MAX_UPLOAD_BYTES, readImage, saveGroupAudio, saveImage } from "../storage.js";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { groupAudioVideo } from "../groupAudioShare.js";
-import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, isOnline, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
+import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
 import { broadcast, onBroadcast } from "../shared.js";
 import { pushTo } from "../push.js";
 import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateGroupMentions } from "../groupMentions.js";
@@ -774,99 +774,14 @@ groupRoutes.post("/groups/:id/invites", async (c) => {
   return c.json({ id });
 });
 
-const candidatesQuery = z.object({
-  q: z.string().trim().max(40).optional(),
-  // Hasta cuántos km (sin valor: sin límite)
-  maxKm: z.coerce.number().positive().max(20000).optional(),
-  ageMin: z.coerce.number().int().min(18).max(99).optional(),
-  ageMax: z.coerce.number().int().min(18).max(99).optional(),
-  online: z.enum(["1"]).optional(),
-  withPhoto: z.enum(["1"]).optional(),
-  // Solo gente con la que ya chateaste / solo tus favoritos
-  chatted: z.enum(["1"]).optional(),
-  favorites: z.enum(["1"]).optional(),
-  // Por defecto no se muestra a quien ya está en el grupo
-  showMembers: z.enum(["1"]).optional(),
-  offset: z.coerce.number().int().min(0).max(5000).default(0),
-});
-const CANDIDATES_PAGE = 60;
-
-/**
- * Gente para invitar a un grupo (dueño y moderadores): la lista larga, como la grilla de Gente,
- * de la más cercana a la más lejana. Se puede buscar por nombre y filtrar por distancia, edad, en línea,
- * con foto, "ya chateamos" y favoritos. Quien está en incógnito solo aparece si la buscás por nombre.
- */
 groupRoutes.get("/groups/:id/invite-candidates", async (c) => {
   const u = c.get("user");
-  const me = c.get("profile")!;
   const { group: g } = await requireMod(c.req.param("id"), u.id);
-  const f = candidatesQuery.parse(c.req.query());
-  const q = f.q ?? "";
-
-  const conds = [sql`${schema.profile.userId} <> ${u.id}`, isNull(schema.profile.suspendedAt)];
-  if (q) conds.push(ilike(schema.profile.displayName, `%${q.replace(/[%_\\]/g, "\\$&")}%`));
-  else conds.push(eq(schema.profile.incognito, false));
-  const rows = await db.select().from(schema.profile).where(and(...conds)).orderBy(desc(schema.profile.lastSeenAt)).limit(3000);
-
-  const blocked = await blockedWith(u.id);
-  const hidden = await autoHiddenUsers();
-  let chatted: Set<string> | null = null;
-  if (f.chatted) {
-    const convs = await db.select({ a: schema.conversation.userA, b: schema.conversation.userB }).from(schema.conversation)
-      .where(or(eq(schema.conversation.userA, u.id), eq(schema.conversation.userB, u.id)));
-    chatted = new Set(convs.map((r) => (r.a === u.id ? r.b : r.a)));
-  }
-  let favorites: Set<string> | null = null;
-  if (f.favorites) {
-    const favs = await db.select({ id: schema.favorite.favoriteId }).from(schema.favorite).where(eq(schema.favorite.userId, u.id));
-    favorites = new Set(favs.map((r) => r.id));
-  }
-
-  const meHasLoc = me.cellLat != null && me.cellLng != null;
-  let list = rows
-    .filter((p) => !blocked.has(p.userId) && !hidden.has(p.userId) && (!chatted || chatted.has(p.userId)) && (!favorites || favorites.has(p.userId)))
-    .map((p) => {
-      // null si alguien escondió la distancia: tampoco se usa para ordenar ni para el filtro de km
-      const km = visibleKm(me, p);
-      return { p, km, age: p.showAge ? ageFrom(p.birthdate) : null, online: !p.incognito && isOnline(p.userId) };
-    })
-    .filter(({ km, age, online }) =>
-      (f.maxKm == null || (km != null && km <= f.maxKm)) &&
-      (f.ageMin == null || (age != null && age >= f.ageMin)) &&
-      (f.ageMax == null || (age != null && age <= f.ageMax)) &&
-      (!f.online || online));
-
-  // Estado en el grupo (miembro, invitado, pidió entrar…): por defecto se esconde a quien ya está
-  const states = await peopleStateIn(g.id, list.map((x) => x.p.userId));
-  if (!f.showMembers) list = list.filter((x) => states.get(x.p.userId) !== "member");
-
-  // Foto principal pública
-  const ids = list.map((x) => x.p.userId);
-  const photos = ids.length
-    ? await db.select().from(schema.photo).where(and(inArray(schema.photo.userId, ids), eq(schema.photo.isPrivate, false))).orderBy(asc(schema.photo.position))
-    : [];
-  const first = new Map<string, string>();
-  for (const ph of photos) if (!first.has(ph.userId)) first.set(ph.userId, ph.key);
-  if (f.withPhoto) list = list.filter((x) => first.has(x.p.userId));
-
-  const far = Number.POSITIVE_INFINITY;
-  list.sort((a, b) => (a.km ?? far) - (b.km ?? far) || Number(b.online) - Number(a.online) || b.p.lastSeenAt.getTime() - a.p.lastSeenAt.getTime());
-  const page = list.slice(f.offset, f.offset + CANDIDATES_PAGE);
-
-  return c.json({
-    hasLocation: meHasLoc,
-    total: list.length,
-    hasMore: list.length > f.offset + CANDIDATES_PAGE,
-    people: page.map(({ p, km, age, online }) => ({
-      id: p.userId,
-      name: p.displayName,
-      age,
-      photo: thumbUrl(first.get(p.userId)),
-      online,
-      distance: km != null ? distanceLabel(km) : null,
-      state: states.get(p.userId) ?? null,
-    })),
-  });
+  const f = parseInviteFilters(c.req.query());
+  await limit(u.id, "inviteSearch");
+  const page = await inviteCandidates(c.get("profile")!, g.id, f);
+  const states = await peopleStateIn(g.id, page.people.map((p) => p.id));
+  return c.json({ ...page, people: page.people.map((p) => ({ ...p, state: states.get(p.id) ?? null })) });
 });
 
 /** Invitaciones sin responder de un grupo (dueño y moderadores). */
