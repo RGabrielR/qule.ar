@@ -37,6 +37,8 @@ for (const theme of ["oscuro", "penumbra"]) {
     await context.grantPermissions(["geolocation"]);
     await context.setGeolocation({ latitude: -34.6, longitude: -58.4 });
     await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
+    // Se sugieren pocos grupos, al azar: con los que dejan las otras pruebas, este podría no salir. Se acota por nombre.
+    await page.route(/\/api\/groups\/all\?activos=1/, (route) => route.continue({ url: `${route.request().url()}&q=${encodeURIComponent(name)}` }));
     await register(page);
     const shot = async (step: string) => {
       await fits(page);
