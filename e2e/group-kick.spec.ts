@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -8,7 +8,7 @@ test("quien modera puede expulsar desde el menú de un mensaje del chat", async 
   const member = await createAccount(baseURL!, "Beto Molesto");
   const headers = { Origin: baseURL! };
   await signIn(page, owner);
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo de prueba para expulsar" }, headers });
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Grupo de prueba para expulsar") }, headers });
   await expect(created).toBeOK();
   const { id } = await created.json();
   const rules = { intervalSeconds: 5, burst: 3, rotationWindow: 20, rotationMax: 10, newAccountHours: 0, maxQueued: 3 };

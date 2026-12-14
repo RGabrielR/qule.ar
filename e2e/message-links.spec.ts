@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, openProfile, signIn } from "./fixtures";
+import { createAccount, openProfile, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -145,7 +145,7 @@ test("los enlaces a qule.ar abren la pantalla adentro de la app, sin el aviso de
   const sender = await createAccount(baseURL!, "Ana Internos");
   await signIn(page, sender);
   const headers = { Origin: baseURL! };
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo de internos" }, headers });
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Grupo de internos") }, headers });
   await expect(created).toBeOK();
   const { id } = await created.json();
   const group = await page.request.get(`/api/groups/${id}`);
@@ -185,7 +185,7 @@ test("un enlace que figura en las listas de phishing no se abre, y los acortados
   const sender = await createAccount(baseURL!, "Ana Peligros");
   await signIn(page, sender);
   const headers = { Origin: baseURL! };
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo de peligros" }, headers });
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Grupo de peligros") }, headers });
   await expect(created).toBeOK();
   const { id } = await created.json();
   const { rules } = await (await page.request.get(`/api/groups/${id}`)).json();
@@ -232,7 +232,7 @@ test("los enlaces a las pantallas de la cuenta, o que salen con doble barra, lle
   const sender = await createAccount(baseURL!, "Ana Cuenta");
   await signIn(page, sender);
   const headers = { Origin: baseURL! };
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo de cuenta" }, headers });
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Grupo de cuenta") }, headers });
   const { id } = await created.json();
   const { rules } = await (await page.request.get(`/api/groups/${id}`)).json();
   await expect(await page.request.patch(`/api/groups/${id}`, {

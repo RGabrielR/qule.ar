@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 // La vista de compu: desde 1024 px, barra lateral y lista y detalle lado a lado
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -35,7 +35,7 @@ test("en compu, las pestañas van al costado y la charla se abre al lado de la b
 test("en compu, los detalles de un grupo se abren a la derecha del chat", async ({ page, baseURL }) => {
   const owner = await createAccount(baseURL!, "Ana Compu");
   await signIn(page, owner);
-  const name = "Caminatas por la costanera";
+  const name = uniqueName("Caminatas por la costanera");
   const created = await page.request.post("/api/groups", { data: { name }, headers: { Origin: baseURL! } });
   await expect(created).toBeOK();
   const { id } = await created.json();
