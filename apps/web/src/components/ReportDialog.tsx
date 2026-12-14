@@ -1,4 +1,4 @@
-import { isMinorReason } from "@mortero/shared/reports";
+import { isMinorReason, reasonLabel } from "@mortero/shared/reports";
 import { useEffect, useState } from "react";
 import { api, upload } from "../api";
 import { UserName } from "./UserName";
@@ -72,17 +72,17 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
             <div className="chips">
               {REPORT_REASONS.map((r) => (
                 <button key={r} className={`chip ${reason === r ? "chip--on" : ""}`} disabled={state === "sending"} onClick={() => { setReason(r); if (isMinorReason(r)) setCapture(null); }}>
-                  {r}
+                  {reasonLabel(r)}
                 </button>
               ))}
             </div>
             {URGENT_REASONS.includes(reason) && (
               <p className="report-urgent small">
                 Esto lo revisamos primero. Si alguien está en peligro ahora, llamá al 911. Si es contenido íntimo tuyo
-                compartido sin tu permiso, no lo borres de tus chats: puede servirte para denunciar.
+                compartido sin tu permiso, no lo borres de tus chats: puede servirte más adelante.
               </p>
             )}
-            {isMinorReason(reason) && <p className="small">Si hay imágenes de menores, no las guardes ni las reenvíes: contanos dónde las viste.</p>}
+            {isMinorReason(reason) && <p className="small">Si viste imágenes, no las guardes ni las reenvíes: contanos dónde las viste.</p>}
             <label className="field">
               <span>Contanos qué pasó</span>
               <textarea

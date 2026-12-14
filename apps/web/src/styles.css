@@ -1184,6 +1184,12 @@ button.quote:hover { background: var(--surface-3); }
 /* Dentro de la página (por ejemplo, en Yo), sin flotar sobre el contenido */
 .notify-banner--inline { position: static; max-width: none; margin: 0; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .notify-banner { animation-name: fade-in; } }
+/* Resumen de lo que cambió en los términos, dentro del cartel para aceptarlos */
+.terms-changes { margin-top: 4px; }
+/* Abierto, el resumen usa todo el ancho y el botón pasa abajo */
+.notify-banner:has(.terms-changes[open]) { flex-direction: column; align-items: stretch; }
+.terms-changes summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.terms-changes ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; max-height: 40vh; overflow-y: auto; }
 
 /* ---------- Aviso de versión nueva (arriba, para no chocar con el de notificaciones) ---------- */
 .update-banner {

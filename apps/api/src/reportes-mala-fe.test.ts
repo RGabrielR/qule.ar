@@ -157,8 +157,10 @@ test("reportes de mala fe: señales y reportes que no cuentan", async (t) => {
   // Aunque vengan de cuentas cuyos reportes no cuentan: con menores en juego, mejor moderar de más
   const sospechado = await account("Sospechado", 600);
   assert.equal((await report(nuevas[0], sospechado, "menor de edad")).status, 200);
-  assert.equal((await report(nuevas[1], sospechado, "abuso o explotación de menores")).status, 200);
-  assert.equal((await report(vieja, sospechado, "abuso o explotación de menores")).status, 200);
+  assert.equal((await report(nuevas[1], sospechado, "menor de edad")).status, 200);
+  assert.equal((await report(vieja, sospechado, "menor de edad")).status, 200);
+  // "abuso o explotación de menores" salió del menú: ya no se puede elegir (los reportes viejos se siguen tratando igual)
+  assert.equal((await report(otros[5], sospechado, "abuso o explotación de menores")).status, 400);
   assert.ok((await autoHiddenUsers()).has(sospechado.id), "tres reportes por menor de edad lo ocultan, aunque dos sean de cuentas silenciadas");
   const sobreSospechado = (await (await request("/api/admin/reports", sanciones)).json() as
     { subject: string; subjectReporters: number; reporterMuted: boolean }[]).filter((r) => r.subject === `u:${sospechado.id}`);
