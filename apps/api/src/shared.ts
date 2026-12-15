@@ -74,6 +74,8 @@ const localOnline = new Map<string, number>();
 export const MAX_ACCOUNT_SOCKETS = 6;
 
 export const isOnline = (userId: string) => (clustered ? onlineIds.has(userId) : localOnline.has(userId));
+/** Todas las personas en línea, para filtrar en la base. */
+export const onlineUsers = (): string[] => [...(clustered ? onlineIds : localOnline.keys())];
 
 export function reserveSocket(userId: string): Promise<(() => void) | null> {
   if (!clustered) {
