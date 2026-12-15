@@ -486,9 +486,11 @@ export const directMessage = pgTable("direct_message", {
 // ---------- Toques y reacciones ----------
 
 /** Las reacciones que existen (los íconos están en apps/web/public/reacciones). */
-export const REACTIONS = ["hola", "fuego", "rayo", "lengua", "chispa", "ojitos", "ganas", "gotas"] as const;
+export const REACTIONS = ["hola", "fuego", "rayo", "lengua", "ojitos", "ganas", "durazno", "corazon", "enamorado"] as const;
 /** A los mensajes también se les puede reaccionar con risa (no es un toque). */
 export const MESSAGE_REACTIONS = [...REACTIONS, "risa"] as const;
+/** Ya no se ofrecen (votación #346), pero siguen en mensajes y toques viejos: se aceptan para poder sacarlas. */
+export const RETIRED_REACTIONS = ["chispa", "gotas"] as const;
 
 /** Un toque: avisarle a alguien que te gusta, con una reacción. A diferencia de la estrella, la otra persona se entera. */
 export const toque = pgTable("toque", {

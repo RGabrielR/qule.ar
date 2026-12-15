@@ -1268,7 +1268,7 @@ body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibilit
 .btn--toque { display: grid; place-items: center; }
 .btn--toque-sent { border-color: var(--accent-line); background: var(--accent-soft); }
 .toque-picker { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; transform-origin: top right; }
-.toque-picker .reaction-picker { grid-template-columns: repeat(4, 1fr); justify-items: center; }
+.toque-picker .reaction-picker { grid-template-columns: repeat(5, 1fr); justify-items: center; }
 /* Aparece desde el botón del toque (ToquePicker.tsx) y los íconos salen de a uno, con un "pop" (solo opacidad y
    escala, que el celu anima sin recalcular la pantalla) */
 .toque-picker--in .reaction-picker__btn { animation: pop-in var(--dur-fast) var(--ease-sheet) backwards; will-change: transform, opacity; }
@@ -1279,6 +1279,7 @@ body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibilit
 .toque-picker--in .reaction-picker__btn:nth-child(6) { animation-delay: calc(var(--stagger) * 5 / 2); }
 .toque-picker--in .reaction-picker__btn:nth-child(7) { animation-delay: calc(var(--stagger) * 6 / 2); }
 .toque-picker--in .reaction-picker__btn:nth-child(8) { animation-delay: calc(var(--stagger) * 7 / 2); }
+.toque-picker--in .reaction-picker__btn:nth-child(9) { animation-delay: calc(var(--stagger) * 8 / 2); }
 @media (prefers-reduced-motion: reduce) { .toque-picker--in .reaction-picker__btn { animation: none; } }
 /* Favorito y su nota privada, como un solo grupo (features/favorites/FavoriteNote): la estrella se vuelve una pestaña
    que baja y se funde con el recuadro de la nota, con el mismo borde y fondo amarillos */
