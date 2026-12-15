@@ -270,12 +270,15 @@ groupRoutes.get("/groups", async (c) => {
 
 /** Grupos por página en Explorar. */
 export const EXPLORE_PAGE = 60;
+/** Un grupo tiene movimiento si alguien escribió en los últimos días. */
+const ACTIVE_DAYS = 3;
 
 /**
  * Todos los grupos, para explorar y pedir ingreso: los que tienen más gente primero, de a páginas.
  * Antes se traían los 200 más nuevos y recién ahí se ordenaban por miembros: cuando hubo más de 200 grupos,
  * los más viejos (que son los más grandes) dejaron de aparecer.
  * `offset` pide la página siguiente; `limit` (hasta 300) sirve para recargar de una vez lo que ya se ve.
+ * `activos=1` deja solo los que tienen movimiento.
  */
 groupRoutes.get("/groups/all", async (c) => {
   const u = c.get("user");
@@ -285,6 +288,8 @@ groupRoutes.get("/groups/all", async (c) => {
   const pageSize = Math.max(1, Math.min(300, Number(c.req.query("limit")) || EXPLORE_PAGE));
   const conds = [eq(group.isGeneral, false), isNull(group.removedAt)];
   if (q) conds.push(or(ilike(group.name, `%${q}%`), ilike(group.description, `%${q}%`))!);
+  // Los que se sugieren al terminar el registro: con mensajes en los últimos días, así el pedido no queda en un grupo quieto
+  if (c.req.query("activos") === "1") conds.push(gt(group.lastMessageAt, new Date(Date.now() - ACTIVE_DAYS * 86_400_000)));
   if (tags.length) conds.push(sql`${group.tags} @> ${JSON.stringify(tags)}::jsonb`);
   // Cuenta con el índice de la clave de group_member (group_id, user_id)
   const members = sql<number>`(select count(*)::int from ${groupMember} where ${groupMember.groupId} = ${group.id})`;

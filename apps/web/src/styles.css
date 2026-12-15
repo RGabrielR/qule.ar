@@ -184,6 +184,13 @@ button.chip:active:not(:disabled) { scale: 0.97; }
 .auth__tag { color: var(--muted); margin-top: 10px; max-width: 30ch; font-size: var(--text-lg); }
 .auth__card { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-4xl); padding: 22px; display: flex; flex-direction: column; gap: 16px; }
 .auth__card--verify { overflow-wrap: anywhere; }
+/* Los primeros pasos (features/welcome) */
+.welcome .auth__title { margin: 0; outline: none; }
+.welcome__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
+.welcome__photo { width: 132px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius-xl); }
+.welcome__list { display: grid; gap: 6px; margin: 0; padding-inline-start: 18px; }
+.welcome__groups { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.welcome__group { display: flex; align-items: center; gap: 12px; }
 .segmented { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: var(--radius-pill); padding: 4px; }
 /* La marca de la opción elegida es una sola pieza que se desliza de una opción a la otra */
 .segmented::before {
@@ -558,7 +565,6 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .profile-editor__form :is(input, select).input { height: 48px; }
 .profile-editor__actions, .settings__account-actions { padding-block-start: 12px; }
 .settings__clear-location { margin-block-start: 6px; }
-.welcome { margin: 12px 16px 0; }
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
 .photos__item, .photos__add { aspect-ratio: 3 / 4; border-radius: var(--radius-lg); overflow: hidden; position: relative; }
 .photos__item img { width: 100%; height: 100%; object-fit: cover; display: block; }

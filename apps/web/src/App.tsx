@@ -18,6 +18,7 @@ import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
 import { ForgotPassword, ResetPassword } from "./pages/Password";
 import { Onboarding } from "./pages/Onboarding";
+import { WelcomeSteps } from "./features/welcome/WelcomeSteps";
 import { useChatViewport } from "./features/messages/useChatViewport";
 import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
@@ -87,6 +88,8 @@ export function App() {
         <Route path="/terminos" element={<Legal doc="terminos" />} />
         <Route path="/privacidad" element={<Legal doc="privacidad" />} />
         <Route path="/bienvenida" element={<RequireAuth><Onboarding /></RequireAuth>} />
+        {/* Apenas se crea el perfil: foto, ubicación y grupos. Todo se puede saltear */}
+        <Route path="/empezar" element={<RequireAuth needProfile><WelcomeSteps /></RequireAuth>} />
         <Route element={<RequireAuth needProfile><Shell /></RequireAuth>}>
           <Route path="/" element={<Navigate to="/cerca" replace />} />
           <Route path="/cerca" element={<PeopleView />} />
@@ -154,7 +157,7 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   }
   if (me.profile?.suspendedAt) return <Suspended me={me} onReload={reload} />;
   if (needProfile && !me.profile) return <Navigate to={groupAuthPath("/bienvenida", groupId)} replace />;
-  if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/yo/editar?nuevo=1"} replace />;
+  if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/empezar"} replace />;
   return <>{children}</>;
 }
 

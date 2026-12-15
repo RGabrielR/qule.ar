@@ -3,11 +3,10 @@ import { zodiacLabel } from "../features/profile/zodiac";
 import { isolateText } from "../bidi";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { UserName } from "../components/UserName";
 import { api, ApiError, upload, type AlbumGrant, type Me, type MyAlbum, type Profile } from "../api";
 import { useMe } from "../App";
-import { APP_NAME } from "../brand";
 import { AlbumViewer, duration, untilLabel } from "../components/AlbumViewer";
 import { Avatar } from "../components/Avatar";
 import { BackIcon, ChevronRightIcon, LockIcon, PlusIcon } from "../components/Icons";
@@ -123,8 +122,6 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   const navigate = useNavigate();
   const enter = usePageTransition();
   const keyboardOpen = useEditorKeyboard();
-  const [params] = useSearchParams();
-  const isNew = params.get("nuevo") === "1";
   const [initialForm] = useState(() => profileForm(profile));
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
@@ -386,11 +383,6 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
         <h1 className="topbar__title">Editar perfil</h1>
       </header>
       <div className={`page__body ${enter}`}>
-      {isNew && (
-        <p className="notice notice--info welcome">
-          ¡Bienvenide a {APP_NAME}! Subí una foto y completá lo que quieras.
-        </p>
-      )}
 
       {!cropBatch && photoNotice && createPortal(photoNotice, document.body)}
       {mediaError && <p className="notice notice--error" role="alert">{mediaError}</p>}
