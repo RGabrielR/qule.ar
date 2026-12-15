@@ -105,7 +105,7 @@ test("Grupos: nombres sin repetir y limpieza de los que no usa nadie", async (t)
     for (const userId of members) await db.insert(schema.groupMember).values({ groupId: id, userId, role: userId === ana.id ? "owner" : "member" });
   };
   await only("solo");
-  await only("solo-nuevo", { createdAt: ago(4) });
+  await only("solo-nuevo", { createdAt: ago(11) });
   await only("solo-activo", { lastMessageAt: ago(1) });
   await only("de-a-dos", {}, [ana.id, beto.id]);
   await only("solo-con-pedido");

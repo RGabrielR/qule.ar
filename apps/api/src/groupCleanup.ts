@@ -23,7 +23,7 @@ const DAY = 86_400_000;
 
 /** Margen para un grupo recién creado: entre que se crea y entra su dueño hay un instante sin integrantes. */
 export const EMPTY_GRACE_MS = 3_600_000;
-export const ALONE_GROUP_DAYS = 7;
+export const ALONE_GROUP_DAYS = 14;
 export const ALONE_WARNING_DAYS = 2;
 export const INACTIVE_GROUP_DAYS = 90;
 export const INACTIVE_WARNING_DAYS = 7;

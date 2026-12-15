@@ -29,6 +29,8 @@ test("Temas y zonas según el nombre y la descripción", () => {
     ["Vih positivos", null, [], []],
     ["420", null, [], []],
     ["Compartir", null, [], []],
+    ["CAI", "Para hinchas", ["#futbol"], []],
+    ["Gente independiente", null, [], []],
   ];
   for (const [name, about, topics, zones] of cases) assert.deepEqual(classifyGroup(name, about), { topics, zones }, name);
   assert.ok(classifyGroup("Cine, libros, música y yoga").topics.length <= 3);
