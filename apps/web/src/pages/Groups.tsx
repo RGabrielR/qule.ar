@@ -1,5 +1,5 @@
 import { groupTagsFromQuery } from "@mortero/shared/groupTags";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { loadedCount, useRememberScroll } from "../features/navigation/viewMemory";
 import { api, getSocket, ROLE_LABEL, upload, type GroupListing, type MyGroup } from "../api";
@@ -23,7 +23,7 @@ import { useMessageMenuPosition } from "../useMessageMenuPosition";
 
 /** Tiene que coincidir con EXPLORE_PAGE en apps/api/src/routes/groups.ts */
 const GROUPS_PAGE = 60;
-type GroupPage = { groups: GroupListing[]; nextOffset: number | null };
+type GroupPage = { groups: GroupListing[]; nextOffset: number | null; nearOf?: string | null };
 
 export function Groups() {
   const [params, setParams] = useSearchParams();
@@ -37,6 +37,7 @@ export function Groups() {
   const [resultKey, setResultKey] = useState<string | null>(null);
   const [tagFilterOpen, setTagFilterOpen] = useState(false);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [nearOf, setNearOf] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   // La búsqueda y las etiquetas van en la dirección para recuperarlas al volver de un grupo.
   const q = params.get("q") ?? "";
@@ -84,6 +85,7 @@ export function Groups() {
         if (currentKey.current !== searchKey) return;
         setAll(r.groups);
         setNextOffset(r.nextOffset);
+        setNearOf(r.nearOf ?? null);
         setResultKey(searchKey);
       }).catch(() => {});
   }, [query, searchKey]);
@@ -198,7 +200,7 @@ export function Groups() {
       ) : (
         <>
           <div className="searchbar group-search">
-            <input className="input" type="search" placeholder="Buscar grupos…" value={q} onChange={(e) => setSearch(e.target.value, tags)} aria-label="Buscar grupos" />
+            <input className="input" type="search" placeholder="Tema, zona o nombre…" value={q} onChange={(e) => setSearch(e.target.value, tags)} aria-label="Buscar grupos" />
             <button type="button" className={tags.length ? "btn btn--primary" : "btn"} aria-haspopup="dialog"
               aria-label={tags.length ? `Filtrar por etiquetas · ${tags.length}` : "Filtrar por etiquetas"} onClick={() => setTagFilterOpen(true)}>
               <HashIcon />{tags.length > 0 && <span>{tags.length}</span>}
@@ -212,10 +214,14 @@ export function Groups() {
             </div>
           ) : (
             <ul className="glist">
-              {visible.map((g) => {
+              {visible.map((g, i) => {
                 const { className, style } = arriveAll(g.id);
+                // Los de zonas vecinas vienen al final, con su título
+                const firstNear = g.near && !visible[i - 1]?.near;
                 return (
-                <li key={g.id} className={`gcard gcard--static ${className}`} style={style}>
+                <Fragment key={g.id}>
+                {firstNear && <li className="glist__near"><h2 className="subhead">Cerca de {nearOf}</h2></li>}
+                <li className={`gcard gcard--static ${className}`} style={style}>
                   <GroupAvatar name={g.name} photo={g.photo} appear />
                   <div className="gcard__text">
                     <Link className="gcard__details" to={`/grupos/${g.id}${g.role ? "/info" : ""}`}>
@@ -231,6 +237,7 @@ export function Groups() {
                     <JoinButton g={g} onChange={() => { loadAll(shown); refreshGroups("refresh"); }} />
                   </div>
                 </li>
+                </Fragment>
                 );
               })}
               {nextOffset != null && (

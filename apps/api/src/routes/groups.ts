@@ -1,7 +1,8 @@
-import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { GROUP_TAG_COUNT, GROUP_TOPIC_TAGS, GROUP_ZONE_TAGS, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { classifyGroup, parseGroupSearch, type GroupSearchTerm } from "@mortero/shared/groupTopics";
 import { isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -292,6 +293,49 @@ groupRoutes.get("/groups", async (c) => {
 /** Grupos por página en Explorar. */
 export const EXPLORE_PAGE = 60;
 
+/** El nombre o la descripción sin tildes ni mayúsculas, como `plain` en groupTopics.ts. */
+const searchable = (column: typeof group.name | typeof group.description) =>
+  sql`translate(lower(coalesce(${column}, '')), 'áéíóúüñàèìòùâêîôûãõç', 'aeiouunaeiouaeiouaoc')`;
+
+const hasAnyTag = (tags: string[]) => sql`${group.tags} ?| array[${sql.join(tags.map((t) => sql`${t}`), sql`, `)}]::text[]`;
+
+/** ¿Este texto dice lo que se buscó? Una palabra conocida, entera y con o sin plural; el resto, en cualquier parte. */
+function says(column: SQL, term: GroupSearchTerm) {
+  if (!term.whole) return sql`${column} like ${`%${term.text.replace(/[%_\\]/g, "\\$&")}%`}`;
+  return sql`${column} ~ ${`\\m${term.text.replace(/[^\p{L}\p{N} ]/gu, "\\$&")}(s|es)?\\M`}`;
+}
+
+/**
+ * Lo que se escribió en el buscador, como condiciones: cada término vale si lo dice el nombre, la descripción o una
+ * etiqueta que significa lo mismo. `near` es cierto en los grupos que entran solo por ser de una zona vecina.
+ */
+function groupSearch(q: string) {
+  const { terms, nearOf } = parseGroupSearch(q);
+  const name = searchable(group.name);
+  const about = searchable(group.description);
+  const direct = terms.map((t) => or(says(name, t), says(about, t), t.tags.length ? hasAnyTag(t.tags) : undefined)!);
+  const matches = terms.map((t, i) => (t.near.length ? or(direct[i], hasAnyTag(t.near))! : direct[i]));
+  return {
+    nearOf,
+    where: and(...matches),
+    near: nearOf ? sql<boolean>`not (${and(...direct)})` : sql<boolean>`false`,
+    // Los que lo dicen en el nombre van antes que los que solo tienen la etiqueta
+    inName: terms.length ? sql<boolean>`(${and(...terms.map((t) => says(name, t)))})` : sql<boolean>`(true)`,
+  };
+}
+
+/** Temas y zonas: alcanza con uno de cada lista (un grupo no es de Salta y de Jujuy). Las demás, todas. */
+function tagConditions(tags: string[]) {
+  const topics = tags.filter((t) => GROUP_TOPIC_TAGS.has(t));
+  const zones = tags.filter((t) => GROUP_ZONE_TAGS.has(t));
+  const rest = tags.filter((t) => !GROUP_TOPIC_TAGS.has(t) && !GROUP_ZONE_TAGS.has(t));
+  return [
+    ...(topics.length ? [hasAnyTag(topics)] : []),
+    ...(zones.length ? [hasAnyTag(zones)] : []),
+    ...(rest.length ? [sql`${group.tags} @> ${JSON.stringify(rest)}::jsonb`] : []),
+  ];
+}
+
 /**
  * Todos los grupos, para explorar y pedir ingreso: los que tienen más gente primero, de a páginas.
  * Antes se traían los 200 más nuevos y recién ahí se ordenaban por miembros: cuando hubo más de 200 grupos,
@@ -305,12 +349,13 @@ groupRoutes.get("/groups/all", async (c) => {
   const offset = Math.max(0, Math.min(10_000, Number(c.req.query("offset")) || 0));
   const pageSize = Math.max(1, Math.min(300, Number(c.req.query("limit")) || EXPLORE_PAGE));
   const conds = [eq(group.isGeneral, false), isNull(group.removedAt)];
-  if (q) conds.push(or(ilike(group.name, `%${q}%`), ilike(group.description, `%${q}%`))!);
-  if (tags.length) conds.push(sql`${group.tags} @> ${JSON.stringify(tags)}::jsonb`);
+  const search = q ? groupSearch(q) : null;
+  if (search?.where) conds.push(search.where);
+  conds.push(...tagConditions(tags));
   // Cuenta con el índice de la clave de group_member (group_id, user_id)
   const members = sql<number>`(select count(*)::int from ${groupMember} where ${groupMember.groupId} = ${group.id})`;
-  const page = await db.select({ g: group, n: members }).from(group).where(and(...conds))
-    .orderBy(desc(members), desc(group.createdAt), asc(group.id))
+  const page = await db.select({ g: group, n: members, near: search?.near ?? sql<boolean>`false` }).from(group).where(and(...conds))
+    .orderBy(...(search?.nearOf ? [asc(search.near)] : []), ...(search ? [desc(search.inName)] : []), desc(members), desc(group.createdAt), asc(group.id))
     .limit(pageSize + 1)
     .offset(offset);
   const more = page.length > pageSize;
@@ -318,6 +363,7 @@ groupRoutes.get("/groups/all", async (c) => {
   const visible = page.slice(0, pageSize).filter((r) => !hiddenGroups.has(r.g.id)); // ocultos por precaución: varios reportes urgentes sin revisar
   const rows = visible.map((r) => r.g);
   const counts = new Map(visible.map((r) => [r.g.id, r.n]));
+  const near = new Set(visible.filter((r) => r.near).map((r) => r.g.id));
   const ids = rows.map((r) => r.id);
   const mine = ids.length
     ? await db.select().from(groupMember).where(and(eq(groupMember.userId, u.id), inArray(groupMember.groupId, ids)))
@@ -335,11 +381,23 @@ groupRoutes.get("/groups/all", async (c) => {
     role: roles.get(g.id) ?? null,
     pending: states.get(g.id)?.pending ?? false,
     cooldownUntil: states.get(g.id)?.cooldownUntil ?? null,
+    near: near.has(g.id),
   }));
-  return c.json({ groups: list, nextOffset: more ? offset + pageSize : null });
+  // nearOf: la zona que se buscó, para separar los grupos de las zonas vecinas
+  return c.json({ groups: list, nextOffset: more ? offset + pageSize : null, nearOf: search?.nearOf ?? null });
 });
 
 // ---------- Crear, editar, borrar ----------
+
+/** Completa los temas y la zona que falten según el nombre y la descripción. Lo que eligió la persona no se toca. */
+export function withAutoTags(name: string, description: string | null | undefined, tags: string[]): string[] {
+  const { topics, zones } = classifyGroup(name, description);
+  return [...new Set([
+    ...tags,
+    ...(tags.some((t) => GROUP_TOPIC_TAGS.has(t)) ? [] : topics),
+    ...(tags.some((t) => GROUP_ZONE_TAGS.has(t)) ? [] : zones),
+  ])];
+}
 
 groupRoutes.post("/groups", async (c) => {
   const u = c.get("user");
@@ -352,7 +410,8 @@ groupRoutes.post("/groups", async (c) => {
   if (owned >= MAX_OWNED) throw new HTTPException(400, { message: `Podés ser dueño de hasta ${MAX_OWNED} grupos` });
   if (await groupNameTaken(data.name)) throw new HTTPException(409, { message: NAME_TAKEN });
   const id = newId();
-  await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags: data.tags ?? [], ownerId: u.id });
+  const tags = withAutoTags(data.name, data.description, data.tags ?? []);
+  await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags, topicsSetAt: new Date(), ownerId: u.id });
   await db.insert(groupMember).values({ groupId: id, userId: u.id, role: "owner" });
   forgetMemberCount(id);
   syncGroupRoom(u.id, id, true);
@@ -419,7 +478,7 @@ groupRoutes.patch("/groups/:id", async (c) => {
     .set({
       ...(data.name !== undefined && { name: data.name }),
       ...(data.description !== undefined && { description: data.description ?? null }),
-      ...(data.tags !== undefined && { tags: data.tags }),
+      ...(data.tags !== undefined && { tags: data.tags, topicsSetAt: new Date() }),
       ...(data.rules && { spamRules: { ...DEFAULT_SPAM_RULES, ...data.rules } }),
     })
     .where(eq(group.id, g.id));
