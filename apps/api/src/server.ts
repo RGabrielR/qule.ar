@@ -35,6 +35,7 @@ import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
+import { sweepGroups } from "./groupCleanup.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
 import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
@@ -71,6 +72,10 @@ if (leader) {
   // Grupos que ya existían con nombres que ahora no se permiten: van a moderación (no se repite si ya se revisó)
   await scanExistingGroups().catch((e) => console.error("scanExistingGroups", e));
   setInterval(() => purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e)), 6 * 3_600_000).unref();
+  // Grupos que quedaron sin nadie o sin mensajes hace 90 días: se cierran solos (avisando antes; ver groupCleanup.ts)
+  const groupSweep = () => sweepGroups().then((n) => n && console.log(`Grupos cerrados por falta de uso: ${n}`))
+    .catch((e) => console.error("sweepGroups", e));
+  setInterval(groupSweep, 6 * 3_600_000).unref();
 
   // Cuentas reportadas por lo mismo por varias personas, sin que nadie lo revise en un día: se suspenden solas
   const autoSuspend = () => runAutoSuspensions()

@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, request, type Page } from "@playwright/test";
 
+/** Los nombres de grupo no se repiten (ver groupNameKey en el API): cada prueba arma el suyo. */
+/** Hasta 40 caracteres, el máximo del nombre de un grupo. */
+export const uniqueName = (base: string) => `${base.slice(0, 35).trimEnd()} ${randomUUID().slice(0, 4)}`;
+
 export async function createAccount(baseURL: string, name: string) {
   const id = randomUUID();
   const account = {

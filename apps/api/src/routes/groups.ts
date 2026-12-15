@@ -1,7 +1,7 @@
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
 import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
-import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -162,6 +162,27 @@ const groupInput = z.object({
     .max(GROUP_TAG_COUNT).transform((tags) => [...new Set(tags)]).optional(),
 });
 
+/**
+ * Cómo se comparan los nombres de grupo: sin mayúsculas, sin tildes y con los espacios juntos. "Mates  en el Parque"
+ * y "mates en el parque" son el mismo nombre. La ñ se mantiene ("Año" y "Ano" no son lo mismo).
+ */
+const ACCENTS: Record<string, string> = { "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u" };
+export const groupNameKey = (name: string) =>
+  name.trim().toLowerCase().replace(/[áéíóúü]/g, (ch) => ACCENTS[ch]).replace(/\s+/g, " ");
+/** Lo mismo, en la base (translate y regexp_replace hacen lo que groupNameKey). */
+const sqlNameKey = sql`regexp_replace(translate(lower(btrim(${group.name})), 'áéíóúü', 'aeiouu'), '\\s+', ' ', 'g')`;
+
+/**
+ * ¿Ya hay un grupo con ese nombre? Cuentan también los que moderación dio de baja (así nadie lo vuelve a armar igual
+ * mientras se revisa) y el general.
+ */
+async function groupNameTaken(name: string, exceptId?: string) {
+  const [taken] = await db.select({ id: group.id }).from(group)
+    .where(and(sql`${sqlNameKey} = ${groupNameKey(name)}`, exceptId ? ne(group.id, exceptId) : undefined)).limit(1);
+  return Boolean(taken);
+}
+const NAME_TAKEN = "Ya hay un grupo con ese nombre. Probá con otro.";
+
 /** Un número entero entre min y max, con un error que dice qué campo está mal. */
 const ruleNumber = (label: string, min: number, max: number) =>
   z.number({ error: `${label}: tiene que ser un número` }).int(`${label}: tiene que ser un número entero`)
@@ -218,8 +239,8 @@ export async function removeGroup(groupId: string, reason: string) {
   forgetFile(g?.photoKey);
 }
 
-/** El dueño cierra el grupo: si es prueba de un reporte, se da de baja (no se pierde); si no, se borra. */
-async function closeGroup(groupId: string, reason: string) {
+/** El dueño cierra el grupo: si es prueba de un reporte, se da de baja (no se pierde); si no, se borra. También lo usa la limpieza automática (groupCleanup.ts). */
+export async function closeGroup(groupId: string, reason: string) {
   if (await groupIsEvidence(groupId)) return removeGroup(groupId, reason);
   await kickAll(groupId);
   const files = await db.transaction(async (tx) => {
@@ -334,6 +355,7 @@ groupRoutes.post("/groups", async (c) => {
     .from(groupMember)
     .where(and(eq(groupMember.userId, u.id), eq(groupMember.role, "owner")));
   if (owned >= MAX_OWNED) throw new HTTPException(400, { message: `Podés ser dueño de hasta ${MAX_OWNED} grupos` });
+  if (await groupNameTaken(data.name)) throw new HTTPException(409, { message: NAME_TAKEN });
   const id = newId();
   await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags: data.tags ?? [], ownerId: u.id });
   await db.insert(groupMember).values({ groupId: id, userId: u.id, role: "owner" });
@@ -394,6 +416,9 @@ groupRoutes.patch("/groups/:id", async (c) => {
   const body = await c.req.json();
   const data = parse(groupInput.partial().extend({ rules: rulesInput.optional() }), body);
   await rejectForbidden(u, data.name ?? g.name, data.description !== undefined ? data.description : g.description);
+  if (data.name !== undefined && groupNameKey(data.name) !== groupNameKey(g.name) && await groupNameTaken(data.name, g.id)) {
+    throw new HTTPException(409, { message: NAME_TAKEN });
+  }
   await db
     .update(group)
     .set({

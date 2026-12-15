@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -7,7 +7,7 @@ test("al volver a un grupo, lo último que se vio aparece enseguida mientras lle
   const owner = await createAccount(baseURL!, "Ana Memoria");
   await signIn(page, owner);
   const headers = { Origin: baseURL! };
-  const name = "Paseos con memoria";
+  const name = uniqueName("Paseos con memoria");
   const created = await page.request.post("/api/groups", { data: { name }, headers });
   await expect(created).toBeOK();
   const { id } = await created.json();
