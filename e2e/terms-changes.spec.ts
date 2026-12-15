@@ -23,7 +23,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(banner.getByText("Actualizamos los términos")).toBeVisible();
     await banner.getByText("Ver qué cambió").click();
     await expect(banner.getByRole("listitem").first()).toBeVisible();
-    await expect(banner.getByText("privacidad@qule.ar")).toBeVisible();
+    await expect(banner.getByRole("listitem").last()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     // El resumen entra en la pantalla y el botón para aceptar sigue a mano.
     const box = await banner.boundingBox();

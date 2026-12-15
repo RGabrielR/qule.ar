@@ -1594,9 +1594,9 @@ html:has(.legal) { overscroll-behavior: none; }
   .split__thread { flex: 1; min-height: 0; display: flex; }
   .split__chat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .split__aside { flex: none; width: var(--split-list-w); display: flex; flex-direction: column; border-left: 1px solid var(--line); }
-  .split__list .inbox__row:has(> .inbox__item[aria-current="page"]),
+  .split__list .inbox__main:has(> .inbox__item[aria-current="page"]),
   .split__list .gcard[aria-current="page"] { position: relative; background: var(--surface-2); }
-  .split__list .inbox__row:has(> .inbox__item[aria-current="page"])::before,
+  .split__list .inbox__main:has(> .inbox__item[aria-current="page"])::before,
   .split__list .gcard[aria-current="page"]::before { content: ""; position: absolute; inset-block: 0; left: 0; width: 3px; background: var(--accent); pointer-events: none; }
 
   /* Moderación */

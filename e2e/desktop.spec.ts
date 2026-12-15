@@ -28,7 +28,7 @@ test("en compu, las pestañas van al costado y la charla se abre al lado de la b
   // La bandeja sigue a la vista y marca la charla abierta
   await expect(page.getByRole("heading", { name: "Mensajes" })).toBeVisible();
   await expect(row).toHaveAttribute("aria-current", "page");
-  const active = page.locator(".inbox__row").filter({ has: row });
+  const active = page.locator(".inbox__main").filter({ has: row });
   const leftEdge = await active.evaluate((el) => {
     const marker = getComputedStyle(el, "::before");
     const avatar = el.querySelector(".inbox__avatar")!.getBoundingClientRect();
