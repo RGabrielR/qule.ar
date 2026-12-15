@@ -1,5 +1,5 @@
 import { ChatPresenceDot } from "../features/messages/chatPresence";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { UserName } from "../components/UserName";
 import { api } from "../api";
@@ -11,7 +11,8 @@ import { Avatar } from "../components/Avatar";
 import { Skeleton, SkeletonRows } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
 import { useConversationActions } from "../features/messages/ConversationActions";
-import { ConversationMenuRow } from "../features/messages/ConversationMenuRow";
+import { ConversationRow } from "../features/messages/ConversationRow";
+import { SelectionBar } from "../features/messages/SelectionBar";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
 import { useTabData } from "../features/navigation/tabData";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
@@ -84,7 +85,17 @@ export function Inbox() {
     && (!matching || (chat.other != null && matching.has(chat.other.id)))
     && words.every((word) => normalize(chat.other?.name ?? "").includes(word)));
   const enter = useTabTransition();
-  const { act, dialog, errorNotice } = useConversationActions();
+  const { act, actMany, dialog, errorNotice } = useConversationActions();
+  // Chats seleccionados al mantener apretado (null: no se está seleccionando)
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const exitSelection = useCallback(() => setSelected(null), []);
+  const toggle = (id: string) => setSelected((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    // Al sacar el último se sale de la selección, como en Android
+    return next.size ? next : null;
+  });
+  const chosen = list?.filter((c) => selected?.has(c.id)) ?? [];
   const pageRef = useRef<HTMLDivElement>(null);
   // El menú de un chat se abre para arriba siempre que entre
   const positionMenu = useMessageMenuPosition(pageRef, undefined, true);
@@ -95,7 +106,14 @@ export function Inbox() {
 
   return (
     <div className="page" ref={pageRef}>
-      <header className="topbar"><h1 className="topbar__title">Mensajes</h1></header>
+      {selected ? (
+        <SelectionBar chats={chosen} total={filtered?.length ?? 0} onExit={exitSelection}
+          onSelectAll={() => setSelected(new Set(filtered?.map((c) => c.id)))}
+          onMany={(action) => void actMany(action, chosen, exitSelection)}
+          onOne={(action) => { if (chosen[0]) void act(action, chosen[0]); exitSelection(); }} />
+      ) : (
+        <header className="topbar"><h1 className="topbar__title">Mensajes</h1></header>
+      )}
       {errorNotice}
       {pullRefresh}
       <div className={`page__body ${enter}`}>
@@ -138,7 +156,7 @@ export function Inbox() {
       ) : filtered === undefined ? (
         <InboxSkeleton />
       ) : (
-        <ul className="inbox">
+        <ul className={`inbox ${selected ? "inbox--selecting" : ""}`}>
           {filtered.map((c) => {
             const mine = c.last.senderId === me?.user.id;
             const kind = albumNoticeKind(c.last, albumNoticeTime);
@@ -153,8 +171,9 @@ export function Inbox() {
             // Bloqueado o vaciado: sale con una animación antes de quitarse de la lista (ver hideConversations)
             const leaving = leavingConversations.has(c);
             return (
-              <ConversationMenuRow key={c.id} chat={c} positionMenu={positionMenu} onAction={(action) => void act(action, c)}
+              <ConversationRow key={c.id} chat={c} positionMenu={positionMenu} onAction={(action) => void act(action, c)}
                 className={`${className ?? ""}${leaving ? " inbox__row--leaving" : ""}`} style={style}
+                selecting={selected != null} selected={!!selected?.has(c.id)} onSelect={() => toggle(c.id)}
                 avatar={c.other ? (
                   <Link to={`/perfil/${c.other.id}`} className="inbox__avatar" aria-label={`Ver perfil de ${c.other.name}${c.favorite ? ", en favoritos" : ""}`}>
                     <span className="inbox__photo">
@@ -174,7 +193,7 @@ export function Inbox() {
                 </div>
                 {c.muted && <span className="inbox__muted" role="img" aria-label="Chat silenciado"><BellOffIcon /></span>}
                 {c.unread > 0 && <span className="badge badge--inline" key={c.unread}>{c.unread}</span>}
-              </ConversationMenuRow>
+              </ConversationRow>
             );
           })}
         </ul>

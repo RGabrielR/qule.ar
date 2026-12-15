@@ -16,7 +16,9 @@ import { DialogFocus } from "../components/DialogFocus";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { SkeletonRows } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
-import { GroupMenuRow } from "../features/groups/GroupMenuRow";
+import { GroupRow } from "../features/groups/GroupRow";
+import { GroupSelectionBar } from "../features/groups/GroupSelectionBar";
+import { inBatches } from "../inBatches";
 import { LeaveGroupDialog } from "../features/groups/LeaveGroupDialog";
 import { setGroupMuted } from "../features/groups/groupNotifications";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
@@ -60,18 +62,33 @@ export function Groups() {
   const [returning] = useState(() => loadedCount.get(searchKey) > 0);
   const arriveMine = useArrival(mine?.map((g) => g.id));
   const arriveAll = useArrival(visible?.map((g) => g.id), { quietFirst: returning });
-  // Mantener apretado un grupo de la lista: Silenciar / Salir, sin entrar al grupo
+  // El menú del clic derecho (Silenciar / Salir) en compu
   const positionMenu = useMessageMenuPosition(pageRef);
   const [leaving, setLeaving] = useState<MyGroup | null>(null);
   const [muteError, setMuteError] = useState(false);
+  // Grupos seleccionados al mantener apretado uno de Mis grupos (null: no se está seleccionando), como en Mensajes
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const selecting = selected != null && tab === "mine" && mineView === "groups";
+  const exitSelection = useCallback(() => setSelected(null), []);
+  const toggle = (id: string) => setSelected((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    // Al sacar el último se sale de la selección
+    return next.size ? next : null;
+  });
+  const chosen = selecting ? mine?.filter((g) => selected?.has(g.id)) ?? [] : [];
 
-  async function toggleMuted(g: MyGroup) {
+  // Al cambiar de solapa se sale de la selección
+  useEffect(() => { setSelected(null); }, [tab, mineView]);
+
+  async function setMuted(groups: MyGroup[], muted: boolean) {
     setMuteError(false);
-    markGroupMuted(g.id, !g.muted);
+    const changing = groups.filter((g) => g.muted !== muted);
+    for (const g of changing) markGroupMuted(g.id, muted);
     try {
-      await setGroupMuted(g.id, !g.muted);
+      await inBatches(changing, (g) => setGroupMuted(g.id, muted));
     } catch {
-      markGroupMuted(g.id, g.muted);
+      for (const g of changing) markGroupMuted(g.id, !muted);
       setMuteError(true);
     }
   }
@@ -132,10 +149,17 @@ export function Groups() {
 
   return (
     <div className="page" ref={pageRef}>
-      <header className="topbar">
-        <h1 className="topbar__title">Grupos</h1>
-        <button className="btn btn--small btn--primary" onClick={() => setCreating(true)}><PlusIcon /> Crear</button>
-      </header>
+      {selecting ? (
+        <GroupSelectionBar groups={chosen} total={mine?.length ?? 0} onExit={exitSelection}
+          onSelectAll={() => setSelected(new Set(mine?.map((g) => g.id)))}
+          onMute={(muted) => { void setMuted(chosen, muted); exitSelection(); }}
+          onLeave={(g) => { setLeaving(g); exitSelection(); }} />
+      ) : (
+        <header className="topbar">
+          <h1 className="topbar__title">Grupos</h1>
+          <button className="btn btn--small btn--primary" onClick={() => setCreating(true)}><PlusIcon /> Crear</button>
+        </header>
+      )}
       {pullRefresh}
       {muteError && <div className="notice notice--error" role="alert">No se pudieron cambiar los avisos del grupo. Probá de nuevo.</div>}
 
@@ -160,12 +184,13 @@ export function Groups() {
         {mine == null ? <GroupsSkeleton /> : mineView === "pending" ? (
           <PendingTab groups={mine} invites={invites ?? []} onChange={() => refreshGroups("refresh")} />
         ) : (
-        <ul className="glist">
+        <ul className={`glist ${selecting ? "glist--selecting" : ""}`}>
           {mine.map((g) => {
             const { className, style } = arriveMine(g.id);
             return (
-              <GroupMenuRow key={g.id} group={g} className={className} style={style} positionMenu={positionMenu}
-                onAction={(action) => action === "leave" ? setLeaving(g) : void toggleMuted(g)}>
+              <GroupRow key={g.id} group={g} className={className} style={style} positionMenu={positionMenu}
+                selecting={selecting} selected={selecting && !!selected?.has(g.id)} onSelect={() => toggle(g.id)}
+                onAction={(action) => action === "leave" ? setLeaving(g) : void setMuted([g], !g.muted)}>
                 <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear />
                 <div className="gcard__text">
                   <div className="gcard__top">
@@ -185,7 +210,7 @@ export function Groups() {
                   </span>
                 )}
                 {g.unread && <span className="gcard__unread" role="img" aria-label="Mensajes nuevos" />}
-              </GroupMenuRow>
+              </GroupRow>
             );
           })}
           {mine.length <= 1 && (
