@@ -17,6 +17,7 @@
     "./paraYa": "./src/paraYa.ts",
     "./suggestions": "./src/suggestions.ts",
     "./reports": "./src/reports.ts",
-    "./suspension": "./src/suspension.ts"
+    "./suspension": "./src/suspension.ts",
+    "./inAppBrowser": "./src/inAppBrowser.ts"
   }
 }
