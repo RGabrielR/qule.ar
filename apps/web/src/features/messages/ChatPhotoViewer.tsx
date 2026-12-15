@@ -4,6 +4,7 @@ import { CloseIcon } from "../../components/Icons";
 import type { AiOrigin } from "../../api";
 import { AiChip } from "../photos/AiChip";
 import { usingKeyboard } from "../../inputModality";
+import { usePinchZoom } from "../photos/usePinchZoom";
 import { useSwipeToDismiss } from "./useSwipeToDismiss";
 
 /** Visor de una foto del chat. `watermark`: la foto te la mandaron (el servidor ya le escribió quién la mira). */
@@ -14,7 +15,11 @@ export function ChatPhotoViewer({ src, onClose, watermark = false, ai }: { src: 
   const shadeRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLElement>(null);
   // Deslizar la foto para arriba o para abajo la cierra, como en las apps de mensajería
-  useSwipeToDismiss({ stage: stageRef, photo: photoRef, fade: [shadeRef, barRef], onDismiss: () => dialogRef.current?.close() });
+  // Pellizcar o doble toque amplía la foto; ampliada, deslizar la mueve en vez de cerrarla
+  const { zoomed } = usePinchZoom({ stage: stageRef, target: () => stageRef.current?.querySelector<HTMLElement>(".zoomable") ?? null });
+  useSwipeToDismiss({
+    stage: stageRef, photo: photoRef, fade: [shadeRef, barRef], onDismiss: () => dialogRef.current?.close(), blocked: () => zoomed.current,
+  });
 
   // Volver (el gesto del celular o el botón del navegador) cierra la foto y te deja en el chat, en vez de sacarte
   // de la pantalla: abrirla suma un paso al historial, con una marca propia para reconocerlo.
@@ -66,7 +71,7 @@ export function ChatPhotoViewer({ src, onClose, watermark = false, ai }: { src: 
       <div className="lightbox__stage" ref={stageRef}>
         <div className="lightbox__slide" ref={photoRef}>
           {/* La foto ajena ya trae escrito quién la mira (lo hace el servidor) */}
-          <img src={src} alt="Foto del chat" draggable={false} onContextMenu={watermark ? (e) => e.preventDefault() : undefined} />
+          <img className="zoomable" src={src} alt="Foto del chat" draggable={false} onContextMenu={watermark ? (e) => e.preventDefault() : undefined} />
         </div>
         <AiChip origin={ai} className="ai-chip--viewer" />
       </div>
