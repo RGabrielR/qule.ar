@@ -98,7 +98,7 @@ function ConversationThread({ id }: { id: string }) {
   const [historyReady, setHistoryReady] = useState(false);
   const { arrivals, settle } = useNewArrivals(messages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
   const today = useChatToday();
-  const replies = useReplySuggestions(messages, myId, historyReady);
+  const { replies, remember: rememberReply } = useReplySuggestions(messages, myId, id, historyReady);
 
   useEffect(() => {
     setPhotoMessageId(null);
@@ -297,6 +297,8 @@ function ConversationThread({ id }: { id: string }) {
     keyboard.restore();
     setError("");
     setText("");
+    // Una cita contesta a otro mensaje, no al último
+    if (!replyTo) rememberReply(body);
     enqueue(body);
   }
 
