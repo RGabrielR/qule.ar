@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { loadNudeNet, type Detector } from "./nudenet.js";
 import { DEFAULT_MIN_SCORE, pendingCount, runQueue } from "./queue.js";
+import { threshold } from "../moderationConfig.js";
 
 /**
  * Fotos explícitas: configuración y arranque de la cola (ver queue.ts y nudenet.ts, y docs/DEPLOY.md).
@@ -21,7 +22,8 @@ export const explicitConfig = {
   model: process.env.EXPLICIT_MODEL ?? path.resolve(here, "../../models/nudenet-320n.onnx"),
   // Límite de trabajo: fotos por minuto. Con 30, en un servidor como el nuestro usa menos de un décimo de un núcleo.
   perMinute: Number(process.env.EXPLICIT_PER_MINUTE ?? 30),
-  minScore: Number(process.env.EXPLICIT_MIN_SCORE ?? DEFAULT_MIN_SCORE),
+  // EXPLICIT_MIN_SCORE sigue valiendo; si no está, el de la configuración privada (moderationConfig.ts)
+  minScore: Number(process.env.EXPLICIT_MIN_SCORE ?? threshold("explicitMinScore", DEFAULT_MIN_SCORE)),
   threads: Number(process.env.EXPLICIT_THREADS ?? 1),
 };
 

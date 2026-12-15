@@ -8,6 +8,8 @@ Qué hacer con cada reporte, en cuánto tiempo y cuándo avisar a las autoridade
 
 En Argentina, una plataforma no responde por lo que publican otras personas **mientras no se entere**. Cuando le llega un aviso de algo claramente ilegal y no actúa, empieza a responder (Corte Suprema, "Rodríguez c/ Google", 2014). Un reporte es ese aviso. **Revisar los reportes rápido es lo que protege a quien usa la app, y también al proyecto.**
 
+**Los números y las señales de este documento son los valores por defecto del código.** Cada instancia los puede ajustar, y sumar señales propias, en una configuración privada (ver "Configuración privada de moderación" en `docs/DEPLOY.md`). En qule.ar, la configuración real la maneja el equipo de moderación en su espacio privado. Las reglas (qué se permite y qué no) son siempre las de este documento y los términos; lo que no se publica es el detalle de cómo se detecta, para que no se pueda esquivar.
+
 ## Antes de empezar
 
 - **Tiene que haber al menos dos personas moderando** (administración general en `ADMIN_USER_IDS`, ver `docs/DEPLOY.md`, o equipo con el permiso Reportes), con las notificaciones activadas en la app. Si nadie modera, los reportes se acumulan sin que nadie los vea.
