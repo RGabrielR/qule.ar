@@ -330,6 +330,13 @@
       "when": 1797305742638,
       "tag": "0046_historial_de_reportes",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797305752429,
+      "tag": "0047_fotos_del_grupo",
+      "breakpoints": true
     }
   ]
 }

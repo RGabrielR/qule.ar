@@ -382,6 +382,8 @@ export const groupMessage = pgTable("group_message", {
   // Al borrar una cuenta se borran sus mensajes: sin esto había que recorrer la tabla entera
   index("gm_author_idx").on(t.userId),
   index("gm_photo_idx").on(t.photoKey).where(sql`${t.photoKey} is not null`),
+  // Las fotos de un grupo, de la más nueva a la más vieja (GET /groups/:id/photos), sin recorrer los demás mensajes
+  index("gm_group_photo_idx").on(t.groupId, t.scheduledAt, t.id).where(sql`${t.photoKey} is not null`),
   index("gm_audio_idx").on(t.audioKey).where(sql`${t.audioKey} is not null`),
   // publishDue (realtime.ts) busca cada segundo los mensajes en cola que ya tienen que salir: sin esto recorría
   // la tabla entera

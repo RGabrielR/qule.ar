@@ -1,7 +1,7 @@
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
-import { isSuspended } from "../suspensionStatus.js";
+import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -1314,6 +1314,59 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
   if (row.status === "published") await emitToGroup(g.id, u.id, "group:message", message);
   else emitToUser(u.id, "group:queued", message);
   return c.json({ message });
+});
+
+const PHOTOS_PAGE = 20;
+
+/**
+ * Las fotos del grupo, de la más nueva a la más vieja, para pasarlas de corrido. Con las mismas reglas que abrir una
+ * (canOpenGroupAttachment): solo para integrantes, y sin las ocultas, las de cuentas suspendidas ni las de bloqueos.
+ * - Sin cursor: las últimas.
+ * - `around`: una foto, con las que la rodean.
+ * - `before` / `after`: las más viejas / más nuevas que esa foto.
+ */
+groupRoutes.get("/groups/:id/photos", async (c) => {
+  const u = c.get("user");
+  const groupId = c.req.param("id");
+  const [{ group: g, member }, blocked] = await Promise.all([membership(groupId, u.id), blockedWith(u.id)]);
+  if (!member || !groupPhotoPilot(g)) return c.notFound();
+  const { around, before, after } = parse(z.object({
+    around: z.string().max(64).optional(), before: z.string().max(64).optional(), after: z.string().max(64).optional(),
+  }), c.req.query());
+
+  const conds = [eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"), isNotNull(groupMessage.photoKey),
+    isNull(groupMessage.photoHiddenAt), sql`not ${activeSuspension()}`];
+  if (blocked.size) conds.push(notInArray(groupMessage.userId, [...blocked]));
+  const position = sql`(${groupMessage.scheduledAt}, ${groupMessage.id})`;
+  const page = async (direction: "older" | "newer", pivot?: SQL) => {
+    const order = direction === "older" ? desc : asc;
+    const rows = await db.select({ m: groupMessage }).from(groupMessage)
+      .innerJoin(schema.profile, eq(schema.profile.userId, groupMessage.userId))
+      .where(and(...conds, pivot && (direction === "older" ? sql`${position} < ${pivot}` : sql`${position} > ${pivot}`)))
+      .orderBy(order(groupMessage.scheduledAt), order(groupMessage.id)).limit(PHOTOS_PAGE + 1);
+    const list = rows.slice(0, PHOTOS_PAGE).map((r) => r.m);
+    return { list: direction === "older" ? list : list.reverse(), more: rows.length > PHOTOS_PAGE };
+  };
+
+  const anchorId = around ?? before ?? after;
+  if (!anchorId) {
+    const latest = await page("older");
+    return c.json({ photos: await serializeGroupMessages(latest.list, u.id), hasOlder: latest.more, hasNewer: false });
+  }
+  // El cursor es el mensaje, aunque su foto se haya ocultado o borrado mientras se miraban las demás
+  const [anchor] = await db.select({ id: groupMessage.id, at: groupMessage.scheduledAt }).from(groupMessage)
+    .where(and(eq(groupMessage.id, anchorId), eq(groupMessage.groupId, groupId)));
+  if (!anchor) throw new HTTPException(404, { message: "Esa foto ya no está disponible." });
+  const pivot = sql`(${anchor.at.toISOString()}::timestamptz, ${anchor.id}::text)`;
+  const empty = { list: [] as (typeof groupMessage.$inferSelect)[], more: false };
+  const [newer, own, older] = await Promise.all([
+    before ? empty : page("newer", pivot),
+    around ? db.select({ m: groupMessage }).from(groupMessage).innerJoin(schema.profile, eq(schema.profile.userId, groupMessage.userId))
+      .where(and(...conds, eq(groupMessage.id, anchor.id))) : [],
+    after ? empty : page("older", pivot),
+  ]);
+  const photos = await serializeGroupMessages([...newer.list, ...own.map((r) => r.m), ...older.list], u.id);
+  return c.json({ photos, hasNewer: newer.more, hasOlder: older.more });
 });
 
 groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {

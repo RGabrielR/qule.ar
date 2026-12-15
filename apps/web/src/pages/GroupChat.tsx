@@ -29,7 +29,7 @@ import { CreatePollButton, CreatePollDialog } from "../features/polls/CreatePoll
 import { PollCard } from "../features/polls/PollCard";
 import { applyMyVote, applyPollTotals } from "../features/polls/polls";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
-import { ChatPhotoViewer } from "../features/messages/ChatPhotoViewer";
+import { GroupPhotoFeed } from "../features/groups/GroupPhotoFeed";
 import { PHOTO_ACCEPT, preparePhotoForUpload } from "../features/photos/preparePhoto";
 import { useSectionBack } from "../useSectionBack";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
@@ -210,7 +210,8 @@ function GroupChatThread({ id }: { id: string }) {
   }
   const groupPhotoInput = useRef<HTMLInputElement>(null);
   const [sendingPhoto, setSendingPhoto] = useState(false);
-  const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
+  // El visor de fotos del grupo: la foto que se tocó, o "todas" si se abrió desde el menú
+  const [viewingPhoto, setViewingPhoto] = useState<GroupMessage | "todas" | null>(null);
   const [reporting, setReporting] = useState<GroupMessage | null>(null);
   const [savingAudio, setSavingAudio] = useState<string | null>(null);
   const [reportingGroupId, setReportingGroupId] = useState<string | null>(null);
@@ -413,7 +414,6 @@ function GroupChatThread({ id }: { id: string }) {
     const onPhotoVisibility = (p: { id: string; groupId: string; hidden: boolean }) => {
       if (p.groupId !== id) return;
       livePublished((list) => list.map((m) => m.id === p.id ? { ...m, photo: p.hidden ? "hidden" : "available" } : m), true);
-      if (p.hidden) setViewingPhoto((current) => current === p.id ? null : current);
     };
     const onPhotoPilot = (p: { groupId: string; paused: boolean }) => {
       if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, photoUploadsPaused: p.paused } : current);
@@ -783,6 +783,7 @@ function GroupChatThread({ id }: { id: string }) {
             // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
             markGroupMuted(id, muted);
           }}
+          onViewPhotos={info.photoPilot ? () => setViewingPhoto("todas") : undefined}
           onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
           onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
@@ -855,7 +856,7 @@ function GroupChatThread({ id }: { id: string }) {
                 {info.photoPilot && m.photo === "available" && (
                   <div className="row">
                     <AiChip origin={m.photoAi} className="ai-chip--row" />
-                    <button type="button" className="btn btn--small" onClick={() => setViewingPhoto(m.id)}>Ver foto</button>
+                    <button type="button" className="btn btn--small" onClick={() => setViewingPhoto(m)}>Ver foto</button>
                     {!mine && <button type="button" className="btn btn--small btn--ghost" onClick={() => setReporting(m)}>Reportar foto</button>}
                   </div>
                 )}
@@ -1017,12 +1018,15 @@ function GroupChatThread({ id }: { id: string }) {
       </form>
       </div>
 
-      {info.photoPilot && viewingPhoto && visibleMessages.some((m) => m.id === viewingPhoto && m.photo === "available") && (
-        <ChatPhotoViewer
-          src={`/api/groups/${id}/messages/${viewingPhoto}/photo`}
-          ai={visibleMessages.find((m) => m.id === viewingPhoto)?.photoAi}
+      {info.photoPilot && viewingPhoto && (
+        <GroupPhotoFeed
+          groupId={id}
+          start={viewingPhoto === "todas" ? null : viewingPhoto}
+          myId={me?.user.id}
+          blurOf={blurOf}
+          onWrite={(userId) => void writePrivately(userId)}
+          onReport={setReporting}
           onClose={() => setViewingPhoto(null)}
-          watermark
         />
       )}
       {pollOpen && (
