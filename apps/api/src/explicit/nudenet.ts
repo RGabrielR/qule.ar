@@ -36,8 +36,11 @@ export const EXPLICIT_LABELS = new Set<string>(["BUTTOCKS_EXPOSED", "ANUS_EXPOSE
 /** El modelo recibe imágenes de 320 × 320. */
 const SIZE = 320;
 
-/** Puntaje (de 0 a 1) de lo explícito más seguro que encontró el modelo, y qué fue. */
-export type Detection = { score: number; label: string | null };
+/**
+ * Puntaje (de 0 a 1) de lo explícito más seguro que encontró el modelo, y qué fue. `labels`: por cada clase que
+ * ganó en alguna caja, su puntaje más alto (para calibrar, ver calibration.ts).
+ */
+export type Detection = { score: number; label: string | null; labels?: Record<string, number> };
 export type Detector = (image: Buffer) => Promise<Detection>;
 
 /**
@@ -48,6 +51,7 @@ export function bestExplicit(data: Float32Array, dims: readonly number[]): Detec
   const classes = dims[1] - 4;
   const boxes = dims[2];
   let best: Detection = { score: 0, label: null };
+  const labels: Record<string, number> = {};
   for (let i = 0; i < boxes; i++) {
     let top = 0;
     let topScore = -1;
@@ -59,9 +63,11 @@ export function bestExplicit(data: Float32Array, dims: readonly number[]): Detec
       }
     }
     const label = NUDENET_LABELS[top];
+    // Cajas casi vacías: no aportan nada y engordarían lo que se guarda
+    if (topScore >= 0.05 && topScore > (labels[label] ?? 0)) labels[label] = Math.round(topScore * 1000) / 1000;
     if (EXPLICIT_LABELS.has(label) && topScore > best.score) best = { score: topScore, label };
   }
-  return best;
+  return { ...best, labels };
 }
 
 /**

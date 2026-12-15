@@ -337,6 +337,13 @@
       "when": 1797305752429,
       "tag": "0047_fotos_del_grupo",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797305763195,
+      "tag": "0048_calibrar_fotos_explicitas",
+      "breakpoints": true
     }
   ]
 }
