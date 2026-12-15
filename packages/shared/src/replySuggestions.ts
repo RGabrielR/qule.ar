@@ -61,10 +61,6 @@ const RULES = {
     replies: ["Acá, tranqui. ¿Vos?", "Nada en especial, ¿y vos?", "Todo tranqui por acá, ¿vos?"],
     phrases: ["que haces", "que estas haciendo", "que andas haciendo", "en que andas", "en que estas", "que contas", "que se cuenta", "que me contas", "que contas de nuevo", "que haces de lindo", "que hacias"],
   },
-  queBuscas: {
-    replies: ["Charlar y ver qué onda. ¿Vos?", "Por ahora charlar, ¿vos?", "¿Vos qué buscás?"],
-    phrases: ["que buscas", "que buscas por aca", "que buscas por aqui", "que andas buscando", "que estas buscando", "que buscas en la app", "que onda que buscas"],
-  },
   charlar: {
     replies: ["Dale, ¿cómo va?", "Sí, contame", "Dale, ¿qué contás?"],
     phrases: ["queres charlar", "queres hablar", "te va charlar", "tenes ganas de charlar", "podemos charlar", "podemos hablar", "te copa charlar", "charlamos un rato"],
