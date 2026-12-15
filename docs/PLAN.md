@@ -15,7 +15,7 @@
 
 ### Chat 1 a 1
 - Texto, fotos, fotos que se borran solas, ubicación aproximada si la persona quiere.
-- Desenviar, confirmación de lectura, "escribiendo…", frases guardadas.
+- Desenviar, confirmación de lectura, "escribiendo…", frases guardadas, respuestas sugeridas (frases fijas que se eligen en el dispositivo).
 - Compartir el álbum privado con alguien puntual y revocarlo cuando quieras.
 
 ### Grupos
