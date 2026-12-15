@@ -272,6 +272,9 @@ export const group = pgTable("group", {
   name: text("name").notNull(),
   description: text("description"),
   tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  // Cuándo se revisaron sus temas y su zona (solas al crearlo, o a mano por el dueño). null = falta pasar las reglas
+  // de groupTopics.ts (ver groupAutoTags.ts). Después de eso no se tocan más solas.
+  topicsSetAt: timestamp("topics_set_at", { withTimezone: true }),
   ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }),
   isGeneral: boolean("is_general").notNull().default(false),
   // Foto del grupo (la pone el dueño). El general no tiene: muestra el logo de la app.
@@ -289,6 +292,8 @@ export const group = pgTable("group", {
   // guardado 90 días como prueba (ver moderation.ts y docs/MODERACION.md). null = activo.
   removedAt: timestamp("removed_at", { withTimezone: true }),
   removedReason: text("removed_reason"),
+  // Cuándo se le avisó a la única persona que queda que el grupo se va a cerrar (ver groupCleanup.ts)
+  aloneWarnedAt: timestamp("alone_warned_at", { withTimezone: true }),
 }, (t) => [index("group_tags_idx").using("gin", t.tags)]);
 
 export const groupMember = pgTable("group_member", {

@@ -7,6 +7,7 @@
     "./groupMentions": "./src/groupMentions.ts",
     "./groupAudio": "./src/groupAudio.ts",
     "./groupTags": "./src/groupTags.ts",
+    "./groupTopics": "./src/groupTopics.ts",
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",
     "./realtime": "./src/realtime.ts",
