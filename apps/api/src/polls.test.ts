@@ -8,6 +8,8 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "./lib.js";
 
+const REPORT_DETAILS = "Contexto sintético para el reporte: qué pasó, dónde fue y cuándo. ".repeat(2);
+
 /**
  * Encuestas en grupos (discusión 184): una pregunta con 2 a 5 opciones, un voto por miembro que se puede cambiar,
  * solo totales (nunca quién votó qué) y las mismas reglas que el resto del chat: reportes, borrado por
@@ -117,7 +119,7 @@ test("encuestas en grupos: votos, privacidad y moderación", async (t) => {
   });
 
   await t.test("el reporte guarda la pregunta y las opciones", async () => {
-    const res = await beto.call("POST", "/reports", { userId: ana.id, reason: "spam", messageId: pollId, messageKind: "group" });
+    const res = await beto.call("POST", "/reports", { userId: ana.id, reason: "acoso", details: REPORT_DETAILS, messageId: pollId, messageKind: "group" });
     assert.equal(res.status, 200);
     const [r] = await db.select().from(schema.report).where(eq(schema.report.messageId, pollId));
     assert.equal(r.messageBody, "Encuesta: ¿Cuándo hacemos la próxima juntada?\n- Viernes 20 h\n- Sábado 18 h\n- Domingo al mediodía");

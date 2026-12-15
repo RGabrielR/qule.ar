@@ -40,7 +40,7 @@ qule.ar es un espacio para la comunidad LGBTIQ+ y las personas aliadas. Al usarl
 - Tratar bien a las demás personas. Nada de acoso, amenazas, discriminación ni discursos de odio, incluidos los que apuntan a la identidad de género, la orientación sexual, el estado serológico, el cuerpo, el origen o la clase.
 - Respetar el nombre y los pronombres de cada persona.
 - **No compartir fotos, mensajes ni datos de otra persona sin su permiso**, ni capturas del álbum privado o de las fotos temporales.
-- No hacerte pasar por otra persona ni crear perfiles falsos.
+- No hacerte pasar por otra persona ni crear perfiles falsos. Si agregás tu usuario de Instagram o X, usá una cuenta propia.
 - **No crear ni compartir imágenes falsas de una persona real**, por ejemplo hechas o retocadas con IA, sin su consentimiento, y menos si son sexuales. Es violencia digital (Ley 27.736, "Ley Olimpia").
 - **No hacer reportes falsos** ni usar los reportes para perjudicar a alguien. Los reportes son para cuidar a la comunidad.
 - No mandar spam, publicidad, estafas ni pedidos de plata.

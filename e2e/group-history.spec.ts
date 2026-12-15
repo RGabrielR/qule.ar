@@ -71,7 +71,7 @@ test("abre una cita lejana con una consulta y permite cancelar el salto", async 
   hold = true;
   const aborted = page.waitForEvent("requestfailed", req => req.url().includes("around=10"));
   await quote.click();
-  await expect(page.getByText("Buscando el mensaje citado…")).toBeVisible();
+  await expect(page.getByText("Buscando el mensaje…")).toBeVisible();
   await end.click();
   release();
   await aborted;

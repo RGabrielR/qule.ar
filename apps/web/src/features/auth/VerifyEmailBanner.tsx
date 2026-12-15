@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { authClient } from "../../api";
 import { useMe } from "../../App";
-
-const DISMISSED = "qule:aviso-confirmar-mail";
+import { VERIFY_BANNER_DISMISSED as DISMISSED } from "./verifyBanner";
 
 /** El aviso en Yo es para las cuentas anteriores al requisito de confirmación. */
 export function VerifyEmailBanner() {

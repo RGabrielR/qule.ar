@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { endsGroupMention, GROUP_EVERYONE_MENTION, MAX_GROUP_MENTIONS, startsGroupMention, type GroupMention } from "@mortero/shared/groupMentions";
 import { api } from "../../api";
 import { Avatar } from "../../components/Avatar";
@@ -70,6 +70,8 @@ export function useGroupMentionSuggestions(
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [active, setActive] = useState<{ key: string; index: number } | null>(null);
   const [result, setResult] = useState<{ query: string; members: MemberCandidate[]; everyone: boolean } | null>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   const trigger = findTrigger(draft, selection);
   const triggerKey = trigger ? JSON.stringify(trigger) : null;
   const query = triggerKey !== dismissed ? trigger?.query : undefined;
@@ -111,6 +113,7 @@ export function useGroupMentionSuggestions(
   }, [active, activeIndex, id, triggerKey]);
 
   function pick(member: Candidate) {
+    window.clearTimeout(closeTimer.current);
     if (!trigger) return;
     const { start, end } = trigger;
     const label = member.id === null ? GROUP_EVERYONE_MENTION : `@${member.name}`;
@@ -139,6 +142,13 @@ export function useGroupMentionSuggestions(
     return true;
   }
 
+  function close() {
+    window.clearTimeout(closeTimer.current);
+    setSelection(null);
+    setDismissed(null);
+    setActive(null);
+  }
+
   function trackSelection(input: HTMLTextAreaElement) {
     setSelection({ start: input.selectionStart, end: input.selectionEnd });
   }
@@ -150,11 +160,14 @@ export function useGroupMentionSuggestions(
       setDismissed(null);
       trackSelection(input);
     },
-    close: () => {
-      setSelection(null);
-      setDismissed(null);
-      setActive(null);
+    close,
+    // En iPhone, tocar una sugerencia le saca el foco al campo antes del click. Si cerramos en el acto, la lista
+    // desaparece y el toque no llega: esperamos un momento y cancelamos si se eligió alguien o volvió el foco.
+    onBlur: () => {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = window.setTimeout(close, 300);
     },
+    onFocus: () => window.clearTimeout(closeTimer.current),
     controls: members.length ? id : undefined,
     activeOption: members.length ? `${id}-${activeIndex}` : undefined,
     suggestions: members.length > 0 && (
@@ -166,6 +179,7 @@ export function useGroupMentionSuggestions(
             role="option"
             aria-selected={index === activeIndex}
             onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => pick(member)}
           >
             {member.id === null ? <GroupIcon /> : <Avatar src={member.photo} name={member.name} size={28} />}

@@ -16,7 +16,7 @@ export const staffNotices = (owner: boolean): Notice[] => [
     ? [{
         kind: "moderacion_urgente" as const,
         label: "Moderación: lo más urgente",
-        hint: "Reportes por menor de edad y suspensiones preventivas para revisar. Si lo apagás, fijate que alguien más de la administración lo tenga prendido.",
+        hint: "Reportes que involucran a menores y suspensiones preventivas para revisar. Si lo apagás, fijate que alguien más de la administración lo tenga prendido.",
       }]
     : []),
 ];

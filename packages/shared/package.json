@@ -5,6 +5,7 @@
   "exports": {
     "./generalPace": "./src/generalPace.ts",
     "./groupMentions": "./src/groupMentions.ts",
+    "./groupAudio": "./src/groupAudio.ts",
     "./groupTags": "./src/groupTags.ts",
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",
@@ -14,6 +15,7 @@
     "./wrapped": "./src/wrapped.ts",
     "./paraYa": "./src/paraYa.ts",
     "./suggestions": "./src/suggestions.ts",
+    "./reports": "./src/reports.ts",
     "./suspension": "./src/suspension.ts"
   }
 }

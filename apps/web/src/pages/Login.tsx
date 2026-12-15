@@ -8,6 +8,7 @@ import { APP_NAME, APP_SLOGAN } from "../brand";
 import { GoogleMark } from "../components/GoogleMark";
 import { EyeIcon, EyeOffIcon } from "../components/Icons";
 import { botCheckHeaders } from "../features/auth/botCheck";
+import { InAppBrowserNotice } from "../features/auth/InAppBrowserNotice";
 import { GoogleSignInError } from "../features/auth/GoogleSignInError";
 
 export function Login({ callbackURL }: { callbackURL: string }) {
@@ -107,6 +108,7 @@ export function Login({ callbackURL }: { callbackURL: string }) {
 
         {google && (
           <>
+            <InAppBrowserNotice />
             <button
               className="btn btn--google"
               disabled={toGoogle}

@@ -5,11 +5,12 @@ import { groupPath } from "./groupLink";
 import { GroupActionMenu } from "./GroupActionMenu";
 import { setGroupMuted } from "./groupNotifications";
 
-export function GroupActions({ group, onMutedChange, onLinkCopied, onPhotoPause, onError }: {
+export function GroupActions({ group, onMutedChange, onLinkCopied, onPhotoPause, onAudioPause, onError }: {
   group: GroupInfo;
   onMutedChange: (muted: boolean) => void;
   onLinkCopied: () => void;
   onPhotoPause?: (paused: boolean) => Promise<void>;
+  onAudioPause?: (paused: boolean) => Promise<void>;
   onError: (message: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -60,6 +61,11 @@ export function GroupActions({ group, onMutedChange, onLinkCopied, onPhotoPause,
           {onPhotoPause && (
             <button type="button" onClick={() => { close(); void onPhotoPause(!group.photoUploadsPaused); }}>
               {group.photoUploadsPaused ? "Reactivar envío de fotos" : "Pausar envío de fotos"}
+            </button>
+          )}
+          {onAudioPause && (
+            <button type="button" onClick={() => { close(); void onAudioPause(!group.audioUploadsPaused); }}>
+              {group.audioUploadsPaused ? "Reactivar envío de audios" : "Pausar envío de audios"}
             </button>
           )}
           <button type="button" aria-disabled={saving} onClick={toggleNotifications}>

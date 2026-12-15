@@ -1,5 +1,5 @@
 {
-  "id": "7c13a09d-352b-4848-9ef4-b5f931afcd5b",
+  "id": "42f3b189-9d32-4dd8-a068-ac05f0bdb1fc",
   "prevId": "a8f37306-bb47-4069-aee5-97247b14388f",
   "version": "7",
   "dialect": "postgresql",
@@ -1153,6 +1153,13 @@
           "notNull": true,
           "default": false
         },
+        "audio_uploads_paused": {
+          "name": "audio_uploads_paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "photo_ai": {
           "name": "photo_ai",
           "type": "text",
@@ -1706,6 +1713,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "audio_key": {
+          "name": "audio_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_seconds": {
+          "name": "audio_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_hidden_at": {
+          "name": "audio_hidden_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reply_to_id": {
           "name": "reply_to_id",
           "type": "text",
@@ -1835,6 +1860,22 @@
           ],
           "isUnique": false,
           "where": "\"group_message\".\"photo_key\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "gm_audio_idx": {
+          "name": "gm_audio_idx",
+          "columns": [
+            {
+              "expression": "audio_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"group_message\".\"audio_key\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3438,85 +3479,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.suggestion": {
-      "name": "suggestion",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "claimed_at": {
-          "name": "claimed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "suggestion_pending_idx": {
-          "name": "suggestion_pending_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"suggestion\".\"published_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

@@ -12,9 +12,12 @@ export function sortGroups(list: MyGroup[]) {
     || a.name.localeCompare(b.name, "es"));
 }
 
-/** Grupos con mensajes sin leer, para el número de la barra de abajo. El general y los silenciados no cuentan. */
+/**
+ * Grupos con mensajes sin leer, para el número de la barra de abajo. El general y los silenciados no cuentan,
+ * salvo que me hayan mencionado.
+ */
 export function unreadGroups(list: MyGroup[] | null) {
-  return list?.filter((g) => g.unread && !g.isGeneral && !g.muted).length ?? 0;
+  return list?.filter((g) => g.mentions.length > 0 || (g.unread && !g.isGeneral && !g.muted)).length ?? 0;
 }
 
 function openGroupId(pathname: string) {
@@ -57,16 +60,26 @@ export function useLiveGroups(
       if (lastMessageAt === g.lastMessageAt && unread === g.unread) return;
       update(sortGroups(list.map((x) => (x.id === g.id ? { ...x, lastMessageAt, unread } : x))));
     };
+    const onMention = ({ groupId, messageId }: { groupId: string; messageId: string }) => {
+      const list = currentData.current;
+      const g = list?.find((x) => x.id === groupId);
+      if (!list || !g || g.mentions.includes(messageId)) return;
+      update(list.map((x) => (x.id === groupId ? { ...x, mentions: [...x.mentions, messageId] } : x)));
+    };
     socket.on("group:message", onMessage);
-    return () => { socket.off("group:message", onMessage); };
+    socket.on("group:mention", onMention);
+    return () => {
+      socket.off("group:message", onMessage);
+      socket.off("group:mention", onMention);
+    };
   }, [currentData, update, userId]);
 
   // El grupo que tengo abierto y a la vista no queda sin leer
-  const openUnread = !!openId && visible && !!groups?.some((g) => g.id === openId && g.unread);
+  const openUnread = !!openId && visible && !!groups?.some((g) => g.id === openId && (g.unread || g.mentions.length > 0));
   useLayoutEffect(() => {
     if (!openUnread || !openId) return;
     const list = currentData.current;
-    if (list) update(list.map((g) => (g.id === openId ? { ...g, unread: false } : g)));
+    if (list) update(list.map((g) => (g.id === openId ? { ...g, unread: false, mentions: [] } : g)));
     const state = sent.current.get(openId) ?? { at: 0 };
     sent.current.set(openId, state);
     if (state.timer) return;
