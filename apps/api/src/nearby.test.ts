@@ -130,7 +130,8 @@ async function reference(me: { userId: string; cellLat: number | null; cellLng: 
       anyOf(f.bodyType, p.bodyType) && anyOf(f.position, p.position) && anyOf(f.relationship, p.relationship) &&
       anyOf(f.hasPlace, p.hasPlace) && anyOf(f.zodiacSign, p.zodiacSign) &&
       overlap(f.tribes, p.tribes) && overlap(f.lookingFor, p.lookingFor) && (!f.withPhoto || first.has(p.userId)) && !f.online)
-    .sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || b.p.lastSeenAt.getTime() - a.p.lastSeenAt.getTime());
+    .sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || b.p.lastSeenAt.getTime() - a.p.lastSeenAt.getTime() ||
+      (a.p.userId < b.p.userId ? -1 : a.p.userId > b.p.userId ? 1 : 0));
   const page = list.slice(f.offset, f.offset + 60);
   return {
     hasMore: list.length > f.offset + 60,
