@@ -24,6 +24,8 @@ test("bloquear o vaciar un chat lo saca de la bandeja en el acto, sin recargarla
   await page.goto("/mensajes");
   const rows = page.locator(".inbox__row");
   await expect(rows).toHaveCount(10);
+  // El aviso para activar notificaciones flota abajo y taparía parte del menú
+  await page.getByRole("button", { name: "Ahora no" }).click();
   const scroller = page.locator(".page").first();
   await scroller.evaluate((el) => el.scrollTo(0, 160));
   const before = await scroller.evaluate((el) => el.scrollTop);
@@ -31,7 +33,8 @@ test("bloquear o vaciar un chat lo saca de la bandeja en el acto, sin recargarla
 
   const act = async (name: string, action: "Bloquear" | "Vaciar chat") => {
     await page.locator(".inbox__row", { hasText: name }).locator(".inbox__item").press("Shift+F10");
-    await page.getByRole("menuitem", { name: action }).click();
+    // Con el teclado: al hacer clic, Playwright puede desplazar la lista por su cuenta, y acá se mide que no se mueva
+    await page.getByRole("menuitem", { name: action }).press("Enter");
     await page.getByRole("dialog").getByRole("button", { name: action }).click();
   };
 
