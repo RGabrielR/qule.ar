@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./age": "./src/age.ts",
     "./generalPace": "./src/generalPace.ts",
     "./groupMentions": "./src/groupMentions.ts",
     "./groupAudio": "./src/groupAudio.ts",
