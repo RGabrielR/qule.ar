@@ -35,3 +35,26 @@ Pendientes y fallos encontrados:
 ```
 
 Usá imágenes sin datos personales para la evidencia pública. No adjuntes fotos privadas, credenciales ni enlaces de acceso a cuentas de prueba.
+
+## Desplegar un PR abierto
+
+Comentá `/deploy-staging` en el PR. Cualquier cuenta autorizada puede pedirlo en cualquier PR abierto, incluso si es un borrador o viene de un fork. GitHub Actions construye el commit que lee al procesar el comentario y lo despliega a `https://staging.qule.ar`. El resumen de la ejecución identifica el PR y el commit. Staging es compartido entre todos los PRs. Para volver a intentar un despliegue, dejá un comentario nuevo. Las reejecuciones desde Actions no despliegan.
+
+### Configuración inicial
+
+1. En el repo principal, creá la variable de Actions `STAGING_DEPLOYER_USERS` con un array JSON de nombres de usuario de GitHub, por ejemplo `["edmundoguillot"]`. Si alguien cambia su nombre de usuario, actualizá la lista. La lista controla el despliegue y no cambia los permisos de los PRs.
+2. Creá el entorno de GitHub `staging` y habilitá despliegues únicamente desde la rama `main`. En ese entorno configurá `STAGING_SSH_KEY` como secreto con una clave dedicada, y `STAGING_SSH_HOST` y `STAGING_SSH_KNOWN_HOSTS` como variables. Para la última, comprobá la clave pública del servidor desde una sesión SSH de confianza y guardá la línea con el host y esa clave en formato `known_hosts`.
+3. En el VPS, seguí las secciones de DNS, Postgres y nginx de la [guía de despliegue](DEPLOY.md). Usá `staging.qule.ar` para nginx y el certificado, una red Docker `qule-staging` y una base con sus propios datos y credenciales. Creá `/opt/qule-staging/app.env` con permisos `600`, dueño `root` y `APP_URL=https://staging.qule.ar`. Reservá el volumen `qule-staging-data` para archivos de prueba. La app escucha en `127.0.0.1:3010`.
+4. Instalá `deploy/staging-receive.sh` desde `main` como `/usr/local/sbin/qule-staging-receive`, con dueño `root` y modo `755`. Creá el usuario `qule-deploy` con contraseña bloqueada, sin acceso al grupo `docker` y con un shell que permita el comando forzado. En su archivo `authorized_keys`, agregá la clave de Actions con este prefijo. Usá `visudo` para darle permiso de ejecutar únicamente ese script como root sin pedir contraseña.
+
+   ```text
+   restrict,command="/usr/bin/sudo -n /usr/local/sbin/qule-staging-receive \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 CLAVE_PUBLICA
+   ```
+
+   ```sudoers
+   qule-deploy ALL=(root) NOPASSWD: /usr/local/sbin/qule-staging-receive
+   ```
+
+Probá un comentario desde una cuenta autorizada y otro desde una cuenta fuera de la lista. Si el contenedor nuevo falla la prueba por HTTPS, el script intenta volver a arrancar el anterior. Las migraciones de la base no se revierten automáticamente. Acordá con el equipo cuándo desplegar PRs que cambien el esquema o necesiten reiniciar los datos de prueba.
+
+Después de un despliegue exitoso, el VPS conserva la imagen activa y, si había un contenedor activo antes del cambio, su imagen. La limpieza se limita a etiquetas por commit de `qule-staging`.
