@@ -8,6 +8,7 @@
     "explicit-worker": "tsx --env-file-if-exists=../../.env src/explicitWorker.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
+    "seed": "tsx --env-file-if-exists=../../.env src/seed/seed.ts",
     "model": "node scripts/nudenet-model.mjs",
     "test": "tsx --test src/*.test.ts",
     "typecheck": "tsc --noEmit"

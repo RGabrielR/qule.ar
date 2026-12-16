@@ -35,3 +35,31 @@ Pendientes y fallos encontrados:
 ```
 
 Usá imágenes sin datos personales para la evidencia pública. No adjuntes fotos privadas, credenciales ni enlaces de acceso a cuentas de prueba.
+
+## Datos de prueba
+
+`npm run seed --workspace api` llena la base con 100 personas inventadas, 5 grupos (de 100, 100, 50, 10 y 2 integrantes), chats, fotos, una encuesta, solicitudes, toques, reportes y un pedido de revisión. Son siempre los mismos, así un error se puede repetir. **No se copia nada de producción**: ni personas, ni mensajes, ni fotos.
+
+```bash
+ENTORNO=prueba APP_URL=https://DOMINIO-DE-PRUEBA SEED_PASSWORD=... npm run seed --workspace api
+```
+
+- **Para empezar de cero,** agregá `-- --borrar-todo`. Borra también las cuentas y las fotos de quien haya estado probando. Con la base embebida (sin `DATABASE_URL`), pará la app antes.
+- **Frenos:** no corre sin `ENTORNO=prueba`, ni con `APP_URL` en `qule.ar`, ni en una base con más de 1000 cuentas que no sean de prueba. No pongas nunca `ENTORNO` en el servidor de producción.
+- **`SEED_PASSWORD`** es la contraseña de todas las cuentas de prueba. Elegí una propia, de 12 caracteres o más, y no la subas al repo.
+
+| Cuenta | Para probar |
+|---|---|
+| `cuenta001@prueba.example` | Dueña de los grupos y moderación. Para la administración general, poné `ADMIN_USER_IDS=prueba-001` |
+| `cuenta002@prueba.example` | Moderación con permisos chicos |
+| `cuenta003@prueba.example` | El uso común: chats, toques, favoritos, álbum privado y una invitación |
+| `cuenta004@prueba.example` | Suspendida, con un pedido de revisión |
+| `cuenta005@prueba.example` | Con tres reportes abiertos |
+| `cuenta006@prueba.example` | En incógnito: no tiene que aparecer en Gente |
+| `cuenta007@prueba.example` | Sin foto, ubicación ni datos |
+| `cuenta020` a `cuenta023` | Desnudos (esculturas). Las tres primeras, marcadas por moderación; la última, con un aviso por resolver |
+| `cuenta030` a `cuenta032` | Fotos hechas o retocadas con IA, detectadas por sus metadatos |
+
+Para las fotos en grupos, poné `GROUP_PHOTO_PILOT_IDS=prueba-grupo-50`. Las imágenes son obras de museos con licencia libre: ver [los créditos](../apps/api/src/seed/fotos/README.md).
+
+**Lo que estos datos no prueban:** el modelo de fotos explícitas no reconoce esculturas, así que para probarlo hay que subir una foto. Tampoco sirven para medir la carga: en producción hay muchísimas más cuentas.
