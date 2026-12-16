@@ -1349,6 +1349,9 @@ const PHOTOS_PAGE = 20;
  * - Sin cursor: las últimas.
  * - `around`: una foto, con las que la rodean.
  * - `before` / `after`: las más viejas / más nuevas que esa foto.
+ *
+ * Para que nadie acapare, de cada seguidilla de una misma persona van solo las dos más nuevas: las demás quedan en el
+ * chat. La que se tocó aparece siempre.
  */
 groupRoutes.get("/groups/:id/photos", async (c) => {
   const u = c.get("user");
@@ -1363,11 +1366,20 @@ groupRoutes.get("/groups/:id/photos", async (c) => {
     isNull(groupMessage.photoHiddenAt), sql`not ${activeSuspension()}`];
   if (blocked.size) conds.push(notInArray(groupMessage.userId, [...blocked]));
   const position = sql`(${groupMessage.scheduledAt}, ${groupMessage.id})`;
+  // Se cuenta sobre todas las que puede ver esta persona, no por página: así da lo mismo desde dónde se pida
+  const notHogging = sql`${groupMessage.id} in (
+    select id from (
+      select ${groupMessage.id} as id, ${groupMessage.userId} as author,
+        lag(${groupMessage.userId}, 1) over w as newer_1, lag(${groupMessage.userId}, 2) over w as newer_2
+      from ${groupMessage} inner join ${schema.profile} on ${schema.profile.userId} = ${groupMessage.userId}
+      where ${and(...conds)}
+      window w as (order by ${groupMessage.scheduledAt} desc, ${groupMessage.id} desc)
+    ) seen where newer_1 is distinct from author or newer_2 is distinct from author)`;
   const page = async (direction: "older" | "newer", pivot?: SQL) => {
     const order = direction === "older" ? desc : asc;
     const rows = await db.select({ m: groupMessage }).from(groupMessage)
       .innerJoin(schema.profile, eq(schema.profile.userId, groupMessage.userId))
-      .where(and(...conds, pivot && (direction === "older" ? sql`${position} < ${pivot}` : sql`${position} > ${pivot}`)))
+      .where(and(...conds, notHogging, pivot && (direction === "older" ? sql`${position} < ${pivot}` : sql`${position} > ${pivot}`)))
       .orderBy(order(groupMessage.scheduledAt), order(groupMessage.id)).limit(PHOTOS_PAGE + 1);
     const list = rows.slice(0, PHOTOS_PAGE).map((r) => r.m);
     return { list: direction === "older" ? list : list.reverse(), more: rows.length > PHOTOS_PAGE };

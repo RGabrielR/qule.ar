@@ -27,10 +27,10 @@ test("las fotos de un grupo se recorren en orden, solo las de ese grupo y con la
     const login = await auth.api.signInEmail({ body: credentials, asResponse: true });
     return { id: user.id, cookie: login.headers.getSetCookie().map((s) => s.split(";")[0]).join("; ") };
   }
-  const [ana, beto, suspendida, bloqueada, fuera] = await Promise.all(["ana", "beto", "susi", "blas", "fuera"].map(account));
+  const [ana, beto, suspendida, bloqueada, fuera, caro] = await Promise.all(["ana", "beto", "susi", "blas", "fuera", "caro"].map(account));
   await db.insert(schema.group).values([{ id: "piloto", name: "Piloto" }, { id: "otro", name: "Otro" }, { id: "sin", name: "Sin piloto" }]);
   await db.insert(schema.groupMember).values([
-    ...[ana, beto, suspendida, bloqueada].map(({ id }) => ({ groupId: "piloto", userId: id })),
+    ...[ana, beto, suspendida, bloqueada, caro].map(({ id }) => ({ groupId: "piloto", userId: id })),
     { groupId: "otro", userId: ana.id }, { groupId: "sin", userId: ana.id },
   ]);
   const base = Date.now() - 86_400_000;
@@ -39,7 +39,7 @@ test("las fotos de un grupo se recorren en orden, solo las de ese grupo y con la
   const name = (i: number) => `f${String(i).padStart(2, "0")}`;
   await db.insert(schema.groupMessage).values([
     // 50 fotos, de a dos en el mismo instante: el id desempata
-    ...Array.from({ length: 50 }, (_, i) => photo(name(i), Math.floor(i / 2))),
+    ...Array.from({ length: 50 }, (_, i) => photo(name(i), Math.floor(i / 2), i % 2 ? beto.id : caro.id)),
     photo("texto", 100, beto.id, { photoKey: null, body: "hola" }),
     photo("oculta", 101, beto.id, { photoHiddenAt: new Date() }),
     photo("encola", 102, beto.id, { status: "queued" }),
@@ -67,6 +67,22 @@ test("las fotos de un grupo se recorren en orden, solo las de ese grupo y con la
   assert.deepEqual(await get("?after=f45"), { ids: desc(49, 46), hasOlder: false, hasNewer: false });
   // Una foto oculta sirve para ubicarse, pero no aparece
   assert.deepEqual(await get("?around=oculta"), { ids: desc(49, 30), hasOlder: true, hasNewer: false });
+
+  // Nadie acapara: de una seguidilla van las dos más nuevas, se pida desde donde se pida
+  await db.insert(schema.groupMessage).values([
+    photo("c1", 200, caro.id),
+    ...Array.from({ length: 30 }, (_, i) => photo(`s${String(i).padStart(2, "0")}`, 210 + i)),
+    photo("c2", 300, caro.id),
+  ]);
+  const top = ["c2", "s29", "s28", "c1"];
+  assert.deepEqual((await get("")).ids, [...top, ...desc(49, 34)]);
+  assert.deepEqual((await get("?before=s29")).ids.slice(0, 3), ["s28", "c1", "f49"]);
+  assert.deepEqual(await get("?after=c1"), { ids: ["c2", "s29", "s28"], hasOlder: false, hasNewer: false });
+  // La que se tocó aparece aunque sea de las que se saltean
+  assert.deepEqual((await get("?around=s10")).ids.slice(0, 5), ["c2", "s29", "s28", "s10", "c1"]);
+  // Una foto que esta persona no ve no corta la seguidilla
+  await db.insert(schema.groupMessage).values(photo("tapada", 238, bloqueada.id, { id: "tapada", scheduledAt: new Date(base + 238.5 * 60_000) }));
+  assert.deepEqual((await get("")).ids.slice(0, 4), top);
 
   // Solo las de este grupo
   assert.deepEqual((await (await raw("", ana.cookie, "otro")).json()).photos.map((p: { id: string }) => p.id), ["ajena"]);
