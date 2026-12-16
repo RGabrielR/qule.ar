@@ -320,15 +320,36 @@
     {
       "idx": 45,
       "version": "7",
-      "when": 1796834045525,
-      "tag": "0045_long_marrow",
+      "when": 1797305676396,
+      "tag": "0045_buzon_y_para_ya",
       "breakpoints": true
     },
     {
       "idx": 46,
       "version": "7",
-      "when": 1796837355365,
-      "tag": "0046_green_skullbuster",
+      "when": 1797305742638,
+      "tag": "0046_historial_de_reportes",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797305752429,
+      "tag": "0047_fotos_del_grupo",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797305763195,
+      "tag": "0048_calibrar_fotos_explicitas",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797460117400,
+      "tag": "0049_historias_y_borrados",
       "breakpoints": true
     }
   ]

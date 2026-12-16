@@ -10,6 +10,10 @@ export const GroupIcon = () => (
 export const ReplyIcon = () => (
   <svg {...base}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
 );
+/** Reaccionar (la carita del visor de fotos del grupo). */
+export const ReactIcon = () => (
+  <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><path d="M9 9.5h.01M15 9.5h.01" /></svg>
+);
 /** Te mencionaron (la @ de Mis grupos y del chat). */
 export const AtIcon = () => (
   <svg {...base}><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.9 7.9" /></svg>
@@ -90,10 +94,6 @@ export const PlusIcon = () => (
 export const TrashIcon = () => (
   <svg {...base}><path d="M3 6h18M9 6V3h6v3M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7" /></svg>
 );
-/** Reportar algo: una bandera de línea. */
-export const FlagIcon = () => (
-  <svg {...base}><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
-);
 export const RefreshIcon = () => (
   <svg {...base}><path d="M20 4v6h-6m6 0a8 8 0 1 0-.7 6" /></svg>
 );
@@ -129,12 +129,32 @@ export const PhraseIcon = () => (
   <svg {...base}><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-5 4z" /><path d="M8 8.5h8M8 12.5h5" /></svg>
 );
 /** Avisos (notificaciones): una campana. */
-export const BellIcon = () => (
-  <svg {...base} width={18} height={18}><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z" /><path d="M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
+export const BellIcon = ({ size = 18 }: { size?: number }) => (
+  <svg {...base} width={size} height={size}><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z" /><path d="M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
 );
-export const BellOffIcon = () => (
-  <svg {...base} width={16} height={16}><path d="m3 3 18 18M6 7a7 7 0 0 0-.5 2c0 5-2 6.5-2 6.5H15m4.5-1A13 13 0 0 1 18 9a6 6 0 0 0-8.3-5.5M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
+export const BellOffIcon = ({ size = 16 }: { size?: number }) => (
+  <svg {...base} width={size} height={size}><path d="m3 3 18 18M6 7a7 7 0 0 0-.5 2c0 5-2 6.5-2 6.5H15m4.5-1A13 13 0 0 1 18 9a6 6 0 0 0-8.3-5.5M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
+);
+/** Seleccionar todos: dos tildes. */
+export const CheckAllIcon = () => (
+  <svg {...base}><path d="m2 12.5 4.5 4.5L15 8" /><path d="m11 16 1 1 9-9" /></svg>
+);
+/** Salir de un grupo (una puerta con una flecha hacia afuera). */
+export const LeaveIcon = () => (
+  <svg {...base}><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M9 16l-4-4 4-4" /><path d="M5 12h11" /></svg>
+);
+/** Bloquear: círculo tachado. */
+export const BlockIcon = () => (
+  <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg>
+);
+/** Reportar: banderita. */
+export const FlagIcon = () => (
+  <svg {...base}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></svg>
 );
 export const ShieldIcon = () => (
   <svg {...base}><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.2-7.5 9.5-4.4-1.3-7.5-4.9-7.5-9.5V6z" /><path d="M9 12l2 2 4-4" /></svg>
+);
+/** "Para ya": una brasa prendida. */
+export const FlameIcon = ({ size = 22 }: { size?: number }) => (
+  <svg {...base} width={size} height={size}><path d="M12 3c.6 3.4 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.2 1-3.8 2.2-5 .3 1.6 1 2.5 1.9 3C10 9 10.3 5.5 12 3Z" /></svg>
 );

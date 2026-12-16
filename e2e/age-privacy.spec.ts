@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -24,7 +24,7 @@ test("podés ocultar tu edad y quedar fuera de las búsquedas por edad", async (
     };
 
     const headers = { Origin: baseURL! };
-    const created = await visitor.request.post("/api/groups", { headers, data: { name: "Grupo de privacidad" } });
+    const created = await visitor.request.post("/api/groups", { headers, data: { name: uniqueName("Grupo de privacidad") } });
     await expect(created).toBeOK();
     const { id: groupId } = await created.json();
     const group = `/api/groups/${groupId}`;

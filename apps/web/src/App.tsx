@@ -18,6 +18,7 @@ import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
 import { ForgotPassword, ResetPassword } from "./pages/Password";
 import { Onboarding } from "./pages/Onboarding";
+import { WelcomeSteps } from "./features/welcome/WelcomeSteps";
 import { useChatViewport } from "./features/messages/useChatViewport";
 import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
@@ -35,6 +36,8 @@ import { ProfilePage } from "./pages/Profile";
 import { EditProfile } from "./pages/MyProfile";
 import { MyReport, MyReports } from "./pages/MyReports";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
+import { ParaYa } from "./pages/ParaYa";
+import { SuggestionBox } from "./pages/SuggestionBox";
 import { Settings } from "./pages/Settings";
 import { BlockedPeople } from "./pages/BlockedPeople";
 import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, StoriesIcon, UserIcon } from "./components/Icons";
@@ -87,10 +90,13 @@ export function App() {
         <Route path="/terminos" element={<Legal doc="terminos" />} />
         <Route path="/privacidad" element={<Legal doc="privacidad" />} />
         <Route path="/bienvenida" element={<RequireAuth><Onboarding /></RequireAuth>} />
+        {/* Apenas se crea el perfil: foto, ubicación y grupos. Todo se puede saltear */}
+        <Route path="/empezar" element={<RequireAuth needProfile><WelcomeSteps /></RequireAuth>} />
         <Route element={<RequireAuth needProfile><Shell /></RequireAuth>}>
           <Route path="/" element={<Navigate to="/cerca" replace />} />
           <Route path="/cerca" element={<PeopleView />} />
           <Route path="/cerca/nuevos" element={<PeopleView view="nuevos" />} />
+          <Route path="/cerca/para-ya" element={<PeopleView view="para-ya" />} />
           <Route path="/cerca/toques" element={<PeopleView view="toques" />} />
           {/* En compu, la lista queda a la izquierda y lo abierto a la derecha (ver features/desktop/SplitView.tsx) */}
           <Route path="/grupos" element={<SplitView list={<Groups />} empty={GROUPS_EMPTY} />}>
@@ -114,6 +120,7 @@ export function App() {
           <Route path="/yo/editar" element={<EditProfile />} />
           <Route path="/yo/configuracion" element={<Settings />} />
           <Route path="/yo/configuracion/bloqueadas" element={<BlockedPeople />} />
+          <Route path="/yo/sugerencias" element={<SuggestionBox />} />
           <Route path="/visitas" element={<Views />} />
           <Route path="/favoritos" element={<Favorites />} />
           <Route path="/toques" element={<Navigate to="/cerca/toques" replace />} />
@@ -154,7 +161,7 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   }
   if (me.profile?.suspendedAt) return <Suspended me={me} onReload={reload} />;
   if (needProfile && !me.profile) return <Navigate to={groupAuthPath("/bienvenida", groupId)} replace />;
-  if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/yo/editar?nuevo=1"} replace />;
+  if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/empezar"} replace />;
   return <>{children}</>;
 }
 
@@ -180,10 +187,11 @@ function GroupRoute() {
 
 const UnseenToquesContext = createContext(0);
 
-/** Gente: las pestañas Todos, Nuevos y Toques. */
-function PeopleView({ view = "todos" }: { view?: GridView | "toques" }) {
+/** Gente: las pestañas Todos, Nuevos, Para ya y Toques. */
+function PeopleView({ view = "todos" }: { view?: GridView | "toques" | "para-ya" }) {
   const unseen = useContext(UnseenToquesContext);
   const tabs = <PeopleTabs unseen={unseen} />;
+  if (view === "para-ya") return <ParaYa tabs={tabs} />;
   // Con key, cada pestaña de la grilla arranca de cero (su propia consulta, posición y caché)
   return view === "toques" ? <Toques tabs={tabs} /> : <Nearby key={view} view={view} tabs={tabs} />;
 }

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./age": "./src/age.ts",
     "./generalPace": "./src/generalPace.ts",
     "./groupMentions": "./src/groupMentions.ts",
     "./groupAudio": "./src/groupAudio.ts",
@@ -13,7 +14,10 @@
     "./aiProvenance": "./src/aiProvenance.ts",
     "./zodiac": "./src/zodiac.ts",
     "./wrapped": "./src/wrapped.ts",
+    "./paraYa": "./src/paraYa.ts",
+    "./suggestions": "./src/suggestions.ts",
     "./reports": "./src/reports.ts",
-    "./suspension": "./src/suspension.ts"
+    "./suspension": "./src/suspension.ts",
+    "./inAppBrowser": "./src/inAppBrowser.ts"
   }
 }

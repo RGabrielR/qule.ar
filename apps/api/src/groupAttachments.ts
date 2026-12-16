@@ -6,11 +6,12 @@ import { env } from "./env.js";
 import { deleteImageUnlessEvidence, isUrgent, REPORT_REASONS } from "./moderation.js";
 import { audioEnabled, isGroupAudioKey } from "./storage.js";
 import { isMutedReporter, reportCounts } from "./reportSpam.js";
+import { threshold } from "./moderationConfig.js";
 
 /** Cuántas cuentas distintas (con antigüedad y cuyos reportes cuentan) ocultan un adjunto por un motivo no urgente. */
-export const GROUP_PHOTO_REPORTERS = 3;
+export const GROUP_PHOTO_REPORTERS = threshold("groupPhotoReporters", 3);
 /** Antigüedad mínima de una cuenta para sumar a ese número. Es el mismo criterio de la suspensión automática. */
-export const GROUP_PHOTO_REPORTER_MIN_AGE_HOURS = 48;
+export const GROUP_PHOTO_REPORTER_MIN_AGE_HOURS = threshold("groupPhotoReporterMinAgeHours", 48);
 /** Copia que guarda el reporte de una foto del piloto. El panel la usa para agruparlos (ver subjectOf en admin.ts). */
 export const GROUP_PHOTO_REPORT_BODY = "Foto del grupo (piloto)";
 export const GROUP_AUDIO_REPORT_BODY = "Nota de voz";

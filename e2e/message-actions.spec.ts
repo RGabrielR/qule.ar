@@ -13,6 +13,7 @@ test("la pulsación larga abre las reacciones sin interferir con toques breves",
       configurable: true,
     });
   });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const owner = await createAccount(baseURL!, "Ana Pulsa");
   const recipient = await createAccount(baseURL!, "Sol Pulsa");
   await signIn(page, owner);
@@ -74,6 +75,12 @@ test("la pulsación larga abre las reacciones sin interferir con toques breves",
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(message).toBeFocused();
+    // El texto no se selecciona, así que se copia desde el menú
+    await page.keyboard.press("Shift+F10");
+    await menu.getByRole("menuitem", { name: "Copiar" }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Mensaje copiado." })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Mensaje para probar la pulsación");
     const touchBox = (await body.boundingBox())!;
     const touchPoint = { x: touchBox.x + touchBox.width / 2, y: touchBox.y + touchBox.height / 2 };
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touchPoint] });

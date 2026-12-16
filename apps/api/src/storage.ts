@@ -206,6 +206,17 @@ export class AudioBusyError extends Error {}
 let audioJobs = 0;
 
 /**
+ * Formato del archivo según sus primeros bytes: MP4 o MOV ("mov") o WebM o MKV ("matroska"); null si es otra cosa.
+ * Se le pasa fijo a ffmpeg para que nunca lo adivine: si lo adivina, un texto disfrazado de video puede ser una lista
+ * que abre otros archivos del servidor u otras direcciones.
+ */
+function mediaFormat(input: Buffer): "mov" | "matroska" | null {
+  if (input.length >= 8 && input.toString("latin1", 4, 8) === "ftyp") return "mov";
+  if (input.length >= 4 && input.readUInt32BE(0) === 0x1a45dfa3) return "matroska";
+  return null;
+}
+
+/**
  * Corre un trabajo de ffmpeg sobre un audio en una carpeta temporal propia, que se borra al terminar.
  * Con `waitMs` espera un lugar; sin eso, o si no se libera a tiempo, avisa que está ocupado.
  */
@@ -233,8 +244,7 @@ export function readGroupAudio(key: string) {
 
 /** Convierte grabaciones MP4 y WebM a AAC mono, sin metadatos, antes de cifrarlas. */
 export async function saveGroupAudio(input: Buffer) {
-  const format = input.length >= 8 && input.toString("ascii", 4, 8) === "ftyp" ? "mov"
-    : input.length >= 4 && input.readUInt32BE(0) === 0x1a45dfa3 ? "matroska" : null;
+  const format = mediaFormat(input);
   if (!format || input.length > GROUP_AUDIO_MAX_BYTES) throw new Error("Formato de audio inválido");
   // Si coinciden varios audios, espera un momento antes de pedir que se reintente
   return audioJob(async (work, ffmpeg) => {
@@ -284,10 +294,17 @@ async function videoSlot<T>(job: () => Promise<T>): Promise<T> {
 }
 
 export function saveVideo(input: ArrayBuffer): Promise<{ key: string; posterKey: string; seconds: number }> {
-  return videoSlot(() => processVideo(input));
+  const bytes = Buffer.from(input);
+  // Antes de ocupar un lugar: lo que no es un video no llega a ffmpeg
+  const format = mediaFormat(bytes);
+  if (!format) return Promise.reject(new Error("Formato de video inválido"));
+  return videoSlot(() => processVideo(bytes, format));
 }
 
-async function processVideo(input: ArrayBuffer): Promise<{ key: string; posterKey: string; seconds: number }> {
+/** Opciones que van antes de cada `-i`: formato fijo, y solo archivos del disco (nada de red ni otros protocolos). */
+const videoInput = (format: "mov" | "matroska", file: string) => ["-f", format, "-protocol_whitelist", "file", "-i", file];
+
+async function processVideo(input: Buffer, format: "mov" | "matroska"): Promise<{ key: string; posterKey: string; seconds: number }> {
   const id = crypto.randomUUID();
   const key = `${id}.mp4`;
   // ffmpeg trabaja en una carpeta temporal propia, con permisos 700 (solo el proceso del API la puede leer): el video
@@ -296,10 +313,10 @@ async function processVideo(input: ArrayBuffer): Promise<{ key: string; posterKe
   const tmpIn = path.join(work, "in");
   const out = path.join(work, key);
   const frame = path.join(work, "frame.png");
-  await writeFile(tmpIn, Buffer.from(input), { mode: 0o600 });
+  await writeFile(tmpIn, input, { mode: 0o600 });
   try {
     const { stderr } = await run(FFMPEG, [
-      "-hide_banner", "-y", "-i", tmpIn,
+      "-nostdin", "-hide_banner", "-y", ...videoInput(format, tmpIn),
       "-t", String(MAX_VIDEO_SECONDS),
       "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
       "-vf", "scale='if(gt(iw,ih),min(720,iw),-2)':'if(gt(iw,ih),-2,min(720,ih))'",
@@ -309,8 +326,8 @@ async function processVideo(input: ArrayBuffer): Promise<{ key: string; posterKe
     ], { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 });
     const m = /Duration: (\d+):(\d+):(\d+)/.exec(stderr);
     const seconds = m ? Math.min(MAX_VIDEO_SECONDS, Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
-    await run(FFMPEG, ["-hide_banner", "-y", "-ss", "0.5", "-i", out, "-frames:v", "1", frame], { timeout: 30_000 })
-      .catch(() => run(FFMPEG, ["-hide_banner", "-y", "-i", out, "-frames:v", "1", frame], { timeout: 30_000 }));
+    await run(FFMPEG, ["-nostdin", "-hide_banner", "-y", "-ss", "0.5", ...videoInput("mov", out), "-frames:v", "1", frame], { timeout: 30_000 })
+      .catch(() => run(FFMPEG, ["-nostdin", "-hide_banner", "-y", ...videoInput("mov", out), "-frames:v", "1", frame], { timeout: 30_000 }));
     const posterKey = await saveImage(await readFile(frame));
     await putBlob(key, await readFile(out), "video/mp4");
     return { key, posterKey, seconds };

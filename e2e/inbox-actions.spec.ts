@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createAccount, openProfile, signIn } from "./fixtures";
 
-test("mantener apretado un chat permite silenciar, eliminar, reportar y bloquear", async ({ page, browser, baseURL }) => {
+test("en el celu, mantener apretado un chat lo selecciona y la barra de arriba tiene sus acciones; con el teclado sigue el menú", async ({ page, browser, baseURL }) => {
+  test.setTimeout(60_000);
   const receiver = await createAccount(baseURL!, "Alex Acciones");
   const sender = await createAccount(baseURL!, "Juli Acciones");
   const viewport = { width: 375, height: 720 };
@@ -33,29 +34,41 @@ test("mantener apretado un chat permite silenciar, eliminar, reportar y bloquear
     const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     const touch = await mobile.newCDPSession(inbox);
     const menu = inbox.getByRole("menu", { name: "Opciones del chat" });
+    const row = inbox.locator(".inbox__row").filter({ has: item });
+    // Mantener apretada la fila (con el reloj de verdad): la selecciona y aparece la barra de selección
     async function holdChat() {
       await item.scrollIntoViewIfNeeded();
       const box = (await item.boundingBox())!;
-      const touchPoint = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touchPoint] });
-      await inbox.clock.runFor(550);
-      await expect(menu).toBeVisible();
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+      await inbox.waitForTimeout(600);
       await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(menu).toBeVisible();
+      await expect(row).toHaveClass(/inbox__row--selected/);
     }
+    const bar = inbox.locator(".topbar--select");
 
     await inbox.clock.install();
+    // Tocar y soltar enseguida no hace nada raro; mantener apretado selecciona el chat (sin abrir un menú)
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
     await inbox.clock.runFor(550);
     await expect(menu).toHaveCount(0);
-
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await inbox.clock.runFor(550);
-    await expect(menu.getByRole("menuitem")).toHaveText(["Silenciar", "Vaciar chat", "Bloquear", "Reportar"]);
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(menu).toHaveCount(0);
+    await expect(row).toHaveClass(/inbox__row--selected/);
+    await inbox.getByRole("button", { name: "Salir de la selección" }).tap();
+    await expect(row).not.toHaveClass(/inbox__row--selected/);
+    // El reloj quieto solo hacía falta para medir el mantener apretado: de acá en más corre normal
+    await inbox.clock.resume();
+
+    // Silenciar desde la barra de selección
+    await holdChat();
+    await expect(bar.getByRole("button", { name: "Silenciar" })).toBeVisible();
+    await bar.getByRole("button", { name: "Silenciar" }).tap();
+    await expect(row).not.toHaveClass(/inbox__row--selected/);
     await expect(inbox).toHaveURL(/\/mensajes$/);
-    await menu.getByRole("menuitem", { name: "Silenciar" }).tap();
     await expect(item.getByRole("img", { name: "Chat silenciado" })).toBeVisible();
     await expect(item.locator(".badge--inline")).toHaveText("1");
     expect(await (await page.request.get(`${apiPath}/summary`)).json()).toMatchObject({ muted: false });
@@ -63,7 +76,10 @@ test("mantener apretado un chat permite silenciar, eliminar, reportar y bloquear
     await page.goto("/mensajes");
     const senderItem = page.locator("a.inbox__item").filter({ hasText: receiver.name });
     const senderMenu = page.getByRole("menu", { name: "Opciones del chat" });
+    // En la compu: el clic derecho abre el menú de siempre, y Shift+F10 también
     await senderItem.click({ button: "right" });
+    await expect(senderMenu.getByRole("menuitem")).toHaveText(["Silenciar", "Vaciar chat", "Bloquear", "Reportar"]);
+    await page.keyboard.press("Escape");
     await expect(senderMenu).toHaveCount(0);
     await senderItem.press("Shift+F10");
     await expect(senderMenu.getByRole("menuitem")).toHaveText(["Silenciar", "Vaciar chat", "Bloquear", "Reportar"]);
@@ -80,12 +96,13 @@ test("mantener apretado un chat permite silenciar, eliminar, reportar y bloquear
     await expect(item).toBeFocused();
 
     await holdChat();
-    await menu.getByRole("menuitem", { name: "Vaciar chat" }).tap();
+    await bar.getByRole("button", { name: "Vaciar" }).tap();
     const remove = inbox.getByRole("dialog", { name: "¿Vaciar este chat?" });
     await remove.getByRole("button", { name: "Cancelar" }).tap();
     await expect(item).toBeVisible();
+    await inbox.getByRole("button", { name: "Salir de la selección" }).tap();
     await holdChat();
-    await menu.getByRole("menuitem", { name: "Vaciar chat" }).tap();
+    await bar.getByRole("button", { name: "Vaciar" }).tap();
     await remove.getByRole("button", { name: "Vaciar chat" }).tap();
     await expect(item).toHaveCount(0);
     expect(await (await mobile.request.get(`${apiPath}/messages`)).json()).toMatchObject({ messages: [] });
@@ -120,7 +137,7 @@ test("mantener apretado un chat permite silenciar, eliminar, reportar y bloquear
     await headerMenu.tap();
     await menu.getByRole("menuitem", { name: "Reportar" }).tap();
     const report = inbox.getByRole("dialog", { name: `Reportar a ${sender.name}` });
-    await report.getByRole("button", { name: "acoso", exact: true }).tap();
+    await report.getByRole("button", { name: "Molesta o insiste", exact: true }).tap();
     const sendReport = report.getByRole("button", { name: "Reportar", exact: true });
     await report.getByLabel("Contanos qué pasó").fill("Muy corto");
     await expect(sendReport).toBeDisabled();

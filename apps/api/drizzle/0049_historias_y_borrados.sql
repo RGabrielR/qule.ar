@@ -1,3 +1,12 @@
+CREATE TABLE "file_deletion" (
+	"key" text PRIMARY KEY NOT NULL,
+	"reason" text,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"next_attempt_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"last_error" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "story" (
 	"id" text PRIMARY KEY NOT NULL,
 	"author_id" text NOT NULL,
@@ -17,6 +26,7 @@ CREATE TABLE "story" (
 --> statement-breakpoint
 ALTER TABLE "story" ADD CONSTRAINT "story_author_id_user_id_fk" FOREIGN KEY ("author_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story" ADD CONSTRAINT "story_explicit_reviewed_by_user_id_fk" FOREIGN KEY ("explicit_reviewed_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "file_deletion_due_idx" ON "file_deletion" USING btree ("next_attempt_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "story_author_idempotency_idx" ON "story" USING btree ("author_id","idempotency_key");--> statement-breakpoint
 CREATE INDEX "story_author_idx" ON "story" USING btree ("author_id","created_at");--> statement-breakpoint
 CREATE INDEX "story_created_idx" ON "story" USING btree ("created_at","id");--> statement-breakpoint

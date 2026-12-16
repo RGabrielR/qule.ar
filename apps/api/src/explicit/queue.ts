@@ -44,9 +44,14 @@ export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE):
     : nextStory ? { table: "story" as const, ...nextStory } : null;
   if (!next) return false;
   let score: number | null = null;
+  let labels: Record<string, number> | null = null;
   try {
     const image = await readImage(next.key);
-    if (image) score = (await detect(image)).score;
+    if (image) {
+      const found = await detect(image);
+      score = found.score;
+      labels = found.labels ?? null;
+    }
   } catch (e) {
     console.error("Fotos explícitas: no se pudo revisar una foto", e);
   }
@@ -54,7 +59,7 @@ export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE):
   // para siempre la misma. Si moderación la revisó mientras tanto, su decisión no se pisa.
   const values = { explicitCheckedAt: new Date(), explicitScore: score, explicit: score != null && score >= minScore };
   if (next.table === "photo") {
-    await db.update(photo).set(values)
+    await db.update(photo).set({ ...values, explicitLabels: labels })
       .where(and(eq(photo.id, next.id), isNull(photo.explicitCheckedAt), isNull(photo.explicitReviewedAt)));
   } else {
     await db.update(story).set(values)

@@ -151,7 +151,7 @@ test("se puede reportar la historia de otra persona desde el visor", async ({ pa
   await expect(page.getByRole("heading", { name: author.name })).toBeVisible();
   await page.getByRole("button", { name: "Reportar esta historia" }).click();
   await expect(page.getByRole("heading", { name: `Reportar una historia de ${author.name}` })).toBeVisible();
-  await page.getByRole("button", { name: "acoso", exact: true }).click();
+  await page.getByRole("button", { name: "Molesta o insiste", exact: true }).click();
   await page.getByLabel("Contanos qué pasó").fill("Contexto sintético para probar el reporte de una historia. ".repeat(3));
   await page.getByRole("button", { name: "Reportar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Gracias por avisar" })).toBeVisible();

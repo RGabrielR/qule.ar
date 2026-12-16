@@ -9,6 +9,7 @@ import { GoogleMark } from "../components/GoogleMark";
 import { EyeIcon, EyeOffIcon } from "../components/Icons";
 import { botCheckHeaders } from "../features/auth/botCheck";
 import { InAppBrowserNotice } from "../features/auth/InAppBrowserNotice";
+import { isInAppBrowser } from "../inAppBrowser";
 import { GoogleSignInError } from "../features/auth/GoogleSignInError";
 
 export function Login({ callbackURL }: { callbackURL: string }) {
@@ -24,6 +25,7 @@ export function Login({ callbackURL }: { callbackURL: string }) {
   // Mientras se va a Google el botón queda trabado: con dos toques salían dos intentos y el segundo pisaba la cookie
   // del primero, así que al volver de Google fallaba ("State not persisted correctly")
   const [toGoogle, setToGoogle] = useState(false);
+  const [inApp] = useState(isInAppBrowser);
   const [canReset, setCanReset] = useState(false);
   // Al volver de Google con un error, Better Auth trae a esta pantalla con ?error=<código> (ver errorCallbackURL)
   const [params, setParams] = useSearchParams();
@@ -108,14 +110,17 @@ export function Login({ callbackURL }: { callbackURL: string }) {
 
         {google && (
           <>
-            <InAppBrowserNotice />
-            <button
-              className="btn btn--google"
-              disabled={toGoogle}
-              onClick={continueWithGoogle}
-            >
-              <GoogleMark /> {toGoogle ? "Abriendo Google…" : "Seguir con Google"}
-            </button>
+            {inApp ? (
+              <InAppBrowserNotice onTryGoogle={continueWithGoogle} busy={toGoogle} />
+            ) : (
+              <button
+                className="btn btn--google"
+                disabled={toGoogle}
+                onClick={continueWithGoogle}
+              >
+                <GoogleMark /> {toGoogle ? "Abriendo Google…" : "Seguir con Google"}
+              </button>
+            )}
             <div className="divider"><span>o con tu email</span></div>
           </>
         )}

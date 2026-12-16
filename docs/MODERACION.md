@@ -8,6 +8,8 @@ Qué hacer con cada reporte, en cuánto tiempo y cuándo avisar a las autoridade
 
 En Argentina, una plataforma no responde por lo que publican otras personas **mientras no se entere**. Cuando le llega un aviso de algo claramente ilegal y no actúa, empieza a responder (Corte Suprema, "Rodríguez c/ Google", 2014). Un reporte es ese aviso. **Revisar los reportes rápido es lo que protege a quien usa la app, y también al proyecto.**
 
+**Los números y las señales de este documento son los valores por defecto del código.** Cada instancia los puede ajustar, y sumar señales propias, en una configuración privada (ver "Configuración privada de moderación" en `docs/DEPLOY.md`). En qule.ar, la configuración real la maneja el equipo de moderación en su espacio privado. Las reglas (qué se permite y qué no) son siempre las de este documento y los términos; lo que no se publica es el detalle de cómo se detecta, para que no se pueda esquivar.
+
 ## Antes de empezar
 
 - **Tiene que haber al menos dos personas moderando** (administración general en `ADMIN_USER_IDS`, ver `docs/DEPLOY.md`, o equipo con el permiso Reportes), con las notificaciones activadas en la app. Si nadie modera, los reportes se acumulan sin que nadie los vea.
@@ -19,10 +21,12 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 | Prioridad | Motivo del reporte | Tiempo para revisarlo |
 |---|---|---|
-| **Urgente** | Menor de edad · Abuso o explotación de menores · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
+| **Urgente** | Menor de edad · Contenido íntimo sin consentimiento · Amenazas o violencia | **Dentro de las 24 h**, idealmente en pocas horas |
 | Normal | Venta o drogas · Acoso · Perfil falso · Otro | Dentro de las 72 h |
 
-**Dos motivos sobre menores.** "Menor de edad" es para alguien que parece tener menos de 18. "Abuso o explotación de menores" es para una persona adulta que busca menores, o que comparte u ofrece imágenes de menores. Los dos tienen el mismo cuidado: cuentan siempre, avisan siempre a la administración general, permiten la suspensión preventiva, no admiten plazo y no muestran fotos. En el resto del documento, "por menor de edad" vale para los dos.
+**Motivos sobre menores.** "Menor de edad" (en la app, "Parece menor de 18") es para alguien que parece tener menos de 18, y también para una persona adulta que busca menores o que comparte u ofrece imágenes de menores: quien reporta lo cuenta en el detalle. Hasta el 11/12/2026 había un motivo aparte, "abuso o explotación de menores"; salió del menú para que la app no califique los reportes como delitos (quien reporta cuenta lo que vio y moderación decide), pero los reportes viejos con ese motivo se siguen tratando igual. Los dos tienen el mismo cuidado: cuentan siempre, avisan siempre a la administración general, permiten la suspensión preventiva, no admiten plazo y no muestran fotos. En el resto del documento, "por menor de edad" vale para los dos.
+
+**Cómo se ven los motivos en la app.** Para no calificar nada como delito, quien reporta ve textos que describen lo que vio: "Parece menor de 18", "Contenido íntimo de otra persona", "Agresiones o amenazas", "Ofrece ventas o servicios", "Molesta o insiste", "Perfil falso" y "Otra cosa". En la base y en este panel se siguen guardando con los nombres de siempre.
 
 **Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir.
 
@@ -62,9 +66,11 @@ Un grupo **no se puede crear ni editar** si el nombre o la descripción apuntan 
 
 **Encuentros sexuales en lugares públicos: se mira la conducta, no la palabra** (discusión #270). "Cruising" por sí solo no se bloquea: también puede ser ir a un sauna, a un bar o conocer gente. Lo que no se permite es **organizar encuentros sexuales en lugares donde otras personas los puedan ver sin querer** (vía pública, plazas, baños públicos, transporte): el art. 129 del Código Penal sanciona la exhibición obscena expuesta a la vista involuntaria de terceros, más grave si la pueden ver menores. En lugares privados o habilitados, sí.
 
-- **"Nos vemos en tal plaza"**, sin más: puede ser solo juntarse. No se actúa.
-- **Un relato** ("estuve en ese baño y…"): es algo que ya pasó. Se evalúa el contexto.
-- **Una convocatoria concreta** ("vamos a coger en el baño de tal lugar"): si se reporta, se revisa pronto, se borra el mensaje y, según el caso, se suspende. Siempre queda registrado qué se hizo.
+- **Coordinar un encuentro** ("nos vemos en tal plaza", "te encuentro en tal lugar"): no se actúa. Lo que dos personas adultas arreglan es asunto suyo.
+- **Un relato** ("estuve en ese baño y…"): es algo que ya pasó. No se actúa.
+- **Una convocatoria concreta a tener sexo donde otras personas lo pueden ver sin querer** ("vamos a coger en el baño de tal lugar"): si se reporta, se borra el mensaje y se le avisa a la persona. Se suspende solo si repite, o de entrada si hay menores en juego. Siempre queda registrado qué se hizo.
+
+La moderación no está encima de lo que la gente conversa: se concentra donde hay un riesgo real para terceros, sobre todo para menores.
 
 **Las drogas no se filtran por palabras.** Hablar de consumo cuidado y de reducción de daños está permitido, y esos grupos son bienvenidos. Lo que no se permite es vender u ofrecer drogas: eso se reporta a mano (ver "Mensajes", más abajo).
 
@@ -153,9 +159,29 @@ Un modelo que corre en nuestro servidor marca las fotos del perfil y las histori
 En la pestaña **Fotos tapadas** (permiso Reportes) se corrige al modelo cuando se equivoca:
 
 - **Revisión pedida:** fotos que quien las subió pidió revisar desde Editar perfil.
+- **Avisos de la gente:** fotos que el modelo no tapó y alguien que tiene las fotos explícitas tapadas avisó que deberían estarlo (el ojito tachado arriba a la derecha de la foto, en el perfil). Primero las que más gente avisó. A quien avisa se le tapa en el momento; a los demás, recién cuando moderación confirma con **Sí, taparla**. Avisa solo quien tiene prendido **Tapar fotos explícitas** (es a quien le tendría que haber llegado tapada). Avisar dos veces de la misma foto no suma, y un aviso sobre una foto que ya está tapada o que moderación ya decidió no se guarda. Cuando moderación decide, se borran los avisos de esa foto: ya no hace falta saber quién avisó.
+- **Cuando taparla no alcanza** (parece menor de edad, contenido íntimo sin consentimiento, un deepfake): **Es más grave: reportar la cuenta** abre un reporte con la foto anotada, que entra a la cola como cualquier reporte urgente. En esto, mejor moderar de más.
 - **Marcadas por el modelo:** las últimas marcadas que nadie revisó, para corregir sin esperar un pedido.
 - **No es explícita** la destapa; **Sí, dejarla tapada** la deja como está. El modelo no vuelve a tocar lo que decidió moderación. Queda en el registro, con la foto como destino (no la cuenta).
 - Cuenta como explícito solo genitales o culo al descubierto. Torsos sin remera, malla o ropa interior, no.
+
+### Calibrar el modelo
+
+Cada decisión de esta pestaña es un ejemplo con la respuesta correcta. Arriba de la lista, **Calibración del modelo** muestra:
+
+- cuántas decisiones hay, y la meta: 150;
+- con el puntaje mínimo de ahora (50 %), cuántas tapó de más y cuántas se escaparon;
+- qué puntaje se equivocaría menos;
+- qué creyó ver el modelo en las que se escaparon. Por ejemplo, `BUTTOCKS_COVERED` en una foto con el culo al descubierto.
+
+Cuando se llega a la meta:
+
+1. Alguien con acceso a la base corre `GET /api/admin/explicit/calibration` (o mira el resumen en la pestaña) y abre un PR que cambia `DEFAULT_MIN_SCORE` en `apps/api/src/explicit/queue.ts`, con esos números en la descripción.
+2. Las fotos que el modelo ya revisó se pueden volver a marcar con el puntaje nuevo sin pasarlas otra vez por el modelo, porque cada foto guarda su puntaje. Las que decidió moderación no se tocan:
+   `update photo set explicit = explicit_score >= <nuevo> where explicit_reviewed_at is null and explicit_score is not null;`
+3. Ojo con la muestra: no es al azar. Son las fotos que el modelo marcó, las que pidieron revisar y las que la gente avisó. Sirve para mover el puntaje mínimo, no para medir qué tan bueno es el modelo en general.
+
+**Compartir con NudeNet** (github.com/notAI-tech/NudeNet): se comparten solo números. Por ejemplo, el puntaje que mejor funciona para fotos de perfil o qué clases confunde (culo cubierto contra descubierto). **Las fotos nunca salen del servidor**, ni siquiera para mejorar el modelo.
 
 ## Las pruebas
 
@@ -232,6 +258,16 @@ Quien está suspendido ve el motivo al entrar y puede **pedir una revisión** de
 - Lo revisa alguien con el permiso **Revisiones**. Quien suspendió no puede resolverlo si hay otra persona con ese permiso; si no hay nadie más, puede, y queda registrado.
 - El panel muestra el motivo, lo que escribió la persona y los reportes que terminaron en la medida, **sin decir quién reportó**.
 - La respuesta es obligatoria y la persona la lee en la app. Si se levanta, la cuenta vuelve a funcionar enseguida.
+
+## Pedidos de supresión de datos
+
+Cualquier persona puede pedir que borremos su cuenta y sus datos (Ley 25.326), aunque esté suspendida. Lo más simple es "Borrar mi cuenta", en **Yo**. Si no puede entrar y escribe a privacidad@qule.ar:
+
+1. **Verificar:** el pedido tiene que llegar desde el mail de la cuenta. Si no, se le pide que escriba desde ese.
+2. **Acusar recibo** el mismo día. El plazo es de 5 días hábiles desde que llegó.
+3. **Revisar la cuenta** en **Personas**. Si tiene reportes urgentes abiertos (menores, contenido íntimo, amenazas), primero se resuelven: puede hacer falta conservar datos.
+4. **Borrar** con "Borrar cuenta" en **Personas** (solo la administración general). Usa el mismo código que "Borrar mi cuenta": lo que sea prueba de un reporte queda guardado y el resto se borra. Queda en el registro, sin el mail.
+5. **Confirmar por mail** qué se borró y qué queda (copias de seguridad, que se borran solas, y la prueba de un reporte, si la hay).
 
 ## Pendiente
 

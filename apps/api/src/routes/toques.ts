@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
-import { MESSAGE_REACTIONS, REACTIONS } from "../db/schema.js";
+import { MESSAGE_REACTIONS, REACTIONS, RETIRED_REACTIONS } from "../db/schema.js";
 import { authorsFor, blockedWith, isBlocked, newId, reactionsFor, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { limit } from "../ratelimit.js";
 import { emitToGroup, emitToUser } from "../realtime.js";
@@ -17,7 +17,8 @@ const { toque, reaction, profile, directMessage, conversation, groupMessage, gro
 export const TOQUE_EVERY_MS = 12 * 3_600_000;
 const TOQUES_DAYS = 30;
 
-const kindInput = z.enum(REACTIONS);
+// Las retiradas se siguen aceptando: la app instalada puede tardar en actualizarse
+const kindInput = z.enum([...REACTIONS, ...RETIRED_REACTIONS]);
 
 export const toqueRoutes = new Hono<AppEnv>();
 for (const p of ["/toques", "/toques/*", "/users/:id/toques", "/reactions/*"]) {
@@ -96,7 +97,7 @@ toqueRoutes.put("/reactions/:scope{dm|group}/:messageId", async (c) => {
   const me = c.get("user");
   const scope = c.req.param("scope") as "dm" | "group";
   const messageId = c.req.param("messageId");
-  const r = z.object({ kind: z.enum(MESSAGE_REACTIONS).nullable() }).safeParse(await c.req.json().catch(() => ({})));
+  const r = z.object({ kind: z.enum([...MESSAGE_REACTIONS, ...RETIRED_REACTIONS]).nullable() }).safeParse(await c.req.json().catch(() => ({})));
   if (!r.success) throw new HTTPException(400, { message: "Reacción inválida" });
 
   // Que el mensaje exista y que yo esté en esa charla

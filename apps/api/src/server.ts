@@ -28,6 +28,9 @@ import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
 import { storyRoutes } from "./routes/stories.js";
+import { suggestionRoutes } from "./routes/suggestions.js";
+import { paraYaRoutes } from "./routes/paraYa.js";
+import { sweepParaYa } from "./paraYa.js";
 import { canonicalRedirect, securityHeaders } from "./security.js";
 import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
@@ -35,6 +38,7 @@ import { sweepExpiredPhotos } from "./expiring.js";
 import { sweepExpiredStories } from "./stories.js";
 import { sweepPendingDeletions } from "./deletions.js";
 import { isEvidence, purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
+import { sweepGroups } from "./groupCleanup.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
 import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
@@ -71,11 +75,19 @@ if (leader) {
   void sweepDeletions();
   setInterval(sweepDeletions, 60_000).unref();
 
+  // "Para ya" que ya terminaron: se borran el texto y las fotos
+  await sweepParaYa().catch((e) => console.error("sweepParaYa", e));
+  setInterval(() => sweepParaYa().catch((e) => console.error("sweepParaYa", e)), 60_000).unref();
+
   // Grupos dados de baja hace más de 90 días: se borran del todo (sus reportes conservan la copia)
   await purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e));
   // Grupos que ya existían con nombres que ahora no se permiten: van a moderación (no se repite si ya se revisó)
   await scanExistingGroups().catch((e) => console.error("scanExistingGroups", e));
   setInterval(() => purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e)), 6 * 3_600_000).unref();
+  // Grupos que quedaron sin nadie o sin mensajes hace 90 días: se cierran solos (avisando antes; ver groupCleanup.ts)
+  const groupSweep = () => sweepGroups().then((n) => n && console.log(`Grupos cerrados por falta de uso: ${n}`))
+    .catch((e) => console.error("sweepGroups", e));
+  setInterval(groupSweep, 6 * 3_600_000).unref();
 
   // Cuentas reportadas por lo mismo por varias personas, sin que nadie lo revise en un día: se suspenden solas
   const autoSuspend = () => runAutoSuspensions()
@@ -143,6 +155,8 @@ app.route("/api", appealRoutes);
 app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
 app.route("/api", storyRoutes);
+app.route("/api", suggestionRoutes);
+app.route("/api", paraYaRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)

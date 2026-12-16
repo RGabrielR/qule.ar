@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { api } from "../api";
 import { useMe } from "../App";
 import { APP_NAME } from "../brand";
+import { TERMS_CHANGES } from "../legal/changes";
 import { TERMS_VERSION } from "../legal/version";
 
 /**
@@ -35,12 +36,20 @@ export function TermsBanner() {
       <div className="notify-banner__text">
         <b>{isUpdate ? "Actualizamos los términos" : `${APP_NAME} está en beta`}</b>
         <span className="muted small">
-          {isUpdate ? "Leé los cambios en los " : "Sumamos los "}
+          {isUpdate ? "Antes de aceptar, podés leer el resumen o los textos completos: " : "Sumamos los "}
           <Link to="/terminos">Términos</Link> y la <Link to="/privacidad">Política de privacidad</Link>
           {isUpdate
             ? "."
             : ": la usás bajo tu propia responsabilidad y respondemos solo por el funcionamiento de la app. También dicen qué datos guardamos y dónde."}
         </span>
+        {isUpdate && TERMS_CHANGES.length > 0 && (
+          <details className="terms-changes small">
+            <summary>Ver qué cambió</summary>
+            <ul>
+              {TERMS_CHANGES.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </details>
+        )}
         {error && <span className="error small" role="alert">{error}</span>}
       </div>
       <div className="notify-banner__actions">

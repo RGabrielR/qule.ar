@@ -6,6 +6,7 @@ import { notifyStaff } from "./staff.js";
 import { deleteFileDurably } from "./deletions.js";
 import { forgetFile } from "./fileCache.js";
 import { reportCounts } from "./reportSpam.js";
+import { extraPatterns, threshold } from "./moderationConfig.js";
 
 const { report } = schema;
 
@@ -13,7 +14,7 @@ export { REPORT_REASONS, URGENT_REASONS };
 export const isUrgent = (reason: string) => URGENT_REASONS.includes(reason);
 
 /** Cuántas personas distintas tienen que reportar algo urgente para ocultar el perfil de la grilla. */
-export const AUTO_HIDE_REPORTERS = 3;
+export const AUTO_HIDE_REPORTERS = threshold("autoHideReporters", 3);
 
 /**
  * Aviso a moderación de un reporte urgente. Discreto, como todas las notificaciones: no dice quién ni por qué.
@@ -75,6 +76,8 @@ async function stillInUse(key: string) {
   const [gm] = await db.select({ id: schema.groupMessage.id }).from(schema.groupMessage)
     .where(or(eq(schema.groupMessage.photoKey, key), eq(schema.groupMessage.audioKey, key))).limit(1);
   if (gm) return true;
+  const [pq] = await db.select({ key: schema.paraYaPhoto.key }).from(schema.paraYaPhoto).where(eq(schema.paraYaPhoto.key, key)).limit(1);
+  if (pq) return true;
   const [p] = await db.select({ id: schema.photo.id }).from(schema.photo)
     .where(or(eq(schema.photo.key, key), eq(schema.photo.posterKey, key))).limit(1);
   if (p) return true;
@@ -162,6 +165,8 @@ const ADULT_AGE_AFTER = (after: string) => {
 };
 
 const MINOR_SIGNALS: Signal[] = [
+  // Las que suma la configuración privada de esta instancia (moderationConfig.ts)
+  ...extraPatterns("minorSignals"),
   { re: /(?:^|[^\d+])[-−]\s?18\b/ }, // "-18"
   { re: /\+\s?1[0-7]\b/ }, // "+14", "+16" (el "+18" de adultos no cuenta)
   { re: /\b1[0-7]\s?(?:anos|anitos)\b|\b1[0-7]a\b/ }, // "15 años", "16a" (pero no "de 15 a 18", que es un horario)
@@ -251,7 +256,7 @@ const FORBIDDEN_GROUP: { kind: ForbiddenKind; message: string; patterns: Signal[
   {
     kind: "servicios",
     message: "No se pueden crear grupos para ofrecer masajes, acompañantes ni servicios sexuales.",
-    patterns: [/\bmasaj\w*/, /\bescorts?\b/, /\bacompanantes?\b/, /\bprepagos?\b/, /\btrabajo sexual\b/, /\bservicios? sexual\w*/].map((re) => ({ re })),
+    patterns: [/\bmasaj\w*/, /\bescorts?\b/, /\bacompanantes?\b/, /\bprepagos?\b/, /\btrabajo sexual\b/, /\bservicios? sexual\w*/].map((re) => ({ re } as Signal)).concat(extraPatterns("groupServices")),
   },
   {
     kind: "venta",
@@ -259,7 +264,7 @@ const FORBIDDEN_GROUP: { kind: ForbiddenKind; message: string; patterns: Signal[
     patterns: [
       /\bvend(?:o|e|emos|en|er|edor\w*)\b/, /\bventas?\b/, /\bcompr(?:o|amos|a y venta)\b/, /\bprecios?\b/,
       /\$\s?\d/, /\bofertas?\b/, /\bcobr(?:o|amos)\b/, /\bdelivery\b/, /\bstock\b/, /\bmayorista\w*/,
-    ].map((re) => ({ re })),
+    ].map((re) => ({ re } as Signal)).concat(extraPatterns("groupSale")),
   },
   {
     // Convocatorias explícitas a sexo en lugares donde terceros lo pueden ver sin querer (Código Penal, art. 129: más
@@ -269,7 +274,7 @@ const FORBIDDEN_GROUP: { kind: ForbiddenKind; message: string; patterns: Signal[
     message: "No se pueden crear grupos para organizar encuentros sexuales en lugares donde otras personas los puedan ver sin querer (vía pública, plazas, baños públicos, transporte).",
     patterns: [
       /\b(?:sexo|garch\w*|coger|cogida\w*)\s+en\s+(?:la\s+|el\s+|los\s+|las\s+)?(?:via publica|calle|plazas?|parques?|playas?|banos? publicos?|estaciones?|trenes?|bosques?)\b/,
-    ].map((re) => ({ re })),
+    ].map((re) => ({ re } as Signal)).concat(extraPatterns("groupPublicSex")),
   },
 ];
 
