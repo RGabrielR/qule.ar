@@ -19,6 +19,8 @@ import { copyText } from "../features/chat/copyText";
 import { useSwipeToReply } from "../features/chat/useSwipeToReply";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
+import { ReplySuggestions } from "../features/replies/ReplySuggestions";
+import { useReplySuggestions } from "../features/replies/useReplySuggestions";
 import { useDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
 import { hasGroupLink, MessageText } from "../features/chat/MessageText";
@@ -98,6 +100,7 @@ function ConversationThread({ id }: { id: string }) {
   const [historyReady, setHistoryReady] = useState(false);
   const { arrivals, settle } = useNewArrivals(messages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
   const today = useChatToday();
+  const replies = useReplySuggestions(messages, myId, historyReady);
 
   useEffect(() => {
     setPhotoMessageId(null);
@@ -279,6 +282,12 @@ function ConversationThread({ id }: { id: string }) {
     setPhrasesOpen(false);
     setReplyTo(m);
     inputRef.current?.focus();
+  }
+
+  /** Una respuesta sugerida va al campo para editarla o mandarla: nunca se manda sola. */
+  function pickReply(reply: string, focus: boolean) {
+    onType(reply);
+    if (focus) inputRef.current?.focus({ preventScroll: true });
   }
 
   function jumpTo(messageId: string) {
@@ -537,6 +546,10 @@ function ConversationThread({ id }: { id: string }) {
         })}
         {lastSeen && messages[messages.length - 1]?.id === lastMine.id && <p className="seen">Visto</p>}
         {typing && <div className="bubble typing" aria-label="Está escribiendo"><i /><i /><i /></div>}
+        {replies.length > 0 && (
+          // Con algo escrito no se ofrecen, para no pisarlo; si lo escrito es una sugerencia tal cual, se puede cambiar por otra
+          <ReplySuggestions key={messages[messages.length - 1]?.id} options={replies} text={text} hidden={Boolean(replyTo) || (text !== "" && !replies.includes(text))} onPick={pickReply} />
+        )}
       </div>
 
       {error && <div className="notice notice--error" role="alert">{error}</div>}
