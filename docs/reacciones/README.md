@@ -11,11 +11,14 @@ Los que usa la app están en `apps/web/public/reacciones/` (estilo 1, Degradé).
 | `fuego` | Fuego | Estás que ardés |
 | `rayo` | Rayo | Me electrizaste |
 | `lengua` | Lengua | Con ganas, en tono pícaro |
-| `chispa` | Chispa | Me llamaste la atención |
 | `ojitos` | Te miro | Te estoy mirando |
 | `ganas` | Con ganas | El diablito |
-| `gotas` | Gotitas | Lo dejamos a tu imaginación |
+| `durazno` | Durazno | El culito de la marca: un piropo directo |
+| `corazon` | Corazón | Me gustás (dibujo de Shodric) |
+| `enamorado` | Enamorado | Me encantaste |
 | `risa` | Jaja | Me hiciste reír. Solo para mensajes: no se manda como toque |
+
+`chispa` y `gotas` se retiraron el 16/12/2026 (votación #346): no se pueden elegir, pero se siguen viendo donde ya estaban.
 
 ## Estilos explorados
 

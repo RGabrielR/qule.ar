@@ -3,11 +3,10 @@ import { zodiacLabel } from "../features/profile/zodiac";
 import { isolateText } from "../bidi";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { UserName } from "../components/UserName";
 import { api, ApiError, upload, type AlbumGrant, type Me, type MyAlbum, type Profile } from "../api";
 import { useMe } from "../App";
-import { APP_NAME } from "../brand";
 import { AlbumViewer, duration, untilLabel } from "../components/AlbumViewer";
 import { Avatar } from "../components/Avatar";
 import { BackIcon, ChevronRightIcon, LockIcon, PlusIcon } from "../components/Icons";
@@ -123,8 +122,6 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   const navigate = useNavigate();
   const enter = usePageTransition();
   const keyboardOpen = useEditorKeyboard();
-  const [params] = useSearchParams();
-  const isNew = params.get("nuevo") === "1";
   const [initialForm] = useState(() => profileForm(profile));
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
@@ -158,6 +155,8 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   const publicPhotos = photos.filter((p) => !p.isPrivate);
   const privatePhotos = photos.filter((p) => p.isPrivate);
   const mediaLocked = preparing !== null || uploading || mediaBusy || saving;
+  // Preparar la próxima foto de una tanda no tiene que impedir borrar las que ya están subidas.
+  const removeLocked = uploading || mediaBusy || saving;
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setForm((previous) => ({ ...previous, [k]: v }));
     setError("");
@@ -378,16 +377,12 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   const photoNotice = photoError && <div className="toast toast--upload-error" role="alert">{photoError}</div>;
 
   return (
-    <div className={`page profile-editor ${enter}`} data-keyboard-open={keyboardOpen || undefined}>
+    <div className="page profile-editor" data-keyboard-open={keyboardOpen || undefined}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" aria-label="Volver a Mi perfil" onClick={leave} disabled={mediaLocked}><BackIcon /></button>
         <h1 className="topbar__title">Editar perfil</h1>
       </header>
-      {isNew && (
-        <p className="notice notice--info welcome">
-          ¡Bienvenide a {APP_NAME}! Subí una foto y completá lo que quieras.
-        </p>
-      )}
+      <div className={`page__body ${enter}`}>
 
       {!cropBatch && photoNotice && createPortal(photoNotice, document.body)}
       {mediaError && <p className="notice notice--error" role="alert">{mediaError}</p>}
@@ -404,7 +399,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
                 {i === 0 ? <span className="photos__main">Principal</span> : (
                   <button className="photos__action" disabled={mediaLocked} onClick={() => reorder(publicPhotos, i, 0)}>Hacer principal</button>
                 )}
-                <button className="photos__remove" aria-label="Borrar foto" disabled={mediaLocked} onClick={() => removePhoto(p.id)}>✕</button>
+                <button className="photos__remove" aria-label="Borrar foto" disabled={removeLocked} onClick={() => removePhoto(p.id)}>✕</button>
                 <button className="photos__lock" aria-label="Pasar al álbum privado" title="Pasar al álbum privado" disabled={mediaLocked} onClick={() => moveMedia(p.id, albums[0]?.id ?? "private")}><LockIcon /></button>
               </div>
               <ExplicitPhotoNote photo={p} disabled={mediaLocked} onRequest={() => requestExplicitReview(p.id)} />
@@ -453,7 +448,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
                         {p.kind === "video" && <span className="album__play">▶ {duration(p.seconds)}</span>}
                       </button>
                       <MoveTo current={p.albumId} albums={albums} canGoPublic={p.kind === "photo"} disabled={mediaLocked} onMove={(target) => moveMedia(p.id, target)} />
-                      <button className="photos__remove" aria-label="Borrar archivo" disabled={mediaLocked} onClick={() => removePhoto(p.id)}>✕</button>
+                      <button className="photos__remove" aria-label="Borrar archivo" disabled={removeLocked} onClick={() => removePhoto(p.id)}>✕</button>
                     </div>
                     <PhotoOrder index={i} total={items.length} disabled={mediaLocked} onMove={(step) => reorder(items, i, i + step)} />
                   </div>
@@ -562,6 +557,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
           </button>
         </div>
       </form>
+      </div>
     </div>
   );
 }

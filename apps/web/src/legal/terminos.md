@@ -1,6 +1,6 @@
 # Términos y condiciones
 
-**Versión beta · 9 de diciembre de 2026**
+**Versión beta · 16 de diciembre de 2026**
 
 Te damos la bienvenida a qule.ar. Al crear tu cuenta aceptás estos términos y la [Política de privacidad](/privacidad). Los escribimos en criollo para que se entiendan.
 

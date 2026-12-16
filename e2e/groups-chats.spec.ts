@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -72,7 +72,8 @@ test("las solicitudes e invitaciones van en su propia solapa", async ({ page, br
   const owner = await createAccount(baseURL!, "Ema Solapa");
   const applicant = await createAccount(baseURL!, "Gael Solapa");
   await signIn(page, owner);
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo con solicitudes" }, headers });
+  const groupName = uniqueName("Grupo con solicitudes");
+  const created = await page.request.post("/api/groups", { data: { name: groupName }, headers });
   await expect(created).toBeOK();
   const { id } = await created.json();
 
@@ -92,7 +93,7 @@ test("las solicitudes e invitaciones van en su propia solapa", async ({ page, br
   await pendingTab.click();
   await expect(page).toHaveURL(/ver=solicitudes/);
   await expect(page.getByRole("heading", { name: "Piden entrar a tus grupos" })).toBeVisible();
-  await page.getByRole("link", { name: /Grupo con solicitudes/ }).click();
+  await page.getByRole("link", { name: new RegExp(groupName) }).click();
   await expect(page.getByRole("heading", { name: "Solicitudes", exact: true })).toBeVisible();
   await expect(page.getByText(applicant.name)).toBeVisible();
 });
@@ -142,12 +143,13 @@ test("silenciar un grupo lo saca del número de la barra en el momento, y sin av
   }
 });
 
-test("mantener apretado un grupo de Mis grupos deja silenciarlo o salir sin entrar", async ({ page, browser, baseURL }) => {
+test("mantener apretado un grupo de Mis grupos lo selecciona para silenciarlo o salir sin entrar", async ({ page, browser, baseURL }) => {
   const headers = { Origin: baseURL! };
   const owner = await createAccount(baseURL!, "Pia Apretado");
   const member = await createAccount(baseURL!, "Leo Apretado");
   await signIn(page, owner);
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo apretado" }, headers });
+  const groupName = uniqueName("Grupo apretado");
+  const created = await page.request.post("/api/groups", { data: { name: groupName }, headers });
   await expect(created).toBeOK();
   const id = (await created.json()).id as string;
 
@@ -157,28 +159,37 @@ test("mantener apretado un grupo de Mis grupos deja silenciarlo o salir sin entr
     await join(page, memberPage, id, headers);
     await expect(await page.request.post(`/api/groups/${id}/messages`, { data: { body: "Hola" }, headers })).toBeOK();
     await memberPage.goto("/grupos");
-    const row = memberPage.locator(".glist a.gcard", { hasText: "Grupo apretado" });
+    const row = memberPage.locator(".glist a.gcard", { hasText: groupName });
     const badge = memberPage.locator(".tabbar").getByRole("link", { name: /Grupos/ }).locator(".badge");
     await expect(badge).toHaveText("1");
 
-    // Mantener apretado abre el menú y no entra al grupo
+    // Mantener apretado lo selecciona (como en Mensajes) y no entra al grupo
     const box = (await row.boundingBox())!;
     await memberPage.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await memberPage.mouse.down();
     await memberPage.waitForTimeout(700);
     await memberPage.mouse.up();
-    const menu = memberPage.getByRole("menu", { name: "Opciones de Grupo apretado" });
-    await expect(menu).toBeVisible();
+    const bar = memberPage.locator(".topbar--select");
+    await expect(bar).toContainText("1 seleccionado");
+    await expect(memberPage.locator(".glist__row--selected")).toHaveCount(1);
     await expect(memberPage).toHaveURL(/\/grupos$/);
+    // Tocar otro lo suma; tocarlo de nuevo lo saca
+    const general = memberPage.locator(".glist a.gcard").first();
+    await general.click();
+    await expect(bar).toContainText("2 seleccionados");
+    await expect(memberPage).toHaveURL(/\/grupos$/);
+    await general.click();
+    await expect(bar).toContainText("1 seleccionado");
 
-    await menu.getByRole("menuitem", { name: "Silenciar" }).click();
+    await bar.getByRole("button", { name: "Silenciar" }).click();
+    await expect(bar).toHaveCount(0);
     await expect(row.getByRole("img", { name: "Grupo silenciado" })).toBeVisible();
     await expect(badge).toHaveCount(0);
     const info = await memberPage.request.get(`/api/groups/${id}`);
     expect((await info.json()).muted).toBe(true);
 
-    // Con el teclado también (Shift+F10), y el general no ofrece salir
-    const general = memberPage.locator(".glist a.gcard").first();
+    // Con el teclado (Shift+F10) sigue el menú, y el general no ofrece salir
+    const menu = memberPage.getByRole("menu", { name: "Opciones de Grupo apretado" });
     await general.focus();
     await memberPage.keyboard.press("Shift+F10");
     const generalMenu = memberPage.getByRole("menu");
@@ -189,7 +200,7 @@ test("mantener apretado un grupo de Mis grupos deja silenciarlo o salir sin entr
     await row.focus();
     await memberPage.keyboard.press("Shift+F10");
     await menu.getByRole("menuitem", { name: "Salir del grupo" }).click();
-    const dialog = memberPage.getByRole("dialog", { name: "¿Salir de Grupo apretado?" });
+    const dialog = memberPage.getByRole("dialog", { name: `¿Salir de ${groupName}?` });
     await dialog.getByRole("button", { name: "Salir" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(row).toHaveCount(0);

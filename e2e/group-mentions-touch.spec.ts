@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ hasTouch: true, isMobile: true });
 
@@ -9,7 +9,7 @@ test("en el celu, tocar una sugerencia deja la mención aunque el campo pierda e
   const owner = await createAccount(baseURL!, "Val Toque");
   const member = await createAccount(baseURL!, "Álex Toque");
   await signIn(page, owner);
-  const name = "Grupo de toques";
+  const name = uniqueName("Grupo de toques");
   const created = await page.request.post("/api/groups", { data: { name }, headers });
   const { id } = await created.json();
   const other = await browser.newPage({ baseURL });

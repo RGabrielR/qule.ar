@@ -6,16 +6,12 @@ import { TERMS_VERSION } from "./version";
  * Al subir TERMS_VERSION, actualizá también este resumen: si la versión no coincide, el cartel no lo muestra.
  */
 const LAST_CHANGES = {
-  version: "2026-12-09",
+  version: "2026-12-16",
   items: [
-    "Si una foto de perfil muestra desnudos explícitos, se ve borrosa para quien eligió taparlas. No es una sanción, y si creés que es un error podés pedir que la revisen.",
-    "Quien crea un grupo lo administra y puede sumar gente para moderarlo.",
-    "Cuando nadie del equipo llega a tiempo, la app puede tomar medidas sola, pero siempre las revisa una persona. Si creés que nos equivocamos con tu cuenta, podés pedir una revisión desde la app.",
-    "Los audios de los grupos: el micrófono se usa solo mientras grabás, y no los transcribimos ni analizamos tu voz.",
-    "Podés sumar tu Instagram y tu X al perfil. Los ve quien pueda ver tu perfil.",
-    "Las fotos privadas llevan el nombre de quien las mira, también si se guardan.",
-    "Las cuentas nuevas con mail tienen que confirmarlo.",
-    "Ya hay un mail para lo privado: privacidad@qule.ar.",
+    "Para ya: si avisás que estás con ganas ahora, el aviso, el texto y las fotos se ven durante media hora y después se borran.",
+    "El buzón de sugerencias, en Yo: guardamos lo que escribís, pero no quién lo mandó.",
+    "Podés avisar si una foto de perfil explícita quedó sin tapar. La revisa una persona.",
+    "Los grupos que se quedan sin integrantes, o en los que nadie escribe en 90 días, se cierran solos. A quien los administra le avisamos una semana antes.",
   ],
 };
 

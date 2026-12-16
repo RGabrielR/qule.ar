@@ -27,8 +27,8 @@ function useEntryClass(forward: string) {
   useEffect(() => {
     intent = null;
   }, []);
-  // La clase anima a los hijos directos de la pantalla. Cuando la entrada terminó, se saca: si no, lo que se monte
-  // después (una hoja, un aviso, la lista que reemplaza al esqueleto) repetiría la entrada.
+  // La clase va en el contenido de la pantalla (.page__body), no en el encabezado. Cuando la entrada terminó, se saca:
+  // si no, lo que se monte después (una hoja, un aviso, la lista que reemplaza al esqueleto) quedaría adentro de algo que se mueve.
   const [entering, setEntering] = useState(className !== "");
   useEffect(() => {
     if (!entering) return;

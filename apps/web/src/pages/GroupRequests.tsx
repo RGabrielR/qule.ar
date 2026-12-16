@@ -65,7 +65,7 @@ export function GroupRequests() {
   }, [chat, id, navigate]);
 
   return (
-    <div className={`page ${enter}`}>
+    <div className="page">
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         <div className="topbar__grow">
@@ -73,7 +73,7 @@ export function GroupRequests() {
           {group?.id === id && <p className="topbar__sub">{group.name}</p>}
         </div>
       </header>
-      <section className="section" aria-label="Solicitudes de ingreso">
+      <section className={`section page__body ${enter}`} aria-label="Solicitudes de ingreso">
         {error && <p className="notice notice--error" role="alert">{error}</p>}
         {group?.id === id && <JoinRequests key={id} groupId={id} onChanged={() => refreshGroups("refresh")} />}
       </section>

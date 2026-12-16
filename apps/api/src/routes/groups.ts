@@ -1,7 +1,7 @@
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
-import { isSuspended } from "../suspensionStatus.js";
+import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -162,6 +162,27 @@ const groupInput = z.object({
     .max(GROUP_TAG_COUNT).transform((tags) => [...new Set(tags)]).optional(),
 });
 
+/**
+ * Cómo se comparan los nombres de grupo: sin mayúsculas, sin tildes y con los espacios juntos. "Mates  en el Parque"
+ * y "mates en el parque" son el mismo nombre. La ñ se mantiene ("Año" y "Ano" no son lo mismo).
+ */
+const ACCENTS: Record<string, string> = { "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u" };
+export const groupNameKey = (name: string) =>
+  name.trim().toLowerCase().replace(/[áéíóúü]/g, (ch) => ACCENTS[ch]).replace(/\s+/g, " ");
+/** Lo mismo, en la base (translate y regexp_replace hacen lo que groupNameKey). */
+const sqlNameKey = sql`regexp_replace(translate(lower(btrim(${group.name})), 'áéíóúü', 'aeiouu'), '\\s+', ' ', 'g')`;
+
+/**
+ * ¿Ya hay un grupo con ese nombre? Cuentan también los que moderación dio de baja (así nadie lo vuelve a armar igual
+ * mientras se revisa) y el general.
+ */
+async function groupNameTaken(name: string, exceptId?: string) {
+  const [taken] = await db.select({ id: group.id }).from(group)
+    .where(and(sql`${sqlNameKey} = ${groupNameKey(name)}`, exceptId ? ne(group.id, exceptId) : undefined)).limit(1);
+  return Boolean(taken);
+}
+const NAME_TAKEN = "Ya hay un grupo con ese nombre. Probá con otro.";
+
 /** Un número entero entre min y max, con un error que dice qué campo está mal. */
 const ruleNumber = (label: string, min: number, max: number) =>
   z.number({ error: `${label}: tiene que ser un número` }).int(`${label}: tiene que ser un número entero`)
@@ -218,8 +239,8 @@ export async function removeGroup(groupId: string, reason: string) {
   forgetFile(g?.photoKey);
 }
 
-/** El dueño cierra el grupo: si es prueba de un reporte, se da de baja (no se pierde); si no, se borra. */
-async function closeGroup(groupId: string, reason: string) {
+/** El dueño cierra el grupo: si es prueba de un reporte, se da de baja (no se pierde); si no, se borra. También lo usa la limpieza automática (groupCleanup.ts). */
+export async function closeGroup(groupId: string, reason: string) {
   if (await groupIsEvidence(groupId)) return removeGroup(groupId, reason);
   await kickAll(groupId);
   const files = await db.transaction(async (tx) => {
@@ -270,12 +291,15 @@ groupRoutes.get("/groups", async (c) => {
 
 /** Grupos por página en Explorar. */
 export const EXPLORE_PAGE = 60;
+/** Un grupo tiene movimiento si alguien escribió en los últimos días. */
+const ACTIVE_DAYS = 3;
 
 /**
  * Todos los grupos, para explorar y pedir ingreso: los que tienen más gente primero, de a páginas.
  * Antes se traían los 200 más nuevos y recién ahí se ordenaban por miembros: cuando hubo más de 200 grupos,
  * los más viejos (que son los más grandes) dejaron de aparecer.
  * `offset` pide la página siguiente; `limit` (hasta 300) sirve para recargar de una vez lo que ya se ve.
+ * `activos=1` deja solo los que tienen movimiento.
  */
 groupRoutes.get("/groups/all", async (c) => {
   const u = c.get("user");
@@ -285,6 +309,8 @@ groupRoutes.get("/groups/all", async (c) => {
   const pageSize = Math.max(1, Math.min(300, Number(c.req.query("limit")) || EXPLORE_PAGE));
   const conds = [eq(group.isGeneral, false), isNull(group.removedAt)];
   if (q) conds.push(or(ilike(group.name, `%${q}%`), ilike(group.description, `%${q}%`))!);
+  // Los que se sugieren al terminar el registro: con mensajes en los últimos días, así el pedido no queda en un grupo quieto
+  if (c.req.query("activos") === "1") conds.push(gt(group.lastMessageAt, new Date(Date.now() - ACTIVE_DAYS * 86_400_000)));
   if (tags.length) conds.push(sql`${group.tags} @> ${JSON.stringify(tags)}::jsonb`);
   // Cuenta con el índice de la clave de group_member (group_id, user_id)
   const members = sql<number>`(select count(*)::int from ${groupMember} where ${groupMember.groupId} = ${group.id})`;
@@ -329,6 +355,7 @@ groupRoutes.post("/groups", async (c) => {
     .from(groupMember)
     .where(and(eq(groupMember.userId, u.id), eq(groupMember.role, "owner")));
   if (owned >= MAX_OWNED) throw new HTTPException(400, { message: `Podés ser dueño de hasta ${MAX_OWNED} grupos` });
+  if (await groupNameTaken(data.name)) throw new HTTPException(409, { message: NAME_TAKEN });
   const id = newId();
   await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags: data.tags ?? [], ownerId: u.id });
   await db.insert(groupMember).values({ groupId: id, userId: u.id, role: "owner" });
@@ -389,6 +416,9 @@ groupRoutes.patch("/groups/:id", async (c) => {
   const body = await c.req.json();
   const data = parse(groupInput.partial().extend({ rules: rulesInput.optional() }), body);
   await rejectForbidden(u, data.name ?? g.name, data.description !== undefined ? data.description : g.description);
+  if (data.name !== undefined && groupNameKey(data.name) !== groupNameKey(g.name) && await groupNameTaken(data.name, g.id)) {
+    throw new HTTPException(409, { message: NAME_TAKEN });
+  }
   await db
     .update(group)
     .set({
@@ -1309,6 +1339,71 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
   if (row.status === "published") await emitToGroup(g.id, u.id, "group:message", message);
   else emitToUser(u.id, "group:queued", message);
   return c.json({ message });
+});
+
+const PHOTOS_PAGE = 20;
+
+/**
+ * Las fotos del grupo, de la más nueva a la más vieja, para pasarlas de corrido. Con las mismas reglas que abrir una
+ * (canOpenGroupAttachment): solo para integrantes, y sin las ocultas, las de cuentas suspendidas ni las de bloqueos.
+ * - Sin cursor: las últimas.
+ * - `around`: una foto, con las que la rodean.
+ * - `before` / `after`: las más viejas / más nuevas que esa foto.
+ *
+ * Para que nadie acapare, de cada seguidilla de una misma persona van solo las dos más nuevas: las demás quedan en el
+ * chat. La que se tocó aparece siempre.
+ */
+groupRoutes.get("/groups/:id/photos", async (c) => {
+  const u = c.get("user");
+  const groupId = c.req.param("id");
+  const [{ group: g, member }, blocked] = await Promise.all([membership(groupId, u.id), blockedWith(u.id)]);
+  if (!member || !groupPhotoPilot(g)) return c.notFound();
+  const { around, before, after } = parse(z.object({
+    around: z.string().max(64).optional(), before: z.string().max(64).optional(), after: z.string().max(64).optional(),
+  }), c.req.query());
+
+  const conds = [eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"), isNotNull(groupMessage.photoKey),
+    isNull(groupMessage.photoHiddenAt), sql`not ${activeSuspension()}`];
+  if (blocked.size) conds.push(notInArray(groupMessage.userId, [...blocked]));
+  const position = sql`(${groupMessage.scheduledAt}, ${groupMessage.id})`;
+  // Se cuenta sobre todas las que puede ver esta persona, no por página: así da lo mismo desde dónde se pida
+  const notHogging = sql`${groupMessage.id} in (
+    select id from (
+      select ${groupMessage.id} as id, ${groupMessage.userId} as author,
+        lag(${groupMessage.userId}, 1) over w as newer_1, lag(${groupMessage.userId}, 2) over w as newer_2
+      from ${groupMessage} inner join ${schema.profile} on ${schema.profile.userId} = ${groupMessage.userId}
+      where ${and(...conds)}
+      window w as (order by ${groupMessage.scheduledAt} desc, ${groupMessage.id} desc)
+    ) seen where newer_1 is distinct from author or newer_2 is distinct from author)`;
+  const page = async (direction: "older" | "newer", pivot?: SQL) => {
+    const order = direction === "older" ? desc : asc;
+    const rows = await db.select({ m: groupMessage }).from(groupMessage)
+      .innerJoin(schema.profile, eq(schema.profile.userId, groupMessage.userId))
+      .where(and(...conds, notHogging, pivot && (direction === "older" ? sql`${position} < ${pivot}` : sql`${position} > ${pivot}`)))
+      .orderBy(order(groupMessage.scheduledAt), order(groupMessage.id)).limit(PHOTOS_PAGE + 1);
+    const list = rows.slice(0, PHOTOS_PAGE).map((r) => r.m);
+    return { list: direction === "older" ? list : list.reverse(), more: rows.length > PHOTOS_PAGE };
+  };
+
+  const anchorId = around ?? before ?? after;
+  if (!anchorId) {
+    const latest = await page("older");
+    return c.json({ photos: await serializeGroupMessages(latest.list, u.id), hasOlder: latest.more, hasNewer: false });
+  }
+  // El cursor es el mensaje, aunque su foto se haya ocultado o borrado mientras se miraban las demás
+  const [anchor] = await db.select({ id: groupMessage.id, at: groupMessage.scheduledAt }).from(groupMessage)
+    .where(and(eq(groupMessage.id, anchorId), eq(groupMessage.groupId, groupId)));
+  if (!anchor) throw new HTTPException(404, { message: "Esa foto ya no está disponible." });
+  const pivot = sql`(${anchor.at.toISOString()}::timestamptz, ${anchor.id}::text)`;
+  const empty = { list: [] as (typeof groupMessage.$inferSelect)[], more: false };
+  const [newer, own, older] = await Promise.all([
+    before ? empty : page("newer", pivot),
+    around ? db.select({ m: groupMessage }).from(groupMessage).innerJoin(schema.profile, eq(schema.profile.userId, groupMessage.userId))
+      .where(and(...conds, eq(groupMessage.id, anchor.id))) : [],
+    after ? empty : page("older", pivot),
+  ]);
+  const photos = await serializeGroupMessages([...newer.list, ...own.map((r) => r.m), ...older.list], u.id);
+  return c.json({ photos, hasNewer: newer.more, hasOlder: older.more });
 });
 
 groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {

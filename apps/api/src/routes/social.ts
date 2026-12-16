@@ -28,6 +28,7 @@ import { isMutedReporter, REPORT_SPAM_TARGETS, reportSpamStatus } from "../repor
 import { notifyStaff } from "../staff.js";
 import { warnIfReachingAutoSuspend } from "../autoSuspend.js";
 import { pollReportText } from "../polls.js";
+import { activeParaYa, paraYaKeys } from "../paraYa.js";
 
 const { profile, photo, block, report, conversation, conversationSettings, directMessage } = schema;
 
@@ -37,6 +38,34 @@ for (const p of ["/users/*", "/conversations", "/conversations/*", "/blocks", "/
 }
 
 // ---------- Perfiles de otras personas ----------
+
+/**
+ * "Esta foto debería estar tapada": quien tiene tapadas las fotos explícitas ve una que el modelo no marcó y avisa.
+ * Moderación la revisa en Fotos tapadas (status=flagged); si decide que sí, queda tapada para todos los que eligieron
+ * taparlas, y la decisión sirve para calibrar el modelo (ver explicit/calibration.ts). No es un reporte: no suma
+ * en el historial de nadie. Si moderación ya decidió sobre esa foto, el aviso queda anotado pero no la vuelve a abrir.
+ */
+socialRoutes.post("/users/:id/photos/:photoId/explicit-flag", async (c) => {
+  const me = c.get("user");
+  const owner = c.req.param("id");
+  if (owner === me.id) throw new HTTPException(400, { message: "Es tu foto" });
+  // Avisa quien eligió tapar las fotos explícitas: es a quien le tendría que haber llegado tapada
+  if (!c.get("profile")?.hideExplicit) throw new HTTPException(403, { message: "Para avisar, prendé \"Tapar fotos explícitas\" en Configuración" });
+  if (await isBlocked(me.id, owner)) return c.notFound();
+  const [p] = await db.select({ id: photo.id, explicit: photo.explicit, reviewedAt: photo.explicitReviewedAt }).from(photo)
+    .where(and(eq(photo.id, c.req.param("photoId")), eq(photo.userId, owner), eq(photo.isPrivate, false), eq(photo.kind, "photo")));
+  if (!p) return c.notFound();
+  await limit(me.id, "explicitFlag");
+  // Si ya está tapada o moderación ya decidió, no se guarda nada: el aviso no cambiaría nada (datos mínimos)
+  if (p.explicit || p.reviewedAt) return c.json({ ok: true });
+  const [added] = await db.insert(schema.explicitFlag).values({ photoId: p.id, userId: me.id })
+    .onConflictDoNothing().returning({ photoId: schema.explicitFlag.photoId });
+  if (added) {
+    await db.update(photo).set({ explicitFlaggedAt: new Date() })
+      .where(and(eq(photo.id, p.id), isNull(photo.explicitFlaggedAt), isNull(photo.explicitReviewedAt)));
+  }
+  return c.json({ ok: true });
+});
 
 socialRoutes.get("/users/:id", async (c) => {
   const me = c.get("user");
@@ -87,6 +116,8 @@ socialRoutes.get("/users/:id", async (c) => {
     hivStatus: p.hivStatus,
     lastTested: p.lastTested,
     photos: photos.map((x) => imageUrl(x.key)),
+    // Para avisar que una foto debería estar tapada (ver POST /users/:id/photos/:photoId/explicit-flag)
+    photoIds: photos.map((x) => x.id),
     // Cuáles se ven borrosas, en el mismo orden (si eligió tapar las fotos explícitas; las propias nunca)
     photosBlur: photos.map((x) => blurFor(mine, id, x.explicit)),
     // Para cada foto de `photos`, si está hecha con IA ("generated", "edited" o null)
@@ -116,6 +147,8 @@ socialRoutes.get("/users/:id", async (c) => {
     myToque: id === me.id ? null : await myRecentToque(me.id, id),
     sharedUntil: [...myGrants.values()].find((x) => x)?.toISOString() ?? null,
     distance: km != null ? distanceLabel(km) : null,
+    // Si ahora está en "para ya": hasta cuándo, el texto y las fotos
+    paraYa: (await activeParaYa([id], { own: id === me.id })).get(id) ?? null,
   });
 });
 
@@ -776,6 +809,14 @@ socialRoutes.post("/reports", async (c) => {
     // Perfil reportado por algo urgente (por ejemplo, una foto de una persona menor): sus fotos públicas quedan como prueba
     const pics = await db.select({ key: photo.key }).from(photo).where(and(eq(photo.userId, userId), eq(photo.isPrivate, false)));
     evidenceKeys = pics.map((p) => p.key);
+  }
+  if (!rest.messageId) {
+    // Su "para ya" dura media hora: si está activo, lo que se ve queda como prueba del reporte
+    const ready = (await activeParaYa([userId])).get(userId);
+    if (ready && !(await isBlocked(me.id, userId))) {
+      messageBody = ready.text;
+      evidenceKeys = [...evidenceKeys, ...(await paraYaKeys(userId))];
+    }
   }
   const [target] = await db.select({ name: profile.displayName }).from(profile).where(eq(profile.userId, userId));
   let captureKey: string | null = null;

@@ -4,4 +4,4 @@
  * el cartel para aceptar la versión nueva. `npm run lint:legal` (también en el CI) avisa si cambiaste un texto
  * sin decidir si es importante: ver scripts/check-legal.mjs.
  */
-export const TERMS_VERSION = "2026-12-09";
+export const TERMS_VERSION = "2026-12-16";

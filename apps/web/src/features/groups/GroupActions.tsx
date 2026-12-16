@@ -5,10 +5,11 @@ import { groupPath } from "./groupLink";
 import { GroupActionMenu } from "./GroupActionMenu";
 import { setGroupMuted } from "./groupNotifications";
 
-export function GroupActions({ group, onMutedChange, onLinkCopied, onPhotoPause, onAudioPause, onError }: {
+export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos, onPhotoPause, onAudioPause, onError }: {
   group: GroupInfo;
   onMutedChange: (muted: boolean) => void;
   onLinkCopied: () => void;
+  onViewPhotos?: () => void;
   onPhotoPause?: (paused: boolean) => Promise<void>;
   onAudioPause?: (paused: boolean) => Promise<void>;
   onError: (message: string) => void;
@@ -57,6 +58,7 @@ export function GroupActions({ group, onMutedChange, onLinkCopied, onPhotoPause,
             </Link>
           )}
           <Link to={infoPath} state={{ fromGroupChat: true }} onClick={close}>Ver detalles</Link>
+          {onViewPhotos && <button type="button" onClick={() => { close(); onViewPhotos(); }}>Ver fotos del grupo</button>}
           <button type="button" onClick={() => { close(); void share(); }}>Compartir grupo</button>
           {onPhotoPause && (
             <button type="button" onClick={() => { close(); void onPhotoPause(!group.photoUploadsPaused); }}>
