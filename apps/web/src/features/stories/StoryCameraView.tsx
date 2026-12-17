@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { upload, type Story } from "../../api";
 import { CameraIcon, CloseIcon, ImageIcon, RefreshIcon } from "../../components/Icons";
 import { aiFieldsFor } from "../photos/aiOrigin";
 import { PHOTO_ACCEPT, preparePhotoForUpload } from "../photos/preparePhoto";
 import { newMessageKey } from "../messages/outbox";
+import { StoryFrame } from "./StoryFrame";
 
 /** El lado más largo de la foto que se saca con la cámara. Con esto entra de sobra en el límite del API. */
 const MAX_CAPTURE_SIDE = 1600;
+/** El visor muestra las historias en un marco 9:16: la cámara en vivo y la captura usan el mismo encuadre. */
+const STORY_ASPECT = 9 / 16;
 
 type CameraState = "starting" | "ready" | "paused" | "denied" | "unsupported" | "failed";
 
@@ -43,6 +46,7 @@ function messageOf(err: unknown) {
 export function StoryCameraView() {
   const navigate = useNavigate();
   const location = useLocation();
+  const pageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -57,6 +61,10 @@ export function StoryCameraView() {
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   draftRef.current = draft;
+
+  useLayoutEffect(() => {
+    pageRef.current?.focus({ preventScroll: true });
+  }, []);
 
   function releaseCamera() {
     const stream = streamRef.current;
@@ -172,9 +180,23 @@ export function StoryCameraView() {
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight || preparing) return;
     setError("");
-    const scale = Math.min(1, MAX_CAPTURE_SIDE / Math.max(video.videoWidth, video.videoHeight));
-    const width = Math.max(1, Math.round(video.videoWidth * scale));
-    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    // Recorte centrado 9:16, igual que el `object-fit: cover` del video en vivo dentro del marco.
+    const sourceWidth = video.videoWidth;
+    const sourceHeight = video.videoHeight;
+    let sourceX = 0;
+    let sourceY = 0;
+    let cropWidth = sourceWidth;
+    let cropHeight = sourceHeight;
+    if (sourceWidth / sourceHeight > STORY_ASPECT) {
+      cropWidth = sourceHeight * STORY_ASPECT;
+      sourceX = (sourceWidth - cropWidth) / 2;
+    } else {
+      cropHeight = sourceWidth / STORY_ASPECT;
+      sourceY = (sourceHeight - cropHeight) / 2;
+    }
+    const scale = Math.min(1, MAX_CAPTURE_SIDE / Math.max(cropWidth, cropHeight));
+    const width = Math.max(1, Math.round(cropWidth * scale));
+    const height = Math.max(1, Math.round(cropHeight * scale));
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -183,7 +205,7 @@ export function StoryCameraView() {
       setError("No pudimos sacar la foto. Probá de nuevo.");
       return;
     }
-    context.drawImage(video, 0, 0, width, height);
+    context.drawImage(video, sourceX, sourceY, cropWidth, cropHeight, 0, 0, width, height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
     if (!alive.current) return;
     if (!blob) {
@@ -231,7 +253,7 @@ export function StoryCameraView() {
   const live = camera === "ready";
 
   return (
-    <div className="page story-camera">
+    <div ref={pageRef} className="page story-camera" tabIndex={-1}>
       <header className="story-camera__bar">
         <button type="button" className="iconbtn story-camera__iconbtn" onClick={close} disabled={publishing} aria-label="Cerrar la cámara">
           <CloseIcon />
@@ -245,9 +267,14 @@ export function StoryCameraView() {
 
       <div className="story-camera__stage">
         {draft ? (
-          <img className="story-camera__preview" src={draft.url} alt="Vista previa de tu historia" />
+          <StoryFrame fit="contain">
+            <img className="story-camera__preview" src={draft.url} alt="Vista previa de tu historia" />
+            <span className="story-camera__draft-label">Así se va a ver</span>
+          </StoryFrame>
         ) : live ? (
-          <video ref={videoRef} className="story-camera__video" muted playsInline autoPlay aria-label="Vista de la cámara" />
+          <StoryFrame fit="cover">
+            <video ref={videoRef} className="story-camera__video" muted playsInline autoPlay aria-label="Vista de la cámara" />
+          </StoryFrame>
         ) : camera === "starting" ? (
           <div className="story-camera__message" role="status">
             <span className="story-camera__spinner" aria-hidden="true" />
@@ -260,7 +287,6 @@ export function StoryCameraView() {
             {!error && <p className="story-camera__fallback-note">Podés elegir una foto de tu dispositivo.</p>}
           </div>
         )}
-        {draft && <span className="story-camera__draft-label">Así se va a ver</span>}
       </div>
 
       {error && (draft || live) && <p className="story-camera__error" role="alert">{error}</p>}

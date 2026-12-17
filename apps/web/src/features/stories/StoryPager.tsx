@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type TouchEvent as ReactTouchEvent,
@@ -12,17 +11,24 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { Story, StoryPerson } from "../../api";
-import { ChevronRightIcon, CloseIcon, FlagIcon, TrashIcon } from "../../components/Icons";
+import { CameraIcon, ChevronRightIcon, CloseIcon, FlagIcon, PauseIcon, PlayIcon, TrashIcon } from "../../components/Icons";
+import { ModalSheet } from "../../components/ModalSheet";
 import { UserName } from "../../components/UserName";
+import { useDesktop } from "../desktop/useDesktop";
 import { ExplicitVeil } from "../explicit/ExplicitVeil";
 import { useExplicitBlur } from "../explicit/useExplicitBlur";
 import { markTabSwipe } from "../navigation/pageTransition";
 import { TAB_PATHS } from "../navigation/useTabSwipe";
 import { AiChip } from "../photos/AiChip";
 import { StoryAvatar } from "./StoryAvatar";
+import { StoryDeleteDialog } from "./StoryDeleteDialog";
+import { StoryFrame } from "./StoryFrame";
+import { useMinuteTick } from "./useMinuteTick";
 
 /** Cada foto se ve 10 segundos; la barra de arriba se llena en ese tiempo y pasa sola a la siguiente. */
 const STORY_MS = 10_000;
+/** Una historia que ya no está se saltea enseguida (la barra corre rápido y también está el botón Siguiente). */
+const GONE_MS = 2_500;
 const TAB_SWIPE_DISTANCE = 64;
 const TAB_EDGE_GUTTER = 24;
 
@@ -62,7 +68,6 @@ export function StoryPager({
   onReport,
   onDelete,
   onLoadMore,
-  loadingMore = false,
   hasMore = false,
 }: {
   people: StoryPerson[];
@@ -72,11 +77,12 @@ export function StoryPager({
   onClose: () => void;
   onAdd: () => void;
   onReport: (person: StoryPerson, story: Story) => void;
-  onDelete: (story: Story) => Promise<boolean>;
-  onLoadMore?: () => void;
-  loadingMore?: boolean;
+  onDelete: (story: Story) => Promise<void>;
+  onLoadMore?: () => Promise<boolean>;
   hasMore?: boolean;
 }) {
+  useMinuteTick();
+  const desktop = useDesktop();
   const ordered = useMemo(() => orderedWithStories(people), [people]);
   const totalPeople = ordered.length;
   const startPerson = useMemo(() => {
@@ -85,11 +91,12 @@ export function StoryPager({
     return found >= 0 ? found : 0;
   }, [initialPersonId, ordered]);
 
+  const viewerRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const chromeRef = useRef<HTMLElement>(null);
+  const footRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLElement>(null);
   const tracks = useRef(new Map<string, HTMLDivElement>());
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const peopleRef = useRef<HTMLDivElement>(null);
-  const peopleCloseRef = useRef<HTMLButtonElement>(null);
   const programmaticPerson = useRef<number | null>(null);
   const programmaticStory = useRef<{ personId: string; index: number } | null>(null);
   const personTimer = useRef<number | undefined>(undefined);
@@ -99,9 +106,28 @@ export function StoryPager({
   const tabSwipe = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const onAddRef = useRef(onAdd);
+  onAddRef.current = onAdd;
+  const onDeleteRef = useRef(onDelete);
+  onDeleteRef.current = onDelete;
+  const pendingMore = useRef<Map<string, Set<string>> | null>(null);
+  const focusAfterDelete = useRef(false);
+  const peopleWasOpen = useRef(false);
+  const reportWasOpen = useRef(paused);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search, state: locationState } = useLocation();
   const currentTabIndex = TAB_PATHS.indexOf(pathname as (typeof TAB_PATHS)[number]);
+
+  // Abrir el visor suma un paso al historial con una marca propia: Atrás lo cierra y deja el índice a la vista.
+  const [mark] = useState(() => Math.random().toString(36).slice(2));
+  const ownEntry = () => (window.history.state?.usr as { storiesViewer?: string } | null)?.storiesViewer === mark;
+  const pushed = useRef(false);
+  function closeViewer() {
+    if (ownEntry()) navigate(-1);
+    closeRef.current();
+  }
+  const closeViewerRef = useRef(closeViewer);
+  closeViewerRef.current = closeViewer;
 
   const [personIndex, setPersonIndex] = useState(startPerson);
   const [storyIndex, setStoryIndex] = useState(0);
@@ -109,18 +135,34 @@ export function StoryPager({
   const [holding, setHolding] = useState(false);
   const [pageHidden, setPageHidden] = useState(() => typeof document !== "undefined" && document.hidden);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
-  const [deleting, setDeleting] = useState(false);
+  const [loaded, setLoaded] = useState<Set<string>>(() => new Set());
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const [manualPaused, setManualPaused] = useState(false);
+  const [focusInControls, setFocusInControls] = useState(false);
+  const [restart, setRestart] = useState(0);
+  const [deleteTarget, setDeleteTarget] = useState<{ story: Story; position: number; total: number } | null>(null);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [moreError, setMoreError] = useState("");
   const hide = useExplicitBlur();
 
   const activePerson = personIndex < totalPeople ? ordered[personIndex] ?? null : null;
   const position = activePerson ? Math.min(storyIndex, activePerson.stories.length - 1) : 0;
   const activeStory = activePerson ? activePerson.stories[position] ?? null : null;
+  const activeFailed = Boolean(activeStory && failed.has(activeStory.id));
+  const activeReady = Boolean(activeStory && (loaded.has(activeStory.id) || failed.has(activeStory.id)));
   const end = !activePerson;
   const blurred = Boolean(
     activePerson && activeStory && hide({ id: activePerson.id, explicit: activeStory.explicit === true }),
   );
   const needsReveal = Boolean(blurred && activeStory && !revealed.has(activeStory.id));
-  const pausedNow = paused || holding || pageHidden || peopleOpen || deleting || needsReveal;
+  const pausedNow = paused
+    || holding
+    || pageHidden
+    || peopleOpen
+    || deleteTarget !== null
+    || needsReveal
+    || focusInControls
+    || manualPaused;
 
   const own = people.find((person) => person.mine);
   const ownIndex = own ? ordered.findIndex((person) => person.id === own.id) : -1;
@@ -196,6 +238,22 @@ export function StoryPager({
     } else if (personIndex > 0) {
       const previous = ordered[personIndex - 1];
       goToPerson(personIndex - 1, previous.stories.length - 1);
+    } else {
+      setRestart((value) => value + 1);
+    }
+  }
+
+  function focusViewer() {
+    window.requestAnimationFrame(() => {
+      if (viewerRef.current?.isConnected) viewerRef.current.focus({ preventScroll: true });
+    });
+  }
+
+  function goAdd() {
+    if (ownEntry()) {
+      navigate("/historias/nueva", { replace: true, state: { cameraFrom: "/historias" } });
+    } else {
+      onAddRef.current();
     }
   }
 
@@ -211,12 +269,60 @@ export function StoryPager({
       const track = tracks.current.get(person.id);
       if (track) track.scrollLeft = 0;
     }
-    dialogRef.current?.focus({ preventScroll: true });
-  }, [startPerson]);
+    viewerRef.current?.focus({ preventScroll: true });
+    // Solo al montar el visor: abrirlo de nuevo lo remonta con su persona inicial.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
-    if (totalPeople === 0) closeRef.current();
+    // Una sola vez, aunque React monte dos veces en desarrollo.
+    if (!pushed.current) {
+      pushed.current = true;
+      navigate(`${pathname}${search}`, {
+        state: { ...(locationState ?? {}), storiesViewer: mark },
+        preventScrollReset: true,
+      });
+    }
+    const back = () => {
+      if (!ownEntry()) closeRef.current();
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (totalPeople === 0) closeViewerRef.current();
   }, [totalPeople]);
+
+  useLayoutEffect(() => {
+    if (deleteTarget || !focusAfterDelete.current) return;
+    focusAfterDelete.current = false;
+    viewerRef.current?.focus({ preventScroll: true });
+    focusViewer();
+  }, [deleteTarget]);
+
+  // Al cerrar la hoja Personas (Escape, X, tocando afuera o eligiendo a alguien), el foco vuelve al visor y no al
+  // botón del pie: así la barra retoma en la misma foto en vez de quedar pausada por el foco en el chrome.
+  useLayoutEffect(() => {
+    if (peopleOpen) {
+      peopleWasOpen.current = true;
+      return;
+    }
+    if (!peopleWasOpen.current) return;
+    peopleWasOpen.current = false;
+    viewerRef.current?.focus({ preventScroll: true });
+    focusViewer();
+  }, [peopleOpen]);
+
+  // Al cerrar (o enviar y cerrar) el diálogo de reportar, el foco vuelve al visor por la misma razón.
+  useLayoutEffect(() => {
+    const wasOpen = reportWasOpen.current;
+    reportWasOpen.current = paused;
+    if (paused || !wasOpen) return;
+    viewerRef.current?.focus({ preventScroll: true });
+    focusViewer();
+  }, [paused]);
 
   useEffect(() => {
     setPersonIndex((current) => Math.min(current, totalPeople));
@@ -227,10 +333,15 @@ export function StoryPager({
     setStoryIndex((current) => Math.min(current, activePerson.stories.length - 1));
   }, [activePerson]);
 
+  // Si se borra la última foto de la persona o cambia la cantidad, la track queda en una foto que existe.
   useEffect(() => {
-    if (peopleOpen) peopleCloseRef.current?.focus({ preventScroll: true });
-    else dialogRef.current?.focus({ preventScroll: true });
-  }, [peopleOpen]);
+    if (!activePerson) return;
+    if (storyIndex <= activePerson.stories.length - 1) return;
+    const target = Math.max(0, activePerson.stories.length - 1);
+    setStoryIndex(target);
+    const track = tracks.current.get(activePerson.id);
+    if (track) track.scrollTo({ left: target * track.clientWidth, behavior: "auto" });
+  }, [activePerson, storyIndex]);
 
   useEffect(() => {
     const onVisibility = () => setPageHidden(document.hidden);
@@ -252,6 +363,35 @@ export function StoryPager({
   useEffect(() => () => {
     if (personTimer.current !== undefined) window.clearTimeout(personTimer.current);
     if (storyTimer.current !== undefined) window.clearTimeout(storyTimer.current);
+  }, []);
+
+  // El avance se pausa mientras el foco está en el encabezado, el pie o el riel (por ejemplo, sobre "Borrar").
+  useEffect(() => {
+    const update = () => {
+      const active = document.activeElement;
+      const inside = Boolean(active && (
+        chromeRef.current?.contains(active)
+        || footRef.current?.contains(active)
+        || railRef.current?.contains(active)
+      ));
+      setFocusInControls(inside);
+    };
+    let scheduled = false;
+    const schedule = () => {
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        update();
+      });
+    };
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", schedule);
+    update();
+    return () => {
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", schedule);
+    };
   }, []);
 
   function onPersonScroll() {
@@ -285,41 +425,37 @@ export function StoryPager({
     if (index !== storyIndex) setStoryIndex(index);
   }
 
-  function focusables() {
-    const root = peopleOpen ? peopleRef.current : dialogRef.current;
-    if (!root) return [];
-    return Array.from(root.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )).filter((element) => element.offsetParent !== null && !element.closest("[inert]"));
-  }
-
-  function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Tab") {
-      const items = focusables();
-      if (!items.length) {
-        event.preventDefault();
-        dialogRef.current?.focus();
-        return;
-      }
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-      return;
-    }
-    if (paused) return;
+  // Teclado: flechas, Home/End, Escape y barra espaciadora para pausar/reanudar. Se escucha en window para que
+  // funcione aunque el foco haya quedado en el cuerpo después de tocar la foto; con un diálogo modal abierto no corre.
+  const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
+  keyHandler.current = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("dialog, input, textarea, select, [contenteditable='true']")) return;
     if (event.key === "Escape") {
+      if (peopleOpen || deleteTarget) return;
       event.preventDefault();
-      if (peopleOpen) setPeopleOpen(false);
-      else onClose();
+      closeViewerRef.current();
       return;
     }
-    if (peopleOpen) return;
+    if (event.repeat) return;
+    if (event.key === " " || event.key === "Spacebar") {
+      if (end) return;
+      if (target?.closest("button, a, [role='button'], [role='link']")) return;
+      event.preventDefault();
+      togglePause();
+      return;
+    }
+    if (end) {
+      if (event.key === "ArrowUp" || event.key === "PageUp") {
+        event.preventDefault();
+        goToPerson(totalPeople - 1, 0);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        prevSlide();
+      }
+      return;
+    }
     if (event.key === "ArrowRight") {
       event.preventDefault();
       nextSlide();
@@ -339,29 +475,102 @@ export function StoryPager({
       event.preventDefault();
       goToPerson(totalPeople);
     }
-  }
+  };
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => keyHandler.current(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   function openPerson(person: StoryPerson) {
     setPeopleOpen(false);
     if (!person.stories.length) {
-      if (person.mine) onAdd();
+      if (person.mine) goAdd();
       return;
     }
     const index = ordered.findIndex((item) => item.id === person.id);
     if (index >= 0) goToPerson(index, 0);
+    focusViewer();
   }
 
-  async function removeCurrent() {
-    if (!activeStory || !activePerson?.mine || deleting) return;
-    setDeleting(true);
-    try {
-      await onDelete(activeStory);
-    } finally {
-      setDeleting(false);
-    }
+  function goToOwn() {
+    if (ownIndex >= 0) goToPerson(ownIndex, 0);
+    focusViewer();
   }
+
+  function togglePause() {
+    setManualPaused((value) => !value);
+    // El foco en el chrome pausa el avance: al usar el botón, vuelve al visor para que mande el estado del botón.
+    focusViewer();
+  }
+
+  function markLoaded(id: string) {
+    setLoaded((current) => (current.has(id) ? current : new Set(current).add(id)));
+  }
+
+  function markFailed(id: string) {
+    setFailed((current) => (current.has(id) ? current : new Set(current).add(id)));
+  }
+
+  function openDelete() {
+    if (!activeStory || !activePerson?.mine || activeFailed) return;
+    setDeleteTarget({ story: activeStory, position: position + 1, total: activePerson.stories.length });
+  }
+
+  async function loadMoreFromEnd() {
+    if (!onLoadMore || !hasMore || moreLoading) return;
+    setMoreLoading(true);
+    setMoreError("");
+    const before = new Map(ordered.map((person) => [person.id, new Set(person.stories.map((story) => story.id))]));
+    pendingMore.current = before;
+    const ok = await onLoadMore();
+    if (!ok) {
+      pendingMore.current = null;
+      setMoreLoading(false);
+      setMoreError("No pudimos cargar más historias. Probá de nuevo.");
+      return;
+    }
+    setMoreLoading(false);
+    // Si la respuesta no sumó a nadie (o la lista no cambió), no dejamos el pendiente colgado.
+    window.setTimeout(() => {
+      if (pendingMore.current === before) {
+        pendingMore.current = null;
+        focusViewer();
+      }
+    }, 500);
+  }
+
+  // Al llegar personas nuevas desde el final, llevar el scroll y el foco a la primera historia nueva.
+  // Se espera a que la lista cambie de verdad: el render de "Cargando…" también recrea `ordered` sin sumar a nadie.
+  useEffect(() => {
+    const before = pendingMore.current;
+    if (!before) return;
+    for (let pi = 0; pi < ordered.length; pi += 1) {
+      const person = ordered[pi];
+      const seen = before.get(person.id);
+      if (!seen) {
+        if (person.stories.length) {
+          pendingMore.current = null;
+          goToPerson(pi, 0);
+          viewerRef.current?.focus({ preventScroll: true });
+          return;
+        }
+        continue;
+      }
+      const fresh = person.stories.findIndex((story) => !seen.has(story.id));
+      if (fresh >= 0) {
+        pendingMore.current = null;
+        goToPerson(pi, fresh);
+        viewerRef.current?.focus({ preventScroll: true });
+        return;
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordered]);
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if ((event.target as HTMLElement).closest("button, a, .explicit-veil")) return;
     programmaticPerson.current = null;
     programmaticStory.current = null;
     setHolding(true);
@@ -391,7 +600,7 @@ export function StoryPager({
   }
 
   function onTabSwipeStart(event: ReactTouchEvent<HTMLDivElement>) {
-    if (paused || peopleOpen || currentTabIndex < 0 || event.touches.length !== 1) return;
+    if (paused || peopleOpen || deleteTarget || currentTabIndex < 0 || event.touches.length !== 1) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest("button, a, input, textarea, select, [contenteditable], .explicit-veil")) return;
     const { clientX, clientY } = event.touches[0];
@@ -432,7 +641,9 @@ export function StoryPager({
     const next = TAB_PATHS[currentTabIndex + step];
     if (!next) return;
     markTabSwipe();
-    void navigate(next);
+    // Si el visor ya había sumado su propia entrada, se reemplaza: el gesto no deja pasos de historial de más.
+    if (ownEntry()) void navigate(next, { replace: true });
+    else void navigate(next);
   }
 
   function onTabSwipeCancel() {
@@ -446,7 +657,6 @@ export function StoryPager({
       return;
     }
     if (!activePerson || !activeStory) return;
-    if (activePerson.stories.length <= 1) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - rect.left;
     if (x < rect.width / 3) prevSlide();
@@ -455,186 +665,261 @@ export function StoryPager({
 
   if (!totalPeople) return null;
 
+  const barDuration = activeFailed ? GONE_MS : STORY_MS;
+  const activeStoryId = activeStory?.id;
+
   return (
     <div
-      ref={dialogRef}
+      ref={viewerRef}
       className="story-pager"
-      role="dialog"
-      aria-modal="true"
+      role="region"
       aria-label="Historias"
       tabIndex={-1}
-      onKeyDown={onKeyDown}
     >
-      <div
-        ref={scrollerRef}
-        className="story-pager__scroll"
-        onScroll={onPersonScroll}
-        onClick={onStageClick}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        onPointerLeave={() => setHolding(false)}
-        onTouchStart={onTabSwipeStart}
-        onTouchMove={onTabSwipeMove}
-        onTouchEnd={onTabSwipeEnd}
-        onTouchCancel={onTabSwipeCancel}
-      >
-        {ordered.map((person, personPosition) => (
-          <div
-            key={person.id}
-            className="story-pager__person"
-            data-active={personPosition === personIndex ? "true" : undefined}
-            aria-label={person.mine ? "Tu historia" : `Historias de ${person.name}`}
-            inert={personPosition !== personIndex}
-          >
-            <div
-              ref={(element) => {
-                if (element) tracks.current.set(person.id, element);
-                else tracks.current.delete(person.id);
-              }}
-              className="story-pager__track"
-              onScroll={(event) => onStoryScroll(person, event)}
-            >
-              {person.stories.map((story, storyPosition) => {
-                const hidden = Boolean(hide({ id: person.id, explicit: story.explicit === true }) && !revealed.has(story.id));
-                return (
-                  <article
-                    key={story.id}
-                    className={`story-pager__slide${hidden ? " story-pager__slide--hidden" : ""}`}
-                    aria-label={slideLabel(person, storyPosition)}
-                  >
-                    <div className="story-pager__frame">
-                      <img className="story-pager__bg" src={story.url} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />
-                      <img
-                        className="story-pager__photo"
-                        src={story.url}
-                        alt={`Historia de ${person.mine ? "tu cuenta" : person.name}`}
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        onError={(event) => {
-                          event.currentTarget.style.visibility = "hidden";
-                          const parent = event.currentTarget.parentElement;
-                          parent?.classList.add("story-pager__frame--error");
-                        }}
-                      />
-                      {hidden && (
-                        <ExplicitVeil
-                          onReveal={() => setRevealed((current) => new Set(current).add(story.id))}
-                        />
-                      )}
-                      <p className="story-pager__gone">Esta historia ya no está</p>
-                      <AiChip origin={story.ai} className="ai-chip--viewer" />
-                      <span className="sr-only">Foto {storyPosition + 1} de {person.stories.length}</span>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-
-        <section className="story-pager__end" aria-label="Fin de las historias" inert={!end}>
-          <div className="story-pager__end-inner">
-            <p className="story-pager__end-title">Eso es todo por ahora</p>
-            <p className="story-pager__end-text">Las historias se borran solas a las 24 horas.</p>
-            <button type="button" className="btn btn--primary" onClick={onAdd}>Sacar una foto</button>
-            <button type="button" className="btn story-pager__end-secondary" onClick={() => setPeopleOpen(true)}>Ver personas</button>
-            {hasMore && onLoadMore && (
-              <button type="button" className="btn story-pager__end-secondary" onClick={onLoadMore} disabled={loadingMore}>
-                {loadingMore ? "Cargando…" : "Ver más historias"}
-              </button>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <div className="story-pager__shade" aria-hidden="true" />
-
-      <header className="story-pager__chrome">
-        {!end && activePerson && activeStory && (
-          <div className="story-pager__bars" aria-hidden="true">
-            {activePerson.stories.map((story, index) => {
-              const state = index < position ? "done" : index === position ? "current" : "future";
+      {desktop && (
+        <aside ref={railRef} className="story-pager__rail" aria-label="Personas">
+          <h2 className="story-pager__rail-title">Personas</h2>
+          <div className="story-pager__rail-list">
+            {peopleList.map((person) => {
+              const latest = person.stories[person.stories.length - 1];
+              const count = person.stories.length;
               return (
-                <span key={story.id} className={`story-pager__bar story-pager__bar--${state}`}>
-                  {index === position && (
-                    <span
-                      key={story.id}
-                      className="story-pager__bar-fill"
-                      style={{ animationDuration: `${STORY_MS}ms`, animationPlayState: pausedNow ? "paused" : "running" }}
-                      onAnimationEnd={nextSlide}
-                    />
-                  )}
-                </span>
+                <button
+                  type="button"
+                  key={person.id}
+                  className="story-rail-person"
+                  aria-current={activePerson?.id === person.id ? "true" : undefined}
+                  onClick={() => openPerson(person)}
+                >
+                  <StoryAvatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
+                  <span className="story-person__who">
+                    <span className="story-person__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
+                    <span className="story-person__meta">
+                      {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
+                    </span>
+                  </span>
+                </button>
               );
             })}
           </div>
-        )}
+        </aside>
+      )}
 
-        <div className="story-pager__head">
-          {!end && activePerson && (
-            <StoryAvatar person={activePerson} blur={blurred} className="story-pager__avatar" />
-          )}
-          <div className="story-pager__who">
-            {end ? (
-              <span className="story-pager__name">Historias</span>
-            ) : activePerson ? (
-              <h2 className="story-pager__name">{activePerson.mine ? "Tu historia" : <UserName name={activePerson.name} />}</h2>
-            ) : null}
-            {!end && activePerson && activeStory && (
-              <span className="story-pager__meta">
-                {agoLabel(activeStory.createdAt)} · {position + 1} de {activePerson.stories.length}
-              </span>
-            )}
+      <div className="story-pager__main">
+        <div className="story-pager__shell">
+          <div
+            ref={scrollerRef}
+            className="story-pager__scroll"
+            onScroll={onPersonScroll}
+            onClick={onStageClick}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onPointerLeave={() => setHolding(false)}
+            onTouchStart={onTabSwipeStart}
+            onTouchMove={onTabSwipeMove}
+            onTouchEnd={onTabSwipeEnd}
+            onTouchCancel={onTabSwipeCancel}
+          >
+            {ordered.map((person, personPosition) => (
+              <div
+                key={person.id}
+                className="story-pager__person"
+                data-active={personPosition === personIndex ? "true" : undefined}
+                aria-label={person.mine ? "Tu historia" : `Historias de ${person.name}`}
+                inert={personPosition !== personIndex}
+              >
+                <div
+                  ref={(element) => {
+                    if (element) tracks.current.set(person.id, element);
+                    else tracks.current.delete(person.id);
+                  }}
+                  className="story-pager__track"
+                  onScroll={(event) => onStoryScroll(person, event)}
+                >
+                  {person.stories.map((story, storyPosition) => {
+                    const hidden = Boolean(hide({ id: person.id, explicit: story.explicit === true }) && !revealed.has(story.id));
+                    const storyFailed = failed.has(story.id);
+                    const isActive = personPosition === personIndex && storyPosition === position;
+                    const showLoader = isActive && !loaded.has(story.id) && !storyFailed;
+                    return (
+                      <article
+                        key={story.id}
+                        className={`story-pager__slide${hidden ? " story-pager__slide--hidden" : ""}`}
+                        aria-label={slideLabel(person, storyPosition)}
+                        inert={storyPosition !== position}
+                      >
+                        <StoryFrame fit="contain" className="story-pager__frame">
+                          <img
+                            className="story-pager__photo"
+                            src={story.url}
+                            alt={`Historia de ${person.mine ? "tu cuenta" : person.name}`}
+                            loading={isActive ? "eager" : "lazy"}
+                            decoding="async"
+                            draggable={false}
+                            onLoad={() => markLoaded(story.id)}
+                            onError={() => markFailed(story.id)}
+                            ref={(element) => {
+                              if (!element?.complete) return;
+                              if (element.naturalWidth > 0) markLoaded(story.id);
+                              else markFailed(story.id);
+                            }}
+                          />
+                          {showLoader && <span className="story-pager__loader" aria-hidden="true" />}
+                          {hidden && !storyFailed && (
+                            <ExplicitVeil
+                              onReveal={() => setRevealed((current) => new Set(current).add(story.id))}
+                            />
+                          )}
+                          {storyFailed && (
+                            <div className="story-pager__gone">
+                              <p role="status">Esta historia ya no está</p>
+                              <button type="button" className="btn btn--small story-pager__gone-next" onClick={nextSlide}>
+                                Siguiente
+                              </button>
+                            </div>
+                          )}
+                          <span className="sr-only">Foto {storyPosition + 1} de {person.stories.length}</span>
+                        </StoryFrame>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            <section className="story-pager__end" aria-label="Fin del recorrido" inert={!end}>
+              <div className="story-pager__end-inner">
+                <p className="story-pager__end-title">Eso es todo por ahora</p>
+                <p className="story-pager__end-text">Las historias se borran solas a las 24 horas.</p>
+                <button type="button" className="btn btn--primary" onClick={goAdd}>Sacar una foto</button>
+                {!desktop && (
+                  <button type="button" className="btn story-pager__end-secondary" onClick={() => setPeopleOpen(true)}>Ver personas</button>
+                )}
+                {hasMore && onLoadMore && (
+                  <>
+                    {moreError && <p className="story-pager__more-error" role="alert">No pudimos cargar más historias. Probá de nuevo.</p>}
+                    <button
+                      type="button"
+                      className="btn story-pager__end-secondary"
+                      aria-disabled={moreLoading ? true : undefined}
+                      onClick={() => void loadMoreFromEnd()}
+                    >
+                      {moreLoading ? "Cargando…" : moreError ? "Reintentar" : "Ver más historias"}
+                    </button>
+                  </>
+                )}
+              </div>
+            </section>
           </div>
-          <div className="story-pager__actions">
+
+          <div className="story-pager__shade" aria-hidden="true" />
+          {!end && activeStory && !activeFailed && (
+            <AiChip origin={activeStory.ai} className="ai-chip--story" />
+          )}
+
+          <header ref={chromeRef} className="story-pager__chrome">
             {!end && activePerson && activeStory && (
-              activePerson.mine ? (
-                <button
-                  type="button"
-                  className="iconbtn"
-                  aria-label="Borrar esta historia"
-                  onClick={() => void removeCurrent()}
-                  disabled={deleting}
-                >
-                  <TrashIcon />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="iconbtn"
-                  aria-label="Reportar esta historia"
-                  onClick={() => onReport(activePerson, activeStory)}
-                >
-                  <FlagIcon />
-                </button>
-              )
+              <div className="story-pager__bars" aria-hidden="true">
+                {activePerson.stories.map((story, index) => {
+                  const state = index < position ? "done" : index === position ? "current" : "future";
+                  const ready = loaded.has(story.id) || failed.has(story.id);
+                  return (
+                    <span key={story.id} className={`story-pager__bar story-pager__bar--${state}`}>
+                      {index === position && ready && (
+                        <span
+                          key={`${activeStoryId}-${restart}`}
+                          className="story-pager__bar-fill"
+                          style={{
+                            animationDuration: `${barDuration}ms`,
+                            animationPlayState: pausedNow ? "paused" : "running",
+                          }}
+                          onAnimationEnd={(event) => {
+                            if (event.animationName !== "story-bar-fill") return;
+                            nextSlide();
+                          }}
+                        />
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
             )}
-            <button type="button" className="iconbtn" aria-label="Cerrar historias" onClick={onClose}>
-              <CloseIcon />
+
+            <div className="story-pager__head">
+              {!end && activePerson && (
+                <StoryAvatar person={activePerson} blur={blurred} className="story-pager__avatar" />
+              )}
+              <div className="story-pager__who">
+                {end ? (
+                  <span className="story-pager__name">Historias</span>
+                ) : activePerson ? (
+                  <h2 className="story-pager__name">{activePerson.mine ? "Tu historia" : <UserName name={activePerson.name} />}</h2>
+                ) : null}
+                {!end && activePerson && activeStory && (
+                  <span className="story-pager__meta">
+                    {agoLabel(activeStory.createdAt)} · {position + 1} de {activePerson.stories.length}
+                  </span>
+                )}
+              </div>
+              <div className="story-pager__actions">
+                {!end && activePerson && activeStory && !activeFailed && (
+                  activePerson.mine ? (
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label="Borrar esta historia"
+                      onClick={openDelete}
+                    >
+                      <TrashIcon />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label="Reportar esta historia"
+                      onClick={() => onReport(activePerson, activeStory)}
+                    >
+                      <FlagIcon />
+                    </button>
+                  )
+                )}
+                {!end && activeStory && (
+                  <button
+                    type="button"
+                    className="iconbtn"
+                    aria-label={manualPaused ? "Reanudar historias" : "Pausar historias"}
+                    aria-pressed={manualPaused}
+                    onClick={togglePause}
+                  >
+                    {manualPaused ? <PlayIcon /> : <PauseIcon />}
+                  </button>
+                )}
+                <button type="button" className="iconbtn" aria-label="Cerrar historias" onClick={closeViewer}>
+                  <CloseIcon />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <div ref={footRef} className="story-pager__foot">
+            {!desktop && (
+              <button type="button" className="story-pager__pill" onClick={() => setPeopleOpen(true)}>
+                Personas
+              </button>
+            )}
+            {!end && ownIndex >= 0 && activePerson && activePerson.id !== own?.id && (
+              <button type="button" className="story-pager__pill" onClick={goToOwn}>
+                Tu historia
+              </button>
+            )}
+            <span className="story-pager__spacer" />
+            <button type="button" className="story-pager__pill story-pager__pill--icon" aria-label="Sacar una foto" onClick={goAdd}>
+              <CameraIcon />
             </button>
           </div>
         </div>
-      </header>
-
-      <div className="story-pager__foot">
-        <button type="button" className="story-pager__pill" onClick={() => setPeopleOpen(true)}>
-          Personas
-        </button>
-        {!end && ownIndex >= 0 && activePerson && activePerson.id !== own?.id && (
-          <button type="button" className="story-pager__pill" onClick={() => goToPerson(ownIndex, 0)}>
-            Tu historia
-          </button>
-        )}
-        <span className="story-pager__spacer" />
-        <button type="button" className="story-pager__pill story-pager__pill--icon" aria-label="Agregar historia" onClick={onAdd}>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 8h3l1.5-2h7L17 8h3v11H4z" />
-            <circle cx="12" cy="13" r="3.5" />
-          </svg>
-        </button>
       </div>
 
       <p className="sr-only" aria-live="polite">
@@ -642,41 +927,55 @@ export function StoryPager({
       </p>
 
       {peopleOpen && (
-        <div className="sheet-backdrop story-pager__people" onClick={() => setPeopleOpen(false)}>
-          <div
-            ref={peopleRef}
-            className="sheet sheet--list"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="story-people-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="sheet__head">
-              <h2 id="story-people-title">Personas</h2>
-              <button ref={peopleCloseRef} type="button" className="iconbtn" aria-label="Cerrar personas" onClick={() => setPeopleOpen(false)}>
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="story-people__list">
-              {peopleList.map((person) => {
-                const latest = person.stories[person.stories.length - 1];
-                const count = person.stories.length;
-                return (
-                  <button type="button" key={person.id} className="story-person" onClick={() => openPerson(person)}>
-                    <StoryAvatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
-                    <span className="story-person__who">
-                      <span className="story-person__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
-                      <span className="story-person__meta">
-                        {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
+        <ModalSheet labelledBy="story-people-title" sheetClassName="sheet--list" onClose={() => setPeopleOpen(false)}>
+          {(close) => (
+            <>
+              <div className="sheet__head">
+                <h2 id="story-people-title">Personas</h2>
+                <button type="button" className="iconbtn" aria-label="Cerrar personas" onClick={() => close()}>
+                  <CloseIcon />
+                </button>
+              </div>
+              <div className="story-people__list">
+                {peopleList.map((person) => {
+                  const latest = person.stories[person.stories.length - 1];
+                  const count = person.stories.length;
+                  return (
+                    <button
+                      type="button"
+                      key={person.id}
+                      className="story-person"
+                      aria-current={activePerson?.id === person.id ? "true" : undefined}
+                      onClick={() => openPerson(person)}
+                    >
+                      <StoryAvatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
+                      <span className="story-person__who">
+                        <span className="story-person__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
+                        <span className="story-person__meta">
+                          {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
+                        </span>
                       </span>
-                    </span>
-                    <ChevronRightIcon />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+                      <ChevronRightIcon />
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </ModalSheet>
+      )}
+
+      {deleteTarget && (
+        <StoryDeleteDialog
+          position={deleteTarget.position}
+          total={deleteTarget.total}
+          onDelete={() => onDeleteRef.current(deleteTarget.story)}
+          onClose={() => {
+            // También al cancelar: el foco vuelve al visor y la barra retoma si la foto sigue ahí.
+            focusAfterDelete.current = true;
+            setDeleteTarget(null);
+          }}
+        />
       )}
     </div>
   );

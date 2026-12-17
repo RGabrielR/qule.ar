@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, type StoriesFeed, type Story, type StoryPerson } from "../../api";
 import { useMe } from "../../App";
@@ -11,6 +11,7 @@ import { usePullToRefresh } from "../navigation/pullToRefresh";
 import { useTabTransition } from "../navigation/pageTransition";
 import { StoryAvatar } from "./StoryAvatar";
 import { agoLabel, StoryPager } from "./StoryPager";
+import { useMinuteTick } from "./useMinuteTick";
 
 type Pager = { personId: string };
 type Reporting = { person: StoryPerson; story: Story };
@@ -30,17 +31,21 @@ function mergePeople(current: StoryPerson[], incoming: StoryPerson[]) {
 }
 
 export function StoriesFeed() {
+  useMinuteTick();
   const navigate = useNavigate();
   const { me } = useMe();
   const enter = useTabTransition();
   const pageRef = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
   const autoOpened = useRef(false);
+  const focusBeforePager = useRef<HTMLElement | null>(null);
+  const pagerWasOpen = useRef(false);
   const hide = useExplicitBlur();
 
   const [people, setPeople] = useState<StoryPerson[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [moreError, setMoreError] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pager, setPager] = useState<Pager | null>(null);
@@ -56,12 +61,13 @@ export function StoriesFeed() {
       if (controller.signal.aborted) return;
       setPeople(data.people);
       setNextCursor(data.nextCursor);
-      setError("");
+      setLoadError("");
+      setMoreError("");
       setStatus("ready");
     } catch (err) {
       if (controller.signal.aborted) return;
       setStatus((current) => current === "ready" ? current : "error");
-      setError(err instanceof Error && err.message ? err.message : "No pudimos cargar las historias. Probá de nuevo.");
+      setLoadError(err instanceof Error && err.message ? err.message : "No pudimos cargar las historias. Probá de nuevo.");
     } finally {
       if (request.current === controller) request.current = null;
     }
@@ -74,19 +80,26 @@ export function StoriesFeed() {
 
   const pull = usePullToRefresh(pageRef, load);
 
-  async function loadMore() {
-    if (!nextCursor || loadingMore) return;
+  async function loadMore(): Promise<boolean> {
+    if (!nextCursor || loadingMore) return false;
     setLoadingMore(true);
+    setMoreError("");
     try {
       const data = await api<StoriesFeed>(`/stories?before=${encodeURIComponent(nextCursor)}`);
       setPeople((current) => mergePeople(current, data.people));
       setNextCursor(data.nextCursor);
-      setError("");
+      return true;
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "No pudimos cargar más historias. Probá de nuevo.");
+      setMoreError(err instanceof Error && err.message ? err.message : "No pudimos cargar más historias. Probá de nuevo.");
+      return false;
     } finally {
       setLoadingMore(false);
     }
+  }
+
+  function rememberFocus() {
+    const active = document.activeElement;
+    focusBeforePager.current = active instanceof HTMLElement && active !== document.body ? active : null;
   }
 
   function goCamera() {
@@ -98,18 +111,11 @@ export function StoriesFeed() {
   }
 
   async function removeStory(story: Story) {
-    if (!confirm("¿Borrar esta historia? No se puede deshacer.")) return false;
-    try {
-      await api(`/stories/${story.id}`, { method: "DELETE" });
-      setPeople((current) => current.flatMap((entry) => {
-        const stories = entry.stories.filter((item) => item.id !== story.id);
-        return stories.length ? [{ ...entry, stories }] : [];
-      }));
-      return true;
-    } catch (err) {
-      alert(err instanceof Error && err.message ? err.message : "No pudimos borrar la historia. Probá de nuevo.");
-      return false;
-    }
+    await api(`/stories/${story.id}`, { method: "DELETE" });
+    setPeople((current) => current.flatMap((entry) => {
+      const stories = entry.stories.filter((item) => item.id !== story.id);
+      return stories.length ? [{ ...entry, stories }] : [];
+    }));
   }
 
   const mine = people.find((person) => person.mine);
@@ -129,20 +135,49 @@ export function StoriesFeed() {
   useEffect(() => {
     if (status !== "ready" || autoOpened.current || !firstWithStories) return;
     autoOpened.current = true;
+    rememberFocus();
     setPager({ personId: firstWithStories.id });
   }, [status, firstWithStories]);
+
+  // Si se borró la última historia, el visor ya no tiene nada que mostrar: se cierra y el foco vuelve al índice.
+  useEffect(() => {
+    if (pager && !hasStories) setPager(null);
+  }, [pager, hasStories]);
+
+  // Al cerrar el visor, el foco vuelve a donde estaba o a un control visible del índice (nunca queda en el body).
+  // Va en layout effect y sin esperar un frame: el índice ya está montado y des-inertado en este commit.
+  useLayoutEffect(() => {
+    if (pager) {
+      pagerWasOpen.current = true;
+      return;
+    }
+    if (!pagerWasOpen.current) return;
+    pagerWasOpen.current = false;
+    const previous = focusBeforePager.current;
+    focusBeforePager.current = null;
+    if (previous && previous.isConnected && previous !== document.body && !previous.closest("[inert]")) {
+      previous.focus({ preventScroll: true });
+      return;
+    }
+    const fallback = pageRef.current?.querySelector<HTMLElement>(".story-row, .topbar .btn, .stories-empty .btn")
+      ?? document.querySelector<HTMLElement>(".tabbar__item");
+    fallback?.focus({ preventScroll: true });
+  }, [pager]);
 
   function openPager(person: StoryPerson) {
     if (!person.stories.length) {
       if (person.mine) goCamera();
       return;
     }
+    rememberFocus();
     setPager({ personId: person.id });
   }
 
+  const viewerOpen = Boolean(pager && hasStories);
+
   return (
     <div ref={pageRef} className={`page stories-page ${enter}`}>
-      <header className="topbar">
+      <header className="topbar" inert={viewerOpen ? true : undefined} aria-hidden={viewerOpen ? true : undefined}>
         <h1 className="topbar__title">Historias</h1>
         <div className="topbar__actions">
           <button type="button" className="btn btn--small btn--primary" onClick={goCamera}>
@@ -151,61 +186,76 @@ export function StoriesFeed() {
         </div>
       </header>
 
-      {pull}
+      <div className="stories-index" inert={viewerOpen ? true : undefined} aria-hidden={viewerOpen ? true : undefined}>
+        {pull}
 
-      {status === "loading" && <SkeletonRows count={3} avatar={44} lines={2} />}
+        {status === "loading" && <SkeletonRows count={3} avatar={44} lines={2} />}
 
-      {status === "error" && (
-        <div className="notice notice--error">
-          <p>{error}</p>
-          <button type="button" className="btn btn--small" onClick={() => void load()}>Reintentar</button>
-        </div>
-      )}
+        {status === "error" && (
+          <div className="notice notice--error">
+            <p>{loadError || "No pudimos cargar las historias. Probá de nuevo."}</p>
+            <button type="button" className="btn btn--small" onClick={() => void load()}>Reintentar</button>
+          </div>
+        )}
 
-      {status === "ready" && error && (
-        <div className="notice notice--error">
-          <p>{error}</p>
-          {nextCursor && <button type="button" className="btn btn--small" onClick={() => void loadMore()}>Reintentar</button>}
-        </div>
-      )}
+        {status === "ready" && loadError && (
+          <div className="notice notice--error">
+            <p>{loadError}</p>
+            <button type="button" className="btn btn--small" onClick={() => void load()}>Reintentar</button>
+          </div>
+        )}
 
-      {status === "ready" && !hasStories && (
-        <div className="empty stories-empty">
-          <CameraIcon />
-          <p>Todavía no hay historias. La tuya se ve durante 24 horas y después se borra sola.</p>
-          <button type="button" className="btn btn--primary" onClick={goCamera}>
-            <CameraIcon /> Sacar una foto
-          </button>
-        </div>
-      )}
+        {status === "ready" && !loadError && moreError && (
+          <div className="notice notice--error">
+            <p>{moreError}</p>
+            <button type="button" className="btn btn--small" onClick={() => void loadMore()}>Reintentar</button>
+          </div>
+        )}
 
-      {status === "ready" && hasStories && (
-        <div className="stories-list">
-          {indexPeople.map((person) => {
-            const latest = person.stories[person.stories.length - 1];
-            const count = person.stories.length;
-            return (
-              <button type="button" key={person.id} className="story-row" onClick={() => openPager(person)}>
-                <StoryAvatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
-                <span className="story-row__who">
-                  <span className="story-row__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
-                  <span className="story-row__meta">
-                    {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
-                  </span>
-                </span>
-                {person.mine ? <CameraIcon /> : <ChevronRightIcon />}
-              </button>
-            );
-          })}
-          {nextCursor && (
-            <button type="button" className="btn stories-more" onClick={() => void loadMore()} disabled={loadingMore}>
-              {loadingMore ? "Cargando…" : "Ver más historias"}
+        {status === "ready" && !hasStories && (
+          <div className="empty stories-empty">
+            <CameraIcon />
+            <p>Todavía no hay historias. La tuya se ve durante 24 horas y después se borra sola.</p>
+            <button type="button" className="btn btn--primary" onClick={goCamera}>
+              <CameraIcon /> Sacar una foto
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {pager && hasStories && (
+        {status === "ready" && hasStories && (
+          <div className="stories-list">
+            {indexPeople.map((person) => {
+              const latest = person.stories[person.stories.length - 1];
+              const count = person.stories.length;
+              return (
+                <button
+                  type="button"
+                  key={person.id}
+                  className="story-row"
+                  data-story-person={person.id}
+                  onClick={() => openPager(person)}
+                >
+                  <StoryAvatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
+                  <span className="story-row__who">
+                    <span className="story-row__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
+                    <span className="story-row__meta">
+                      {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
+                    </span>
+                  </span>
+                  {person.mine ? <CameraIcon /> : <ChevronRightIcon />}
+                </button>
+              );
+            })}
+            {nextCursor && (
+              <button type="button" className="btn stories-more" onClick={() => void loadMore()} disabled={loadingMore}>
+                {loadingMore ? "Cargando…" : "Ver más historias"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {viewerOpen && pager && (
         <StoryPager
           people={indexPeople}
           initialPersonId={pager.personId}
@@ -214,22 +264,19 @@ export function StoriesFeed() {
           onAdd={goCamera}
           onReport={reportStory}
           onDelete={removeStory}
-          onLoadMore={() => void loadMore()}
-          loadingMore={loadingMore}
+          onLoadMore={loadMore}
           hasMore={Boolean(nextCursor)}
         />
       )}
 
       {reporting && (
-        <div className="story-report-layer">
-          <ReportDialog
-            userId={reporting.person.id}
-            name={reporting.person.name}
-            messageId={reporting.story.id}
-            messageKind="story"
-            onClose={() => setReporting(null)}
-          />
-        </div>
+        <ReportDialog
+          userId={reporting.person.id}
+          name={reporting.person.name}
+          messageId={reporting.story.id}
+          messageKind="story"
+          onClose={() => setReporting(null)}
+        />
       )}
     </div>
   );

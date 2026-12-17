@@ -3,8 +3,7 @@ import { useEffect, useState } from "react";
 import { api, upload } from "../api";
 import { UserName } from "./UserName";
 import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, REPORT_REASONS, URGENT_REASONS } from "../options";
-import { DialogFocus } from "./DialogFocus";
-import { useSheetExit } from "./useSheetExit";
+import { ModalSheet } from "./ModalSheet";
 
 type Props = {
   // Se reporta a una persona (userId) o a un grupo (groupId)
@@ -26,9 +25,9 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, in
   const [capturesEnabled, setCapturesEnabled] = useState(false);
   const [capture, setCapture] = useState<File | null>(null);
   const [error, setError] = useState("");
-  const { close, backdrop } = useSheetExit(onClose);
   const text = details.trim();
   const missing = REPORT_DETAILS_MIN - text.length;
+  const story = messageKind === "story";
   const showCapture = capturesEnabled && Boolean(userId) && !groupId && Boolean(reason) && !isMinorReason(reason);
 
   useEffect(() => {
@@ -57,71 +56,77 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, in
   }
 
   return (
-    <div className="sheet-backdrop" {...backdrop}>
-      <div className="sheet sheet--list report-dialog" role="dialog" aria-modal aria-labelledby="report-title" onClick={(e) => e.stopPropagation()}>
-        <DialogFocus onClose={close} />
-        {state === "done" ? (
-          <>
-            <h2 id="report-title">Gracias por avisar</h2>
-            <p className="muted">
-              Vamos a revisar el reporte.{groupId ? " Si sos parte del grupo, también podés salir." : <> Si te hace sentir mejor, también podés bloquear a <UserName name={name} />.</>}
-            </p>
-            <button className="btn btn--primary" onClick={() => close()}>Listo</button>
-          </>
-        ) : (
-          <>
-            <h2 id="report-title">
-              Reportar {groupId ? "el grupo " : messageKind === "story" ? "una historia de " : messageId ? "mensaje de " : "a "}
-              <UserName name={name} />
-            </h2>
-            <div className="chips">
-              {REPORT_REASONS.map((r) => (
-                <button key={r} className={`chip ${reason === r ? "chip--on" : ""}`} disabled={state === "sending"} onClick={() => { setReason(r); if (isMinorReason(r)) setCapture(null); }}>
-                  {reasonLabel(r)}
-                </button>
-              ))}
-            </div>
-            {URGENT_REASONS.includes(reason) && (
-              <p className="report-urgent small">
-                Esto lo revisamos primero. Si alguien está en peligro ahora, llamá al 911. Si es contenido íntimo tuyo
-                compartido sin tu permiso, no lo borres de tus chats: puede servirte más adelante.
-              </p>
-            )}
-            {isMinorReason(reason) && <p className="small">Si viste imágenes, no las guardes ni las reenvíes: contanos dónde las viste.</p>}
-            <label className="field">
-              <span>Contanos qué pasó</span>
-              <textarea
-                className="input"
-                rows={4}
-                maxLength={REPORT_DETAILS_MAX}
-                value={details}
-                aria-describedby="report-details-hint"
-                onChange={(e) => setDetails(e.target.value)}
-              />
-              <span id="report-details-hint">
-                {missing > 0
-                  ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${REPORT_DETAILS_MIN} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
-                  : "Gracias, con esto lo podemos revisar mejor."}
-              </span>
-            </label>
-            {showCapture && (
-              <label className="field">
-                <span>Adjuntá una captura (opcional)</span>
-                <input className="input" type="file" accept="image/jpeg,image/png,image/webp" disabled={state === "sending"}
-                  onChange={(e) => setCapture(e.target.files?.[0] ?? null)} />
-                <span>Solo la ve el equipo autorizado de Moderación.</span>
-              </label>
-            )}
-            {state === "error" && <p className="error" role="alert">{error || "No se pudo mandar el reporte. Probá de nuevo."}</p>}
-            <div className="row">
-              <button className="btn" onClick={() => close()}>Cancelar</button>
-              <button className="btn btn--danger" disabled={!reason || missing > 0 || state === "sending"} onClick={send}>
-                {state === "sending" ? "Mandando…" : "Reportar"}
+    <ModalSheet labelledBy="report-title" sheetClassName="sheet--list report-dialog" onClose={onClose}>
+      {(close) => state === "done" ? (
+        <>
+          <h2 id="report-title">Gracias por avisar</h2>
+          <p className="muted">
+            Vamos a revisar el reporte.{groupId ? " Si sos parte del grupo, también podés salir." : <> Si te hace sentir mejor, también podés bloquear a <UserName name={name} />.</>}
+          </p>
+          <button type="button" className="btn btn--primary" onClick={() => close()}>Listo</button>
+        </>
+      ) : (
+        <>
+          <h2 id="report-title">
+            Reportar {groupId ? "el grupo " : story ? "una historia de " : messageId ? "mensaje de " : "a "}
+            <UserName name={name} />
+          </h2>
+          <div className="chips">
+            {REPORT_REASONS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`chip ${reason === r ? "chip--on" : ""}`}
+                aria-pressed={reason === r}
+                disabled={state === "sending"}
+                onClick={() => { setReason(r); if (isMinorReason(r)) setCapture(null); }}
+              >
+                {reasonLabel(r)}
               </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+            ))}
+          </div>
+          {URGENT_REASONS.includes(reason) && (
+            <p className="report-urgent small">
+              Esto lo revisamos primero. Si alguien está en peligro ahora, llamá al 911. Si es contenido íntimo tuyo
+              compartido sin tu permiso, {story
+                ? "guardá una captura o no la borres de tu teléfono: puede servirte más adelante."
+                : "no lo borres de tus chats: puede servirte más adelante."}
+            </p>
+          )}
+          {isMinorReason(reason) && <p className="small">Si viste imágenes, no las guardes ni las reenvíes: contanos dónde las viste.</p>}
+          <label className="field">
+            <span>Contanos qué pasó</span>
+            <textarea
+              className="input"
+              rows={4}
+              maxLength={REPORT_DETAILS_MAX}
+              value={details}
+              aria-describedby="report-details-hint"
+              onChange={(e) => setDetails(e.target.value)}
+            />
+            <span id="report-details-hint">
+              {missing > 0
+                ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${REPORT_DETAILS_MIN} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
+                : "Gracias, con esto lo podemos revisar mejor."}
+            </span>
+          </label>
+          {showCapture && (
+            <label className="field">
+              <span>Adjuntá una captura (opcional)</span>
+              <input className="input" type="file" accept="image/jpeg,image/png,image/webp" disabled={state === "sending"}
+                onChange={(e) => setCapture(e.target.files?.[0] ?? null)} />
+              <span>Solo la ve el equipo autorizado de Moderación.</span>
+            </label>
+          )}
+          {state === "error" && <p className="error" role="alert">{error || "No se pudo mandar el reporte. Probá de nuevo."}</p>}
+          <div className="row">
+            <button type="button" className="btn" onClick={() => close()}>Cancelar</button>
+            <button type="button" className="btn btn--danger" disabled={!reason || missing > 0 || state === "sending"} onClick={send}>
+              {state === "sending" ? "Mandando…" : "Reportar"}
+            </button>
+          </div>
+        </>
+      )}
+    </ModalSheet>
   );
 }
