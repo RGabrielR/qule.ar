@@ -10,8 +10,7 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { Story, StoryPerson } from "../../api";
-import { CameraIcon, ChevronRightIcon, CloseIcon, FlagIcon, PauseIcon, PlayIcon, TrashIcon } from "../../components/Icons";
-import { ModalSheet } from "../../components/ModalSheet";
+import { CloseIcon, FlagIcon, PauseIcon, PlayIcon, TrashIcon } from "../../components/Icons";
 import { UserName } from "../../components/UserName";
 import { useDesktop } from "../desktop/useDesktop";
 import { ExplicitVeil } from "../explicit/ExplicitVeil";
@@ -19,9 +18,12 @@ import { useExplicitBlur } from "../explicit/useExplicitBlur";
 import { markTabSwipe } from "../navigation/pageTransition";
 import { TAB_PATHS } from "../navigation/useTabSwipe";
 import { AiChip } from "../photos/AiChip";
+import { StoriesAppBar } from "./StoriesAppBar";
 import { StoryAvatar } from "./StoryAvatar";
 import { StoryDeleteDialog } from "./StoryDeleteDialog";
 import { StoryFrame } from "./StoryFrame";
+import { StoryPeopleSheet } from "./StoryPeopleSheet";
+import { agoLabel } from "./storyTime";
 import { useMinuteTick } from "./useMinuteTick";
 
 /** Cada foto se ve 10 segundos; la barra de arriba se llena en ese tiempo y pasa sola a la siguiente. */
@@ -30,17 +32,6 @@ const STORY_MS = 10_000;
 const GONE_MS = 2_500;
 const TAB_SWIPE_DISTANCE = 64;
 const TAB_EDGE_GUTTER = 24;
-
-export function agoLabel(iso: string) {
-  const ms = Date.now() - new Date(iso).getTime();
-  if (!Number.isFinite(ms)) return "";
-  const min = Math.max(0, Math.floor(ms / 60_000));
-  if (min < 1) return "hace un momento";
-  if (min < 60) return `hace ${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `hace ${h} h`;
-  return `hace ${Math.floor(h / 24)} d`;
-}
 
 function orderedWithStories(people: StoryPerson[]) {
   const others = people.filter((person) => !person.mine && person.stories.length > 0);
@@ -92,8 +83,8 @@ export function StoryPager({
 
   const viewerRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const appBarRef = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLElement>(null);
-  const footRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLElement>(null);
   const programmaticPerson = useRef<number | null>(null);
   const personTimer = useRef<number | undefined>(undefined);
@@ -159,9 +150,6 @@ export function StoryPager({
     || needsReveal
     || focusInControls
     || manualPaused;
-
-  const own = people.find((person) => person.mine);
-  const ownIndex = own ? ordered.findIndex((person) => person.id === own.id) : -1;
 
   const peopleList = useMemo(() => {
     const mine = people.find((person) => person.mine);
@@ -332,13 +320,13 @@ export function StoryPager({
     if (personTimer.current !== undefined) window.clearTimeout(personTimer.current);
   }, []);
 
-  // El avance se pausa mientras el foco está en el encabezado, el pie o el riel (por ejemplo, sobre "Borrar").
+  // El avance se pausa mientras el foco está en la barra de arriba, el encabezado de la foto o el riel.
   useEffect(() => {
     const update = () => {
       const active = document.activeElement;
       const inside = Boolean(active && (
-        chromeRef.current?.contains(active)
-        || footRef.current?.contains(active)
+        appBarRef.current?.contains(active)
+        || chromeRef.current?.contains(active)
         || railRef.current?.contains(active)
       ));
       setFocusInControls(inside);
@@ -441,11 +429,6 @@ export function StoryPager({
     }
     const index = ordered.findIndex((item) => item.id === person.id);
     if (index >= 0) goToPerson(index, 0);
-    focusViewer();
-  }
-
-  function goToOwn() {
-    if (ownIndex >= 0) goToPerson(ownIndex, 0);
     focusViewer();
   }
 
@@ -625,6 +608,8 @@ export function StoryPager({
       aria-label="Historias"
       tabIndex={-1}
     >
+      <StoriesAppBar headerRef={appBarRef} onCamera={goAdd} onPeople={() => setPeopleOpen(true)} />
+      <div className="story-pager__body">
       {desktop && (
         <aside ref={railRef} className="story-pager__rail" aria-label="Personas">
           <h2 className="story-pager__rail-title">Personas</h2>
@@ -723,6 +708,7 @@ export function StoryPager({
                               </button>
                             </div>
                           )}
+                          {!storyFailed && <AiChip origin={story.ai} className="ai-chip--story" />}
                           <span className="sr-only">Foto {storyPosition + 1} de {person.stories.length}</span>
                         </StoryFrame>
                       </article>
@@ -758,9 +744,6 @@ export function StoryPager({
           </div>
 
           <div className="story-pager__shade" aria-hidden="true" />
-          {!end && activeStory && !activeFailed && (
-            <AiChip origin={activeStory.ai} className="ai-chip--story" />
-          )}
 
           <header ref={chromeRef} className="story-pager__chrome">
             {!end && activePerson && activeStory && (
@@ -845,24 +828,8 @@ export function StoryPager({
               </div>
             </div>
           </header>
-
-          <div ref={footRef} className="story-pager__foot">
-            {!desktop && (
-              <button type="button" className="story-pager__pill" onClick={() => setPeopleOpen(true)}>
-                Personas
-              </button>
-            )}
-            {!end && ownIndex >= 0 && activePerson && activePerson.id !== own?.id && (
-              <button type="button" className="story-pager__pill" onClick={goToOwn}>
-                Tu historia
-              </button>
-            )}
-            <span className="story-pager__spacer" />
-            <button type="button" className="story-pager__pill story-pager__pill--icon" aria-label="Sacar una foto" onClick={goAdd}>
-              <CameraIcon />
-            </button>
-          </div>
         </div>
+      </div>
       </div>
 
       <p className="sr-only" aria-live="polite">
@@ -870,42 +837,12 @@ export function StoryPager({
       </p>
 
       {peopleOpen && (
-        <ModalSheet labelledBy="story-people-title" sheetClassName="sheet--list" onClose={() => setPeopleOpen(false)}>
-          {(close) => (
-            <>
-              <div className="sheet__head">
-                <h2 id="story-people-title">Personas</h2>
-                <button type="button" className="iconbtn" aria-label="Cerrar personas" onClick={() => close()}>
-                  <CloseIcon />
-                </button>
-              </div>
-              <div className="story-people__list">
-                {peopleList.map((person) => {
-                  const latest = person.stories[person.stories.length - 1];
-                  const count = person.stories.length;
-                  return (
-                    <button
-                      type="button"
-                      key={person.id}
-                      className="story-person"
-                      aria-current={activePerson?.id === person.id ? "true" : undefined}
-                      onClick={() => openPerson(person)}
-                    >
-                      <StoryAvatar person={person} blur={hide({ id: person.id, explicit: person.explicit === true })} />
-                      <span className="story-person__who">
-                        <span className="story-person__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
-                        <span className="story-person__meta">
-                          {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
-                        </span>
-                      </span>
-                      <ChevronRightIcon />
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </ModalSheet>
+        <StoryPeopleSheet
+          people={peopleList}
+          activeId={activePerson?.id}
+          onPick={openPerson}
+          onClose={() => setPeopleOpen(false)}
+        />
       )}
 
       {deleteTarget && (

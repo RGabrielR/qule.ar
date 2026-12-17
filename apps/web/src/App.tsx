@@ -261,6 +261,9 @@ function ShellContent() {
   const desktop = useDesktop();
   const inThread = !desktop && (/^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname));
   const inCamera = loc.pathname === "/historias/nueva";
+  // En Historias el celu usa su propia barra de arriba (cámara + y personas); la de pestañas de abajo no se muestra.
+  const inStoriesRoute = /^\/historias\/?$/.test(loc.pathname);
+  const inStoriesFeed = !desktop && inStoriesRoute;
   const chatShell = useChatViewport(inThread);
   const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
   const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
@@ -274,14 +277,14 @@ function ShellContent() {
       <main className="shell__main" ref={main} {...swipeHandlers}>
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
-      {!inThread && !inCamera && <TermsBanner />}
-      {!inThread && !inCamera && !inMyProfile && <NotifyBanner />}
+      {!inThread && !inCamera && !inStoriesRoute && <TermsBanner />}
+      {!inThread && !inCamera && !inMyProfile && !inStoriesRoute && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}
         </div>
       )}
-      {!inThread && (
+      {!inThread && !inStoriesFeed && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
           <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item">

@@ -909,8 +909,8 @@ a.gcard:active { background: var(--surface); }
 .ai-chip--compact { top: 6px; left: 6px; gap: 3px; padding: 2px 6px 2px 5px; font-size: var(--text-2xs); }
 .ai-chip--cover { top: calc(28px + env(safe-area-inset-top, 0px)); left: auto; right: 16px; }
 .ai-chip--viewer { top: 12px; left: 16px; }
-/* En el visor de Historias va debajo del encabezado y por encima del pie, sin que lo tape el chrome. */
-.ai-chip--story { top: auto; bottom: 76px; left: 16px; z-index: var(--z-menu); }
+/* En el visor de Historias va abajo a la izquierda, sin que lo tape el chrome. */
+.ai-chip--story { top: auto; bottom: calc(16px + var(--safe-b)); left: 16px; z-index: var(--z-menu); }
 .ai-chip--inline { position: static; margin-top: 8px; }
 .ai-chip--row { position: static; align-self: center; }
 .photos__item .ai-chip { top: 46px; }
@@ -1566,6 +1566,10 @@ html:has(.legal) { overscroll-behavior: none; }
 .explicit-reviews__calibration progress { width: 100%; accent-color: var(--accent); }
 
 /* ---------- Historias: fotos que duran 24 horas (features/stories) ---------- */
+.stories-appbar { position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px; border-bottom: 1px solid var(--line); background: var(--bg); color: var(--text); touch-action: pinch-zoom; }
+.stories-appbar__title { margin: 0; font-family: var(--display); font-size: var(--title-sm); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.stories-appbar__actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.stories-appbar .iconbtn { width: 44px; height: 44px; color: var(--text); }
 .stories-list { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 12px; }
 .story-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px; border: 0; border-radius: var(--radius-xl); background: transparent; text-align: left; }
 .story-row:hover { background: var(--surface-2); }
@@ -1601,10 +1605,11 @@ html:has(.legal) { overscroll-behavior: none; }
 .story-frame--cover > img, .story-frame--cover > video { object-fit: cover; }
 .story-frame--contain > img, .story-frame--contain > video { object-fit: contain; }
 
-/* El visor: una foto por pantalla, barras por foto y avance cada 10 segundos. No es modal: la barra de pestañas
-   (o la barra lateral en compu) queda visible y alcanzable; el índice de atrás queda inerte. */
-.story-pager { position: fixed; inset: 0; z-index: var(--z-viewer); display: flex; background: var(--media-bg); color: var(--on-media); animation: fade-in var(--dur-base) var(--ease-out) backwards; }
+/* El visor: una foto por pantalla, barras por foto y avance cada 10 segundos. No es modal: en compu deja ver la
+   barra lateral; el índice de atrás queda inerte. Arriba lleva su propia barra con las acciones, fuera de la foto. */
+.story-pager { position: fixed; inset: 0; z-index: var(--z-viewer); display: flex; flex-direction: column; background: var(--media-bg); color: var(--on-media); animation: fade-in var(--dur-base) var(--ease-out) backwards; }
 .story-pager:focus, .story-pager:focus-visible { outline: none; }
+.story-pager__body { flex: 1; min-width: 0; min-height: 0; display: flex; padding-bottom: var(--safe-b); }
 .story-pager__rail { display: none; }
 .story-pager__main { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: grid; place-items: center; container-type: size; }
 .story-pager__shell { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--media-bg); }
@@ -1635,10 +1640,6 @@ html:has(.legal) { overscroll-behavior: none; }
 .story-pager__meta { color: var(--on-media-soft); font-size: var(--text-xs); text-shadow: var(--shadow-icon); }
 .story-pager__actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .story-pager__actions .iconbtn { width: 44px; height: 44px; color: var(--on-media); background: var(--on-media-faint); }
-.story-pager__foot { position: absolute; inset: auto 0 0; z-index: var(--z-menu); display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
-.story-pager__spacer { flex: 1; }
-.story-pager__pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--on-media-dim); border-radius: var(--radius-pill); background: var(--scrim); color: var(--on-media); font-size: var(--text-sm); font-weight: 600; backdrop-filter: blur(8px); }
-.story-pager__pill--icon { width: 44px; padding: 0; }
 .story-pager__end { position: relative; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; background: var(--media-bg); scroll-snap-align: start; scroll-snap-stop: always; }
 .story-pager__end-inner { display: grid; justify-items: center; gap: 12px; max-width: 320px; padding: 24px; text-align: center; }
 .story-pager__end-title { color: var(--on-media); font-family: var(--display); font-size: var(--text-2xl); font-weight: 800; }
@@ -1688,11 +1689,6 @@ html:has(.legal) { overscroll-behavior: none; }
   .story-pager__slide { transition: none; }
   .story-pager__loader::after { animation: none; }
 }
-/* El visor de Historias deja ver la barra de abajo: no la tapa. */
-@media (max-width: 1023px) {
-  .story-pager { bottom: calc(var(--tabbar-h) + var(--tabbar-inset)); }
-}
-
 /* ---------- Compu: barra lateral y lista y detalle lado a lado ----------
    Desde 1024 px (el mismo ancho que useDesktop en features/desktop/useDesktop.ts). La barra de abajo pasa a ser una
    barra lateral fija; Mensajes y Grupos muestran la lista y lo abierto lado a lado (features/desktop/SplitView.tsx);
@@ -1701,7 +1697,8 @@ html:has(.legal) { overscroll-behavior: none; }
 @media (min-width: 1024px) {
   .shell { --sidebar-w: 232px; --split-list-w: 360px; --people-grid-columns: 6; max-width: none; border-inline: 0; padding-left: var(--sidebar-w); }
   /* El visor deja ver la barra lateral y arma un riel de personas + marco 9:16 centrado con el chrome adentro. */
-  .story-pager { left: var(--sidebar-w); display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); background: var(--bg); }
+  .story-pager { left: var(--sidebar-w); background: var(--bg); }
+  .story-pager__body { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .story-pager__rail { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; padding: 16px 8px; background: var(--surface); border-right: 1px solid var(--line); }
   .story-pager__rail-title { padding: 6px 10px 8px; color: var(--text); font-family: var(--display); font-size: var(--text-lg); font-weight: 800; }
   .story-pager__rail-list { display: flex; flex-direction: column; gap: 2px; }

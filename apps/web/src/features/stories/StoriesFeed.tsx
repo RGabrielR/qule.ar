@@ -9,8 +9,11 @@ import { UserName } from "../../components/UserName";
 import { useExplicitBlur } from "../explicit/useExplicitBlur";
 import { usePullToRefresh } from "../navigation/pullToRefresh";
 import { useTabTransition } from "../navigation/pageTransition";
+import { StoriesAppBar } from "./StoriesAppBar";
 import { StoryAvatar } from "./StoryAvatar";
-import { agoLabel, StoryPager } from "./StoryPager";
+import { StoryPeopleSheet } from "./StoryPeopleSheet";
+import { StoryPager } from "./StoryPager";
+import { agoLabel } from "./storyTime";
 import { useMinuteTick } from "./useMinuteTick";
 
 type Pager = { personId: string };
@@ -49,6 +52,7 @@ export function StoriesFeed() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pager, setPager] = useState<Pager | null>(null);
+  const [indexPeopleOpen, setIndexPeopleOpen] = useState(false);
   const [reporting, setReporting] = useState<Reporting | null>(null);
 
   const load = useCallback(async () => {
@@ -159,8 +163,7 @@ export function StoriesFeed() {
       previous.focus({ preventScroll: true });
       return;
     }
-    const fallback = pageRef.current?.querySelector<HTMLElement>(".story-row, .topbar .btn, .stories-empty .btn")
-      ?? document.querySelector<HTMLElement>(".tabbar__item");
+    const fallback = pageRef.current?.querySelector<HTMLElement>(".story-row, .stories-appbar button, .stories-empty .btn");
     fallback?.focus({ preventScroll: true });
   }, [pager]);
 
@@ -177,14 +180,7 @@ export function StoriesFeed() {
 
   return (
     <div ref={pageRef} className={`page stories-page ${enter}`}>
-      <header className="topbar" inert={viewerOpen ? true : undefined} aria-hidden={viewerOpen ? true : undefined}>
-        <h1 className="topbar__title">Historias</h1>
-        <div className="topbar__actions">
-          <button type="button" className="btn btn--small btn--primary" onClick={goCamera}>
-            <CameraIcon /> Agregar
-          </button>
-        </div>
-      </header>
+      <StoriesAppBar inert={viewerOpen} onCamera={goCamera} onPeople={() => setIndexPeopleOpen(true)} />
 
       <div className="stories-index" inert={viewerOpen ? true : undefined} aria-hidden={viewerOpen ? true : undefined}>
         {pull}
@@ -266,6 +262,17 @@ export function StoriesFeed() {
           onDelete={removeStory}
           onLoadMore={loadMore}
           hasMore={Boolean(nextCursor)}
+        />
+      )}
+
+      {indexPeopleOpen && !viewerOpen && (
+        <StoryPeopleSheet
+          people={indexPeople}
+          onPick={(person) => {
+            setIndexPeopleOpen(false);
+            openPager(person);
+          }}
+          onClose={() => setIndexPeopleOpen(false)}
         />
       )}
 
