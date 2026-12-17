@@ -195,7 +195,7 @@ test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, 
 
   // Las fotos de una misma persona se pasan tocando los costados; el encabezado no se esconde.
   const track = page.locator('.story-pager__person[data-active="true"] .story-pager__track');
-  const currentStory = () => track.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
+  const currentStory = () => track.evaluate((el) => Array.from(el.children).findIndex((child) => child.getAttribute("data-active") === "true"));
   await page.mouse.click(330, 300);
   await expect(page.locator(".story-pager__meta")).toContainText("2 de 2");
   await expect.poll(currentStory).toBe(1);
@@ -256,6 +256,11 @@ test("el swipe horizontal cambia de pestaña y el vertical de persona", async ({
   await expect(page.getByRole("heading", { name: second.name })).toBeVisible({ timeout: 5000 });
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
   await expect(page.locator(".story-pager__chrome")).toBeVisible();
+
+  // También se puede volver a la persona anterior deslizando hacia abajo (el visor no dispara "tirar para actualizar").
+  await touchSwipe(page, { x: 187, y: 180 }, { x: 187, y: 620 });
+  await expect(page.getByRole("heading", { name: first.name })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
 });
 
 test("sin permiso de cámara se puede elegir una foto del dispositivo", async ({ page, baseURL }) => {

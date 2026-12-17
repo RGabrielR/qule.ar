@@ -7,7 +7,6 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type TouchEvent as ReactTouchEvent,
-  type UIEvent as ReactUIEvent,
 } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { Story, StoryPerson } from "../../api";
@@ -96,11 +95,8 @@ export function StoryPager({
   const chromeRef = useRef<HTMLElement>(null);
   const footRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLElement>(null);
-  const tracks = useRef(new Map<string, HTMLDivElement>());
   const programmaticPerson = useRef<number | null>(null);
-  const programmaticStory = useRef<{ personId: string; index: number } | null>(null);
   const personTimer = useRef<number | undefined>(undefined);
-  const storyTimer = useRef<number | undefined>(undefined);
   const tapStart = useRef<{ x: number; y: number; time: number } | null>(null);
   const suppressClick = useRef(false);
   const tabSwipe = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
@@ -187,29 +183,11 @@ export function StoryPager({
     personTimer.current = window.setTimeout(() => {
       programmaticPerson.current = null;
     }, 1000);
-    if (!person) return;
-    const track = tracks.current.get(person.id);
-    if (!track) return;
-    programmaticStory.current = { personId: person.id, index: nextStory };
-    if (storyTimer.current !== undefined) window.clearTimeout(storyTimer.current);
-    track.scrollTo({ left: nextStory * track.clientWidth, behavior: reducedMotion() ? "auto" : "smooth" });
-    storyTimer.current = window.setTimeout(() => {
-      programmaticStory.current = null;
-    }, 1000);
   }
 
   function goToStory(index: number) {
     if (!activePerson) return;
-    const target = Math.max(0, Math.min(index, activePerson.stories.length - 1));
-    setStoryIndex(target);
-    const track = tracks.current.get(activePerson.id);
-    if (!track) return;
-    programmaticStory.current = { personId: activePerson.id, index: target };
-    if (storyTimer.current !== undefined) window.clearTimeout(storyTimer.current);
-    track.scrollTo({ left: target * track.clientWidth, behavior: reducedMotion() ? "auto" : "smooth" });
-    storyTimer.current = window.setTimeout(() => {
-      programmaticStory.current = null;
-    }, 1000);
+    setStoryIndex(Math.max(0, Math.min(index, activePerson.stories.length - 1)));
   }
 
   function nextSlide() {
@@ -264,11 +242,6 @@ export function StoryPager({
     el.scrollTop = target * el.clientHeight;
     setPersonIndex(target);
     setStoryIndex(0);
-    const person = ordered[target];
-    if (person) {
-      const track = tracks.current.get(person.id);
-      if (track) track.scrollLeft = 0;
-    }
     viewerRef.current?.focus({ preventScroll: true });
     // Solo al montar el visor: abrirlo de nuevo lo remonta con su persona inicial.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -333,14 +306,11 @@ export function StoryPager({
     setStoryIndex((current) => Math.min(current, activePerson.stories.length - 1));
   }, [activePerson]);
 
-  // Si se borra la última foto de la persona o cambia la cantidad, la track queda en una foto que existe.
+  // Si se borra la última foto de la persona o cambia la cantidad, siempre quedamos en una foto que existe.
   useEffect(() => {
     if (!activePerson) return;
     if (storyIndex <= activePerson.stories.length - 1) return;
-    const target = Math.max(0, activePerson.stories.length - 1);
-    setStoryIndex(target);
-    const track = tracks.current.get(activePerson.id);
-    if (track) track.scrollTo({ left: target * track.clientWidth, behavior: "auto" });
+    setStoryIndex(Math.max(0, activePerson.stories.length - 1));
   }, [activePerson, storyIndex]);
 
   useEffect(() => {
@@ -353,16 +323,13 @@ export function StoryPager({
     function onResize() {
       const el = scrollerRef.current;
       if (el) el.scrollTop = personIndex * el.clientHeight;
-      const track = activePerson ? tracks.current.get(activePerson.id) : null;
-      if (track) track.scrollLeft = storyIndex * track.clientWidth;
     }
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [activePerson, personIndex, storyIndex]);
+  }, [personIndex]);
 
   useEffect(() => () => {
     if (personTimer.current !== undefined) window.clearTimeout(personTimer.current);
-    if (storyTimer.current !== undefined) window.clearTimeout(storyTimer.current);
   }, []);
 
   // El avance se pausa mientras el foco está en el encabezado, el pie o el riel (por ejemplo, sobre "Borrar").
@@ -405,24 +372,7 @@ export function StoryPager({
     const index = Math.max(0, Math.min(totalPeople, Math.round(el.scrollTop / el.clientHeight)));
     if (index === personIndex) return;
     setPersonIndex(index);
-    programmaticStory.current = null;
-    if (index >= totalPeople) return;
-    setStoryIndex(0);
-    const track = tracks.current.get(ordered[index].id);
-    track?.scrollTo({ left: 0, behavior: "auto" });
-  }
-
-  function onStoryScroll(person: StoryPerson, event: ReactUIEvent<HTMLDivElement>) {
-    const track = event.currentTarget;
-    if (!activePerson || person.id !== activePerson.id) return;
-    if (!track.clientWidth) return;
-    if (programmaticStory.current?.personId === person.id) {
-      const targetLeft = programmaticStory.current.index * track.clientWidth;
-      if (Math.abs(track.scrollLeft - targetLeft) < 2) programmaticStory.current = null;
-      return;
-    }
-    const index = Math.max(0, Math.min(person.stories.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
-    if (index !== storyIndex) setStoryIndex(index);
+    if (index < totalPeople) setStoryIndex(0);
   }
 
   // Teclado: flechas, Home/End, Escape y barra espaciadora para pausar/reanudar. Se escucha en window para que
@@ -572,7 +522,6 @@ export function StoryPager({
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest("button, a, .explicit-veil")) return;
     programmaticPerson.current = null;
-    programmaticStory.current = null;
     setHolding(true);
     tapStart.current = { x: event.clientX, y: event.clientY, time: Date.now() };
     suppressClick.current = false;
@@ -730,14 +679,7 @@ export function StoryPager({
                 aria-label={person.mine ? "Tu historia" : `Historias de ${person.name}`}
                 inert={personPosition !== personIndex}
               >
-                <div
-                  ref={(element) => {
-                    if (element) tracks.current.set(person.id, element);
-                    else tracks.current.delete(person.id);
-                  }}
-                  className="story-pager__track"
-                  onScroll={(event) => onStoryScroll(person, event)}
-                >
+                <div className="story-pager__track">
                   {person.stories.map((story, storyPosition) => {
                     const hidden = Boolean(hide({ id: person.id, explicit: story.explicit === true }) && !revealed.has(story.id));
                     const storyFailed = failed.has(story.id);
@@ -747,8 +689,9 @@ export function StoryPager({
                       <article
                         key={story.id}
                         className={`story-pager__slide${hidden ? " story-pager__slide--hidden" : ""}`}
+                        data-active={isActive ? "true" : undefined}
                         aria-label={slideLabel(person, storyPosition)}
-                        inert={storyPosition !== position}
+                        inert={!isActive}
                       >
                         <StoryFrame fit="contain" className="story-pager__frame">
                           <img

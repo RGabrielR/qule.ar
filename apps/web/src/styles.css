@@ -1611,9 +1611,9 @@ html:has(.legal) { overscroll-behavior: none; }
 .story-pager__scroll { height: 100%; width: 100%; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-width: none; scroll-snap-type: y mandatory; touch-action: pan-y; }
 .story-pager__scroll::-webkit-scrollbar { display: none; }
 .story-pager__person { position: relative; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
-.story-pager__track { display: flex; height: 100%; overflow-x: hidden; overflow-y: hidden; overflow-anchor: none; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x mandatory; touch-action: pan-y; }
-.story-pager__track::-webkit-scrollbar { display: none; }
-.story-pager__slide { position: relative; flex: 0 0 100%; width: 100%; height: 100%; min-width: 0; display: grid; place-items: center; overflow: hidden; container-type: size; scroll-snap-align: start; scroll-snap-stop: always; }
+.story-pager__track { display: grid; width: 100%; height: 100%; }
+.story-pager__slide { grid-area: 1 / 1; position: relative; width: 100%; height: 100%; min-width: 0; display: grid; place-items: center; overflow: hidden; container-type: size; pointer-events: none; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+.story-pager__slide[data-active="true"] { pointer-events: auto; opacity: 1; }
 .story-pager__photo { z-index: var(--z-raised); }
 .story-pager__loader { position: absolute; inset: 0; z-index: var(--z-raised); display: grid; place-items: center; pointer-events: none; }
 .story-pager__loader::after { content: ""; width: 28px; height: 28px; border: 2px solid var(--on-media-track); border-top-color: var(--on-media); border-radius: var(--radius-pill); animation: nearby-refresh-spin 0.8s linear infinite; }
@@ -1685,6 +1685,7 @@ html:has(.legal) { overscroll-behavior: none; }
   .story-camera__shutter { transition: none; }
   .story-camera__spinner { animation: none; }
   .story-pager { animation: none; }
+  .story-pager__slide { transition: none; }
   .story-pager__loader::after { animation: none; }
 }
 /* El visor de Historias deja ver la barra de abajo: no la tapa. */
