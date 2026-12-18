@@ -64,6 +64,8 @@ test("Historias está entre Grupos y Mensajes, y el swipe desde Gente abre la c�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 
   await expect(page).toHaveURL(/\/cerca/);
+  // Esperar a que Gente termine de cargar: si el esqueleto desaparece a mitad del gesto, el toque se corta.
+  await expect(page.locator(".nearby-page ul.grid, .nearby-page .empty").first()).toBeVisible();
   await touchSwipe(page, { x: 90, y: 160 }, { x: 300, y: 160 });
   await expect(page).toHaveURL(/\/historias\/nueva$/);
   await expect(page.getByRole("heading", { name: "Nueva historia" })).toBeVisible();
@@ -73,6 +75,7 @@ test("Historias está entre Grupos y Mensajes, y el swipe desde Gente abre la c�
   // Hacia la izquierda sigue la navegación normal: Gente -> Grupos.
   await page.getByRole("link", { name: "Gente", exact: true }).click();
   await expect(page).toHaveURL(/\/cerca$/);
+  await expect(page.locator(".nearby-page ul.grid, .nearby-page .empty").first()).toBeVisible();
   await swipeLeft(page);
   await expect(page).toHaveURL(/\/grupos$/);
 });
@@ -100,8 +103,10 @@ test("Historias oculta la barra de abajo y usa su appbar con cámara y personas"
   await people.click();
   const sheet = page.getByRole("dialog", { name: "Personas" });
   await expect(sheet).toBeVisible();
+  await expect(people).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  await expect(people).toBeVisible();
   await expect(people).toBeFocused();
 
   // El botón de cámara lleva a la cámara; ahí la barra de abajo vuelve a verse.
@@ -217,6 +222,14 @@ test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, 
 
   const viewer = await createAccount(baseURL!, "Quien Mira");
   await signIn(page, viewer);
+  type FeedPerson = { id: string; name: string; stories: unknown[] };
+  const feed = await page.evaluate(() => fetch("/api/stories").then((r) => r.json())) as { people: FeedPerson[] };
+  const authorPerson = feed.people.find((person) => person.name === author.name);
+  expect(authorPerson?.stories.length).toBe(2);
+  await page.route((url) => url.pathname === "/api/stories", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    return route.fulfill({ json: { people: [authorPerson], nextCursor: null } });
+  });
   await page.getByRole("link", { name: "Historias", exact: true }).click();
   await expect(page.getByRole("region", { name: "Historias" })).toBeVisible();
   await page.getByRole("button", { name: "Personas", exact: true }).click();
@@ -239,11 +252,16 @@ test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, 
   await expect.poll(currentStory).toBe(0);
   await expect(page.locator(".story-pager__chrome")).toBeVisible();
 
-  // El vertical cambia de persona y, al final de la última, muestra el cierre.
+  // Al terminar la última foto vuelve a la primera, sin pantalla final.
   await page.locator(".story-pager").focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByText("Eso es todo por ahora")).toBeVisible();
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
+  await expect(page.getByText("Eso es todo por ahora")).toHaveCount(0);
   await page.keyboard.press("ArrowUp");
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
+  await page.mouse.click(40, 300);
+  await expect(page.locator(".story-pager__meta")).toContainText("2 de 2");
+  await page.mouse.click(330, 300);
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
 
   // Al volver a la primera, la barra reinicia y avanza sola a los 10 segundos.
@@ -269,6 +287,16 @@ test("el swipe horizontal cambia de pestaña y el vertical de persona", async ({
 
   const viewer = await createAccount(baseURL!, "Quien Mira Gestos");
   await signIn(page, viewer);
+  type FeedPerson = { id: string; name: string; stories: unknown[] };
+  const feed = await page.evaluate(() => fetch("/api/stories").then((r) => r.json())) as { people: FeedPerson[] };
+  const firstPerson = feed.people.find((person) => person.name === first.name);
+  const secondPerson = feed.people.find((person) => person.name === second.name);
+  expect(firstPerson?.stories.length).toBe(2);
+  expect(secondPerson?.stories.length).toBe(1);
+  await page.route((url) => url.pathname === "/api/stories", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    return route.fulfill({ json: { people: [firstPerson, secondPerson], nextCursor: null } });
+  });
   await page.getByRole("link", { name: "Historias", exact: true }).click();
   await expect(page.getByRole("region", { name: "Historias" })).toBeVisible();
   await page.getByRole("button", { name: "Personas", exact: true }).click();
@@ -293,6 +321,20 @@ test("el swipe horizontal cambia de pestaña y el vertical de persona", async ({
   await expect(page.locator(".story-pager__chrome")).toBeVisible();
 
   // También se puede volver a la persona anterior deslizando hacia abajo (el visor no dispara "tirar para actualizar").
+  await touchSwipe(page, { x: 187, y: 180 }, { x: 187, y: 620 });
+  await expect(page.getByRole("heading", { name: first.name })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
+
+  // En los bordes el swipe vertical da la vuelta: de la última a la primera y de la primera a la última.
+  await touchSwipe(page, { x: 187, y: 620 }, { x: 187, y: 180 });
+  await expect(page.getByRole("heading", { name: second.name })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
+  await touchSwipe(page, { x: 187, y: 620 }, { x: 187, y: 180 });
+  await expect(page.getByRole("heading", { name: first.name })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
+  await touchSwipe(page, { x: 187, y: 180 }, { x: 187, y: 620 });
+  await expect(page.getByRole("heading", { name: second.name })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
   await touchSwipe(page, { x: 187, y: 180 }, { x: 187, y: 620 });
   await expect(page.getByRole("heading", { name: first.name })).toBeVisible({ timeout: 5000 });
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
@@ -690,6 +732,7 @@ test("cerrar Personas con Escape, X o tocando afuera vuelve al visor y reanuda l
   async function expectBackInViewer() {
     await expect(sheet()).toHaveCount(0);
     await expect(page.locator(".story-pager")).toBeFocused();
+    await expect(personas).toBeVisible();
     await expect(personas).not.toBeFocused();
     await expect(fill).toHaveCSS("animation-play-state", "running");
     await expect(page.locator(".story-pager__meta")).toContainText("1 de 2");
@@ -697,17 +740,20 @@ test("cerrar Personas con Escape, X o tocando afuera vuelve al visor y reanuda l
 
   await personas.click();
   await expect(sheet()).toBeVisible();
+  await expect(personas).toBeHidden();
   await expect(fill).toHaveCSS("animation-play-state", "paused");
   await page.keyboard.press("Escape");
   await expectBackInViewer();
 
   await personas.click();
   await expect(sheet()).toBeVisible();
+  await expect(personas).toBeHidden();
   await sheet().getByRole("button", { name: "Cerrar personas" }).click();
   await expectBackInViewer();
 
   await personas.click();
   await expect(sheet()).toBeVisible();
+  await expect(personas).toBeHidden();
   await page.mouse.click(8, 8);
   await expectBackInViewer();
   await deleteAllStories(baseURL!, author);
@@ -848,8 +894,9 @@ test("borrar una historia usa el diálogo propio, con contexto y reintento", asy
   await expect(last).toHaveCount(0);
   const pager = page.getByRole("region", { name: "Historias", exact: true });
   if (await pager.count()) {
-    // Si hay historias de otras personas, el visor queda en el final; si no, se cierra y aparece el estado vacío.
-    await expect(page.locator(".story-pager__end-title")).toBeVisible();
+    // Si hay historias de otras personas, el visor sigue en la que quedó; si no, se cierra y aparece el estado vacío.
+    await expect(page.locator(".story-pager__meta")).toBeVisible();
+    await expect(page.locator(".story-pager__name")).toBeVisible();
   } else {
     await expect(page.getByText("Todavía no hay historias.")).toBeVisible();
   }
@@ -928,7 +975,7 @@ test("Atrás cierra el visor, deja el índice y un segundo Atrás cambia de pest
   await expect(page).toHaveURL(/\/cerca$/);
 });
 
-test("con una sola historia, tocar los costados cambia de persona o va al final, sin taps muertos", async ({ page, baseURL }) => {
+test("con una sola historia, tocar los costados recorre en bucle sin taps muertos", async ({ page, baseURL }) => {
   const first = await createAccount(baseURL!, "Autora Simple Una");
   const second = await createAccount(baseURL!, "Autor Simple Dos");
   for (const [account, color] of [[first, "#5c8ab8"], [second, "#5c9e7a"]] as const) {
@@ -941,6 +988,16 @@ test("con una sola historia, tocar los costados cambia de persona o va al final,
   }
   const viewer = await createAccount(baseURL!, "Quien Mira Simples");
   await signIn(page, viewer);
+  type FeedPerson = { id: string; name: string; stories: unknown[] };
+  const feed = await page.evaluate(() => fetch("/api/stories").then((r) => r.json())) as { people: FeedPerson[] };
+  const newestPerson = feed.people.find((person) => person.name === second.name);
+  const otherPerson = feed.people.find((person) => person.name === first.name);
+  expect(newestPerson?.stories.length).toBe(1);
+  expect(otherPerson?.stories.length).toBe(1);
+  await page.route((url) => url.pathname === "/api/stories", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    return route.fulfill({ json: { people: [newestPerson, otherPerson], nextCursor: null } });
+  });
   await page.getByRole("link", { name: "Historias", exact: true }).click();
   const pager = page.getByRole("region", { name: "Historias", exact: true });
   await expect(pager).toBeVisible();
@@ -954,31 +1011,38 @@ test("con una sola historia, tocar los costados cambia de persona o va al final,
   await expect(page.getByRole("heading", { name: other })).toBeVisible();
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
 
-  // Y desde la última persona lleva al final.
+  // Y desde la última persona vuelve a la primera, sin pantalla final.
   await page.mouse.click(330, 300);
-  await expect(page.locator(".story-pager__end-title")).toBeVisible();
+  await expect(page.getByRole("heading", { name: newest })).toBeVisible();
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
+  await expect(page.getByText("Eso es todo por ahora")).toHaveCount(0);
+
+  // El teclado vertical también da la vuelta en los bordes.
   await page.locator(".story-pager").focus();
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("heading", { name: other })).toBeVisible();
-
-  // Tocar el tercio izquierdo vuelve a la persona anterior.
-  await page.mouse.click(40, 300);
+  await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("heading", { name: newest })).toBeVisible();
+
+  // Tocar el tercio izquierdo vuelve a la persona anterior (la última del recorrido).
+  await page.mouse.click(40, 300);
+  await expect(page.getByRole("heading", { name: other })).toBeVisible();
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
 
-  // En la primera persona, el toque izquierdo reinicia la barra en vez de no hacer nada.
+  // Desde la primera persona, el toque izquierdo da la vuelta a la última y reinicia la barra.
   const fill = page.locator(".story-pager__bar-fill");
   await expect(fill).toBeVisible();
   await page.waitForTimeout(400);
   const before = await fill.evaluate((el) => el.getAnimations()[0]?.currentTime ?? 0);
   expect(before).toBeGreaterThan(0);
   await page.mouse.click(40, 300);
+  await expect(page.getByRole("heading", { name: newest })).toBeVisible();
   await page.waitForTimeout(80);
   const after = await page.locator(".story-pager__bar-fill").evaluate((el) => el.getAnimations()[0]?.currentTime ?? 0);
   expect(after).toBeLessThan(before);
 });
 
-test("Ver más historias en el final muestra el error ahí, reintenta y salta a la historia nueva", async ({ page, baseURL }) => {
+test("al terminar con más páginas pide la siguiente, muestra el error, reintenta y salta a la historia nueva", async ({ page, baseURL }) => {
   const older = await createAccount(baseURL!, "Autora Más Vieja");
   const newer = await createAccount(baseURL!, "Autor Más Nuevo");
   for (const [account, color] of [[older, "#4f7cac"], [newer, "#5c9e7a"]] as const) {
@@ -1013,16 +1077,18 @@ test("Ver más historias en el final muestra el error ahí, reintenta y salta a 
   await expect(page.getByRole("region", { name: "Historias", exact: true })).toBeVisible();
   await page.locator(".story-pager").focus();
   await page.keyboard.press("End");
-  await expect(page.locator(".story-pager__end-title")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ver más historias" })).toHaveCount(1);
-  await page.getByRole("button", { name: "Ver más historias" }).click();
-  await expect(page.locator(".story-pager__end").getByRole("alert")).toHaveText("No pudimos cargar más historias. Probá de nuevo.");
-  await expect(page.locator(".story-pager__end").getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".story-pager__more").getByRole("alert")).toHaveText("No pudimos cargar más historias. Probá de nuevo.");
+  const more = page.locator(".story-pager__more");
+  await expect(more.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(more.getByRole("button", { name: "Ir al inicio" })).toBeVisible();
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
-  await page.locator(".story-pager__end").getByRole("button", { name: "Reintentar" }).click();
-  await expect(page.locator(".story-pager__end").getByRole("button", { name: "Cargando…" })).toBeVisible();
+  await more.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.locator(".story-pager__more").getByRole("status")).toHaveText("Cargando más historias…");
   await expect(page.getByRole("heading", { name: second.name })).toBeVisible();
   await expect(page.locator(".story-pager__meta")).toContainText("1 de 1");
+  expect(await page.locator(".story-pager__more").count()).toBe(0);
   expect(attempts).toBe(2);
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });

@@ -43,6 +43,7 @@ export function StoriesFeed() {
   const autoOpened = useRef(false);
   const focusBeforePager = useRef<HTMLElement | null>(null);
   const pagerWasOpen = useRef(false);
+  const indexPeopleWasOpen = useRef(false);
   const hide = useExplicitBlur();
 
   const [people, setPeople] = useState<StoryPerson[]>([]);
@@ -178,9 +179,26 @@ export function StoriesFeed() {
 
   const viewerOpen = Boolean(pager && hasStories);
 
+  // El botón Personas queda oculto mientras la hoja está abierta; al cerrarla sin elegir a nadie, el foco vuelve a él.
+  useLayoutEffect(() => {
+    if (indexPeopleOpen) {
+      indexPeopleWasOpen.current = true;
+      return;
+    }
+    if (!indexPeopleWasOpen.current) return;
+    indexPeopleWasOpen.current = false;
+    if (viewerOpen) return;
+    pageRef.current?.querySelector<HTMLElement>('.stories-appbar button[aria-label="Personas"]')?.focus({ preventScroll: true });
+  }, [indexPeopleOpen, viewerOpen]);
+
   return (
     <div ref={pageRef} className={`page stories-page ${enter}`}>
-      <StoriesAppBar inert={viewerOpen} onCamera={goCamera} onPeople={() => setIndexPeopleOpen(true)} />
+      <StoriesAppBar
+        inert={viewerOpen}
+        hidePeople={indexPeopleOpen}
+        onCamera={goCamera}
+        onPeople={() => setIndexPeopleOpen(true)}
+      />
 
       <div className="stories-index" inert={viewerOpen ? true : undefined} aria-hidden={viewerOpen ? true : undefined}>
         {pull}

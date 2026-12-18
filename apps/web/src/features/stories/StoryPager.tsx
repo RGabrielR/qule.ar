@@ -90,7 +90,12 @@ export function StoryPager({
   const personTimer = useRef<number | undefined>(undefined);
   const tapStart = useRef<{ x: number; y: number; time: number } | null>(null);
   const suppressClick = useRef(false);
-  const tabSwipe = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
+  const tabSwipe = useRef<{
+    x: number;
+    y: number;
+    axis: "x" | "y" | null;
+    edge: "first" | "last" | null;
+  } | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const onAddRef = useRef(onAdd);
@@ -132,12 +137,16 @@ export function StoryPager({
   const [moreError, setMoreError] = useState("");
   const hide = useExplicitBlur();
 
-  const activePerson = personIndex < totalPeople ? ordered[personIndex] ?? null : null;
+  const activePerson = ordered[personIndex] ?? null;
   const position = activePerson ? Math.min(storyIndex, activePerson.stories.length - 1) : 0;
   const activeStory = activePerson ? activePerson.stories[position] ?? null : null;
   const activeFailed = Boolean(activeStory && failed.has(activeStory.id));
-  const activeReady = Boolean(activeStory && (loaded.has(activeStory.id) || failed.has(activeStory.id)));
-  const end = !activePerson;
+  const atLastSlide = Boolean(
+    activePerson
+    && activeStory
+    && personIndex === totalPeople - 1
+    && position === activePerson.stories.length - 1,
+  );
   const blurred = Boolean(
     activePerson && activeStory && hide({ id: activePerson.id, explicit: activeStory.explicit === true }),
   );
@@ -157,17 +166,17 @@ export function StoryPager({
     return mine ? [mine, ...others] : others;
   }, [people]);
 
-  function goToPerson(index: number, story = 0) {
+  function goToPerson(index: number, story = 0, instant = false) {
     const el = scrollerRef.current;
-    if (!el) return;
-    const target = Math.max(0, Math.min(index, totalPeople));
-    const person = target < totalPeople ? ordered[target] : null;
+    if (!el || totalPeople === 0) return;
+    const target = Math.max(0, Math.min(index, totalPeople - 1));
+    const person = ordered[target];
     const nextStory = person ? Math.max(0, Math.min(story, person.stories.length - 1)) : 0;
     setPersonIndex(target);
     setStoryIndex(nextStory);
     programmaticPerson.current = target;
     if (personTimer.current !== undefined) window.clearTimeout(personTimer.current);
-    el.scrollTo({ top: target * el.clientHeight, behavior: reducedMotion() ? "auto" : "smooth" });
+    el.scrollTo({ top: target * el.clientHeight, behavior: instant || reducedMotion() ? "auto" : "smooth" });
     personTimer.current = window.setTimeout(() => {
       programmaticPerson.current = null;
     }, 1000);
@@ -178,26 +187,46 @@ export function StoryPager({
     setStoryIndex(Math.max(0, Math.min(index, activePerson.stories.length - 1)));
   }
 
+  function wrapToFirst() {
+    if (totalPeople === 0) return;
+    setRestart((value) => value + 1);
+    goToPerson(0, 0, true);
+  }
+
+  function wrapToLast() {
+    if (totalPeople === 0) return;
+    const last = ordered[totalPeople - 1];
+    setRestart((value) => value + 1);
+    goToPerson(totalPeople - 1, last.stories.length - 1, true);
+  }
+
+  function wrapToFirstPerson() {
+    if (totalPeople === 0) return;
+    setRestart((value) => value + 1);
+    goToPerson(0, 0, true);
+  }
+
+  function wrapToLastPerson() {
+    if (totalPeople === 0) return;
+    setRestart((value) => value + 1);
+    goToPerson(totalPeople - 1, 0, true);
+  }
+
   function nextSlide() {
-    if (end) return;
     if (!activePerson || !activeStory) return;
     if (position + 1 < activePerson.stories.length) {
       goToStory(position + 1);
     } else if (personIndex + 1 < totalPeople) {
       goToPerson(personIndex + 1, 0);
+    } else if (hasMore && onLoadMore) {
+      // Si hay más páginas, se piden al llegar al final; si no, el recorrido vuelve a empezar.
+      if (!moreLoading) void loadMoreFromEnd();
     } else {
-      goToPerson(totalPeople);
+      wrapToFirst();
     }
   }
 
   function prevSlide() {
-    if (end) {
-      if (totalPeople > 0) {
-        const last = ordered[totalPeople - 1];
-        goToPerson(totalPeople - 1, last.stories.length - 1);
-      }
-      return;
-    }
     if (!activePerson) return;
     if (position > 0) {
       goToStory(position - 1);
@@ -205,7 +234,7 @@ export function StoryPager({
       const previous = ordered[personIndex - 1];
       goToPerson(personIndex - 1, previous.stories.length - 1);
     } else {
-      setRestart((value) => value + 1);
+      wrapToLast();
     }
   }
 
@@ -226,7 +255,7 @@ export function StoryPager({
   useLayoutEffect(() => {
     const el = scrollerRef.current;
     if (!el) return;
-    const target = Math.min(startPerson, totalPeople);
+    const target = Math.max(0, Math.min(startPerson, totalPeople - 1));
     el.scrollTop = target * el.clientHeight;
     setPersonIndex(target);
     setStoryIndex(0);
@@ -286,8 +315,13 @@ export function StoryPager({
   }, [paused]);
 
   useEffect(() => {
-    setPersonIndex((current) => Math.min(current, totalPeople));
-  }, [totalPeople]);
+    if (totalPeople === 0 || personIndex < totalPeople) return;
+    const next = totalPeople - 1;
+    setPersonIndex(next);
+    setStoryIndex(0);
+    const el = scrollerRef.current;
+    if (el) el.scrollTop = next * el.clientHeight;
+  }, [totalPeople, personIndex]);
 
   useEffect(() => {
     if (!activePerson) return;
@@ -357,10 +391,10 @@ export function StoryPager({
       if (Math.abs(el.scrollTop - targetTop) < 2) programmaticPerson.current = null;
       return;
     }
-    const index = Math.max(0, Math.min(totalPeople, Math.round(el.scrollTop / el.clientHeight)));
+    const index = Math.max(0, Math.min(totalPeople - 1, Math.round(el.scrollTop / el.clientHeight)));
     if (index === personIndex) return;
     setPersonIndex(index);
-    if (index < totalPeople) setStoryIndex(0);
+    setStoryIndex(0);
   }
 
   // Teclado: flechas, Home/End, Escape y barra espaciadora para pausar/reanudar. Se escucha en window para que
@@ -376,22 +410,12 @@ export function StoryPager({
       closeViewerRef.current();
       return;
     }
+    if (!totalPeople) return;
     if (event.repeat) return;
     if (event.key === " " || event.key === "Spacebar") {
-      if (end) return;
       if (target?.closest("button, a, [role='button'], [role='link']")) return;
       event.preventDefault();
       togglePause();
-      return;
-    }
-    if (end) {
-      if (event.key === "ArrowUp" || event.key === "PageUp") {
-        event.preventDefault();
-        goToPerson(totalPeople - 1, 0);
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        prevSlide();
-      }
       return;
     }
     if (event.key === "ArrowRight") {
@@ -402,16 +426,19 @@ export function StoryPager({
       prevSlide();
     } else if (event.key === "ArrowDown" || event.key === "PageDown") {
       event.preventDefault();
-      goToPerson(personIndex + 1, 0);
+      if (personIndex + 1 < totalPeople) goToPerson(personIndex + 1, 0);
+      else wrapToFirstPerson();
     } else if (event.key === "ArrowUp" || event.key === "PageUp") {
       event.preventDefault();
-      goToPerson(personIndex - 1, 0);
+      if (personIndex > 0) goToPerson(personIndex - 1, 0);
+      else wrapToLastPerson();
     } else if (event.key === "Home") {
       event.preventDefault();
-      goToPerson(0, 0);
+      goToPerson(0, 0, true);
     } else if (event.key === "End") {
       event.preventDefault();
-      goToPerson(totalPeople);
+      const last = ordered[totalPeople - 1];
+      goToPerson(totalPeople - 1, last.stories.length - 1, true);
     }
   };
 
@@ -465,11 +492,12 @@ export function StoryPager({
       return;
     }
     setMoreLoading(false);
-    // Si la respuesta no sumó a nadie (o la lista no cambió), no dejamos el pendiente colgado.
+    // Si la respuesta no sumó a nadie (o la lista no cambió), no dejamos el pendiente colgado: el recorrido sigue.
     window.setTimeout(() => {
       if (pendingMore.current === before) {
         pendingMore.current = null;
         focusViewer();
+        wrapToFirst();
       }
     }, 500);
   }
@@ -537,7 +565,12 @@ export function StoryPager({
     if (!(target instanceof Element) || target.closest("button, a, input, textarea, select, [contenteditable], .explicit-veil")) return;
     const { clientX, clientY } = event.touches[0];
     if (clientX <= TAB_EDGE_GUTTER || clientX >= document.documentElement.clientWidth - TAB_EDGE_GUTTER) return;
-    tabSwipe.current = { x: clientX, y: clientY, horizontal: false };
+    let edge: "first" | "last" | null = null;
+    if (totalPeople > 1) {
+      if (personIndex === 0) edge = "first";
+      else if (personIndex === totalPeople - 1) edge = "last";
+    }
+    tabSwipe.current = { x: clientX, y: clientY, axis: null, edge };
   }
 
   function onTabSwipeMove(event: ReactTouchEvent<HTMLDivElement>) {
@@ -547,27 +580,34 @@ export function StoryPager({
       tabSwipe.current = null;
       return;
     }
+    if (from.axis) return;
     const { clientX, clientY } = event.touches[0];
     const dx = clientX - from.x;
     const dy = clientY - from.y;
-    if (!from.horizontal) {
-      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-        tabSwipe.current = null;
-        return;
-      }
-      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      from.horizontal = true;
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+      from.axis = "y";
+      return;
     }
+    if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    from.axis = "x";
   }
 
   function onTabSwipeEnd(event: ReactTouchEvent<HTMLDivElement>) {
     const from = tabSwipe.current;
     tabSwipe.current = null;
-    if (!from?.horizontal || paused || currentTabIndex < 0) return;
+    if (!from || paused || peopleOpen || deleteTarget) return;
     const touch = event.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - from.x;
     const dy = touch.clientY - from.y;
+    // En los bordes del recorrido, el swipe vertical da la vuelta en vez de quedarse frenado.
+    if (from.axis === "y" || Math.abs(dy) > Math.abs(dx)) {
+      if (!from.edge || Math.abs(dy) < TAB_SWIPE_DISTANCE || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+      if (dy < 0 && from.edge === "last" && personIndex === totalPeople - 1) wrapToFirstPerson();
+      else if (dy > 0 && from.edge === "first" && personIndex === 0) wrapToLastPerson();
+      return;
+    }
+    if (currentTabIndex < 0) return;
     if (Math.abs(dx) < TAB_SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     const step = dx < 0 ? 1 : -1;
     const next = TAB_PATHS[currentTabIndex + step];
@@ -608,7 +648,12 @@ export function StoryPager({
       aria-label="Historias"
       tabIndex={-1}
     >
-      <StoriesAppBar headerRef={appBarRef} onCamera={goAdd} onPeople={() => setPeopleOpen(true)} />
+      <StoriesAppBar
+        headerRef={appBarRef}
+        hidePeople={peopleOpen}
+        onCamera={goAdd}
+        onPeople={() => setPeopleOpen(true)}
+      />
       <div className="story-pager__body">
       {desktop && (
         <aside ref={railRef} className="story-pager__rail" aria-label="Personas">
@@ -718,35 +763,12 @@ export function StoryPager({
               </div>
             ))}
 
-            <section className="story-pager__end" aria-label="Fin del recorrido" inert={!end}>
-              <div className="story-pager__end-inner">
-                <p className="story-pager__end-title">Eso es todo por ahora</p>
-                <p className="story-pager__end-text">Las historias se borran solas a las 24 horas.</p>
-                <button type="button" className="btn btn--primary" onClick={goAdd}>Sacar una foto</button>
-                {!desktop && (
-                  <button type="button" className="btn story-pager__end-secondary" onClick={() => setPeopleOpen(true)}>Ver personas</button>
-                )}
-                {hasMore && onLoadMore && (
-                  <>
-                    {moreError && <p className="story-pager__more-error" role="alert">No pudimos cargar más historias. Probá de nuevo.</p>}
-                    <button
-                      type="button"
-                      className="btn story-pager__end-secondary"
-                      aria-disabled={moreLoading ? true : undefined}
-                      onClick={() => void loadMoreFromEnd()}
-                    >
-                      {moreLoading ? "Cargando…" : moreError ? "Reintentar" : "Ver más historias"}
-                    </button>
-                  </>
-                )}
-              </div>
-            </section>
           </div>
 
           <div className="story-pager__shade" aria-hidden="true" />
 
           <header ref={chromeRef} className="story-pager__chrome">
-            {!end && activePerson && activeStory && (
+            {activePerson && activeStory && (
               <div className="story-pager__bars" aria-hidden="true">
                 {activePerson.stories.map((story, index) => {
                   const state = index < position ? "done" : index === position ? "current" : "future";
@@ -774,23 +796,21 @@ export function StoryPager({
             )}
 
             <div className="story-pager__head">
-              {!end && activePerson && (
+              {activePerson && (
                 <StoryAvatar person={activePerson} blur={blurred} className="story-pager__avatar" />
               )}
               <div className="story-pager__who">
-                {end ? (
-                  <span className="story-pager__name">Historias</span>
-                ) : activePerson ? (
+                {activePerson ? (
                   <h2 className="story-pager__name">{activePerson.mine ? "Tu historia" : <UserName name={activePerson.name} />}</h2>
                 ) : null}
-                {!end && activePerson && activeStory && (
+                {activePerson && activeStory && (
                   <span className="story-pager__meta">
                     {agoLabel(activeStory.createdAt)} · {position + 1} de {activePerson.stories.length}
                   </span>
                 )}
               </div>
               <div className="story-pager__actions">
-                {!end && activePerson && activeStory && !activeFailed && (
+                {activePerson && activeStory && !activeFailed && (
                   activePerson.mine ? (
                     <button
                       type="button"
@@ -811,7 +831,7 @@ export function StoryPager({
                     </button>
                   )
                 )}
-                {!end && activeStory && (
+                {activeStory && (
                   <button
                     type="button"
                     className="iconbtn"
@@ -828,12 +848,40 @@ export function StoryPager({
               </div>
             </div>
           </header>
+
+          {atLastSlide && (moreLoading || moreError) && (
+            <div className="story-pager__more">
+              {moreError ? (
+                <>
+                  <p role="alert">No pudimos cargar más historias. Probá de nuevo.</p>
+                  <div className="story-pager__more-actions">
+                    <button
+                      type="button"
+                      className="btn btn--small story-pager__more-btn"
+                      onClick={() => void loadMoreFromEnd()}
+                    >
+                      Reintentar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--small story-pager__more-btn"
+                      onClick={wrapToFirst}
+                    >
+                      Ir al inicio
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p role="status">Cargando más historias…</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
       </div>
 
       <p className="sr-only" aria-live="polite">
-        {activePerson && activeStory ? slideLabel(activePerson, position) : "Eso es todo por ahora"}
+        {activePerson && activeStory ? slideLabel(activePerson, position) : ""}
       </p>
 
       {peopleOpen && (
