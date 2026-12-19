@@ -44,8 +44,9 @@ Usá imágenes sin datos personales para la evidencia pública. No adjuntes foto
 ENTORNO=prueba APP_URL=https://DOMINIO-DE-PRUEBA SEED_PASSWORD=... npm run seed --workspace api
 ```
 
+- **Se corre desde el repo,** no desde la imagen de Docker: las fotos de prueba no se incluyen en ella.
 - **Para empezar de cero,** agregá `-- --borrar-todo`. Borra también las cuentas y las fotos de quien haya estado probando. Con la base embebida (sin `DATABASE_URL`), pará la app antes.
-- **Frenos:** no corre sin `ENTORNO=prueba`, ni con `APP_URL` en `qule.ar`, ni en una base con más de 1000 cuentas que no sean de prueba. No pongas nunca `ENTORNO` en el servidor de producción.
+- **Frenos:** no corre sin `ENTORNO=prueba`, ni con `APP_URL` en `qule.ar`, ni en una base con más de 1000 cuentas que no sean de prueba. Todo eso se revisa antes de las migraciones. No pongas nunca `ENTORNO` en el servidor de producción.
 - **`SEED_PASSWORD`** es la contraseña de todas las cuentas de prueba. Elegí una propia, de 12 caracteres o más, y no la subas al repo.
 
 | Cuenta | Para probar |

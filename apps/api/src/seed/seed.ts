@@ -8,12 +8,12 @@ import { emailOf, ROLES } from "./datos.js";
 
 try {
   const wipe = process.argv.includes("--borrar-todo");
-  // Antes de tocar nada, ni siquiera las migraciones
+  // Antes de tocar nada, ni siquiera las migraciones: si DATABASE_URL apunta a otra base por error, queda como estaba
   const blocked = whyNotSeed(process.env, { people: 0, others: 0 }, wipe);
   if (blocked) throw new Error(blocked);
-  await runMigrations();
   const full = whyNotSeed(process.env, await countPeople(), wipe);
   if (full) throw new Error(full);
+  await runMigrations();
   const done = await loadTestData(process.env.SEED_PASSWORD!);
   console.log(`Listo: ${done.people} personas, ${done.groups} grupos, ${done.messages} mensajes y ${done.photos} fotos.`);
   for (const [role, n] of Object.entries(ROLES)) console.log(`  ${role.padEnd(10)} ${emailOf(n)}`);

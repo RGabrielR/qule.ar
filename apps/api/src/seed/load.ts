@@ -16,6 +16,9 @@ const MINUTE = 60_000;
 const DAY = 1440 * MINUTE;
 
 export async function countPeople() {
+  // Se cuenta antes de las migraciones: en una base nueva todavía no hay tabla
+  const { rows } = await db.execute<{ ready: boolean }>(sql`select to_regclass('public."user"') is not null as ready`);
+  if (!rows[0].ready) return { people: 0, others: 0 };
   const count = sql<number>`count(*)::int`;
   const [[all], [others]] = await Promise.all([
     db.select({ n: count }).from(schema.user),
