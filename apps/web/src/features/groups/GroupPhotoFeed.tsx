@@ -22,7 +22,9 @@ type Props = {
 };
 
 /** A cuántas fotos de cada punta se pide la página que sigue, para que no haya que esperar. */
-const PRELOAD = 4;
+const PRELOAD = 8;
+/** Cuántas fotos se bajan antes de llegar, para el lado en que se está pasando. */
+const AHEAD = 4;
 
 /**
  * Las fotos del grupo una abajo de la otra, a pantalla completa y de la más nueva a la más vieja: para abajo siguen las
@@ -39,6 +41,19 @@ export function GroupPhotoFeed({ groupId, start, myId, blurOf, onWrite, onReport
   const [failed, setFailed] = useState<{ direction: "start" | "older" | "newer"; from?: string } | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const loading = useRef(false);
+  // Qué fotos se piden. Con loading="lazy" lo decide el navegador, y Safari adelanta una sola: pasando rápido se esperaba
+  // en una de cada dos. Primero van la que se abrió y la que sigue, para que con mala conexión las demás no les saquen lugar.
+  const [view, setView] = useState({ id: start?.id, step: 1 });
+  const [firstDone, setFirstDone] = useState(false);
+  const [wanted, setWanted] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!photos.length) return;
+    const at = Math.max(0, photos.findIndex((m) => m.id === view.id));
+    const [before, after] = !firstDone ? [0, 1] : view.step > 0 ? [1, AHEAD] : [AHEAD, 1];
+    const near = photos.slice(Math.max(0, at - before), at + after + 1);
+    // Las que ya se pidieron quedan: sacarlas cortaría la descarga
+    setWanted((ids) => near.every((m) => ids.has(m.id)) ? ids : new Set([...ids, ...near.map((m) => m.id)]));
+  }, [photos, view, firstDone]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -115,6 +130,8 @@ export function GroupPhotoFeed({ groupId, start, myId, blurOf, onWrite, onReport
     if (!list || !height || !photos.length) return;
     const index = Math.min(photos.length - 1, Math.max(0, Math.round(list.scrollTop / height)));
     if (current.current.id !== photos[index].id) setPickerFor(null);
+    setView((v) => v.id === photos[index].id ? v
+      : { id: photos[index].id, step: index < photos.findIndex((m) => m.id === v.id) ? -1 : 1 });
     current.current = { id: photos[index].id, offset: list.scrollTop - index * height };
     if (!ready || failed) return;
     if (more.older && index >= photos.length - PRELOAD) void load("older", photos[photos.length - 1].id);
@@ -171,7 +188,10 @@ export function GroupPhotoFeed({ groupId, start, myId, blurOf, onWrite, onReport
             <article className="photo-feed__item" key={m.id} aria-label={`Foto de ${m.author.name}`}>
               <div className="photo-feed__photo">
                 {/* La foto ajena ya trae escrito quién la mira (lo hace el servidor) */}
-                <img src={`/api/groups/${groupId}/messages/${m.id}/photo`} alt={`Foto de ${m.author.name}`} loading="lazy" draggable={false} onContextMenu={(e) => e.preventDefault()} />
+                {wanted.has(m.id) && (
+                  <img src={`/api/groups/${groupId}/messages/${m.id}/photo`} alt={`Foto de ${m.author.name}`} draggable={false}
+                    onLoad={() => setFirstDone(true)} onError={() => setFirstDone(true)} onContextMenu={(e) => e.preventDefault()} />
+                )}
                 <AiChip origin={m.photoAi} className="ai-chip--viewer" />
               </div>
               <footer className="photo-feed__author">
