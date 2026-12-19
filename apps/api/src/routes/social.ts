@@ -351,7 +351,8 @@ socialRoutes.post("/conversations", async (c) => {
   if (userId === me.id) throw new HTTPException(400, { message: "No podés escribirte a vos" });
   if (await isBlocked(me.id, userId)) throw new HTTPException(404, { message: "Perfil no disponible" });
   const [p] = await db.select().from(profile).where(eq(profile.userId, userId));
-  if (!p) throw new HTTPException(404, { message: "Perfil no disponible" });
+  // A una cuenta suspendida no se le puede escribir: no lo leería y quien escribe creería que no le contestan
+  if (!p || isSuspended(p)) throw new HTTPException(404, { message: "Perfil no disponible" });
   const key = pair(me.id, userId);
   // Solo cuenta para el límite si es una charla nueva (abrir una que ya existe no suma)
   const [existing] = await db.select({ id: conversation.id }).from(conversation)
@@ -471,6 +472,8 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
   const me = c.get("user");
   const { conv, otherId } = await myConversation(c.req.param("id"), me.id);
   if (await isBlocked(me.id, otherId)) throw new HTTPException(404, { message: "Perfil no disponible" });
+  const [other] = await db.select({ suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil }).from(profile).where(eq(profile.userId, otherId));
+  if (isSuspended(other)) throw new HTTPException(404, { message: "Perfil no disponible" });
 
   const idempotencyKey = messageKey(c.req.header("Idempotency-Key"));
   async function previous(reader: Pick<typeof db, "select">) {

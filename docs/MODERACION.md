@@ -222,6 +222,7 @@ Lo que acordó el equipo en la discusión #365.
 - **Escribí siempre el motivo** al suspender. Queda registrado y es lo que ve la persona suspendida.
 - **Elegí el plazo** cuando apliques una suspensión con el permiso Suspensiones. Puede durar horas, días, meses o ser permanente. La temporal conserva el contenido, pausa los mensajes en cola y devuelve el acceso al vencer. La cuenta vuelve a aparecer en Gente cuando el servidor registra el vencimiento, hasta 30 minutos después. Las preventivas y automáticas se revisan desde Suspendidas.
 - **Cuidado con los reportes falsos.** Si muchas cuentas nuevas reportan a la misma persona sin motivo, puede ser un ataque. Descartá esos reportes y, si hace falta, suspendé a quienes los mandan.
+- **Mientras dura,** a la cuenta no le llegan avisos al celular y nadie le puede escribir por privado: a quien lo intenta le aparece "Perfil no disponible". Al vencer o levantarse la suspensión, todo vuelve a funcionar solo.
 - **Si te equivocaste**, la suspensión se puede levantar desde la pestaña Suspendidas. Lo que se borró al suspender (mensajes en grupos, fotos y álbumes) no vuelve.
 
 ## Permisos del equipo
