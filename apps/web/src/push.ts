@@ -54,6 +54,34 @@ export async function enablePush(): Promise<PushState> {
   return "on";
 }
 
+const RENEW = "qule:renovar-avisos";
+
+/** Antes de ir a Google. Al volver, renewPushAfterGoogle vuelve a anotar este dispositivo. */
+export function renewPushOnReturn() {
+  try {
+    localStorage.setItem(RENEW, "1");
+  } catch {
+    /* sin storage: si hizo falta, se prenden de nuevo en Configuración */
+  }
+}
+
+/**
+ * Entrar con Google a una cuenta con el mail sin confirmar saca los avisos de todos los dispositivos (googleLink.ts en
+ * el API). En este, si ya estaban prendidos, se vuelven a anotar: el navegador sigue suscripto y la app los muestra
+ * prendidos, así que sin esto dejarían de llegar sin que nadie se entere.
+ */
+export async function renewPushAfterGoogle() {
+  try {
+    if (!localStorage.getItem(RENEW)) return;
+    localStorage.removeItem(RENEW);
+  } catch {
+    return;
+  }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  const sub = await (await swReady())?.pushManager.getSubscription();
+  if (sub) await api("/push/subscribe", { method: "POST", json: sub.toJSON() });
+}
+
 export async function disablePush(): Promise<PushState> {
   const reg = await swReady();
   const sub = await reg?.pushManager.getSubscription();
