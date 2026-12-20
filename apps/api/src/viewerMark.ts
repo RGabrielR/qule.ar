@@ -31,18 +31,21 @@ export async function burnViewerMark(image: Buffer, label: string): Promise<Buff
   const key = `${label}|${w}x${h}`;
   let overlay = overlays.get(key);
   if (!overlay) {
-    overlay = await drawOverlay(label, w, h);
+    // Se guarda antes de que termine: si se piden varias fotos juntas, la capa se dibuja una sola vez
+    overlay = drawOverlay(label, w, h);
     overlays.set(key, overlay);
+    overlay.catch(() => overlays.delete(key));
     // Se guardan las últimas: un álbum suele tener fotos del mismo tamaño, y la etiqueta cambia cada minuto
     if (overlays.size > MAX_OVERLAYS) overlays.delete(overlays.keys().next().value!);
   }
+  const { data, info } = await overlay;
   // effort bajo: se codifica en cada pedido, y la diferencia de peso es mínima
-  return input.composite([{ input: overlay.data, raw: overlay.info }]).webp({ quality: 82, effort: 1 }).toBuffer();
+  return input.composite([{ input: data, raw: info }]).webp({ quality: 82, effort: 1 }).toBuffer();
 }
 
 type Raw = { data: Buffer; info: { width: number; height: number; channels: 4 } };
 const MAX_OVERLAYS = 24;
-const overlays = new Map<string, Raw>();
+const overlays = new Map<string, Promise<Raw>>();
 const clear = { r: 0, g: 0, b: 0, alpha: 0 };
 const raw = async (image: Sharp): Promise<Raw> => {
   const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
