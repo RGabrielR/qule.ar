@@ -42,7 +42,9 @@ export const env = {
   // Encabezado del que sale la IP real de cada persona (límite de intentos y sesiones). Tiene que ser uno que el
   // proxy de adelante pise siempre: cf-connecting-ip con el túnel de Cloudflare, x-real-ip con el nginx de deploy/.
   CLIENT_IP_HEADER: (process.env.CLIENT_IP_HEADER ?? "cf-connecting-ip").toLowerCase(),
-  // Solo grupos incluidos explícitamente en el piloto. Vacío lo deja apagado.
+  // Fotos en todos los grupos que cumplen el criterio de groupPhotoRollout.ts. Apagado, valen solo los de la lista.
+  GROUP_PHOTO_AUTO: process.env.GROUP_PHOTO_AUTO === "true",
+  // Grupos que tienen fotos aunque no cumplan el criterio.
   GROUP_PHOTO_PILOT_IDS: (process.env.GROUP_PHOTO_PILOT_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean),
   GROUP_AUDIO_PILOT_IDS: (process.env.GROUP_AUDIO_PILOT_IDS ?? "").split(",").map((id) => id.trim()).filter((id) => id && id !== "general"),
   // Dónde se guardan fotos y videos: "disk" (por defecto, en DATA_DIR/uploads) o "s3" (Cloudflare R2 u otro

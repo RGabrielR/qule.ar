@@ -1324,7 +1324,6 @@ groupRoutes.get("/groups/:id/photos", async (c) => {
 groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
   c.header("Cache-Control", "private, no-store");
   const groupId = c.req.param("id");
-  if (!groupPhotoPilot({ id: groupId, isGeneral: false })) return c.notFound();
   const messageId = c.req.param("mid");
   const viewer = c.get("user").id;
   const key = await canOpenGroupAttachment("photo", groupId, messageId, viewer);

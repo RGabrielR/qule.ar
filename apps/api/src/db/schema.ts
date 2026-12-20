@@ -302,6 +302,9 @@ export const group = pgTable("group", {
   isGeneral: boolean("is_general").notNull().default(false),
   // Foto del grupo (la pone el dueño). El general no tiene: muestra el logo de la app.
   photoKey: text("photo_key"),
+  // Desde cuándo se pueden mandar fotos, por tamaño y antigüedad (ver groupPhotoRollout.ts). No se pierde si el
+  // grupo se achica: si no, sus fotos dejarían de verse.
+  photosEnabledAt: timestamp("photos_enabled_at", { withTimezone: true }),
   photoUploadsPaused: boolean("photo_uploads_paused").notNull().default(false),
   audioUploadsPaused: boolean("audio_uploads_paused").notNull().default(false),
   // Si la foto del grupo está hecha con IA (como photo.ai)
