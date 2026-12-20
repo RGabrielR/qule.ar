@@ -32,9 +32,11 @@ export async function burnViewerMark(image: Buffer, label: string): Promise<Buff
   let overlay = overlays.get(key);
   if (!overlay) {
     // Se guarda antes de que termine: si se piden varias fotos juntas, la capa se dibuja una sola vez
-    overlay = drawOverlay(label, w, h);
-    overlays.set(key, overlay);
-    overlay.catch(() => overlays.delete(key));
+    const pending = drawOverlay(label, w, h);
+    overlay = pending;
+    overlays.set(key, pending);
+    // Si falla, se borra solo esta: mientras tanto se pudo haber guardado otra con la misma clave
+    pending.catch(() => { if (overlays.get(key) === pending) overlays.delete(key); });
     // Se guardan las últimas: un álbum suele tener fotos del mismo tamaño, y la etiqueta cambia cada minuto
     if (overlays.size > MAX_OVERLAYS) overlays.delete(overlays.keys().next().value!);
   }
