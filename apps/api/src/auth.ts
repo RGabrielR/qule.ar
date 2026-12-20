@@ -9,6 +9,7 @@ import { env } from "./env.js";
 import { UNKNOWN_ATTEMPT } from "./googleLogin.js";
 import { resetMail, sendMail, verifyMail } from "./mail.js";
 import { stripBidiControls } from "./names.js";
+import { forgetSessions } from "./sessionCache.js";
 import { clustered, hit } from "./shared.js";
 
 export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -82,8 +83,12 @@ export const auth = betterAuth({
           if (typeof name !== "string") throw new APIError("BAD_REQUEST", { message: "Poné un nombre" });
           return { data: { name: stripBidiControls(name).trim() || "Cuenta sin nombre" } };
         },
+        // Mail confirmado, nombre o mail nuevos: que el próximo pedido ya lo vea
+        after: async (user) => forgetSessions(user?.id),
       },
     },
+    // Cerrar sesión, cambiar la contraseña o sacar otros dispositivos: deja de valer al toque (ver sessionCache.ts)
+    session: { delete: { after: async (session) => forgetSessions(session?.userId) } },
   },
   emailAndPassword: {
     enabled: true,

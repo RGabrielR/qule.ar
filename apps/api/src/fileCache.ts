@@ -11,10 +11,13 @@ export function remember<V>(map: Map<string, V>, key: string, value: V) {
   map.set(key, value);
 }
 
-/** La cookie de sesión de Better Auth (con prefijo __Secure- en producción). */
+/**
+ * La cookie de sesión de Better Auth (con prefijo __Secure- en producción). Si vienen dos, null: no se sabe cuál
+ * validó Better Auth, así que esa sesión no se recuerda.
+ */
 export function sessionCookie(cookieHeader: string | undefined): string | null {
-  const m = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/.exec(cookieHeader ?? "");
-  return m ? m[1] : null;
+  const found = [...(cookieHeader ?? "").matchAll(/(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/g)];
+  return found.length === 1 ? found[0][1] : null;
 }
 
 const publicFiles = new Map<string, number>();

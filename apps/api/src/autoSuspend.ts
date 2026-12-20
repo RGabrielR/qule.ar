@@ -4,6 +4,7 @@ import { db, schema } from "./db/index.js";
 import { sendMail, suspendedMail } from "./mail.js";
 import { disconnectUser } from "./realtime.js";
 import { reportCounts } from "./reportSpam.js";
+import { forgetSessions } from "./sessionCache.js";
 import { keepEvidence } from "./suspension.js";
 import { accessFor, isOwner, notifyStaff } from "./staff.js";
 import { threshold } from "./moderationConfig.js";
@@ -154,6 +155,7 @@ export async function runAutoSuspensions(now = new Date()): Promise<number> {
       .where(and(eq(profile.userId, t.id), sql`not ${activeSuspension()}`)).returning({ id: profile.userId });
     if (!p) continue;
     await db.delete(session).where(eq(session.userId, t.id));
+    forgetSessions(t.id);
     disconnectUser(t.id);
     // La prueba se guarda ya. Lo público (mensajes en grupos, fotos, álbumes) no se borra todavía: podría ser un
     // ataque de varias cuentas. Se borra cuando alguien del equipo la mantiene (confirm-suspension).
