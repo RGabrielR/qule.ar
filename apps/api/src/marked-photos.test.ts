@@ -3,7 +3,7 @@ import { test } from "node:test";
 import sharp from "sharp";
 import { markAlbumImage, verifyAlbumImage } from "./albumWatermark.js";
 import { forgetFile } from "./fileCache.js";
-import { heldLabel, KEEP_MS, markedPhoto, markedPhotosStats, sweepMarkedPhotos } from "./markedPhotos.js";
+import { heldLabel, KEEP_MS, limits, markedPhoto, markedPhotosStats, sweepMarkedPhotos } from "./markedPhotos.js";
 import { burnViewerMark } from "./viewerMark.js";
 
 const photo = await sharp({ create: { width: 900, height: 1200, channels: 3, background: { r: 128, g: 128, b: 128 }, noise: { type: "gaussian", mean: 128, sigma: 20 } } })
@@ -66,16 +66,23 @@ test("las temporales no se guardan, y si el archivo no está o falla no queda na
   assert.deepEqual(markedPhotosStats(), { copies: 0, bytes: 0 });
 });
 
-test("no pasa el tope de memoria: se van las que hace más que no se miran", async () => {
-  const noisy = await sharp({ create: { width: 1200, height: 1200, channels: 3, background: { r: 128, g: 128, b: 128 }, noise: { type: "gaussian", mean: 128, sigma: 90 } } }).webp({ quality: 100 }).toBuffer();
-  const see = (i: number) => markedPhoto({ fileKey: `g${i}.webp`, label: ANA, keep: true, read: async () => noisy });
-  const one = (await see(0))!.length;
-  const enough = Math.ceil((48 * 1024 * 1024) / one) + 3;
-  for (let i = 1; i < enough; i += 8) await Promise.all(Array.from({ length: Math.min(8, enough - i) }, (_, n) => see(i + n)));
-  const { bytes, copies } = markedPhotosStats();
-  assert.ok(bytes <= 48 * 1024 * 1024, `${bytes}`);
-  assert.ok(copies < enough && copies > enough / 2, `${copies} de ${enough}`);
-  sweepMarkedPhotos(Date.now() + 2 * KEEP_MS);
+test("no pasa el tope de memoria: se van las que hace más que no se miran", async (t) => {
+  const normal = limits.maxBytes;
+  t.after(() => { limits.maxBytes = normal; sweepMarkedPhotos(Date.now() + 2 * KEEP_MS); });
+  const views = Array.from({ length: 5 }, (_, i) => viewing(`g${i}.webp`));
+  // La misma foto y la misma marca: todas las copias pesan igual. Entran tres.
+  const size = (await views[0].see(ANA))!.length;
+  limits.maxBytes = size * 3.5;
+  await views[1].see(ANA);
+  await views[2].see(ANA);
+  await views[0].see(ANA); // la vuelve a mirar: ahora la más vieja es la 1
+  await views[3].see(ANA);
+  await views[4].see(ANA);
+  assert.deepEqual(markedPhotosStats(), { copies: 3, bytes: size * 3 });
+  for (const i of [0, 3, 4]) await views[i].see(ANA);
+  assert.deepEqual(views.map((v) => v.reads()), [1, 1, 1, 1, 1], "las que quedaron no se marcan de nuevo");
+  await views[1].see(ANA);
+  assert.equal(views[1].reads(), 2, "la que salió, sí");
 });
 
 test("el texto de la marca se mantiene un rato, por persona", async () => {

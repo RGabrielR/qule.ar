@@ -16,7 +16,7 @@ import { burnViewerMark, viewerMarkedPixels } from "./viewerMark.js";
 /** Cuánto se guarda una copia. También es lo más que puede atrasar la hora escrita en la marca. */
 export const KEEP_MS = 5 * 60_000;
 /** Tope de memoria por proceso. Al llegar, se van las que hace más que no se miran. */
-const MAX_BYTES = 48 * 1024 * 1024;
+export const limits = { maxBytes: 48 * 1024 * 1024 };
 
 type Copy = { fileKey: string; until: number; bytes: number; image: Promise<Buffer | null> };
 /** En orden de uso: la última mirada queda al final. */
@@ -98,7 +98,7 @@ export function markedPhoto({ fileKey, variant, label, watermark, keep, read }: 
     copy.bytes = image.length;
     total += image.length;
     for (const oldest of copies.keys()) {
-      if (total <= MAX_BYTES) break;
+      if (total <= limits.maxBytes) break;
       drop(oldest);
     }
   }, () => { if (copies.get(id) === copy) drop(id); });
