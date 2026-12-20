@@ -11,7 +11,7 @@ import { db, schema } from "../db/index.js";
 import { aiOriginOf } from "../aiOrigin.js";
 import { ageFrom, mediaOut, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { syncGroupRoom } from "../realtime.js";
-import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, saveImage, saveVideo, videoEnabled, videoFile } from "../storage.js";
+import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, reportCapturesEnabled, saveImage, saveVideo, videoEnabled, videoFile } from "../storage.js";
 import { googleEnabled } from "../auth.js";
 import { env } from "../env.js";
 import { issueChallenge } from "../botCheck.js";
@@ -76,7 +76,7 @@ export const meRoutes = new Hono<AppEnv>();
 
 // Config pública: qué métodos de login hay
 // passwordReset: sin mails configurados no ofrecemos recuperar la contraseña (en desarrollo sí: el mail sale por consola)
-meRoutes.get("/config", (c) => c.json({ google: googleEnabled, reportCapture: Boolean(albumWatermarkKey), passwordReset: mailEnabled || process.env.NODE_ENV !== "production" }));
+meRoutes.get("/config", (c) => c.json({ google: googleEnabled, reportCapture: reportCapturesEnabled(), passwordReset: mailEnabled || process.env.NODE_ENV !== "production" }));
 
 // Desafío anti-bots para crear una cuenta con mail (ver botCheck.ts). bits 0: no hace falta.
 meRoutes.get("/signup-challenge", (c) => {

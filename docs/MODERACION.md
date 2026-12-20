@@ -187,11 +187,12 @@ Al reportar, la app guarda una copia de lo reportado: el texto del mensaje y sus
 - **Si el reporte por menor de edad llega durante una suspensión con plazo**, la cuenta tampoco vuelve sola: al acercarse el vencimiento, la suspensión se extiende de a un día hasta que alguien revise el reporte. Queda en el Registro. Si se descarta, la suspensión vence sola, como mucho un día después.
 - **Las fotos de un reporte se ven pixeladas.** Con el permiso Reportes, la tarjeta muestra las fotos del reporte muy pixeladas, lo justo para saber de qué tipo de imagen se trata. Cada toque la muestra un poco más nítida, así nadie se encuentra de golpe con algo fuerte. La versión nítida recién llega al celu en el último toque, y verla queda en el Registro. No se guardan en el dispositivo.
 - **Las de reportes por menores no se muestran**, ni pixeladas: ahí se suspende y se denuncia (ver arriba), y no hace falta que nadie las mire.
-- El resto de los archivos guardados (videos, capturas) no se muestran ni hace falta descargarlos. Si una fiscalía los pide, quien administra el servidor los entrega.
+- **Las capturas que adjunta quien reporta** se ven igual: pixeladas, de a un toque, y verlas nítidas queda en el Registro. Hace falta también el permiso Verificar fotos, porque una captura de una charla puede mostrar quién reportó, y eso lo sabe solo la administración general. No lo cuentes. Nadie puede abrir la de un reporte propio o sobre su propia cuenta. Se guardan cifradas, se borran al descartar el reporte, y no se pueden adjuntar a los reportes por menores ni a los de un grupo.
+- El resto de los archivos guardados (videos) no se muestran ni hace falta descargarlos. Si una fiscalía los pide, quien administra el servidor los entrega.
 
 ### Verificar fotos de álbumes privados
 
-Con el [piloto de marca invisible](ALBUM-WATERMARK.md) activo, abrí **Verificar foto** desde el reporte. La persona que reporta puede adjuntar una captura al enviar el reporte. Si la adjuntó, ya aparece cargada en Moderación. Elegí la foto original de una cuenta vinculada al caso e indicá el ID de la cuenta que querés verificar. Por defecto se propone la cuenta reportada. Podés ajustar el área en ambas imágenes si la captura incluye bordes o muestra solo una parte de la foto.
+Con el [piloto de marca invisible](ALBUM-WATERMARK.md) activo, abrí **Verificar foto** desde el reporte. Si la persona adjuntó una captura al reportar, ya aparece cargada en Moderación. Elegí la foto original de una cuenta vinculada al caso e indicá el ID de la cuenta que querés verificar. Por defecto se propone la cuenta reportada. Podés ajustar el área en ambas imágenes si la captura incluye bordes o muestra solo una parte de la foto.
 
 El panel identifica quién subió la foto original. Si la marca coincide, también muestra a qué cuenta se entregó esa copia. La coincidencia es un indicio para revisar junto con la demás evidencia. Puede haber circulado entre varias personas antes de que se tomara la captura.
 
@@ -233,7 +234,7 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 | Reportes | Ver los reportes, descartarlos y borrar el mensaje reportado. Ante un reporte por menor de edad, suspender de forma preventiva (ver abajo) |
 | Suspensiones | Suspender y reactivar cuentas |
 | Revisiones | Responder los pedidos de revisión de suspensiones (mantener o levantar) |
-| Verificar fotos | Comparar capturas con fotos de los álbumes privados de las cuentas vinculadas a un reporte. También requiere Reportes |
+| Verificar fotos | Ver las capturas adjuntas a los reportes y compararlas con fotos de los álbumes privados de las cuentas vinculadas a un reporte. También requiere Reportes |
 
 **Suspensión preventiva por menor de edad.** Con un reporte abierto por "menor de edad" y indicios suficientes, quien tiene solo el permiso Reportes puede suspender la cuenta en el momento, sin esperar a alguien con Suspensiones. Le llega un aviso a quienes tienen Suspensiones (a la administración general, siempre) y la cuenta aparece en Suspendidas como "Preventiva, falta revisarla": otra persona la **mantiene** o **reactiva la cuenta**. Quien la hizo no la puede confirmar. Alcanza cualquier reporte por menor de edad, aunque venga de una cuenta cuyos reportes no cuentan (ver "Reportes de mala fe"). Igual que cualquier suspensión, la persona puede pedir una revisión.
 
