@@ -17,8 +17,8 @@ import { env } from "../env.js";
 import { issueChallenge } from "../botCheck.js";
 import { needsEmailVerification } from "../verification.js";
 import { hasAlbumAccess } from "./premium.js";
-import { markAlbumImage, parseWatermarkKey, type Watermark } from "../albumWatermark.js";
-import { burnViewerMark } from "../viewerMark.js";
+import { parseWatermarkKey, type Watermark } from "../albumWatermark.js";
+import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { defaultAlbum, MAX_ALBUM_ITEMS, myAlbums, renumberPhotos } from "../albums.js";
 
@@ -130,22 +130,24 @@ meRoutes.get("/files/:key", requireUserForFiles, async (c) => {
     : undefined;
   // Foto privada ajena (de álbum, miniatura de un video, o que te mandaron por privado): lleva escrito quién la mira
   const visibleMark = (ph?.isPrivate && ph.userId !== viewer) || (dm && dm.senderId !== viewer) || (pq && pq.ownerId !== viewer)
-    ? await viewerLabel(viewer)
+    ? await heldLabel(viewer, viewerLabel)
     : undefined;
   // La portada es para perfiles. En un álbum compartido servimos la variante completa
   // marcada para que la señal corresponda a una referencia que Moderación puede verificar.
-  return sendImage(c, key, watermark && variant === "cover" ? undefined : variant, noStore || Boolean(visibleMark), watermark, visibleMark);
+  return sendImage(c, key, watermark && variant === "cover" ? undefined : variant, noStore || Boolean(visibleMark), watermark, visibleMark,
+    // Lo que se promete que desaparece (fotos temporales y "para ya") no queda guardado ni un rato
+    !(dm?.expiring || pq));
 });
 
 async function sendImage(
   c: Context<AppEnv>, key: string, variant: Parameters<typeof readImage>[1], noStore: boolean,
-  watermark?: Watermark, visibleMark?: string,
+  watermark?: Watermark, visibleMark?: string, keep = false,
 ) {
-  const buf = await readImage(key, variant);
-  if (!buf) return c.notFound();
-  // Primero la marca visible con quién mira y después la invisible de Moderación (que tiene que quedar intacta)
-  const marked = visibleMark ? await burnViewerMark(buf, visibleMark) : buf;
-  const body = watermark ? await markAlbumImage(marked, watermark) : marked;
+  const read = () => readImage(key, variant);
+  const body = visibleMark
+    ? await markedPhoto({ fileKey: key, variant, label: visibleMark, watermark, keep, read })
+    : await read();
+  if (!body) return c.notFound();
   return c.body(new Uint8Array(body), 200, {
     "Content-Type": "image/webp",
     "Cache-Control": noStore ? "no-store" : "private, max-age=31536000, immutable",

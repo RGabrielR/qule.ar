@@ -23,11 +23,23 @@ const escapeXml = (text: string) => text.replace(/[<>&'"]/g, (ch) => `&#${ch.cha
  * más grande que la foto, se gira y se pega encima. Dibujar la trama girada directamente en SVG es muy lento.
  */
 export async function burnViewerMark(image: Buffer, label: string): Promise<Buffer> {
+  const marked = await withViewerMark(image, label);
+  // effort bajo: se codifica al mirarla, y la diferencia de peso es mínima
+  return marked ? marked.webp({ quality: 82, effort: 1 }).toBuffer() : image;
+}
+
+/** Lo mismo, en píxeles sin codificar: para seguir con la marca invisible sin codificar la foto dos veces. */
+export async function viewerMarkedPixels(image: Buffer, label: string): Promise<Buffer | Raw> {
+  const marked = await withViewerMark(image, label);
+  return marked ? raw(marked.toColourspace("srgb")) : image;
+}
+
+async function withViewerMark(image: Buffer, label: string): Promise<Sharp | null> {
   const input = sharp(image, { limitInputPixels: MAX_PIXELS }).rotate();
   const { width = 0, height = 0, orientation } = await input.metadata();
   // Con la orientación de la cámara, ancho y alto pueden venir cruzados
   const [w, h] = orientation && orientation >= 5 ? [height, width] : [width, height];
-  if (!w || !h) return image;
+  if (!w || !h) return null;
   const key = `${label}|${w}x${h}`;
   let overlay = overlays.get(key);
   if (!overlay) {
@@ -35,15 +47,14 @@ export async function burnViewerMark(image: Buffer, label: string): Promise<Buff
     overlay = drawOverlay(label, w, h);
     overlays.set(key, overlay);
     overlay.catch(() => overlays.delete(key));
-    // Se guardan las últimas: un álbum suele tener fotos del mismo tamaño, y la etiqueta cambia cada minuto
+    // Se guardan las últimas: un álbum suele tener fotos del mismo tamaño, y la etiqueta de una persona cambia cada pocos minutos
     if (overlays.size > MAX_OVERLAYS) overlays.delete(overlays.keys().next().value!);
   }
   const { data, info } = await overlay;
-  // effort bajo: se codifica en cada pedido, y la diferencia de peso es mínima
-  return input.composite([{ input: data, raw: info }]).webp({ quality: 82, effort: 1 }).toBuffer();
+  return input.composite([{ input: data, raw: info }]);
 }
 
-type Raw = { data: Buffer; info: { width: number; height: number; channels: 4 } };
+export type Raw = { data: Buffer; info: { width: number; height: number; channels: 4 } };
 const MAX_OVERLAYS = 24;
 const overlays = new Map<string, Promise<Raw>>();
 const clear = { r: 0, g: 0, b: 0, alpha: 0 };
