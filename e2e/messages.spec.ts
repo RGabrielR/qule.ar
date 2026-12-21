@@ -51,6 +51,8 @@ test.describe("fechas en chats privados", () => {
 
     await page.clock.fastForward(11 * 60 * 1000);
     await expect(chips).toHaveText(["22 de noviembre de 2026", "25 de noviembre de 2026"]);
+    // Al conectarse, el chat puede pedir el historial otra vez: que no quede un pedido a medias al terminar
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });
 
@@ -538,6 +540,8 @@ test("la cita solo permite saltar si el original está cargado", async ({ page, 
   await expect(quote).toBeVisible();
   await expect(quote).toContainText(sender.name);
   await expect(jump).toHaveCount(0);
+  // Al conectarse, el chat puede pedir el historial otra vez: que no quede un pedido a medias al terminar
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("muestra el mensaje antes de confirmar y lo reintenta tras un corte", async ({ page, baseURL }) => {
