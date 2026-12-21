@@ -6,7 +6,7 @@ import { createAccount, openProfile, signIn, uniqueName } from "./fixtures";
 test.use({ viewport: { width: 375, height: 812 }, serviceWorkers: "block" });
 
 /** Sin conexión en vivo, la app no se entera de que volvió la señal: así se prueba el botón solo. */
-const blockLive = (page: Page) => page.routeWebSocket(/socket\.io/, (ws) => ws.close());
+const blockLive = (page: Page) => page.routeWebSocket((url) => url.pathname === "/socket.io/", (ws) => ws.close());
 
 test("sin señal, un perfil ofrece reintentar y no dice que no está disponible", async ({ page, baseURL }) => {
   const ana = await createAccount(baseURL!, "Ana Perfil");

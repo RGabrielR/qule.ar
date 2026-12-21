@@ -492,7 +492,7 @@ function GroupChatThread({ id }: { id: string }) {
   useLayoutEffect(() => {
     const el = listRef.current;
     if (el && !quoteWindow && stickToBottom.current) el.scrollTop = el.scrollHeight;
-    // isMember: si los mensajes llegan antes que la info del grupo, la lista recién se arma cuando llega la info
+    // isMember: la lista recién aparece con la info del grupo, que puede llegar después que los mensajes
   }, [messages, queued, quoteWindow, isMember]);
 
   useEffect(() => {
