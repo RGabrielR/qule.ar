@@ -12,6 +12,7 @@
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",
     "./realtime": "./src/realtime.ts",
+    "./replyLearning": "./src/replyLearning.ts",
     "./replySuggestions": "./src/replySuggestions.ts",
     "./aiProvenance": "./src/aiProvenance.ts",
     "./zodiac": "./src/zodiac.ts",
