@@ -1082,6 +1082,13 @@ a.gcard:active { background: var(--surface); }
 @media (prefers-reduced-motion: reduce) { .switch span { transition: background-color var(--dur-fast) var(--ease-out); } }
 .prefs__lead { margin-top: 16px; }
 .prefs { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.common-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.common-groups__item {
+  display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px;
+  border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--line); color: inherit;
+}
+.common-groups__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+@media (hover: hover) and (pointer: fine) { .common-groups__item:hover { background: var(--surface-2); } }
 .quicklink--wide { grid-column: 1 / -1; min-height: 46px; color: var(--accent-2); }
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 14px 16px 4px; }
 .kpis > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 10px; }

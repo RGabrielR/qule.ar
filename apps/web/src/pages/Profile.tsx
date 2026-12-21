@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Media, type PublicProfile } from "../api";
 import { UserName } from "../components/UserName";
 import { ParaYaContent } from "../features/paraYa/ParaYaContent";
@@ -7,6 +7,7 @@ import { isActive, minutesLeft } from "../features/paraYa/ParaYaMark";
 import { BackIcon, FlameIcon, LockIcon, StarIcon } from "../components/Icons";
 import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
+import { GroupAvatar } from "../components/GroupAvatar";
 import { InviteToGroups } from "../components/Invite";
 import { ReportDialog } from "../components/ReportDialog";
 import { FavoriteNote } from "../features/favorites/FavoriteNote";
@@ -207,6 +208,21 @@ function ProfileView({ id }: { id: string }) {
         ))}
 
         <ProfileStats p={p} />
+        {Boolean(p.commonGroups?.length) && (
+          <section aria-labelledby="common-groups">
+            <h2 id="common-groups" className="section__title">{p.commonGroups!.length === 1 ? "Un grupo en común" : "Grupos en común"}</h2>
+            <ul className="common-groups">
+              {p.commonGroups!.map((g) => (
+                <li key={g.id}>
+                  <Link to={`/grupos/${g.id}`} className="common-groups__item">
+                    <GroupAvatar name={g.name} photo={g.photo} size="sm" />
+                    <UserName name={g.name} className="common-groups__name" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {!p.isMe && me && (
           <ShareAlbums
