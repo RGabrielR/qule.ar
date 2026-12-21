@@ -136,6 +136,8 @@ export type Me = {
   user: { id: string; email: string; name: string; isAdmin: boolean; access: StaffAccess[]; emailVerified: boolean; listed: boolean };
   profile: (Profile & {
     hasLocation: boolean;
+    /** Cuándo se mandó la última ubicación (ISO). */
+    locationUpdatedAt?: string | null;
     showDistance: boolean;
     incognito: boolean;
     showAge: boolean;

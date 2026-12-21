@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { STALE_LOCATION_MS } from "@mortero/shared/nearby";
+import { useEffect, useState } from "react";
 import { api } from "./api";
 
 /**
@@ -55,9 +56,13 @@ function position(): Promise<GeolocationPosition> {
   );
 }
 
+/** Cuándo se mandó la ubicación por última vez desde que se abrió la app. */
+let sentHere = 0;
+
 async function send(pos: GeolocationPosition, auto: boolean) {
   await api("/me/location", { method: "PUT", json: { lat: pos.coords.latitude, lng: pos.coords.longitude, auto } });
-  save({ sentAt: Date.now(), pausedUntil: 0 });
+  sentHere = Date.now();
+  save({ sentAt: sentHere, pausedUntil: 0 });
   window.dispatchEvent(new Event(LOCATION_EVENT));
 }
 
@@ -111,4 +116,36 @@ export function useLocationSync(hasLocation: boolean) {
       clearInterval(t);
     };
   }, [hasLocation]);
+}
+
+/** Con el permiso dado, la app la actualiza sola al abrir: se le da este tiempo antes de avisar que quedó vieja. */
+const AUTO_WAIT_MS = 20_000;
+
+/** Hace cuántos días que no se actualiza tu ubicación, si pasó más de uno. Null: está al día, o se está actualizando. */
+export function useStaleLocation(updatedAt: string | null | undefined) {
+  const [days, setDays] = useState<number | null>(null);
+  useEffect(() => {
+    const age = Date.now() - Math.max(updatedAt ? Date.parse(updatedAt) : 0, sentHere);
+    if (!updatedAt || age < STALE_LOCATION_MS) return setDays(null);
+    let timer: number | undefined;
+    let done = false;
+    const show = () => setDays(Math.floor(age / 86_400_000));
+    void permission().then((state) => {
+      if (done) return;
+      if (state === "granted") timer = window.setTimeout(show, AUTO_WAIT_MS);
+      else show();
+    });
+    const onSent = () => {
+      done = true;
+      window.clearTimeout(timer);
+      setDays(null);
+    };
+    window.addEventListener(LOCATION_EVENT, onSent);
+    return () => {
+      done = true;
+      window.clearTimeout(timer);
+      window.removeEventListener(LOCATION_EVENT, onSent);
+    };
+  }, [updatedAt]);
+  return days;
 }
