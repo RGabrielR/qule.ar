@@ -924,6 +924,7 @@ function GroupChatThread({ id }: { id: string }) {
                     {!mine && <button type="button" className="btn btn--small btn--ghost" onClick={() => setReporting(m)}>Reportar foto</button>}
                   </div>
                 )}
+                {!info.photoPilot && m.photo === "available" && <p className="muted small">Foto no disponible.</p>}
                 {m.photo === "hidden" && <p className="muted small">Foto oculta. Moderación la va a revisar.</p>}
                 {m.audio && (m.audio.hidden ? <p className="muted small">Nota de voz oculta. Moderación la va a revisar.</p>
                   : info.audioPilot ? (
