@@ -306,6 +306,8 @@ export type GroupListing = {
 
 export type GroupInfo = GroupListing & {
   photoPilot?: boolean;
+  /** Las fotos se habilitan solas cuando el grupo crece (ver @mortero/shared/groupPhotos). */
+  photoAuto?: boolean;
   photoUploadsPaused?: boolean;
   audioPilot?: boolean;
   audioUploadsPaused?: boolean;
