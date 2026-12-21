@@ -53,6 +53,46 @@ test("en compu, los detalles de un grupo se abren a la derecha del chat", async 
   await expect(page.locator(".split__list").getByRole("heading", { name: "Grupos" })).toBeVisible();
 });
 
+test("en compu, una foto grande del grupo entra entera en la pantalla (#344)", async ({ page, baseURL }) => {
+  const owner = await createAccount(baseURL!, "Foto Compu");
+  await signIn(page, owner);
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Fotos en la compu") }, headers: { Origin: baseURL! } });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+
+  // El piloto de fotos va por grupo y se prende con una variable del servidor: acá se simula
+  await page.route((url) => url.pathname === `/api/groups/${id}`, async (route) => {
+    const info = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...info, photoPilot: true } });
+  });
+  const photo = (n: number) => ({
+    id: `foto${n}`, groupId: id, body: null, status: "published", scheduledAt: new Date().toISOString(), photo: "available",
+    author: { id: "alguien", name: "Alguien", photo: null, explicit: false }, replyTo: null, reactions: [],
+  });
+  await page.route((url) => url.pathname === `/api/groups/${id}/photos`, (route) =>
+    route.fulfill({ json: { photos: [photo(1), photo(2)], hasOlder: false, hasNewer: false } }));
+  const size = { foto1: [1200, 1600], foto2: [1600, 900] } as const;
+  await page.route(/\/messages\/foto\d\/photo$/, (route) => {
+    const [width, height] = size[route.request().url().match(/foto\d/)![0] as keyof typeof size];
+    return route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>` });
+  });
+
+  await page.goto(`/grupos/${id}`);
+  await page.getByRole("button", { name: /Opciones|Más/ }).first().click();
+  await page.getByRole("button", { name: "Ver fotos del grupo" }).click();
+  for (const n of [0, 1]) {
+    const item = page.locator(".photo-feed__item").nth(n);
+    await item.scrollIntoViewIfNeeded();
+    const img = item.locator(".photo-feed__photo img");
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+    const [box, place, author] = [await img.boundingBox(), await item.boundingBox(), await item.locator(".photo-feed__author").boundingBox()];
+    expect(box!.height).toBeGreaterThan(300);
+    expect(box!.y).toBeGreaterThanOrEqual(place!.y);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(author!.y + 1);
+    expect(box!.width).toBeLessThanOrEqual(1280);
+  }
+});
+
 test("Moderación en compu: lista de temas y el elegido al lado, con teclado", async ({ page, baseURL }) => {
   await signIn(page, await createAccount(baseURL!, "Admin Compu"));
   await page.route((url) => url.pathname === "/api/me", async (route) => {

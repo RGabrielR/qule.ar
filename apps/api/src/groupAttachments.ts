@@ -29,8 +29,10 @@ export function groupAudioPilot(group: { id: string; isGeneral: boolean }) {
   return audioEnabled && !group.isGeneral && env.GROUP_AUDIO_PILOT_IDS.includes(group.id);
 }
 
-export function groupPhotoPilot(group: { id: string; isGeneral: boolean }) {
-  return !group.isGeneral && env.GROUP_PHOTO_PILOT_IDS.includes(group.id);
+/** Si el grupo puede tener fotos: está en la lista, o cumplió el criterio de groupPhotoRollout.ts. */
+export function groupPhotoPilot(group: { id: string; isGeneral: boolean; photosEnabledAt: Date | null }) {
+  if (group.isGeneral) return false;
+  return env.GROUP_PHOTO_PILOT_IDS.includes(group.id) || (env.GROUP_PHOTO_AUTO && group.photosEnabledAt !== null);
 }
 
 /** Retira las referencias antes de liberar los archivos. La evidencia pertenece al reporte. */
@@ -50,12 +52,14 @@ export async function canOpenGroupAttachment(kind: GroupAttachment, groupId: str
   const { group, groupMember, groupMessage: m, block, profile } = schema;
   const key = kind === "audio" ? m.audioKey : m.photoKey;
   const hidden = kind === "audio" ? m.audioHiddenAt : m.photoHiddenAt;
-  const [row] = await db.select({ author: m.userId, key }).from(m)
+  const [row] = await db.select({
+    author: m.userId, key, group: { id: group.id, isGeneral: group.isGeneral, photosEnabledAt: group.photosEnabledAt },
+  }).from(m)
     .innerJoin(group, and(eq(group.id, m.groupId), isNull(group.removedAt), eq(group.isGeneral, false)))
     .innerJoin(groupMember, and(eq(groupMember.groupId, group.id), eq(groupMember.userId, viewer)))
     .innerJoin(profile, and(eq(profile.userId, m.userId), sql`not ${activeSuspension()}`))
     .where(and(eq(m.groupId, groupId), eq(m.id, messageId), eq(m.status, "published"), isNull(hidden), isNotNull(key)));
-  if (!row?.key) return null;
+  if (!row?.key || (kind === "photo" && !groupPhotoPilot(row.group))) return null;
   const [blocked] = await db.select({ id: block.blockerId }).from(block).where(
     and(inArray(block.blockerId, [row.author, viewer]), inArray(block.blockedId, [row.author, viewer])),
   ).limit(1);
