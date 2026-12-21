@@ -141,7 +141,7 @@ test("en el celu, mantener apretado un chat lo selecciona y la barra de arriba t
     const sendReport = report.getByRole("button", { name: "Reportar", exact: true });
     await report.getByLabel("Contanos qué pasó").fill("Muy corto");
     await expect(sendReport).toBeDisabled();
-    await expect(report.getByText("Faltan 91 caracteres.")).toBeVisible();
+    await expect(report.getByText("Faltan 41 caracteres.")).toBeVisible();
     await report.getByLabel("Contanos qué pasó").fill("Me escribió varias veces aunque le pedí que no lo hiciera más. ".repeat(2));
     await sendReport.tap();
     await expect(inbox.getByRole("heading", { name: "Gracias por avisar" })).toBeVisible();

@@ -170,7 +170,7 @@ test("suspensión automática por reportes de varias personas", async (t) => {
   ]) {
     const refused = await request("/api/reports", people[1], json("POST", { userId: vieja.id, ...bad }));
     assert.equal(refused.status, 400);
-    assert.match(await refused.text(), bad.reason === "acoso" ? /al menos 100 caracteres/ : /Elegí un motivo/);
+    assert.match(await refused.text(), bad.reason === "acoso" ? /al menos 50 caracteres/ : /Elegí un motivo/);
   }
 
   // Por la API: el reporte se guarda igual y avisa a moderación sin romper nada

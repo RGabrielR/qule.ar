@@ -51,5 +51,5 @@ export const MINOR_REASONS: readonly string[] = ["menor de edad", LEGACY_MINOR_R
 export const isMinorReason = (reason: string) => MINOR_REASONS.includes(reason);
 
 /** Un reporte cuenta qué pasó: sin eso, moderación no tiene con qué decidir. */
-export const REPORT_DETAILS_MIN = 100;
+export const REPORT_DETAILS_MIN = 50;
 export const REPORT_DETAILS_MAX = 1000;
