@@ -45,7 +45,7 @@ Usá imágenes sin datos personales para la evidencia pública. No adjuntes foto
 ENTORNO=prueba APP_URL=https://DOMINIO-DE-PRUEBA SEED_PASSWORD=... npm run seed --workspace api
 ```
 
-- **Se corre desde el repo,** no desde la imagen de Docker: las fotos de prueba no se incluyen en ella.
+- **Se corre desde el repo,** no desde la imagen de Docker: las fotos de prueba no se incluyen en ella. `/deploy-staging` lo hace solo: arma una imagen aparte, con las fotos.
 - **Para empezar de cero,** agregá `-- --borrar-todo`. Borra también las cuentas y las fotos de quien haya estado probando. Con la base embebida (sin `DATABASE_URL`), pará la app antes.
 - **Frenos:** no corre sin `ENTORNO=prueba`, ni con `APP_URL` en `qule.ar`, ni en una base con más de 1000 cuentas que no sean de prueba. Todo eso se revisa antes de las migraciones. No pongas nunca `ENTORNO` en el servidor de producción.
 - **`SEED_PASSWORD`** es la contraseña de todas las cuentas de prueba. Elegí una propia, de 12 caracteres o más, y no la subas al repo.
@@ -66,25 +66,39 @@ Para las fotos en grupos, poné `GROUP_PHOTO_PILOT_IDS=prueba-grupo-50`. Las im�
 
 **Lo que estos datos no prueban:** el modelo de fotos explícitas no reconoce esculturas, así que para probarlo hay que subir una foto. Tampoco sirven para medir la carga: en producción hay muchísimas más cuentas.
 
+## Horario
+
+Está prendido de lunes a viernes de 18 a 21, hora argentina. Fuera de hora, la dirección no responde; con un dominio en Cloudflare se puede poner un cartel con la cuenta regresiva. Para probar en otro momento, abrí un issue con la plantilla **Pedir el entorno de prueba**: alguien del equipo comenta `/prender` y se prende solo, 3 horas como máximo.
+
+El horario está en `deploy/staging/horario.mjs` (cartel y pedidos) y en `deploy/staging/aws.yml` (la máquina). `npm run test:staging` controla que coincidan.
+
 ## Desplegar un PR abierto
 
-Comentá `/deploy-staging` en el PR. Cualquier cuenta autorizada puede pedirlo en cualquier PR abierto, incluso si es un borrador o viene de un fork. GitHub Actions construye el commit que lee al procesar el comentario y lo despliega a `https://staging.qule.ar`. El resumen de la ejecución identifica el PR y el commit. Staging es compartido entre todos los PRs. Para volver a intentar un despliegue, dejá un comentario nuevo. Las reejecuciones desde Actions no despliegan.
+Comentá `/deploy-staging` en el PR. Lo pueden pedir las cuentas de la lista, también si el PR es un borrador o viene de un fork. GitHub Actions construye el commit que lee al procesar el comentario, prende la máquina si hace falta y lo publica. El entorno es compartido: queda lo último que se publicó.
 
-### Configuración inicial
+- El PR tiene que estar al día con `main`: los datos de prueba se cargan con lo que trae ese commit.
+- `/deploy-staging` conserva la base. `/deploy-staging reiniciar` la borra y carga de nuevo los datos de prueba.
+- Si la versión nueva no arranca, vuelve la anterior. Las migraciones no se revierten: si un PR cambia el esquema, el siguiente conviene publicarlo con `reiniciar`.
+- Si se publica fuera de hora, la máquina se apaga sola a las 4 horas.
+- Para volver a intentar, dejá un comentario nuevo. Las reejecuciones desde Actions no despliegan.
 
-1. En el repo principal, creá la variable de Actions `STAGING_DEPLOYER_USERS` con un array JSON de nombres de usuario de GitHub, por ejemplo `["edmundoguillot"]`. Si alguien cambia su nombre de usuario, actualizá la lista. La lista controla el despliegue y no cambia los permisos de los PRs.
-2. Creá el entorno de GitHub `staging` y habilitá despliegues únicamente desde la rama `main`. En ese entorno configurá `STAGING_SSH_KEY` como secreto con una clave dedicada, y `STAGING_SSH_HOST` y `STAGING_SSH_KNOWN_HOSTS` como variables. Para la última, comprobá la clave pública del servidor desde una sesión SSH de confianza y guardá la línea con el host y esa clave en formato `known_hosts`.
-3. En el VPS, seguí las secciones de DNS, Postgres y nginx de la [guía de despliegue](DEPLOY.md). Usá `staging.qule.ar` para nginx y el certificado, una red Docker `qule-staging` y una base con sus propios datos y credenciales. Creá `/opt/qule-staging/app.env` con permisos `600`, dueño `root` y `APP_URL=https://staging.qule.ar`. Reservá el volumen `qule-staging-data` para archivos de prueba. La app escucha en `127.0.0.1:3010`.
-4. Instalá `deploy/staging-receive.sh` desde `main` como `/usr/local/sbin/qule-staging-receive`, con dueño `root` y modo `755`. Creá el usuario `qule-deploy` con contraseña bloqueada, sin acceso al grupo `docker` y con un shell que permita el comando forzado. En su archivo `authorized_keys`, agregá la clave de Actions con este prefijo. Usá `visudo` para darle permiso de ejecutar únicamente ese script como root sin pedir contraseña.
+## Configuración inicial
 
-   ```text
-   restrict,command="/usr/bin/sudo -n /usr/local/sbin/qule-staging-receive \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 CLAVE_PUBLICA
-   ```
+Todo sale de `deploy/staging/aws.yml`: una máquina sin puertos abiertos, su horario, y los permisos para que GitHub publique sin claves guardadas.
 
-   ```sudoers
-   qule-deploy ALL=(root) NOPASSWD: /usr/local/sbin/qule-staging-receive
-   ```
+1. **Dirección.** Que no diga `qule`. Hay dos formas:
+   - **Tailscale, gratis y sin dominio.** Con una cuenta usada solo para esto, en **DNS** activá MagicDNS y HTTPS, y en **Access controls** agregá el permiso de Funnel (`"nodeAttrs": [{ "target": ["autogroup:member"], "attr": ["funnel"] }]`). En **Settings → Keys** creá una clave de un solo uso, no efímera, que empieza con `tskey-auth-`. La dirección es `prueba.` seguido del nombre de la red (`tail1234.ts.net`). Después de la primera publicación, desactivá el vencimiento de la máquina `prueba` (**Disable key expiry**). Si volvés a crear el entorno, borrá antes esa máquina: si no, la nueva se llama `prueba-1`.
+   - **Un dominio en Cloudflare.** En Zero Trust, creá un túnel que lleve esa dirección a `http://qule-staging:3001` y copiá su token.
+2. **AWS.** En CloudFormation, región Ohio (`us-east-2`), creá un stack con `deploy/staging/aws.yml`. Pide el dominio y un mail para el aviso de gasto, y hay que aceptar que crea permisos (IAM). Si la cuenta ya tiene el proveedor de identidad de GitHub, poné `CrearIdentidadDeGitHub` en `no`.
+3. **Dos claves**, en Systems Manager, Parameter Store, como `SecureString`: `/qule-staging/tunel` (la clave de Tailscale o el token de Cloudflare) y `/qule-staging/clave-cuentas` (la contraseña de las cuentas de prueba, de 12 caracteres o más).
+4. **GitHub.** Creá los entornos `staging` (con las personas que aprueban) y `staging-horario`, los dos solo desde `main`. En las variables del repo cargá:
 
-Probá un comentario desde una cuenta autorizada y otro desde una cuenta fuera de la lista. Si el contenedor nuevo falla la prueba por HTTPS, el script intenta volver a arrancar el anterior. Las migraciones de la base no se revierten automáticamente. Acordá con el equipo cuándo desplegar PRs que cambien el esquema o necesiten reiniciar los datos de prueba.
+   | Variable | De dónde sale |
+   |---|---|
+   | `STAGING_HOST` | El dominio, sin `https` |
+   | `STAGING_DEPLOYER_USERS` | Lista JSON de cuentas de GitHub, por ejemplo `["RGabrielR"]` |
+   | `STAGING_REGION`, `STAGING_INSTANCIA`, `STAGING_IMAGENES`, `STAGING_DOCUMENTO`, `STAGING_ROL_PUBLICAR`, `STAGING_ROL_PEDIDOS`, `STAGING_ROL_HORARIOS`, `STAGING_HORARIOS` | Las salidas del stack, que tienen el mismo nombre sin guiones |
 
-Después de un despliegue exitoso, el VPS conserva la imagen activa y, si había un contenedor activo antes del cambio, su imagen. La limpieza se limita a etiquetas por commit de `qule-staging`.
+5. **Cartel** (opcional, solo con un dominio en Cloudflare). Copiá `deploy/staging/wrangler.example.toml`, completalo y publicalo con `npx wrangler deploy`. Para que muestre también los pedidos, cargá `STAGING_CF_CUENTA`, `STAGING_CF_AGENDA` y el secreto `STAGING_CARTEL_TOKEN`.
+
+Para borrar todo, vaciá el bucket y eliminá el stack.
