@@ -36,6 +36,7 @@ import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { tagExistingGroups } from "./groupAutoTags.js";
+import { enableGroupPhotos } from "./groupPhotoRollout.js";
 import { sweepGroups } from "./groupCleanup.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
 import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
@@ -81,6 +82,14 @@ if (leader) {
   const groupSweep = () => sweepGroups().then((n) => n && console.log(`Grupos cerrados por falta de uso: ${n}`))
     .catch((e) => console.error("sweepGroups", e));
   setInterval(groupSweep, 6 * 3_600_000).unref();
+
+  // Grupos que ya tienen el tamaño y la antigüedad para mandar fotos (ver groupPhotoRollout.ts)
+  if (env.GROUP_PHOTO_AUTO) {
+    const groupPhotos = () => enableGroupPhotos().then((n) => n && console.log(`Grupos con fotos nuevos: ${n}`))
+      .catch((e) => console.error("enableGroupPhotos", e));
+    await groupPhotos();
+    setInterval(groupPhotos, 3_600_000).unref();
+  }
 
   // Cuentas reportadas por lo mismo por varias personas, sin que nadie lo revise en un día: se suspenden solas
   const autoSuspend = () => runAutoSuspensions()

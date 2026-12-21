@@ -616,6 +616,8 @@ button.photos__add:hover:not(:disabled) { border-color: var(--accent); color: va
   aspect-ratio: 4 / 5; border-radius: var(--radius-lg); background: var(--media-bg);
   cursor: grab; touch-action: none;
 }
+/* En el álbum privado la foto entra entera, con su propia proporción: el alto y el ancho solo tienen tope */
+.photo-crop__preview--whole { width: auto; max-width: 100%; max-height: min(380px, 55dvh); aspect-ratio: auto; justify-self: center; }
 .photo-crop__preview:active { cursor: grabbing; }
 .photo-crop__zoom { display: flex; align-items: center; gap: 12px; font-size: var(--text-sm); }
 .photo-crop__zoom input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: var(--accent); }
