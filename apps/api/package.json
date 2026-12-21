@@ -10,7 +10,7 @@
     "db:migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
     "seed": "tsx --env-file-if-exists=../../.env src/seed/seed.ts",
     "model": "node scripts/nudenet-model.mjs",
-    "test": "tsx --test src/*.test.ts",
+    "test": "node scripts/test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
