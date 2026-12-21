@@ -61,6 +61,8 @@ async function mockHistory(page: Page, url: string, total: () => number, message
   await page.route(url, async (route) => {
     const query = new URL(route.request().url()).searchParams;
     const around = query.get("around");
+    // Más lento que el historial, como con mala señal: la búsqueda sigue en camino cuando llega lo último
+    if (around) await new Promise((resolve) => setTimeout(resolve, 400));
     const end = around ? Math.min(total(), Number(around) + 25) : cursor(query) ?? total();
     const start = Math.max(0, end - 50);
     await route.fulfill({ json: {

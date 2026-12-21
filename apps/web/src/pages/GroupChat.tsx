@@ -498,6 +498,8 @@ function GroupChatThread({ id }: { id: string }) {
     atEnd: () => stickToBottom.current && !quoteWindow,
     find: async (messageId) => {
       let found = false;
+      // Se busca al entrar y otra vez con el historial: si la primera sigue en camino, la reemplaza
+      cancelHistoryRequest();
       await requestHistory<QuoteWindow>(new URLSearchParams({ around: messageId }), page => {
         found = true;
         stickToBottom.current = false;
