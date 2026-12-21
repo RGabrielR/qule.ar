@@ -820,6 +820,7 @@ a.gcard:active { background: var(--surface); }
 .req { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .req__who, .member__who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .req__msg { color: var(--muted); font-style: italic; }
+.members-search { margin-bottom: 14px; }
 .member { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .member__actions { position: relative; flex: none; }
 .sheet--list { max-height: 88vh; }
