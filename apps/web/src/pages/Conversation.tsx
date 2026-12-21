@@ -63,9 +63,11 @@ function ConversationThread({ id }: { id: string }) {
   const nav = useNavigate();
   const goBack = useSectionBack("/mensajes");
   const enter = usePageTransition();
-  const [details, setDetails] = useState<{ id: string; other?: ChatContact; muted: boolean }>();
+  const [details, setDetails] = useState<{ id: string; other?: ChatContact; muted: boolean; unavailable?: boolean }>();
   const other = details?.id === id ? details.other : undefined;
   const muted = details?.id === id && details.muted;
+  /** No se le puede escribir: la charla queda para leer (y para reportar). */
+  const unavailable = details?.id === id && Boolean(details.unavailable);
   const { act, dialog, errorNotice } = useConversationActions(() => nav("/mensajes", { replace: true }));
   const [confirmed, setMessages] = useState<Dm[]>([]);
   /** Si hay mensajes más viejos que los cargados (se piden con "Ver mensajes anteriores"). */
@@ -113,7 +115,7 @@ function ConversationThread({ id }: { id: string }) {
       beforeHistory?.push(update);
       setMessages(update);
     };
-    api<{ id: string; other?: ChatContact; muted: boolean }>(`/conversations/${id}`)
+    api<{ id: string; other?: ChatContact; muted: boolean; unavailable?: boolean }>(`/conversations/${id}`)
       .then((c) => alive && setDetails(c))
       .catch(() => nav("/mensajes", { replace: true }));
     api<{ messages: Dm[]; hasMore: boolean }>(`/conversations/${id}/messages`).then((d) => {
@@ -524,7 +526,7 @@ function ConversationThread({ id }: { id: string }) {
                   {msgMenu === m.id && (
                     <div className={`menu menu--bubble ${mine ? "" : "menu--bubble-theirs"}`} id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
                       <ReactionPicker current={myReaction(m.reactions ?? [], myId)} onPick={(k) => react(m, k)} />
-                      {!albumNotice && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
+                      {!albumNotice && !unavailable && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
                       {!albumNotice && m.body && <button role="menuitem" onClick={() => void copyMessage(m.body!)}>Copiar</button>}
                       {mine && !albumNotice && <button role="menuitem" className="danger" onClick={() => unsend(m)}>Desenviar (se borra para los dos)</button>}
                     </div>
@@ -538,7 +540,7 @@ function ConversationThread({ id }: { id: string }) {
               {startsDay && <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(sentAt)}</time>}
               {gesture ? (
                 // Se desliza la fila entera para responder, no solo el globo
-                <div className="bubble-row message-swipe" {...swipeToReply(() => startReply(m))}>
+                <div className="bubble-row message-swipe" {...(!unavailable && swipeToReply(() => startReply(m)))}>
                   <span className="swipe-reply" aria-hidden="true"><ReplyIcon /></span>
                   {bubble}
                 </div>
@@ -558,6 +560,9 @@ function ConversationThread({ id }: { id: string }) {
       {copied && <div className="notice notice--info" role="status">{copied}</div>}
       {preparingPhoto && <p className="notice muted small" role="status">Preparando foto…</p>}
 
+      {unavailable ? (
+        <p className="composer composer--unavailable" role="status">Este perfil no está disponible.</p>
+      ) : (
       <form className="composer" onSubmit={send}>
         {photoMenu === "album" && other && (
           <ShareAlbumMenu userId={other.id} name={other.name} onBack={() => setPhotoMenu("options")} />
@@ -638,6 +643,7 @@ function ConversationThread({ id }: { id: string }) {
           </div>
         </div>
       </form>
+      )}
       </div>
 
       {openPhoto && <ChatPhotoViewer src={openPhoto} ai={openPhotoMessage?.photoAi} watermark={openPhotoMessage?.senderId !== myId} onClose={() => setPhotoMessageId(null)} />}

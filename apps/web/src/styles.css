@@ -388,6 +388,7 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .composer { border-top: 1px solid var(--line); padding: 8px 10px calc(8px + var(--safe-b)); background: var(--surface); flex: none; }
 .shell[data-chat-keyboard] .composer,
 .shell:not(.shell--thread) .composer { padding-bottom: 8px; }
+.composer--unavailable { padding-block: 16px calc(16px + var(--safe-b)); text-align: center; color: var(--muted); }
 .composer__row { --composer-action-height: 48px; display: flex; gap: 8px; align-items: flex-end; }
 .composer__action { display: grid; place-items: center; height: var(--composer-action-height); flex: none; }
 .composer__input { translate: var(--chat-focus-translate, none); flex: 1; resize: none; max-height: 140px; min-height: var(--composer-action-height); padding: 11px 14px; border-radius: var(--radius-4xl); background: var(--surface-2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: var(--text-input); field-sizing: content; transition: border-color var(--dur-fast) var(--ease-out); }
