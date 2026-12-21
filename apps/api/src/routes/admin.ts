@@ -28,6 +28,7 @@ import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
 import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
 import { dropPolls } from "../polls.js";
 import { deleteAccount } from "../deleteAccount.js";
+import { forgetSessions } from "../sessionCache.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
 
@@ -716,6 +717,7 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
     throw new HTTPException(409, { message: "Esa cuenta ya está suspendida" });
   }
   await db.delete(session).where(eq(session.userId, target));
+  forgetSessions(target);
   disconnectUser(target);
   // Primero la prueba: los reportes guardan los archivos que necesitan antes de que se borren (ver suspension.ts)
   await keepEvidence(target);
