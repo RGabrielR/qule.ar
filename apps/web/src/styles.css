@@ -1025,6 +1025,13 @@ a.gcard:active { background: var(--surface); }
 .photo-menu button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-2); border: 0; }
 .photo-menu button:hover { background: var(--surface-3); }
 .photo-menu .muted { margin-left: auto; }
+.photo-menu .photo-menu__hint { margin: 6px 12px 0; }
+/* En la compu el botón dice "Foto", para que se vea a simple vista */
+.photo-button:has(span) { display: inline-flex; align-items: center; gap: 6px; width: auto; padding-inline: 10px; font-weight: 600; }
+/* Mientras se arrastra un archivo: se puede soltar en cualquier parte de la ventana */
+.photo-drop { position: fixed; inset: 0; z-index: var(--z-sheet); display: grid; place-items: center; padding: 24px; background: var(--backdrop); pointer-events: none; animation: fade-in var(--dur-fast) var(--ease-out) backwards; }
+.photo-drop p { display: flex; align-items: center; gap: 12px; padding: 32px 40px; border: 2px dashed var(--accent); border-radius: var(--radius-4xl); background: var(--surface); font-size: var(--text-xl); font-weight: 600; }
+.photo-preview img { max-width: 100%; max-height: min(52vh, 460px); margin-inline: auto; object-fit: contain; border-radius: var(--radius-md); background: var(--surface-2); }
 /* Los tres íconos del menú al mismo tamaño, para que los textos queden alineados */
 .photo-menu button svg { width: 22px; height: 22px; flex: none; }
 .album-menu { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; padding: 8px 12px 12px; border-radius: var(--radius-md); background: var(--surface-2); }
