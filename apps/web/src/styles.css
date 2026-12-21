@@ -1039,6 +1039,16 @@ a.gcard:active { background: var(--surface); }
 .phrase-menu__pick { flex: 1; min-width: 0; text-align: left; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-2); border: 0; overflow-wrap: anywhere; }
 .phrase-menu__pick:hover { background: var(--surface-3); }
 .phrase-menu .linkbtn { align-self: flex-start; }
+/* Respuestas sugeridas: la última fila de la charla, siempre contra el campo de texto y del lado de lo propio. El margen
+   negativo la lleva de borde a borde, para que se note que se desliza. */
+.replies { display: flex; gap: 8px; flex: none; margin: auto -12px -4px; padding: 8px 12px 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; animation: rise-in var(--dur-base) var(--ease-out) backwards; }
+.replies::-webkit-scrollbar { display: none; }
+.replies--hidden { visibility: hidden; }
+.replies__pick { flex: none; height: 40px; background: var(--surface); white-space: nowrap; }
+.replies__pick:first-child { margin-inline-start: auto; }
+.replies__pick.chip--on { background: var(--accent-soft); }
+@media (hover: hover) and (pointer: fine) { .replies__pick:hover { background: var(--surface-3); } }
+@media (prefers-reduced-motion: reduce) { .replies { animation-name: fade-in; } }
 /* Foto temporal: igual que el visor del álbum, fundido del fondo y la foto crece apenas */
 .viewer { position: fixed; inset: 0; z-index: var(--z-viewer); background: var(--media-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; animation: fade-in var(--dur-base) var(--ease-out) backwards; }
 .viewer img { max-width: 100%; max-height: 80vh; object-fit: contain; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
