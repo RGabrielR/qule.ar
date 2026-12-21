@@ -141,13 +141,18 @@ export function TabDataProvider({ children, onUnauthorized, userId }: { children
       socket.on(event, event === "group:removed" || event === "group:gone" ? groupAccessLost : groupsChanged);
     }
     socket.io.on("reconnect", onReconnect);
+    // Al abrir la app, la lista suele llegar antes que la conexión en vivo: lo que pasó en el medio (una mención, por
+    // ejemplo) no lo avisó nadie. Se pide de nuevo una sola vez, y solo si ya había llegado.
+    const onFirstConnect = () => { if (groupsResource.currentData.current) void loadGroups("refresh"); };
+    if (!socket.connected) socket.once("connect", onFirstConnect);
     return () => {
       for (const event of GROUP_EVENTS) {
         socket.off(event, event === "group:removed" || event === "group:gone" ? groupAccessLost : groupsChanged);
       }
       socket.io.off("reconnect", onReconnect);
+      socket.off("connect", onFirstConnect);
     };
-  }, [loadConversations, refreshGroups]);
+  }, [groupsResource.currentData, loadConversations, loadGroups, refreshGroups]);
 
   function setConversationFavorite(userId: string, favorite: boolean) {
     // Si justo estaba llegando la bandeja, puede traer la estrellita de antes: que se vuelva a pedir al terminar
