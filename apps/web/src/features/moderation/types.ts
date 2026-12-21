@@ -42,6 +42,8 @@ export type Report = {
   evidenceFiles: number;
   photoVerification: boolean;
   photoEvidence: boolean;
+  /** La captura que adjuntó quien reportó. "sin permiso": está, pero hace falta el permiso Verificar fotos. */
+  capture?: "ver" | "sin permiso" | null;
   /** Fotos que se pueden mirar pixeladas (0 en los reportes por menores, que no se muestran) */
   photos: number;
   targetSuspendedAt: string | null;
