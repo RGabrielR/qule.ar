@@ -1,4 +1,4 @@
-import { MAX_AGE, MIN_AGE } from "@mortero/shared/age";
+import { isImpossibleAge, MAX_AGE, MIN_AGE } from "@mortero/shared/age";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
@@ -214,13 +214,35 @@ meRoutes.put("/me/profile", requireUser, async (c) => {
       syncGroupRoom(u.id, general.id, true);
     }
   } else {
-    // La fecha de nacimiento no se puede cambiar después del alta
+    // La fecha de nacimiento no se puede cambiar después del alta (salvo una imposible: ver /me/birthdate)
     const { birthdate: _ignored, acceptTerms: _a, ...rest } = data;
     await db.update(profile).set({ ...rest, updatedAt: new Date() }).where(eq(profile.userId, u.id));
     checkMinorSignals({ userId: u.id, name: rest.displayName }, { "el nombre": rest.displayName, "la descripción": rest.about })
       .catch((e) => console.error("checkMinorSignals", e));
   }
   return c.json({ ok: true });
+});
+
+/**
+ * Corregir una fecha de nacimiento imposible (más de MAX_AGE años), de cuentas creadas antes de que hubiera un tope.
+ * Es la única forma de cambiarla, y sirve una sola vez: con una edad posible, la fecha vuelve a quedar fija.
+ */
+meRoutes.put("/me/birthdate", requireUser, requireProfile, async (c) => {
+  const u = c.get("user");
+  const current = c.get("profile")!.birthdate;
+  const fixed = "Tu fecha de nacimiento no se puede cambiar";
+  if (!isImpossibleAge(ageFrom(current))) throw new HTTPException(409, { message: fixed });
+  const parsed = z.object({ birthdate: z.iso.date() }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) throw new HTTPException(400, { message: "Falta la fecha de nacimiento" });
+  const { birthdate } = parsed.data;
+  const age = ageFrom(birthdate);
+  if (age < MIN_AGE) throw new HTTPException(403, { message: `${APP_NAME} es solo para mayores de 18` });
+  if (age > MAX_AGE) throw new HTTPException(400, { message: "Revisá el año de tu fecha de nacimiento" });
+  // Se compara con la fecha que se leyó: si llegan dos pedidos juntos, vale uno solo
+  const saved = await db.update(profile).set({ birthdate, updatedAt: new Date() })
+    .where(and(eq(profile.userId, u.id), eq(profile.birthdate, current))).returning({ id: profile.userId });
+  if (!saved.length) throw new HTTPException(409, { message: fixed });
+  return c.json({ age });
 });
 
 /** Aceptar la versión vigente de los términos (para cuentas creadas antes, o cuando cambian). */

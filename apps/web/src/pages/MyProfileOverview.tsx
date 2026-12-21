@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { isImpossibleAge } from "@mortero/shared/age";
 import { useMe } from "../App";
 import { albumCount, AlbumViewer } from "../components/AlbumViewer";
 import { EditIcon, EyeIcon, LockIcon, SettingsIcon, StarIcon } from "../components/Icons";
@@ -38,6 +39,9 @@ export function MyProfileOverview() {
       <div className="profile__body">
         <Link to="/yo/editar" className="btn btn--primary"><EditIcon /> Editar perfil</Link>
         <VerifyEmailBanner />
+        {isImpossibleAge(profile.age) && (
+          <p className="notice notice--info"><span>Tu edad está mal: el año de nacimiento no puede ser. <Link to="/yo/editar">Corregila acá</Link>.</span></p>
+        )}
 
         <section aria-labelledby="my-profile-activity">
           <h2 id="my-profile-activity" className="section__title">Tu actividad</h2>
