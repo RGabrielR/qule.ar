@@ -468,6 +468,8 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .send-failure { display: flex; align-items: center; gap: 4px; color: var(--muted); overflow-wrap: anywhere; }
 .chat__list--dm > .send-failure { align-self: flex-end; max-width: 85%; text-align: right; }
 .gmsg > .send-failure { grid-column: 2 / -1; }
+/* Sobre el globo propio, el gris no se lee: toma el color del texto del globo */
+.bubble--mine .send-failure, .bubble--mine .send-failure .iconbtn { background: none; color: inherit; }
 .send-failure .iconbtn svg { width: 16px; height: 16px; }
 .bubble p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble time, .bubble__meta { display: block; text-align: right; font-size: var(--text-2xs); color: var(--muted); margin-top: 2px; }
