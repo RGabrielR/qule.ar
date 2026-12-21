@@ -27,7 +27,7 @@ import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateG
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
 import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../groupAttachments.js";
-import { burnViewerMark } from "../viewerMark.js";
+import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
@@ -1398,12 +1398,14 @@ groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
   const viewer = c.get("user").id;
   const key = await canOpenGroupAttachment("photo", groupId, messageId, viewer);
   if (!key) return c.notFound();
-  const image = await readImage(key);
-  // El estado puede cambiar mientras se obtiene el archivo del almacenamiento.
-  if (!image || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   // A quien no la mandó le llega con su nombre escrito en la foto (ver viewerMark.ts)
   const [sent] = await db.select({ userId: groupMessage.userId }).from(groupMessage).where(eq(groupMessage.id, messageId));
-  const body = sent?.userId === viewer ? image : await burnViewerMark(image, await viewerLabel(viewer));
+  const read = () => readImage(key);
+  const body = sent?.userId === viewer
+    ? await read()
+    : await markedPhoto({ fileKey: key, label: await heldLabel(viewer, viewerLabel), keep: true, read });
+  // El estado puede cambiar mientras se lee y se marca la foto.
+  if (!body || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp" });
 });
 
