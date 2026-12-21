@@ -28,7 +28,7 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 **Cómo se ven los motivos en la app.** Para no calificar nada como delito, quien reporta ve textos que describen lo que vio: "Parece menor de 18", "Contenido íntimo de otra persona", "Agresiones o amenazas", "Ofrece ventas o servicios", "Molesta o insiste", "Perfil falso" y "Otra cosa". En la base y en este panel se siguen guardando con los nombres de siempre.
 
-**Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir.
+**Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir. Para "Parece menor de 18" y "Agresiones o amenazas" alcanza con 20, para que nadie abandone un reporte urgente por el texto.
 
 **Motivos que ya no están:** "fotos inapropiadas" (las fotos explícitas están permitidas y cada quien elige si las ve tapadas) y "spam". Mandar fotos sexuales a quien no las quiere se reporta como **acoso**. La publicidad y las ventas, como **venta o drogas**. Los reportes viejos conservan su motivo.
 
