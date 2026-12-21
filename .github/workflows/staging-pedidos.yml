@@ -1,0 +1,106 @@
+# Prende el entorno de prueba fuera de hora cuando alguien del equipo aprueba un pedido. Ver docs/STAGING.md.
+# Se aprueba comentando /prender en el issue que arma la plantilla «Pedir el entorno de prueba».
+name: Pedidos de prueba
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  prender:
+    if: >-
+      github.run_attempt == '1' &&
+      !github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'entorno-de-prueba') &&
+      github.event.comment.body == '/prender'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: staging-horario
+      deployment: false
+    concurrency:
+      group: staging-pedidos
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_NUMERO: ${{ github.event.issue.number }}
+    steps:
+      - name: Verificar que la cuenta sea del equipo
+        env:
+          ALLOWED_USERS: ${{ vars.STAGING_DEPLOYER_USERS }}
+          ACTOR_LOGIN: ${{ github.event.comment.user.login }}
+        run: |
+          set -euo pipefail
+          if ! jq -e --arg login "$ACTOR_LOGIN" \
+            'type == "array" and (map(ascii_downcase) | index($login | ascii_downcase)) != null' \
+            <<< "$ALLOWED_USERS" >/dev/null; then
+            echo 'Esta cuenta no está autorizada a prender el entorno de prueba.' >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.STAGING_ROL_PEDIDOS }}
+          aws-region: ${{ vars.STAGING_REGION }}
+      - name: Agendar el encendido y el apagado
+        id: agendar
+        env:
+          ISSUE_TEXTO: ${{ github.event.issue.body }}
+          GRUPO: ${{ vars.STAGING_HORARIOS }}
+          INSTANCIA: ${{ vars.STAGING_INSTANCIA }}
+          ROL: ${{ vars.STAGING_ROL_HORARIOS }}
+        run: |
+          set -euo pipefail
+          NOMBRES=$(aws scheduler list-schedules --group-name "$GRUPO" --name-prefix pedido- --query 'Schedules[].Name' --output json)
+          export NOMBRES
+          pedido=$(node deploy/staging/pedido.mjs)
+          if error=$(jq -er '.error // empty' <<< "$pedido"); then
+            gh issue comment "$ISSUE_NUMERO" --repo "$GITHUB_REPOSITORY" --body "No se pudo agendar. $error Se puede editar el pedido y volver a comentar \`/prender\`."
+            exit 1
+          fi
+          agendar() {
+            aws scheduler create-schedule --group-name "$GRUPO" \
+              --name "$(jq -r ".$1.nombre" <<< "$pedido")" \
+              --schedule-expression "$(jq -r ".$1.cuando" <<< "$pedido")" \
+              --schedule-expression-timezone America/Argentina/Buenos_Aires \
+              --flexible-time-window Mode=OFF --action-after-completion DELETE \
+              --target "$(jq -nc --arg a "arn:aws:scheduler:::aws-sdk:ec2:$2" --arg r "$ROL" --arg i "$INSTANCIA" \
+                '{Arn: $a, RoleArn: $r, Input: ({InstanceIds: [$i]} | tojson)}')" >/dev/null
+          }
+          # Primero el apagado: si falla el segundo paso, nunca queda algo que prenda sin nada que apague
+          agendar apagar stopInstances
+          agendar prender startInstances
+          {
+            echo "resumen=$(jq -r .resumen <<< "$pedido")"
+            echo "agenda=$(jq -c .agenda <<< "$pedido")"
+          } >> "$GITHUB_OUTPUT"
+      - name: Avisarle al cartel
+        # Si falla, la prueba se prende igual: solo el cartel no la muestra
+        continue-on-error: true
+        env:
+          CF_TOKEN: ${{ secrets.STAGING_CARTEL_TOKEN }}
+          CF_CUENTA: ${{ vars.STAGING_CF_CUENTA }}
+          CF_AGENDA: ${{ vars.STAGING_CF_AGENDA }}
+          AGENDA: ${{ steps.agendar.outputs.agenda }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --output /dev/null --max-time 20 -X PUT \
+            -H @- --data-binary "$AGENDA" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_CUENTA/storage/kv/namespaces/$CF_AGENDA/values/pedidos" \
+            <<< "Authorization: Bearer $CF_TOKEN"
+      - name: Contestar y cerrar el pedido
+        env:
+          RESUMEN: ${{ steps.agendar.outputs.resumen }}
+          STAGING_HOST: ${{ vars.STAGING_HOST }}
+        run: |
+          gh issue close "$ISSUE_NUMERO" --repo "$GITHUB_REPOSITORY" \
+            --comment "Listo: el entorno de prueba se prende solo $RESUMEN. Se entra por https://$STAGING_HOST"

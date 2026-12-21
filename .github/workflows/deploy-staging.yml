@@ -1,0 +1,153 @@
+name: Deploy staging
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  authorize:
+    if: >-
+      github.run_attempt == '1' &&
+      github.event.issue.pull_request &&
+      (github.event.comment.body == '/deploy-staging' || github.event.comment.body == '/deploy-staging reiniciar')
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.pr.outputs.sha }}
+      repository: ${{ steps.pr.outputs.repository }}
+      datos: ${{ steps.pr.outputs.datos }}
+    steps:
+      - name: Verificar la cuenta y fijar el commit del PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOWED_USERS: ${{ vars.STAGING_DEPLOYER_USERS }}
+          COMMENT: ${{ github.event.comment.body }}
+          ACTOR_LOGIN: ${{ github.event.comment.user.login }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          case $COMMENT in
+            /deploy-staging) datos=conservar ;;
+            '/deploy-staging reiniciar') datos=reiniciar ;;
+            *) exit 1 ;;
+          esac
+          if ! jq -e --arg login "$ACTOR_LOGIN" \
+            'type == "array" and (map(ascii_downcase) | index($login | ascii_downcase)) != null' \
+            <<< "$ALLOWED_USERS" >/dev/null; then
+            echo 'Esta cuenta no está autorizada a desplegar a staging.' >&2
+            exit 1
+          fi
+
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          jq -e --arg repo "$GITHUB_REPOSITORY" \
+            '.state == "open" and .base.repo.full_name == $repo and .head.repo != null' \
+            <<< "$pr" >/dev/null
+          sha=$(jq -er '.head.sha | select(test("^[a-f0-9]{40}$"))' <<< "$pr")
+          repository=$(jq -er '.head.repo.full_name | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))' <<< "$pr")
+          printf 'sha=%s\nrepository=%s\ndatos=%s\n' "$sha" "$repository" "$datos" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: authorize
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ needs.authorize.outputs.repository }}
+          ref: ${{ needs.authorize.outputs.sha }}
+          persist-credentials: false
+      - name: Construir la imagen ARM64
+        env:
+          PR_SHA: ${{ needs.authorize.outputs.sha }}
+          STAGING_HOST: ${{ vars.STAGING_HOST }}
+        run: |
+          set -euo pipefail
+          : "${STAGING_HOST:?Falta la variable STAGING_HOST}"
+          test "$(git rev-parse HEAD)" = "$PR_SHA"
+          # Las fotos de prueba no van en la imagen de producción, pero acá se cargan desde adentro del contenedor
+          sed -i '\#^apps/api/src/seed/fotos$#d' .dockerignore
+          test -f apps/api/src/seed/seed.ts || { echo 'Este PR no tiene los datos de prueba: actualizalo con main.' >&2; exit 1; }
+          docker build --platform linux/arm64 \
+            --build-arg "APP_URL=https://$STAGING_HOST" \
+            --tag "qule-staging:$PR_SHA" .
+          docker save "qule-staging:$PR_SHA" | gzip > "$RUNNER_TEMP/qule-staging.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: qule-staging
+          path: ${{ runner.temp }}/qule-staging.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  deploy:
+    if: github.run_attempt == '1'
+    needs: [authorize, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: https://${{ vars.STAGING_HOST }}
+    concurrency:
+      group: qule-staging-deploy
+      cancel-in-progress: false
+    # Sin claves guardadas: GitHub le pide a AWS un pase que vence solo y sirve nada más que para publicar
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: qule-staging
+          path: ${{ runner.temp }}/staging-image
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.STAGING_ROL_PUBLICAR }}
+          aws-region: ${{ vars.STAGING_REGION }}
+      - name: Prender la máquina y publicar
+        env:
+          IMAGENES: ${{ vars.STAGING_IMAGENES }}
+          INSTANCIA: ${{ vars.STAGING_INSTANCIA }}
+          DOCUMENTO: ${{ vars.STAGING_DOCUMENTO }}
+          DATOS: ${{ needs.authorize.outputs.datos }}
+          PR_SHA: ${{ needs.authorize.outputs.sha }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          : "${IMAGENES:?Falta STAGING_IMAGENES}" "${INSTANCIA:?Falta STAGING_INSTANCIA}" "${DOCUMENTO:?Falta STAGING_DOCUMENTO}"
+          aws s3 cp --no-progress "$RUNNER_TEMP/staging-image/qule-staging.tar.gz" "s3://$IMAGENES/$PR_SHA.tar.gz"
+
+          # Si se está apagando no se puede prender hasta que termine: se reintenta. Fuera de hora se apaga sola a las 4 horas.
+          lista=
+          for _ in {1..40}; do
+            aws ec2 start-instances --instance-ids "$INSTANCIA" >/dev/null 2>&1 || true
+            estado=$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$INSTANCIA" \
+              --query 'InstanceInformationList[0].PingStatus' --output text)
+            maquina=$(aws ec2 describe-instances --instance-ids "$INSTANCIA" \
+              --query 'Reservations[0].Instances[0].State.Name' --output text)
+            if [[ $estado == Online && $maquina == running ]]; then lista=si; break; fi
+            sleep 10
+          done
+          if [[ -z $lista ]]; then echo 'La máquina no respondió.' >&2; exit 1; fi
+
+          comando=$(aws ssm send-command --instance-ids "$INSTANCIA" --document-name "$DOCUMENTO" \
+            --parameters "sha=$PR_SHA,datos=$DATOS" --query Command.CommandId --output text)
+          estado=Pending
+          for _ in {1..125}; do
+            sleep 10
+            estado=$(aws ssm get-command-invocation --command-id "$comando" --instance-id "$INSTANCIA" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case $estado in Pending | InProgress | Delayed) ;; *) break ;; esac
+          done
+          if [[ $estado != Success ]]; then
+            aws ssm get-command-invocation --command-id "$comando" --instance-id "$INSTANCIA" \
+              --query StandardErrorContent --output text | tail -40 >&2
+            echo "No se pudo publicar: $estado." >&2
+            exit 1
+          fi
+          printf 'Entorno de prueba actualizado desde el PR #%s, commit `%s` (datos: %s).\n' \
+            "$PR_NUMBER" "$PR_SHA" "$DATOS" >> "$GITHUB_STEP_SUMMARY"
