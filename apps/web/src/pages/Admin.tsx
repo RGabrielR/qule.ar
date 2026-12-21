@@ -64,7 +64,8 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
   { id: "appeals", label: "Revisiones", need: ["appeals"] },
   { id: "suspended", label: "Suspendidas", need: ["sanctions", "appeals"] },
   { id: "explicit", label: "Fotos tapadas", need: ["reports"] },
-  { id: "suggestions", label: "Sugerencias", need: ["suggestions"] },
+  // Leer el buzón, todo el equipo; publicar y descartar, solo con el permiso Sugerencias (ver SuggestionDesk)
+  { id: "suggestions", label: "Sugerencias", need: ["reports", "sanctions", "appeals", "photoVerification", "suggestions"] },
   { id: "people", label: "Personas", need: ["owner"] },
   { id: "groups", label: "Grupos de baja", need: ["owner"] },
   { id: "team", label: "Equipo", need: ["owner"] },
