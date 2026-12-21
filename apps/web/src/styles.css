@@ -1082,6 +1082,9 @@ a.gcard:active { background: var(--surface); }
 .rphoto { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); display: grid; place-items: center; cursor: zoom-in; }
 .rphoto:disabled { cursor: default; }
 .rphoto img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; user-select: none; -webkit-touch-callout: none; }
+/* Una captura hay que poder leerla: nítida ocupa todo el ancho, con su alto real */
+.rphoto--capture.rphoto--clear { grid-column: 1 / -1; aspect-ratio: auto; }
+.rphoto--capture.rphoto--clear img { height: auto; image-rendering: auto; }
 .rphoto__step { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); }
 .rcard__details { font-style: italic; color: var(--muted); }
 /* Pedido de revisión de una suspensión (pantalla de la cuenta suspendida y panel) */

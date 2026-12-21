@@ -77,6 +77,10 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 `ALBUM_WATERMARK_KEY` activa el piloto de fotos de álbumes privados compartidos. Consultá la [guía para configurarlo y verificar una copia](ALBUM-WATERMARK.md).
 
+### Capturas en los reportes
+
+Al reportar a una persona se puede adjuntar una captura. Se guarda cifrada con `DATA_KEY`, en `report-captures/`. `REPORT_CAPTURES=off` lo apaga: las que ya estaban se siguen viendo.
+
 ### Links peligrosos en los chats
 
 En producción, el API baja cada 6 horas dos listas públicas de sitios de phishing ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)) y las guarda en `DATA_DIR/link-lists`. Al tocar un link de un chat, la web le pregunta al API si figura: si figura, no se abre. El link no sale del servidor ni se guarda. Ocupa unos 20 MB de memoria por proceso. `LINK_LISTS=off` lo apaga; `LINK_LISTS=on` lo prende fuera de producción. El servidor necesita salida a internet hacia esos dos sitios.
