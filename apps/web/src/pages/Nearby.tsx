@@ -9,7 +9,7 @@ import { UserName } from "../components/UserName";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
-import { LOCATION_EVENT, shareLocation } from "../location";
+import { LOCATION_EVENT, shareLocation, type LocationEvent } from "../location";
 import { BODY_TYPES, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../options";
 import { DialogFocus } from "../components/DialogFocus";
 import { useSheetExit } from "../components/useSheetExit";
@@ -76,6 +76,9 @@ type NearbyPosition = { userId: string; query: string; top: number; count: numbe
 // Guarda las posiciones recientes por entrada del historial, sin guardar los perfiles.
 const positions = new Map<string, NearbyPosition>();
 const POSITION_LIMIT = 20;
+// Dónde quedó la grilla la última vez, para volver ahí al tocar Gente desde otra pestaña (es otra entrada del historial).
+// Solo se usa con la grilla guardada: así no se piden más personas que antes.
+let lastPosition: NearbyPosition | undefined;
 
 // Lo último que mostró la grilla. Al volver a la pestaña aparece al instante, sin esqueleto ni la entrada completa,
 // y se revalida por detrás: solo las personas nuevas entran animadas (como en las apps nativas).
@@ -136,7 +139,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   // Al volver de un perfil, la grilla vuelve a la misma posición (y carga las páginas que hagan falta)
   const [returnPosition] = useState(() => {
     const previousEntry = typeof state?.nearbyEntry === "string" ? state.nearbyEntry : entry;
-    const saved = positions.get(entry) ?? positions.get(previousEntry);
+    const saved = positions.get(entry) ?? positions.get(previousEntry) ?? (cached ? lastPosition : undefined);
     if (!saved || saved.userId !== userId || saved.query !== gridQuery(filters, view)) return undefined;
     // Si desde el perfil pasaste a personas de páginas que la grilla no había cargado, se cargan también.
     const list = getGridList(positions.has(entry) ? entry : previousEntry, userId);
@@ -175,7 +178,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       const { people, ready } = visible.current;
       if (page && userId && ready) {
         positions.delete(entry);
-        positions.set(entry, { userId, query: gridQuery(filtersRef.current, view), top: page.scrollTop, count: people.length });
+        lastPosition = { userId, query: gridQuery(filtersRef.current, view), top: page.scrollTop, count: people.length };
+        positions.set(entry, lastPosition);
         if (positions.size > POSITION_LIMIT) {
           const oldest = positions.keys().next().value;
           if (oldest !== undefined) positions.delete(oldest);
@@ -311,16 +315,17 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   }
 
   useEffect(() => {
-    // Cada vez que se manda una ubicación nueva (a mano o sola), la grilla se reordena.
+    // Si cambiaste de zona (o tocaste "Actualizar mi ubicación"), la grilla se reordena.
     // Si volvés de un perfil, carga tantas personas como había para poder volver a la misma posición.
     const onLocation = () => load(filtersRef.current, 0, 0, pendingRestore.current?.count ?? visible.current.people.length);
     // Con la grilla guardada y reciente (y con todas las personas que hacen falta para volver a la misma posición),
     // no se pide de nuevo. Una ubicación nueva o tirar para actualizar sí la renuevan.
     const fresh = cached && Date.now() - gridFetchedAt < FRESH_MS && (pendingRestore.current?.count ?? 0) <= cached.people.length;
     if (!fresh) onLocation();
-    window.addEventListener(LOCATION_EVENT, onLocation);
+    const onLocationSent = (event: Event) => { if ((event as LocationEvent).detail.reorders) void onLocation(); };
+    window.addEventListener(LOCATION_EVENT, onLocationSent);
     return () => {
-      window.removeEventListener(LOCATION_EVENT, onLocation);
+      window.removeEventListener(LOCATION_EVENT, onLocationSent);
       const current = requestRef.current;
       requestRef.current = null;
       current?.abort();

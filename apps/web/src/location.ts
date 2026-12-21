@@ -10,8 +10,10 @@ import { api } from "./api";
  * Si la persona borró su ubicación (en cualquier dispositivo), el servidor ignora las actualizaciones automáticas.
  */
 
-/** Se dispara cada vez que se mandó una ubicación nueva, para que la grilla se recargue. */
+/** Se dispara cada vez que se mandó la ubicación. */
 export const LOCATION_EVENT = "mortero:ubicacion";
+/** `reorders`: si la grilla puede haber cambiado. Si la mandó la app sola y seguís en la misma zona, no. */
+export type LocationEvent = CustomEvent<{ reorders: boolean }>;
 
 const KEY = "mortero:ubicacion";
 /** Cada cuánto se actualiza mientras la app está en pantalla. */
@@ -56,9 +58,9 @@ function position(): Promise<GeolocationPosition> {
 }
 
 async function send(pos: GeolocationPosition, auto: boolean) {
-  await api("/me/location", { method: "PUT", json: { lat: pos.coords.latitude, lng: pos.coords.longitude, auto } });
+  const { changed } = await api<{ changed?: boolean }>("/me/location", { method: "PUT", json: { lat: pos.coords.latitude, lng: pos.coords.longitude, auto } });
   save({ sentAt: Date.now(), pausedUntil: 0 });
-  window.dispatchEvent(new Event(LOCATION_EVENT));
+  window.dispatchEvent(new CustomEvent(LOCATION_EVENT, { detail: { reorders: !auto || changed !== false } }));
 }
 
 export type ShareResult = "ok" | "denied" | "unsupported" | "error";
