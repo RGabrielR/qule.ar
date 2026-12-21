@@ -12,7 +12,8 @@ import { setGroupMuted } from "../features/groups/groupNotifications";
 import { ReportDialog } from "../components/ReportDialog";
 import { slowModeText } from "../features/groups/groupRules";
 import { useTabData } from "../features/navigation/tabData";
-import { markBack, usePageTransition } from "../features/navigation/pageTransition";
+import { markBack, usePageTransition, useReturning } from "../features/navigation/pageTransition";
+import { loadedCount, savedQuery, useReturnScroll } from "../features/navigation/viewMemory";
 import { GroupAvatar } from "../components/GroupAvatar";
 import { Skeleton, SkeletonRows, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { useInstalledAndroidBack } from "../useSectionBack";
@@ -35,11 +36,16 @@ export function GroupInfo() {
   // Los miembros llegan después que la info: mientras tanto, su esqueleto
   const [membersReady, setMembersReady] = useState(false);
   // Las recargas por socket llaman a load() sin cantidad: el ref conserva lo que se ve.
-  const visibleMembers = useRef(0);
+  // Al volver del perfil de alguien, sigue la búsqueda y se cargan tantos integrantes como había, para quedar en el
+  // mismo lugar.
+  const returning = useReturning();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const membersKey = `integrantes:${id}`;
+  const visibleMembers = useRef(returning ? loadedCount.get(membersKey) : 0);
   const [memberNext, setMemberNext] = useState<number | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(returning ? savedQuery.get(membersKey) : "");
   // Lo que se está buscando: va en un ref para que las recargas por socket y las acciones sigan sobre la búsqueda
-  const search = useRef("");
+  const search = useRef(query);
   const memberRequest = useRef(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
@@ -70,10 +76,12 @@ export function GroupInfo() {
     }
     if (request !== memberRequest.current) return;
     visibleMembers.current = list.length;
+    loadedCount.set(membersKey, list.length);
+    savedQuery.set(membersKey, search.current);
     setMembers(list);
     setMembersReady(true);
     setMemberNext(next);
-  }, [memberPage]);
+  }, [memberPage, membersKey]);
 
   const load = useCallback(async (keepMembers = visibleMembers.current) => {
     try {
@@ -140,6 +148,7 @@ export function GroupInfo() {
       setMembers((prev) => {
         const nextList = [...prev, ...page.members];
         visibleMembers.current = nextList.length;
+        loadedCount.set(membersKey, nextList.length);
         return nextList;
       });
       setMemberNext(page.nextOffset);
@@ -159,6 +168,8 @@ export function GroupInfo() {
 
   useInstalledAndroidBack(Boolean(location.state?.fromDirectInvitations && !reporting), goBack);
 
+  useReturnScroll(pageRef, info != null);
+
   if (location.hash === "#solicitudes") return <Navigate to={`/grupos/${id}/solicitudes`} replace />;
   if (!info) return <div className="page"><GroupInfoSkeleton /></div>;
   const showChatLink = Boolean(info.role && !location.state?.fromGroupChat);
@@ -166,7 +177,7 @@ export function GroupInfo() {
   const hasPendingRequests = canManageGroup && info.pendingCount > 0;
 
   return (
-    <div className="page">
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         <h1 className="topbar__grow topbar__title topbar__title--sm">{info.isGeneral ? "# " : ""}<UserName name={info.name} /></h1>

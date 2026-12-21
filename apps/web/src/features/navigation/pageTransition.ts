@@ -15,6 +15,13 @@ export function markTabSwipe() {
   intent = "tab-swipe";
 }
 
+/** Si a esta pantalla se llegó volviendo (con el botón de la app, el del sistema o el gesto) y no abriéndola de nuevo. */
+export function useReturning() {
+  const type = useNavigationType();
+  const [returning] = useState(() => intent === "back" || type === "POP");
+  return returning;
+}
+
 function useEntryClass(forward: string) {
   const type = useNavigationType();
   // Se calcula una sola vez al montar: volver a renderizar no repite la animación.

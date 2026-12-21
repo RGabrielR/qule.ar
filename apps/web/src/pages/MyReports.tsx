@@ -1,8 +1,9 @@
 import { REPORT_RESPONSE_EVENT } from "@mortero/shared/realtime";
 import { reasonLabel } from "@mortero/shared/reports";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { usePageTransition } from "../features/navigation/pageTransition";
+import { useReturnScroll } from "../features/navigation/viewMemory";
 import { UserName } from "../components/UserName";
 import { useSectionBack } from "../useSectionBack";
 import { api, getSocket } from "../api";
@@ -63,9 +64,11 @@ export function MyReports() {
   const { data: reports, error } = useReportData<ReportSummary[]>("/me/reportes");
   const goBack = useSectionBack("/yo/configuracion");
   const enter = usePageTransition();
+  const pageRef = useRef<HTMLDivElement>(null);
+  useReturnScroll(pageRef);
 
   return (
-    <div className="page">
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Configuración"><BackIcon /></button>
         <h1 className="topbar__title topbar__title--sm">Mis reportes</h1>

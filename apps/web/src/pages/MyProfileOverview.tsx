@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { isImpossibleAge } from "@mortero/shared/age";
 import { useMe } from "../App";
@@ -7,11 +7,14 @@ import { EditIcon, EyeIcon, LockIcon, SettingsIcon, StarIcon } from "../componen
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
 import { VerifyEmailBanner } from "../features/auth/VerifyEmailBanner";
 import { useTabTransition } from "../features/navigation/pageTransition";
+import { useRememberScroll } from "../features/navigation/viewMemory";
 
 export function MyProfileOverview() {
   const { me } = useMe();
   const [viewingAlbum, setViewingAlbum] = useState<string | null>(null);
   const enter = useTabTransition();
+  const pageRef = useRef<HTMLDivElement>(null);
+  useRememberScroll(pageRef, Boolean(me?.profile));
 
   if (!me?.profile) return null;
   const { profile, photos } = me;
@@ -25,7 +28,7 @@ export function MyProfileOverview() {
   const viewing = albums.find((a) => a.id === viewingAlbum);
 
   return (
-    <div className="page profile">
+    <div className="page profile" ref={pageRef}>
       <header className="topbar">
         <p className="topbar__title">Mi perfil</p>
         <Link to="/yo/configuracion" className="iconbtn" aria-label="Configuración" title="Configuración">

@@ -40,6 +40,7 @@ import { PhotoPreviewDialog } from "../features/photos/PhotoPreviewDialog";
 import { PASTE_KEYS, usePastedPhoto } from "../features/photos/usePastedPhoto";
 import { useDesktop } from "../features/desktop/useDesktop";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
+import { useChatPlace, useReturnPlace } from "../features/messages/useChatPlace";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { cachedGroup, forgetGroup, rememberGroup } from "../features/groups/groupCache";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
@@ -179,7 +180,7 @@ function GroupChatThread({ id }: { id: string }) {
     void jumpTo(next);
   }
 
-  async function requestHistory<T>(query: URLSearchParams, apply: (page: T) => void) {
+  async function requestHistory<T>(query: URLSearchParams, apply: (page: T) => void, quiet = false) {
     if (historyRequest.current) return;
     const request = new AbortController();
     historyRequest.current = request;
@@ -187,7 +188,7 @@ function GroupChatThread({ id }: { id: string }) {
       const page = await api<T>(`/groups/${id}/messages?${query}`, { signal: request.signal });
       if (!request.signal.aborted) apply(page);
     } catch (err) {
-      if (!request.signal.aborted) setNotice({ kind: "error", text: (err as Error).message });
+      if (!request.signal.aborted && !quiet) setNotice({ kind: "error", text: (err as Error).message });
     } finally {
       if (historyRequest.current === request) {
         historyRequest.current = null;
@@ -238,7 +239,10 @@ function GroupChatThread({ id }: { id: string }) {
   // Menciones sin leer al abrir el chat, para el botón de @. Se toman antes de que el grupo quede leído.
   const [mentionQueue, setMentionQueue] = useState<string[] | null>(null);
   const historyRequest = useRef<AbortController | null>(null);
-  const stickToBottom = useRef(true);
+  // Al volver de un perfil o de los detalles del grupo, el chat queda donde estaba y no al final
+  const place = useReturnPlace(scope);
+  const stickToBottom = useRef(!place);
+  const [refreshed, setRefreshed] = useState(false);
 
   // Corre antes que el efecto de useLiveGroups que marca el grupo como leído, así toma las menciones a tiempo
   const groupMentions = groups?.find((g) => g.id === id)?.mentions;
@@ -352,8 +356,9 @@ function GroupChatThread({ id }: { id: string }) {
           if (m.author.id === me?.user.id) groupOutbox.acknowledge(scope, m);
         }
         setHistoryReady(true);
-        if (firstLoad) stickToBottom.current = true;
+        if (firstLoad && !place) stickToBottom.current = true;
         firstLoad = false;
+        setRefreshed(true);
         const oldest = d.messages[0];
         setMessages((current) => {
           const overlap = oldest && current.some((m) => m.id === oldest.id);
@@ -486,7 +491,8 @@ function GroupChatThread({ id }: { id: string }) {
   useLayoutEffect(() => {
     const el = listRef.current;
     if (el && !quoteWindow && stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [messages, queued, quoteWindow]);
+    // isMember: la lista recién aparece con la info del grupo, que puede llegar después que los mensajes
+  }, [messages, queued, quoteWindow, isMember]);
 
   useEffect(() => {
     const end = endRef.current;
@@ -498,6 +504,24 @@ function GroupChatThread({ id }: { id: string }) {
     observer.observe(end);
     return () => observer.disconnect();
   }, [id, isMember]);
+
+  useChatPlace({
+    scope, place, listRef, prefix: "gm-", loaded: refreshed,
+    atEnd: () => stickToBottom.current && !quoteWindow,
+    find: async (messageId) => {
+      let found = false;
+      await requestHistory<QuoteWindow>(new URLSearchParams({ around: messageId }), page => {
+        found = true;
+        stickToBottom.current = false;
+        flushSync(() => {
+          if (page.hasNewer) setQuoteWindow(page);
+          else resumeLiveHistory(page.messages, page.hasMore);
+        });
+      }, true);
+      return found;
+    },
+    toEnd: jumpToEnd,
+  });
 
   // Al abrir el teclado, lo último que se veía queda pegado al campo de texto
   useBottomAnchor(listRef, stickToBottom, { mounted: `${id}:${isMember}` });
