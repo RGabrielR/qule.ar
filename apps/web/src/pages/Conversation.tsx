@@ -28,6 +28,7 @@ import { ShareAlbumMenu } from "../features/chat/ShareAlbumMenu";
 import { AiChip } from "../features/photos/AiChip";
 import { ChatPhotoViewer } from "../features/messages/ChatPhotoViewer";
 import { useNewArrivals } from "../features/messages/useNewArrivals";
+import { useChatPlace, useReturnPlace } from "../features/messages/useChatPlace";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { useConversationActions } from "../features/messages/ConversationActions";
 import { ConversationHeaderMenu } from "../features/messages/ConversationHeaderMenu";
@@ -47,6 +48,9 @@ function replyPreview(m: Dm) {
   if (m.kind === "photo" || m.photo) return body ?? "Foto";
   return body ?? "Mensaje borrado";
 }
+
+/** Hasta cuántas páginas se piden, al volver al chat, para llegar al mensaje que se estaba viendo. */
+const PLACE_PAGES = 10;
 
 export function Conversation() {
   const { id = "" } = useParams();
@@ -86,7 +90,9 @@ function ConversationThread({ id }: { id: string }) {
   const messageActions = useMessageActions(msgMenu, setMsgMenu);
   const swipeToReply = useSwipeToReply();
   const positionMessageMenu = useMessageMenuPosition(listRef, setMsgMenu);
-  const stickToBottom = useRef(true);
+  // Al volver del perfil, el chat queda donde estaba y no al final
+  const place = useReturnPlace(scope);
+  const stickToBottom = useRef(!place);
   const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardAfterSend(inputRef);
@@ -251,7 +257,40 @@ function ConversationThread({ id }: { id: string }) {
     if (list && stickToBottom.current) list.scrollTop = list.scrollHeight;
   }
 
+  /** Al volver, trae páginas anteriores hasta la del mensaje que se estaba viendo. */
+  async function findOlder(messageId: string) {
+    if (!historyReady || !hasMore) return false;
+    let list = confirmed;
+    let more = true;
+    for (let i = 0; more && list[0] && i < PLACE_PAGES; i++) {
+      const query = new URLSearchParams({ before: list[0].createdAt, beforeId: list[0].id });
+      const page = await api<{ messages: Dm[]; hasMore: boolean }>(`/conversations/${id}/messages?${query}`).catch(() => null);
+      if (!page) break;
+      const known = new Set(list.map((m) => m.id));
+      list = [...page.messages.filter((m) => !known.has(m.id)), ...list].sort(compareDmOrder);
+      more = page.hasMore;
+      if (page.messages.some((m) => m.id === messageId)) {
+        flushSync(() => {
+          setMessages((current) => {
+            const now = new Set(current.map((m) => m.id));
+            return [...list.filter((m) => !now.has(m.id)), ...current].sort(compareDmOrder);
+          });
+          setHasMore(more);
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+
   useLayoutEffect(followLatestMessage, [messages, typing]);
+  useChatPlace({
+    scope, place, listRef, prefix: "dm-", loaded: historyReady, atEnd: () => stickToBottom.current, find: findOlder,
+    toEnd: () => {
+      stickToBottom.current = true;
+      followLatestMessage();
+    },
+  });
   // Al abrir el teclado, lo último que se veía queda pegado al campo de texto; y si estabas al final, seguís al final
   // aunque crezca el campo de texto
   useBottomAnchor(listRef, stickToBottom, { followWhenStuck: true });

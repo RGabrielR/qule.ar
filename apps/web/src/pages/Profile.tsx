@@ -20,6 +20,7 @@ import { ProfileSwitcher } from "../features/profileSwipe/ProfileSwitcher";
 import { useProfileSwipe } from "../features/profileSwipe/useProfileSwipe";
 import { ShareAlbums } from "../features/photos/ShareAlbums";
 import { usePageTransition } from "../features/navigation/pageTransition";
+import { useReturnScroll } from "../features/navigation/viewMemory";
 import { useSectionBack } from "../useSectionBack";
 import { ToquePicker } from "../features/profile/ToquePicker";
 import { Skeleton, SkeletonText, SkeletonWait } from "../components/Skeleton";
@@ -67,6 +68,7 @@ function ProfileView({ id }: { id: string }) {
   const [toqueMsg, setToqueMsg] = useState("");
   const swipe = useProfileSwipe(id, viewing == null && !reporting && !staffing);
   const swipeProps = { ref: swipe.page, ...swipe.handlers };
+  useReturnScroll(swipe.page);
   const swipeClass = swipe.active ? " profile--swipe" : "";
 
   useEffect(() => {
