@@ -9,6 +9,7 @@ const LAST_CHANGES = {
   version: "2026-12-19",
   items: [
     "Al reportar a alguien podés adjuntar una captura. La guardamos cifrada, solo la ve quien tiene permiso para eso en moderación, y se borra si el reporte se descarta.",
+    "Los grupos que quedan con una sola persona y sin mensajes durante 14 días también se cierran. A esa persona le avisamos dos días antes.",
   ],
 };
 

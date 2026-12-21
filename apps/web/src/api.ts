@@ -300,6 +300,8 @@ export type GroupListing = {
   role: Role | null;
   pending: boolean;
   cooldownUntil: string | null;
+  /** Apareció en la búsqueda por ser de una zona vecina a la que se buscó. */
+  near?: boolean;
 };
 
 export type GroupInfo = GroupListing & {
