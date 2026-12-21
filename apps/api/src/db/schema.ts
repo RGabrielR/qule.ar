@@ -150,6 +150,12 @@ export const photo = pgTable("photo", {
   // Moderación la revisó: su decisión queda en `explicit` y el modelo no la vuelve a tocar
   explicitReviewedAt: timestamp("explicit_reviewed_at", { withTimezone: true }),
   explicitReviewedBy: text("explicit_reviewed_by").references(() => user.id, { onDelete: "set null" }),
+  // Alguien que tiene las fotos explícitas tapadas avisó que esta debería estarlo (ver explicitFlag). Se limpia
+  // cuando moderación decide.
+  explicitFlaggedAt: timestamp("explicit_flagged_at", { withTimezone: true }),
+  // Lo que vio el modelo, por clase de NudeNet: el puntaje más alto de las cajas donde esa clase fue la más
+  // probable. Sirve para calibrar (ver explicit/calibration.ts), no para decidir.
+  explicitLabels: jsonb("explicit_labels").$type<Record<string, number>>(),
   // Hecha con IA según sus propios metadatos: "generated" (creada por IA) o "edited" (real, retocada con IA).
   // null = no trae señal, lo que no prueba que sea real. Ver src/aiOrigin.ts.
   ai: text("ai"),
@@ -164,7 +170,22 @@ export const photo = pgTable("photo", {
     .where(sql`${t.explicitCheckedAt} is null and ${t.explicitReviewedAt} is null and ${t.isPrivate} = false and ${t.kind} = 'photo'`),
   // Pedidos de revisión para moderación
   index("photo_explicit_review_idx").on(t.explicitReviewRequestedAt).where(sql`${t.explicitReviewRequestedAt} is not null`),
+  // Avisos de "debería estar tapada" para moderación
+  index("photo_explicit_flag_idx").on(t.explicitFlaggedAt).where(sql`${t.explicitFlaggedAt} is not null`),
+  // Decisiones de moderación, para calibrar el modelo
+  index("photo_explicit_reviewed_idx").on(t.explicitReviewedAt).where(sql`${t.explicitReviewedAt} is not null`),
 ]);
+
+/**
+ * "Esta foto debería estar tapada": quién avisó. Uno por persona y foto (avisar dos veces no suma). Solo es un
+ * pedido de revisión para moderación y un dato para calibrar el modelo; no es un reporte y no suma en el historial
+ * de nadie.
+ */
+export const explicitFlag = pgTable("explicit_flag", {
+  photoId: text("photo_id").notNull().references(() => photo.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.photoId, t.userId] })]);
 
 /** A quién le compartiste cada álbum privado. Se puede revocar en cualquier momento. */
 export const albumGrant = pgTable("album_grant", {
@@ -233,7 +254,12 @@ export const report = pgTable("report", {
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   resolution: text("resolution"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index("report_status_idx").on(t.status, t.createdAt)]);
+}, (t) => [
+  index("report_status_idx").on(t.status, t.createdAt),
+  index("report_target_history_idx").on(t.targetUserId, t.createdAt, t.id),
+  index("report_group_history_idx").on(t.groupId, t.createdAt, t.id),
+  index("report_reporter_history_idx").on(t.reporterId, t.createdAt, t.id),
+]);
 
 /** Suscripciones de notificaciones push (una por navegador o dispositivo). */
 export const pushSubscription = pgTable("push_subscription", {
@@ -382,6 +408,8 @@ export const groupMessage = pgTable("group_message", {
   // Al borrar una cuenta se borran sus mensajes: sin esto había que recorrer la tabla entera
   index("gm_author_idx").on(t.userId),
   index("gm_photo_idx").on(t.photoKey).where(sql`${t.photoKey} is not null`),
+  // Las fotos de un grupo, de la más nueva a la más vieja (GET /groups/:id/photos), sin recorrer los demás mensajes
+  index("gm_group_photo_idx").on(t.groupId, t.scheduledAt, t.id).where(sql`${t.photoKey} is not null`),
   index("gm_audio_idx").on(t.audioKey).where(sql`${t.audioKey} is not null`),
   // publishDue (realtime.ts) busca cada segundo los mensajes en cola que ya tienen que salir: sin esto recorría
   // la tabla entera
@@ -463,9 +491,11 @@ export const directMessage = pgTable("direct_message", {
 // ---------- Toques y reacciones ----------
 
 /** Las reacciones que existen (los íconos están en apps/web/public/reacciones). */
-export const REACTIONS = ["hola", "fuego", "rayo", "lengua", "chispa", "ojitos", "ganas", "gotas"] as const;
+export const REACTIONS = ["hola", "fuego", "rayo", "lengua", "ojitos", "ganas", "durazno", "corazon", "enamorado"] as const;
 /** A los mensajes también se les puede reaccionar con risa (no es un toque). */
 export const MESSAGE_REACTIONS = [...REACTIONS, "risa"] as const;
+/** Ya no se ofrecen (votación #346), pero siguen en mensajes y toques viejos: se aceptan para poder sacarlas. */
+export const RETIRED_REACTIONS = ["chispa", "gotas"] as const;
 
 /** Un toque: avisarle a alguien que te gusta, con una reacción. A diferencia de la estrella, la otra persona se entera. */
 export const toque = pgTable("toque", {
@@ -572,3 +602,38 @@ export const wrappedTally = pgTable("wrapped_tally", {
   optionId: text("option_id").notNull(),
   votes: integer("votes").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.edition, t.categoryId, t.optionId] })]);
+
+/**
+ * Buzón de sugerencias (ver suggestions.ts). A propósito no guarda quién lo mandó. Lo que se descarta se borra; de lo
+ * que se publica en GitHub quedan el título y el link, sin el texto original.
+ */
+export const suggestion = pgTable("suggestion", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(), // error | mejora | idea
+  // Cifrado: es texto libre y puede traer datos personales. null cuando ya se publicó.
+  body: encryptedMessageText("body"),
+  title: text("title"),
+  url: text("url"),
+  // Alguien del equipo la está publicando (ver publishSuggestion)
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("suggestion_pending_idx").on(t.createdAt).where(sql`${t.publishedAt} is null`)]);
+
+/**
+ * "Para ya" (ver paraYa.ts): quién avisó que está con ganas ahora. Dura media hora y se puede una vez por día.
+ * Al terminar se borran el texto y las fotos; la fila queda hasta el día siguiente solo para contar el turno del día.
+ */
+export const paraYa = pgTable("para_ya", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  body: encryptedMessageText("body"),
+});
+
+export const paraYaPhoto = pgTable("para_ya_photo", {
+  key: text("key").primaryKey(),
+  userId: text("user_id").notNull().references(() => paraYa.userId, { onDelete: "cascade" }),
+  ai: text("ai"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("para_ya_photo_user_idx").on(t.userId)]);

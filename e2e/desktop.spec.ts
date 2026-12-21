@@ -28,6 +28,13 @@ test("en compu, las pestañas van al costado y la charla se abre al lado de la b
   // La bandeja sigue a la vista y marca la charla abierta
   await expect(page.getByRole("heading", { name: "Mensajes" })).toBeVisible();
   await expect(row).toHaveAttribute("aria-current", "page");
+  const active = page.locator(".inbox__main").filter({ has: row });
+  const leftEdge = await active.evaluate((el) => {
+    const marker = getComputedStyle(el, "::before");
+    const avatar = el.querySelector(".inbox__avatar")!.getBoundingClientRect();
+    return marker.content !== "none" && marker.left === "0px" && avatar.x === el.getBoundingClientRect().x;
+  });
+  expect(leftEdge).toBe(true);
   await expect(page.getByRole("textbox", { name: "Mensaje", exact: true })).toBeVisible();
   await expect(nav).toBeVisible();
 });
@@ -46,6 +53,46 @@ test("en compu, los detalles de un grupo se abren a la derecha del chat", async 
   await expect(page.locator(".split__list").getByRole("heading", { name: "Grupos" })).toBeVisible();
 });
 
+test("en compu, una foto grande del grupo entra entera en la pantalla (#344)", async ({ page, baseURL }) => {
+  const owner = await createAccount(baseURL!, "Foto Compu");
+  await signIn(page, owner);
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Fotos en la compu") }, headers: { Origin: baseURL! } });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+
+  // El piloto de fotos va por grupo y se prende con una variable del servidor: acá se simula
+  await page.route((url) => url.pathname === `/api/groups/${id}`, async (route) => {
+    const info = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...info, photoPilot: true } });
+  });
+  const photo = (n: number) => ({
+    id: `foto${n}`, groupId: id, body: null, status: "published", scheduledAt: new Date().toISOString(), photo: "available",
+    author: { id: "alguien", name: "Alguien", photo: null, explicit: false }, replyTo: null, reactions: [],
+  });
+  await page.route((url) => url.pathname === `/api/groups/${id}/photos`, (route) =>
+    route.fulfill({ json: { photos: [photo(1), photo(2)], hasOlder: false, hasNewer: false } }));
+  const size = { foto1: [1200, 1600], foto2: [1600, 900] } as const;
+  await page.route(/\/messages\/foto\d\/photo$/, (route) => {
+    const [width, height] = size[route.request().url().match(/foto\d/)![0] as keyof typeof size];
+    return route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>` });
+  });
+
+  await page.goto(`/grupos/${id}`);
+  await page.getByRole("button", { name: /Opciones|Más/ }).first().click();
+  await page.getByRole("button", { name: "Ver fotos del grupo" }).click();
+  for (const n of [0, 1]) {
+    const item = page.locator(".photo-feed__item").nth(n);
+    await item.scrollIntoViewIfNeeded();
+    const img = item.locator(".photo-feed__photo img");
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+    const [box, place, author] = [await img.boundingBox(), await item.boundingBox(), await item.locator(".photo-feed__author").boundingBox()];
+    expect(box!.height).toBeGreaterThan(300);
+    expect(box!.y).toBeGreaterThanOrEqual(place!.y);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(author!.y + 1);
+    expect(box!.width).toBeLessThanOrEqual(1280);
+  }
+});
+
 test("Moderación en compu: lista de temas y el elegido al lado, con teclado", async ({ page, baseURL }) => {
   await signIn(page, await createAccount(baseURL!, "Admin Compu"));
   await page.route((url) => url.pathname === "/api/me", async (route) => {
@@ -62,13 +109,35 @@ test("Moderación en compu: lista de temas y el elegido al lado, con teclado", a
     target: { id: `p${n}`, name, age: 30, photo: null }, group: null, evidenceFiles: 0, photoVerification: false, photoEvidence: false,
     targetSuspendedAt: null, targetReportCount: n,
   });
+  const first = report(1, "Perfil Uno", "spam", "Manda links");
+  const messageReport = {
+    ...first, id: "r3", createdAt: new Date(now - 3 * 60_000).toISOString(), details: null,
+    messageId: "m3", messageKind: "dm", message: { body: "Mensaje reportado", photo: false, hidden: false, deleted: false },
+  };
+  let deleted = false;
+  await page.route("**/api/admin/reports/r3/delete-message", (route) => {
+    deleted = true;
+    return route.fulfill({ json: { ok: true } });
+  });
   await page.route((url) => url.pathname === "/api/admin/reports", (route) => route.fulfill({
     json: new URL(route.request().url()).searchParams.get("status") === "closed" ? [] : [
-      report(1, "Perfil Uno", "spam", "Manda links"),
-      report(2, "Perfil Dos", "acoso", "No para de escribir"),
+      first,
+      { ...report(2, "Perfil Dos", "amenazas o violencia", "Mensaje intimidante"), urgent: true },
+      ...(deleted ? [] : [messageReport]),
     ],
   }));
   await page.route((url) => url.pathname === "/api/admin/report-spam", (route) => route.fulfill({ json: { alerts: [], muted: [] } }));
+  let receivedHistoryRequested = false;
+  await page.route((url) => /\/api\/admin\/reports\/r\d\/history$/.test(url.pathname), (route) => {
+    receivedHistoryRequested = true;
+    const url = new URL(route.request().url());
+    const older = url.searchParams.has("before");
+    return route.fulfill({ json: { items: [{
+      id: older ? "mas-antiguo" : "anterior", reason: "spam", status: "dismissed", resolution: null,
+      createdAt: new Date(now - (older ? 2 : 1) * 86_400_000).toISOString(),
+      details: older ? "Comentario de la segunda página" : "Comentario de un reporte anterior", targetName: null,
+    }], next: !older && url.pathname.endsWith("/r1/history") ? "anterior" : null } });
+  });
   // El historial completo de cada cuenta
   const day = 24 * 60 * 60_000;
   await page.route((url) => /^\/api\/admin\/users\/p\d\/history$/.test(url.pathname), (route) => route.fulfill({
@@ -96,16 +165,33 @@ test("Moderación en compu: lista de temas y el elegido al lado, con teclado", a
   await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Moderación" })).toHaveAttribute("aria-current", "page");
   const list = page.getByRole("region", { name: "Temas reportados" });
   const detail = page.getByRole("region", { name: "Tema elegido" });
+  await expect(list.getByRole("list").getByRole("button").first()).toHaveAccessibleName(/Perfil Uno/);
   await expect(list.getByRole("button", { name: /Perfil Uno/ })).toHaveAttribute("aria-current", "true");
+  await expect(detail.getByText("Mensaje reportado", { exact: true })).toBeVisible();
+  // Cerrado no pide nada: los recibidos se cargan recién al abrirlo
+  expect(receivedHistoryRequested).toBe(false);
+  await detail.getByText("Ver reportes recibidos", { exact: true }).click();
+  await expect(detail.getByText("Comentario de un reporte anterior")).toBeVisible();
+  expect(receivedHistoryRequested).toBe(true);
+  await expect(detail.getByText("Descartado", { exact: true })).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Reportes enviados por esta cuenta" })).toHaveCount(0);
+  await detail.getByRole("button", { name: "Mostrar más" }).click();
+  await expect(detail.getByText("Comentario de la segunda página")).toBeVisible();
+  await detail.getByRole("button", { name: "Borrar este mensaje" }).click();
+  await expect(detail.getByRole("button", { name: "Borrar este mensaje" })).toHaveCount(0);
   await expect(detail.getByText("“Manda links”")).toBeVisible();
+  await expect(detail.getByText("Comentario de la segunda página")).toBeVisible();
+
   const history = detail.getByRole("region", { name: "Historial" });
   await expect(history.getByText("No reportó a nadie")).toBeVisible();
   await expect(history.getByText(/Nada más/)).toBeVisible();
 
   await page.keyboard.press("j");
   await expect(list.getByRole("button", { name: /Perfil Dos/ })).toHaveAttribute("aria-current", "true");
-  await expect(detail.getByText("“No para de escribir”")).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Suspender" })).toBeVisible();
+  await expect(detail.getByText("“Mensaje intimidante”")).toBeVisible();
+  await expect(detail.getByText("Comentario de la segunda página")).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Suspender", exact: true }).first()).toBeVisible();
+
   // Lo que ya pasó con esta cuenta: reportes resueltos, medidas y pedidos de revisión, de lo más nuevo a lo más viejo
   await expect(history.getByText("Hizo 4 reportes, 3 descartados")).toBeVisible();
   await expect(history.getByText(/Sus reportes no cuentan desde el/)).toBeVisible();
@@ -118,6 +204,9 @@ test("Moderación en compu: lista de temas y el elegido al lado, con teclado", a
   await expect(events.nth(2)).toContainText("Mensaje borrado");
   await page.keyboard.press("ArrowUp");
   await expect(detail.getByText("Tema 1 de 2")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.getByRole("region", { name: "Temas reportados" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Moderación" })).toBeVisible();
 });
 
 /** El id de una cuenta, buscándola por nombre en la grilla de Gente. */

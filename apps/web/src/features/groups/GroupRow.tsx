@@ -1,15 +1,23 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { NavLink } from "react-router";
 import type { MyGroup } from "../../api";
-import { useHoldToOpen } from "../../components/useHoldToOpen";
+import { CheckIcon } from "../../components/Icons";
+import { useHoldToSelect } from "../../components/useHoldToSelect";
 
 export type GroupRowAction = "mute" | "leave";
 
-/** Una fila de Mis grupos: tocarla abre el grupo; mantenerla apretada, Silenciar / Salir (como en Mensajes). */
-export function GroupMenuRow({ group, className, style, positionMenu, onAction, children }: {
+/**
+ * Una fila de Mis grupos, igual que en Mensajes: tocarla abre el grupo; mantenerla apretada la selecciona (y desde ahí
+ * se suman más). Con mouse o teclado, clic derecho o Shift+F10 abren Silenciar / Salir.
+ */
+export function GroupRow({ group, className, style, selecting, selected, onSelect, positionMenu, onAction, children }: {
   group: MyGroup;
   className?: string;
   style?: CSSProperties;
+  /** Hay grupos seleccionados: tocar suma o saca en vez de abrir. */
+  selecting: boolean;
+  selected: boolean;
+  onSelect: () => void;
   positionMenu: (menu: HTMLDivElement | null) => void;
   onAction: (action: GroupRowAction) => void;
   children: ReactNode;
@@ -17,7 +25,7 @@ export function GroupMenuRow({ group, className, style, positionMenu, onAction, 
   const [open, setOpen] = useState(false);
   const link = useRef<HTMLAnchorElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const hold = useHoldToOpen(() => setOpen(true));
+  const hold = useHoldToSelect({ selecting, onSelect, onMenu: () => setOpen(true) });
   const menuId = `group-menu-${group.id}`;
 
   useEffect(() => {
@@ -53,9 +61,12 @@ export function GroupMenuRow({ group, className, style, positionMenu, onAction, 
   }
 
   return (
-    <li className={`glist__row ${className ?? ""}`} style={style}>
+    <li className={`glist__row ${selected ? "glist__row--selected" : ""} ${className ?? ""}`} style={style}>
       <NavLink ref={link} to={`/grupos/${group.id}`} className={`gcard${group.unread ? " gcard--unread" : ""}`}
         aria-expanded={open} aria-controls={open ? menuId : undefined} {...hold}>
+        {selecting && (
+          <span className={`inbox__check glist__check ${selected ? "inbox__check--on" : ""}`} aria-hidden>{selected && <CheckIcon />}</span>
+        )}
         {children}
       </NavLink>
       {open && (

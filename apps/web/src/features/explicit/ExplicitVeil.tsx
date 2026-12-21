@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { EyeOffIcon } from "../../components/Icons";
 
 /**
@@ -14,6 +15,23 @@ export function ExplicitVeil({ onReveal }: { onReveal: () => void }) {
       <p>Foto explícita</p>
       <button type="button" className="btn btn--small explicit-veil__btn" onClick={onReveal}>Ver foto</button>
     </div>
+  );
+}
+
+/**
+ * Sobre una foto de perfil ajeno sin tapar, para quien tiene tapadas las fotos explícitas: "esta debería estar
+ * tapada". Va a moderación (Fotos tapadas → Avisos) y sirve para calibrar el modelo.
+ */
+export function ExplicitFlagButton({ onFlag }: { onFlag: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button" className="iconbtn iconbtn--float profile__flag" disabled={busy}
+      aria-label="Avisar que esta foto debería estar tapada" title="Debería estar tapada"
+      onClick={async () => { setBusy(true); try { await onFlag(); } finally { setBusy(false); } }}
+    >
+      <EyeOffIcon />
+    </button>
   );
 }
 

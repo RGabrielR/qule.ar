@@ -6,6 +6,7 @@ import { deleteImageUnlessEvidence, URGENT_REASONS } from "./moderation.js";
 import { releaseGroupAttachments } from "./groupAttachments.js";
 import { emitToGroupRoom, emitToUser } from "./realtime.js";
 import { dropPolls } from "./polls.js";
+import { endParaYa, paraYaKeys } from "./paraYa.js";
 
 const { report, photo, album, groupMessage, directMessage, conversation, reaction } = schema;
 
@@ -34,10 +35,11 @@ export async function keepEvidence(userId: string) {
     .where(and(eq(directMessage.senderId, userId), isNotNull(directMessage.photoKey)));
   const groupFiles = await db.select({ photo: groupMessage.photoKey, audio: groupMessage.audioKey }).from(groupMessage)
     .where(and(eq(groupMessage.userId, userId), or(isNotNull(groupMessage.photoKey), isNotNull(groupMessage.audioKey))));
-  const all = [...groupFiles.flatMap(({ photo, audio }) => [photo, audio].filter((key) => key !== null)), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
+  const ready = await paraYaKeys(userId);
+  const all = [...ready, ...groupFiles.flatMap(({ photo, audio }) => [photo, audio].filter((key) => key !== null)), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
   const kept = and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]));
   await addEvidence(and(kept, inArray(report.reason, [...URGENT_REASONS])), all);
-  await addEvidence(and(kept, isNull(report.messageId), isNull(report.groupId)), pics.filter((p) => !p.isPrivate).map((p) => p.key));
+  await addEvidence(and(kept, isNull(report.messageId), isNull(report.groupId)), [...ready, ...pics.filter((p) => !p.isPrivate).map((p) => p.key)]);
 }
 
 /**
@@ -49,6 +51,8 @@ export async function keepEvidence(userId: string) {
  * No se puede deshacer: si después se reactiva la cuenta, esto no vuelve.
  */
 export async function purgeSuspendedContent(userId: string) {
+  await endParaYa(userId);
+
   // ---- Mensajes en grupos ----
   const msgs = await db.update(groupMessage)
     .set({ status: sql`case when ${groupMessage.status} = 'queued' then 'cancelled' else 'deleted' end`, body: "", mentions: [] })

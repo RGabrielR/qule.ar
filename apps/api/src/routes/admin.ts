@@ -1,9 +1,10 @@
-import { MINOR_REASONS, isMinorReason } from "@mortero/shared/reports";
+import { MINOR_REASONS, URGENT_REASONS, isMinorReason } from "@mortero/shared/reports";
 import { GENERAL_PACE_SECONDS, GENERAL_PACES } from "@mortero/shared/generalPace";
 import { formatSuspensionHours, MAX_SUSPENSION_AMOUNT, SUSPENSION_UNITS, type SuspensionDuration } from "@mortero/shared/suspension";
 import { DM_EVENTS } from "@mortero/shared/realtime";
 // Notificaciones push y panel de moderación.
 import { and, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import sharp from "sharp";
@@ -14,7 +15,7 @@ import { env } from "../env.js";
 import { authorsFor, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { pushEnabled, pushTo, vapidPublicKey } from "../push.js";
 import { disconnectUser, emitToGroup, emitToGroupRoom, emitToUser } from "../realtime.js";
-import { deleteImage, groupAudioFile, isGroupAudioKey, readImage } from "../storage.js";
+import { deleteImage, groupAudioFile, isGroupAudioKey, readImage, readReportCapture } from "../storage.js";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { AUTO_DETAILS_PREFIX, autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, isUrgent, releaseEvidence, REMOVED_GROUP_DAYS } from "../moderation.js";
 import { canVerifyReportPhoto, reportPhotoRoutes, requireVerifiedPhotoAction } from "./reportPhotos.js";
@@ -26,6 +27,7 @@ import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatu
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
 import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
 import { dropPolls } from "../polls.js";
+import { deleteAccount } from "../deleteAccount.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
 
@@ -190,6 +192,8 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
       reporterMuted: Boolean(r.reporterId && muted.has(r.reporterId)),
       reason: r.reason,
       details: r.details,
+      // Reporte de una persona (sin mensaje): copia del texto reportado, por ejemplo el de su "para ya"
+      profileText: !r.messageId && !r.groupId ? r.messageBody : null,
       status: r.status,
       resolution: r.resolution,
       createdAt: r.createdAt.toISOString(),
@@ -226,6 +230,8 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
       photos: reportPhotoKeys(r, r.messageKind === "group" ? groupMsgs.get(r.messageId ?? "")?.photoKey : r.messageKind === "dm" ? directMsgs.get(r.messageId ?? "")?.photoKey : null).length,
       photoVerification: canVerifyPhotos && canVerifyReportPhoto(r, actor),
       photoEvidence: Boolean(r.captureKey || r.photoMatch),
+      // La captura que adjuntó quien reportó: "ver" si esta persona la puede abrir, "sin permiso" si solo sabe que está
+      capture: !r.captureKey ? null : canVerifyPhotos && canViewCapture(r, actor) ? "ver" : "sin permiso",
       urgent: isUrgent(r.reason) || Boolean(message?.hidden && r.status === "open"),
       targetAutoHidden: hidden.has(tid),
       // Varias personas la reportaron por lo mismo: si nadie lo revisa, se suspende sola en esta fecha
@@ -234,6 +240,41 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
   }
   // Lo más nuevo primero; el panel agrupa, ordena y filtra (y avisa arriba si hay urgentes)
   return c.json(out);
+});
+
+/** Historial paginado de la mesa de escritorio. Solo administración general puede atribuir reportes a una cuenta. */
+adminRoutes.get("/admin/reports/:id/history", requireAccess("reports", "sanctions"), async (c) => {
+  const query = z.object({ direction: z.enum(["received", "sent"]), before: z.string().min(1).max(100).optional() })
+    .safeParse(c.req.query());
+  if (!query.success) throw new HTTPException(400, { message: "Historial inválido" });
+  const { direction, before } = query.data;
+  if (direction === "sent" && !isOwner(c.get("user"))) {
+    throw new HTTPException(403, { message: "No tenés permiso para ver quién reportó" });
+  }
+  const [topic] = await db.select({ target: report.targetUserId, group: report.groupId })
+    .from(report).where(eq(report.id, c.req.param("id")));
+  if (!topic) return c.notFound();
+  const subject = direction === "sent"
+    ? !topic.group && topic.target && eq(report.reporterId, topic.target)
+    : topic.group ? eq(report.groupId, topic.group) : topic.target && eq(report.targetUserId, topic.target);
+  if (!subject) return c.json({ items: [], next: null });
+
+  const cursor = alias(report, "history_cursor");
+  const cursorRow = before && db.select({ createdAt: cursor.createdAt, id: cursor.id })
+    .from(cursor).where(eq(cursor.id, before));
+  const rows = await db.select({
+    id: report.id,
+    reason: report.reason,
+    details: report.details,
+    status: report.status,
+    resolution: report.resolution,
+    createdAt: report.createdAt,
+    targetName: direction === "sent" ? report.targetName : sql<null>`null`,
+  }).from(report).where(and(subject, cursorRow ? sql`(${report.createdAt}, ${report.id}) < (${cursorRow})` : undefined))
+    .orderBy(desc(report.createdAt), desc(report.id)).limit(21);
+  const items = rows.slice(0, 20);
+  c.header("Cache-Control", "no-store");
+  return c.json({ items, next: rows.length > items.length ? items.at(-1)?.id ?? null : null });
 });
 
 // ---------- Fotos reportadas, pixeladas ----------
@@ -255,6 +296,35 @@ function reportPhotoKeys(r: typeof report.$inferSelect, messagePhoto?: string | 
   return keys.slice(0, MAX_REPORT_PHOTOS);
 }
 
+/** La foto pixelada según el nivel pedido, o nítida después del último. `clear` dice si se vio nítida. */
+async function pixelated(original: Buffer, requested: string | undefined, size: number) {
+  const level = Math.min(Math.max(Math.trunc(Number(requested) || 0), 0), PIXEL_LEVELS.length);
+  if (level < PIXEL_LEVELS.length) {
+    const blocks = PIXEL_LEVELS[level];
+    const small = await sharp(original).rotate().resize(blocks, blocks, { fit: "inside" }).toBuffer();
+    return { clear: false, bytes: await sharp(small).resize(480, 480, { fit: "inside", kernel: "nearest" }).webp({ quality: 70 }).toBuffer() };
+  }
+  return { clear: true, bytes: await sharp(original).rotate().resize(size, size, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer() };
+}
+
+/** Quien modera no abre la captura de un reporte que hizo, ni de uno sobre su propia cuenta. */
+function canViewCapture(r: typeof report.$inferSelect, actorId: string) {
+  return Boolean(r.captureKey) && !isMinorReason(r.reason) && r.reporterId !== actorId && r.targetUserId !== actorId;
+}
+
+// La captura que adjuntó quien reportó. Puede mostrar quién es, y eso el resto del equipo no lo ve: por eso pide también
+// el permiso Verificar fotos.
+adminRoutes.get("/admin/reports/:id/capture", requireAccess("reports"), requireAccess("photoVerification"), async (c) => {
+  c.header("Cache-Control", "no-store");
+  const actor = c.get("user").id;
+  const [r] = await db.select().from(report).where(eq(report.id, c.req.param("id")));
+  const original = r?.captureKey && canViewCapture(r, actor) ? await readReportCapture(r.captureKey) : null;
+  if (!r || !original) throw new HTTPException(404, { message: "Esa captura no está disponible" });
+  const { clear, bytes } = await pixelated(Buffer.from(original), c.req.query("nivel"), 2000);
+  if (clear) await logAction(actor, "Vio la captura adjunta a un reporte", r.id);
+  return c.body(new Uint8Array(bytes), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
+});
+
 adminRoutes.get("/admin/reports/:id/photos/:n", requireAccess("reports"), async (c) => {
   c.header("Cache-Control", "no-store");
   const [r] = await db.select().from(report).where(eq(report.id, c.req.param("id")));
@@ -268,17 +338,9 @@ adminRoutes.get("/admin/reports/:id/photos/:n", requireAccess("reports"), async 
   const key = reportPhotoKeys(r, m?.key)[Number(c.req.param("n"))];
   const original = key ? await readImage(key) : null;
   if (!original) throw new HTTPException(404, { message: "Esa foto ya no está" });
-  const level = Math.min(Math.max(Math.trunc(Number(c.req.query("nivel")) || 0), 0), PIXEL_LEVELS.length);
-  let out: Buffer;
-  if (level < PIXEL_LEVELS.length) {
-    const blocks = PIXEL_LEVELS[level];
-    const small = await sharp(original).rotate().resize(blocks, blocks, { fit: "inside" }).toBuffer();
-    out = await sharp(small).resize(480, 480, { fit: "inside", kernel: "nearest" }).webp({ quality: 70 }).toBuffer();
-  } else {
-    out = await sharp(original).rotate().resize(1080, 1080, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
-    await logAction(c.get("user").id, VIEWED_CLEAR, r.id);
-  }
-  return c.body(new Uint8Array(out), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
+  const { clear, bytes } = await pixelated(original, c.req.query("nivel"), 1080);
+  if (clear) await logAction(c.get("user").id, VIEWED_CLEAR, r.id);
+  return c.body(new Uint8Array(bytes), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
 });
 
 // Lo que el Registro anota cuando alguien de moderación mira las fotos de un reporte: es sobre moderación, no sobre la cuenta
@@ -579,6 +641,7 @@ const SUSPENDED = "Suspendió una cuenta";
 const PREVENTIVE = "Suspendió una cuenta de forma preventiva (menor de edad)";
 const CONFIRMED = "Confirmó una suspensión preventiva";
 const KEPT_ON_APPEAL = "Mantuvo una suspensión al revisarla";
+const ACCOUNT_DELETED_ON_REQUEST = "Borró una cuenta por pedido de supresión (Ley 25.326)";
 
 /**
  * De estas cuentas suspendidas, cuáles tienen una suspensión que nadie revisó todavía: la preventiva (menor de edad)
@@ -690,6 +753,27 @@ adminRoutes.post("/admin/users/:id/unsuspend", requireAccess("sanctions"), async
     .set({ status: "lifted", response: "Reactivamos tu cuenta.", reviewedBy: admin.id, reviewedAt: new Date() })
     .where(and(eq(appeal.userId, target), eq(appeal.status, "open")));
   await logAction(admin.id, "Reactivó una cuenta", target);
+  return c.json({ ok: true });
+});
+
+/**
+ * Pedido de supresión (Ley 25.326, art. 16): la administración general borra una cuenta con el mismo código que
+ * "Borrar mi cuenta". Antes hay que verificar que el pedido llegó desde el mail de la cuenta. Si tiene reportes
+ * urgentes abiertos, primero se resuelven: puede hacer falta conservar datos (art. 16 inc. 5).
+ */
+adminRoutes.post("/admin/users/:id/delete", requireAccess("owner"), async (c) => {
+  const admin = c.get("user");
+  const target = c.req.param("id");
+  const body = z.object({ confirm: z.literal("borrar") }).safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) throw new HTTPException(400, { message: "Falta confirmar el borrado" });
+  const [t] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, target));
+  if (!t) throw new HTTPException(404, { message: "Esa cuenta no existe" });
+  if (t.id === admin.id || isOwner(t)) throw new HTTPException(403, { message: "No se puede borrar desde acá una cuenta de la administración general" });
+  const [urgent] = await db.select({ id: report.id }).from(report)
+    .where(and(eq(report.targetUserId, target), eq(report.status, "open"), inArray(report.reason, [...URGENT_REASONS]))).limit(1);
+  if (urgent) throw new HTTPException(409, { message: "Tiene reportes urgentes abiertos: resolvelos antes de borrar la cuenta" });
+  await deleteAccount(target);
+  await logAction(admin.id, ACCOUNT_DELETED_ON_REQUEST, target);
   return c.json({ ok: true });
 });
 

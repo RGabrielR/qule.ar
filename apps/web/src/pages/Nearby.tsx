@@ -21,6 +21,7 @@ import { useTabTransition } from "../features/navigation/pageTransition";
 import { photoAppear } from "../components/photoAppear";
 import { Skeleton, SkeletonGrid } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
+import { isActive, ParaYaMark } from "../features/paraYa/ParaYaMark";
 import { AiChip } from "../features/photos/AiChip";
 import { DistanceSlider, type DistanceAvailability } from "../features/distance/DistanceSlider";
 
@@ -348,7 +349,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const readyToRefresh = pullDistance === REFRESH_DISTANCE;
 
   return (
-    <div ref={pageRef} className={`page nearby-page ${enter}`} onTouchStart={startPull} onTouchEnd={endPull} onTouchCancel={cancelPull}>
+    <div ref={pageRef} className="page nearby-page" onTouchStart={startPull} onTouchEnd={endPull} onTouchCancel={cancelPull}>
       <header className="topbar">
         <h1 className="topbar__title">Gente</h1>
         {status === "loading" && <Skeleton className="skeleton--btn-sm" />}
@@ -373,6 +374,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       </header>
 
       {tabs}
+      <div className={`page__body ${enter}`}>
       <HivDayNotice />
       <InstallBanner />
       {me?.profile && <ExplicitNotice hideExplicit={me.profile.hideExplicit} onChange={async () => {
@@ -437,7 +439,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
           <ul className="grid">
             {people.map((p) => (
               <li key={p.id} {...arrival(p.id)}>
-                <Link to={`/perfil/${p.id}`} state={{ nearbyEntry: entry }} className={p.photo && p.blur ? "tile tile--blur" : "tile"} aria-label={`${p.name}${p.distance ? `, ${p.distance}` : ""}${p.online ? ", en línea" : ""}${p.photo && p.blur ? ", foto tapada" : ""}`}>
+                <Link to={`/perfil/${p.id}`} state={{ nearbyEntry: entry }} className={p.photo && p.blur ? "tile tile--blur" : "tile"} aria-label={`${p.name}${p.distance ? `, ${p.distance}` : ""}${p.online ? ", en línea" : ""}${isActive(p.paraYa) ? ", está para ya" : ""}${p.photo && p.blur ? ", foto tapada" : ""}`}>
                   {p.photo ? <img src={p.photo} alt="" {...(cachedIds.has(p.id) ? CACHED_PHOTO : { loading: "lazy" as const, ...photoAppear })} /> : <span className="tile__empty">{p.name.charAt(0).toUpperCase()}</span>}
                   {p.photo && p.blur && <ExplicitTileMark />}
                   {p.favorite && <span className="tile__fav" aria-label="Favorito"><StarIcon filled size={14} /></span>}
@@ -446,6 +448,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
                     <span className="tile__name">
                       {p.online ? <i className="dot dot--on" /> : p.recent ? <i className="dot dot--recent" /> : null}
                       <UserName name={p.name} className="tile__name-text" />
+                      <ParaYaMark value={p.paraYa} />
                     </span>
                     {p.distance && <span className="tile__dist">{p.distance}</span>}
                   </span>
@@ -462,6 +465,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
           )}
         </>
       )}
+      </div>
 
       {showFilters && <FilterSheet initial={filters} distance={distance} onClose={closeFilters} onApply={(f) => {
         applyFilters(f);

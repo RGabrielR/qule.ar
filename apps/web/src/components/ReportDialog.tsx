@@ -13,12 +13,14 @@ type Props = {
   name: string;
   messageId?: string;
   messageKind?: "group" | "dm";
+  /** Texto con el que arranca el detalle (por ejemplo, desde Moderación, qué foto se está reportando). */
+  initialDetails?: string;
   onClose: () => void;
 };
 
-export function ReportDialog({ userId, groupId, name, messageId, messageKind, onClose }: Props) {
+export function ReportDialog({ userId, groupId, name, messageId, messageKind, initialDetails = "", onClose }: Props) {
   const [reason, setReason] = useState<string>("");
-  const [details, setDetails] = useState("");
+  const [details, setDetails] = useState(initialDetails);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
 
   const [capturesEnabled, setCapturesEnabled] = useState(false);
@@ -104,7 +106,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
                 <span>Adjuntá una captura (opcional)</span>
                 <input className="input" type="file" accept="image/jpeg,image/png,image/webp" disabled={state === "sending"}
                   onChange={(e) => setCapture(e.target.files?.[0] ?? null)} />
-                <span>Solo la ve el equipo autorizado de Moderación.</span>
+                <span>Solo la ve el equipo autorizado de Moderación. Si no querés que se sepa quién reporta, tapá tu nombre antes.</span>
               </label>
             )}
             {state === "error" && <p className="error" role="alert">{error || "No se pudo mandar el reporte. Probá de nuevo."}</p>}

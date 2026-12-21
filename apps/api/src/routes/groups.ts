@@ -1,8 +1,8 @@
 import { GROUP_TAG_COUNT, GROUP_TOPIC_TAGS, GROUP_ZONE_TAGS, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
 import { classifyGroup, parseGroupSearch, type GroupSearchTerm } from "@mortero/shared/groupTopics";
-import { isSuspended } from "../suspensionStatus.js";
+import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -12,14 +12,14 @@ import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
 import { ageFrom, authorsFor, blockedWith, messageKey, newId, requireProfile, requireUser, thumbUrl, type AppEnv } from "../lib.js";
-import { distanceLabel, visibleKm } from "../geo.js";
+import { inviteCandidates, parseInviteFilters } from "../inviteCandidates.js";
 import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
 import { BULK_MAX, bulkInput, pendingConds, requestFilters, requestPage } from "../joinRequests.js";
 import { limit } from "../ratelimit.js";
 import { AudioBusyError, deleteImage, groupAudioFile, MAX_UPLOAD_BYTES, readImage, saveGroupAudio, saveImage } from "../storage.js";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { groupAudioVideo } from "../groupAudioShare.js";
-import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, isOnline, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
+import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
 import { broadcast, onBroadcast } from "../shared.js";
 import { pushTo } from "../push.js";
 import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateGroupMentions } from "../groupMentions.js";
@@ -292,6 +292,8 @@ groupRoutes.get("/groups", async (c) => {
 
 /** Grupos por página en Explorar. */
 export const EXPLORE_PAGE = 60;
+/** Un grupo tiene movimiento si alguien escribió en los últimos días. */
+const ACTIVE_DAYS = 3;
 
 /** El nombre o la descripción sin tildes ni mayúsculas, como `plain` en groupTopics.ts. */
 const searchable = (column: typeof group.name | typeof group.description) =>
@@ -341,6 +343,7 @@ function tagConditions(tags: string[]) {
  * Antes se traían los 200 más nuevos y recién ahí se ordenaban por miembros: cuando hubo más de 200 grupos,
  * los más viejos (que son los más grandes) dejaron de aparecer.
  * `offset` pide la página siguiente; `limit` (hasta 300) sirve para recargar de una vez lo que ya se ve.
+ * `activos=1` deja solo los que tienen movimiento.
  */
 groupRoutes.get("/groups/all", async (c) => {
   const u = c.get("user");
@@ -351,6 +354,8 @@ groupRoutes.get("/groups/all", async (c) => {
   const conds = [eq(group.isGeneral, false), isNull(group.removedAt)];
   const search = q ? groupSearch(q) : null;
   if (search?.where) conds.push(search.where);
+  // Los que se sugieren al terminar el registro: con mensajes en los últimos días, así el pedido no queda en un grupo quieto
+  if (c.req.query("activos") === "1") conds.push(gt(group.lastMessageAt, new Date(Date.now() - ACTIVE_DAYS * 86_400_000)));
   conds.push(...tagConditions(tags));
   // Cuenta con el índice de la clave de group_member (group_id, user_id)
   const members = sql<number>`(select count(*)::int from ${groupMember} where ${groupMember.groupId} = ${group.id})`;
@@ -858,99 +863,14 @@ groupRoutes.post("/groups/:id/invites", async (c) => {
   return c.json({ id });
 });
 
-const candidatesQuery = z.object({
-  q: z.string().trim().max(40).optional(),
-  // Hasta cuántos km (sin valor: sin límite)
-  maxKm: z.coerce.number().positive().max(20000).optional(),
-  ageMin: z.coerce.number().int().min(18).max(99).optional(),
-  ageMax: z.coerce.number().int().min(18).max(99).optional(),
-  online: z.enum(["1"]).optional(),
-  withPhoto: z.enum(["1"]).optional(),
-  // Solo gente con la que ya chateaste / solo tus favoritos
-  chatted: z.enum(["1"]).optional(),
-  favorites: z.enum(["1"]).optional(),
-  // Por defecto no se muestra a quien ya está en el grupo
-  showMembers: z.enum(["1"]).optional(),
-  offset: z.coerce.number().int().min(0).max(5000).default(0),
-});
-const CANDIDATES_PAGE = 60;
-
-/**
- * Gente para invitar a un grupo (dueño y moderadores): la lista larga, como la grilla de Gente,
- * de la más cercana a la más lejana. Se puede buscar por nombre y filtrar por distancia, edad, en línea,
- * con foto, "ya chateamos" y favoritos. Quien está en incógnito solo aparece si la buscás por nombre.
- */
 groupRoutes.get("/groups/:id/invite-candidates", async (c) => {
   const u = c.get("user");
-  const me = c.get("profile")!;
   const { group: g } = await requireMod(c.req.param("id"), u.id);
-  const f = candidatesQuery.parse(c.req.query());
-  const q = f.q ?? "";
-
-  const conds = [sql`${schema.profile.userId} <> ${u.id}`, isNull(schema.profile.suspendedAt)];
-  if (q) conds.push(ilike(schema.profile.displayName, `%${q.replace(/[%_\\]/g, "\\$&")}%`));
-  else conds.push(eq(schema.profile.incognito, false));
-  const rows = await db.select().from(schema.profile).where(and(...conds)).orderBy(desc(schema.profile.lastSeenAt)).limit(3000);
-
-  const blocked = await blockedWith(u.id);
-  const hidden = await autoHiddenUsers();
-  let chatted: Set<string> | null = null;
-  if (f.chatted) {
-    const convs = await db.select({ a: schema.conversation.userA, b: schema.conversation.userB }).from(schema.conversation)
-      .where(or(eq(schema.conversation.userA, u.id), eq(schema.conversation.userB, u.id)));
-    chatted = new Set(convs.map((r) => (r.a === u.id ? r.b : r.a)));
-  }
-  let favorites: Set<string> | null = null;
-  if (f.favorites) {
-    const favs = await db.select({ id: schema.favorite.favoriteId }).from(schema.favorite).where(eq(schema.favorite.userId, u.id));
-    favorites = new Set(favs.map((r) => r.id));
-  }
-
-  const meHasLoc = me.cellLat != null && me.cellLng != null;
-  let list = rows
-    .filter((p) => !blocked.has(p.userId) && !hidden.has(p.userId) && (!chatted || chatted.has(p.userId)) && (!favorites || favorites.has(p.userId)))
-    .map((p) => {
-      // null si alguien escondió la distancia: tampoco se usa para ordenar ni para el filtro de km
-      const km = visibleKm(me, p);
-      return { p, km, age: p.showAge ? ageFrom(p.birthdate) : null, online: !p.incognito && isOnline(p.userId) };
-    })
-    .filter(({ km, age, online }) =>
-      (f.maxKm == null || (km != null && km <= f.maxKm)) &&
-      (f.ageMin == null || (age != null && age >= f.ageMin)) &&
-      (f.ageMax == null || (age != null && age <= f.ageMax)) &&
-      (!f.online || online));
-
-  // Estado en el grupo (miembro, invitado, pidió entrar…): por defecto se esconde a quien ya está
-  const states = await peopleStateIn(g.id, list.map((x) => x.p.userId));
-  if (!f.showMembers) list = list.filter((x) => states.get(x.p.userId) !== "member");
-
-  // Foto principal pública
-  const ids = list.map((x) => x.p.userId);
-  const photos = ids.length
-    ? await db.select().from(schema.photo).where(and(inArray(schema.photo.userId, ids), eq(schema.photo.isPrivate, false))).orderBy(asc(schema.photo.position))
-    : [];
-  const first = new Map<string, string>();
-  for (const ph of photos) if (!first.has(ph.userId)) first.set(ph.userId, ph.key);
-  if (f.withPhoto) list = list.filter((x) => first.has(x.p.userId));
-
-  const far = Number.POSITIVE_INFINITY;
-  list.sort((a, b) => (a.km ?? far) - (b.km ?? far) || Number(b.online) - Number(a.online) || b.p.lastSeenAt.getTime() - a.p.lastSeenAt.getTime());
-  const page = list.slice(f.offset, f.offset + CANDIDATES_PAGE);
-
-  return c.json({
-    hasLocation: meHasLoc,
-    total: list.length,
-    hasMore: list.length > f.offset + CANDIDATES_PAGE,
-    people: page.map(({ p, km, age, online }) => ({
-      id: p.userId,
-      name: p.displayName,
-      age,
-      photo: thumbUrl(first.get(p.userId)),
-      online,
-      distance: km != null ? distanceLabel(km) : null,
-      state: states.get(p.userId) ?? null,
-    })),
-  });
+  const f = parseInviteFilters(c.req.query());
+  await limit(u.id, "inviteSearch");
+  const page = await inviteCandidates(c.get("profile")!, g.id, f);
+  const states = await peopleStateIn(g.id, page.people.map((p) => p.id));
+  return c.json({ ...page, people: page.people.map((p) => ({ ...p, state: states.get(p.id) ?? null })) });
 });
 
 /** Invitaciones sin responder de un grupo (dueño y moderadores). */
@@ -1393,6 +1313,71 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
   if (row.status === "published") await emitToGroup(g.id, u.id, "group:message", message);
   else emitToUser(u.id, "group:queued", message);
   return c.json({ message });
+});
+
+const PHOTOS_PAGE = 20;
+
+/**
+ * Las fotos del grupo, de la más nueva a la más vieja, para pasarlas de corrido. Con las mismas reglas que abrir una
+ * (canOpenGroupAttachment): solo para integrantes, y sin las ocultas, las de cuentas suspendidas ni las de bloqueos.
+ * - Sin cursor: las últimas.
+ * - `around`: una foto, con las que la rodean.
+ * - `before` / `after`: las más viejas / más nuevas que esa foto.
+ *
+ * Para que nadie acapare, de cada seguidilla de una misma persona van solo las dos más nuevas: las demás quedan en el
+ * chat. La que se tocó aparece siempre.
+ */
+groupRoutes.get("/groups/:id/photos", async (c) => {
+  const u = c.get("user");
+  const groupId = c.req.param("id");
+  const [{ group: g, member }, blocked] = await Promise.all([membership(groupId, u.id), blockedWith(u.id)]);
+  if (!member || !groupPhotoPilot(g)) return c.notFound();
+  const { around, before, after } = parse(z.object({
+    around: z.string().max(64).optional(), before: z.string().max(64).optional(), after: z.string().max(64).optional(),
+  }), c.req.query());
+
+  const conds = [eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"), isNotNull(groupMessage.photoKey),
+    isNull(groupMessage.photoHiddenAt), sql`not ${activeSuspension()}`];
+  if (blocked.size) conds.push(notInArray(groupMessage.userId, [...blocked]));
+  const position = sql`(${groupMessage.scheduledAt}, ${groupMessage.id})`;
+  // Se cuenta sobre todas las que puede ver esta persona, no por página: así da lo mismo desde dónde se pida
+  const notHogging = sql`${groupMessage.id} in (
+    select id from (
+      select ${groupMessage.id} as id, ${groupMessage.userId} as author,
+        lag(${groupMessage.userId}, 1) over w as newer_1, lag(${groupMessage.userId}, 2) over w as newer_2
+      from ${groupMessage} inner join ${schema.profile} on ${schema.profile.userId} = ${groupMessage.userId}
+      where ${and(...conds)}
+      window w as (order by ${groupMessage.scheduledAt} desc, ${groupMessage.id} desc)
+    ) seen where newer_1 is distinct from author or newer_2 is distinct from author)`;
+  const page = async (direction: "older" | "newer", pivot?: SQL) => {
+    const order = direction === "older" ? desc : asc;
+    const rows = await db.select({ m: groupMessage }).from(groupMessage)
+      .innerJoin(schema.profile, eq(schema.profile.userId, groupMessage.userId))
+      .where(and(...conds, notHogging, pivot && (direction === "older" ? sql`${position} < ${pivot}` : sql`${position} > ${pivot}`)))
+      .orderBy(order(groupMessage.scheduledAt), order(groupMessage.id)).limit(PHOTOS_PAGE + 1);
+    const list = rows.slice(0, PHOTOS_PAGE).map((r) => r.m);
+    return { list: direction === "older" ? list : list.reverse(), more: rows.length > PHOTOS_PAGE };
+  };
+
+  const anchorId = around ?? before ?? after;
+  if (!anchorId) {
+    const latest = await page("older");
+    return c.json({ photos: await serializeGroupMessages(latest.list, u.id), hasOlder: latest.more, hasNewer: false });
+  }
+  // El cursor es el mensaje, aunque su foto se haya ocultado o borrado mientras se miraban las demás
+  const [anchor] = await db.select({ id: groupMessage.id, at: groupMessage.scheduledAt }).from(groupMessage)
+    .where(and(eq(groupMessage.id, anchorId), eq(groupMessage.groupId, groupId)));
+  if (!anchor) throw new HTTPException(404, { message: "Esa foto ya no está disponible." });
+  const pivot = sql`(${anchor.at.toISOString()}::timestamptz, ${anchor.id}::text)`;
+  const empty = { list: [] as (typeof groupMessage.$inferSelect)[], more: false };
+  const [newer, own, older] = await Promise.all([
+    before ? empty : page("newer", pivot),
+    around ? db.select({ m: groupMessage }).from(groupMessage).innerJoin(schema.profile, eq(schema.profile.userId, groupMessage.userId))
+      .where(and(...conds, eq(groupMessage.id, anchor.id))) : [],
+    after ? empty : page("older", pivot),
+  ]);
+  const photos = await serializeGroupMessages([...newer.list, ...own.map((r) => r.m), ...older.list], u.id);
+  return c.json({ photos, hasNewer: newer.more, hasOlder: older.more });
 });
 
 groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {

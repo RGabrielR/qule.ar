@@ -16,6 +16,8 @@ const DAY = 24 * HOUR;
 
 export const LIMITS = {
   nearby: { max: 60, windowMs: MIN, message: "Hiciste muchas búsquedas. Probá de nuevo en un momento." },
+  /** Buscar gente para invitar a un grupo */
+  inviteSearch: { max: 60, windowMs: MIN, message: "Hiciste muchas búsquedas. Probá de nuevo en un momento." },
   groupMentionSearch: { max: 90, windowMs: MIN, message: "Probá de nuevo en un momento." },
   socket: { max: 30, windowMs: MIN, message: "Demasiados intentos de conexión." },
   /** Mensajes privados de texto */
@@ -40,10 +42,14 @@ export const LIMITS = {
   pollVote: { max: 120, windowMs: HOUR, message: "Cambiaste muchas veces tu voto. Probá de nuevo en un rato." },
   /** Aceptar o rechazar solicitudes en lote (cada pedido resuelve hasta 200) */
   bulkRequests: { max: 60, windowMs: HOUR, message: "Resolviste muchas solicitudes de una. Probá de nuevo en un rato." },
+  /** "Esta foto debería estar tapada" (uno por persona y foto; ver explicitFlag) */
+  explicitFlag: { max: 30, windowMs: HOUR, message: "Avisaste de muchas fotos. Probá de nuevo en un rato." },
   /** Chequear un link antes de abrirlo (se hace al tocarlo, no al leer el chat) */
   linkCheck: { max: 60, windowMs: MIN, message: "Probá de nuevo en un momento." },
   /** Votos de los Wrapped (uno por categoría; el límite frena scripts) */
   wrappedVote: { max: 30, windowMs: MIN, message: "Votaste muy rápido. Probá de nuevo en un momento." },
+  /** Buzón de sugerencias */
+  suggestion: { max: 5, windowMs: DAY, message: "Ya mandaste varias sugerencias hoy. ¡Gracias! Mañana podés seguir." },
   /** Pedidos de revisión de una suspensión (igual hay uno por suspensión y una sola ampliación) */
   appeal: { max: 5, windowMs: HOUR, message: "Probá de nuevo en un rato." },
 } satisfies Record<string, Rule>;

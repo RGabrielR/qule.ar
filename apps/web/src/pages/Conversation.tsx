@@ -15,6 +15,7 @@ import { BackIcon, DotsIcon, ImageIcon, LockIcon, ReplyIcon, SendIcon, TimerIcon
 import { useSectionBack } from "../useSectionBack";
 import { usePageTransition } from "../features/navigation/pageTransition";
 import { useMessageActions } from "../features/chat/useMessageActions";
+import { copyText } from "../features/chat/copyText";
 import { useSwipeToReply } from "../features/chat/useSwipeToReply";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
@@ -73,6 +74,7 @@ function ConversationThread({ id }: { id: string }) {
   const [text, setText] = useDraft(`dm:${me?.user.id ?? ""}:${id}`);
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [typing, setTyping] = useState(false);
   const [photoMenu, setPhotoMenu] = useState<false | "options" | "album">(false);
@@ -264,6 +266,13 @@ function ConversationThread({ id }: { id: string }) {
     if (v.trim()) getSocket().emit(DM_EVENTS.typing, { conversationId: id });
   }
 
+  async function copyMessage(text: string) {
+    setMsgMenu(null);
+    const ok = await copyText(text);
+    setCopied(ok ? "Mensaje copiado." : "No se pudo copiar el mensaje.");
+    window.setTimeout(() => setCopied(""), 2500);
+  }
+
   function startReply(m: Dm) {
     setMsgMenu(null);
     setPhotoMenu(false);
@@ -375,7 +384,7 @@ function ConversationThread({ id }: { id: string }) {
     ((seen.readAtById.get(lastMine.id) ?? "") >= lastMine.createdAt || (seen.through && compareDmOrder(lastMine, seen.through) <= 0))));
 
   return (
-    <div className={`chat ${enter}`}>
+    <div className="chat">
       <header className="topbar topbar--thread topbar--linked">
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         {other && (
@@ -397,6 +406,7 @@ function ConversationThread({ id }: { id: string }) {
         )}
       </header>
 
+      <div className={`page__body ${enter}`}>
       {errorNotice}
 
       <div className="chat__list chat__list--dm" role="log" aria-label="Mensajes" ref={listRef} onScroll={onListScroll}>
@@ -504,6 +514,7 @@ function ConversationThread({ id }: { id: string }) {
                     <div className={`menu menu--bubble ${mine ? "" : "menu--bubble-theirs"}`} id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
                       <ReactionPicker current={myReaction(m.reactions ?? [], myId)} onPick={(k) => react(m, k)} />
                       {!albumNotice && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
+                      {!albumNotice && m.body && <button role="menuitem" onClick={() => void copyMessage(m.body!)}>Copiar</button>}
                       {mine && !albumNotice && <button role="menuitem" className="danger" onClick={() => unsend(m)}>Desenviar (se borra para los dos)</button>}
                     </div>
                   )}
@@ -529,6 +540,7 @@ function ConversationThread({ id }: { id: string }) {
       </div>
 
       {error && <div className="notice notice--error" role="alert">{error}</div>}
+      {copied && <div className="notice notice--info" role="status">{copied}</div>}
       {preparingPhoto && <p className="notice muted small" role="status">Preparando foto…</p>}
 
       <form className="composer" onSubmit={send}>
@@ -611,6 +623,7 @@ function ConversationThread({ id }: { id: string }) {
           </div>
         </div>
       </form>
+      </div>
 
       {openPhoto && <ChatPhotoViewer src={openPhoto} ai={openPhotoMessage?.photoAi} watermark={openPhotoMessage?.senderId !== myId} onClose={() => setPhotoMessageId(null)} />}
       {dialog}
