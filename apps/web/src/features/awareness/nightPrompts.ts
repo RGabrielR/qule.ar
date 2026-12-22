@@ -16,6 +16,22 @@ export type NightPrompt = {
 };
 
 export const NIGHT_PROMPTS: NightPrompt[] = [
+  // El aviso y el ingreso directo abren cuando empieza el 24: que quien entra temprano también encuentre de qué hablar
+  {
+    id: "con-quien", startsAt: "2026-12-24T00:00:00-03:00", title: "Consigna del 24",
+    question: "¿Con quién la pasás hoy?",
+    hint: "Si la pasás por tu cuenta, acá hay compañía.",
+  },
+  {
+    id: "cocina", startsAt: "2026-12-24T12:00:00-03:00", title: "Consigna del mediodía",
+    question: "¿Qué se cocina para esta noche?",
+    hint: "Si vas a pedir algo o comer un pancho, también cuenta.",
+  },
+  {
+    id: "look", startsAt: "2026-12-24T17:00:00-03:00", title: "Consigna de las 17 h",
+    question: "¿Qué te ponés esta noche?",
+    hint: "El pijama también es un look.",
+  },
   {
     id: "desde-donde", startsAt: "2026-12-24T20:00:00-03:00", title: "Consigna de las 20 h",
     question: "¿Desde dónde escribís?",

@@ -73,8 +73,14 @@ test("Las consignas están en orden, sin repetir, y hay una distinta cada día d
   }
 });
 
+test("El 24 hay consigna desde que abre el ingreso, también de día", () => {
+  for (const [time, id] of [["00:00", "con-quien"], ["11:59", "con-quien"], ["12:00", "cocina"], ["17:00", "look"], ["19:59", "look"], ["20:00", "desde-donde"]]) {
+    expect(nightPromptAt(Date.parse(`2026-12-24T${time}:00-03:00`)).prompt?.id).toBe(id);
+  }
+});
+
 for (const [when, time, christmas] of [
-  ["antes de las 20 del 24", "2026-12-24T22:59:00Z", true],
+  ["antes del 24", "2026-12-24T02:59:00Z", true],
   ["cuando termina el 30", "2026-12-31T03:00:00Z", true],
   ["en otro grupo", "2026-12-25T00:30:00Z", false],
 ] as const) {
