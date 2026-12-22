@@ -39,6 +39,23 @@ test("en compu, las pestañas van al costado y la charla se abre al lado de la b
   await expect(nav).toBeVisible();
 });
 
+test("en compu, al crear un grupo se cierra la hoja y el chat queda abierto al lado de la lista", async ({ page, baseURL }) => {
+  const owner = await createAccount(baseURL!, "Crea Compu");
+  await signIn(page, owner);
+  const name = uniqueName("Mates en la plaza");
+
+  await page.goto("/grupos");
+  await page.getByRole("button", { name: "Crear", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "Crear un grupo" });
+  await create.getByRole("textbox", { name: "Nombre" }).fill(name);
+  await create.getByRole("button", { name: "Crear grupo", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/grupos\/[^/?]+$/);
+  await expect(create).toHaveCount(0);
+  await expect(page.locator(".split__list").getByText(name)).toBeVisible();
+  await expect(page.locator(".split__chat").getByRole("textbox", { name: /Mensaje|Escribí/ })).toBeVisible();
+});
+
 test("en compu, los detalles de un grupo se abren a la derecha del chat", async ({ page, baseURL }) => {
   const owner = await createAccount(baseURL!, "Ana Compu");
   await signIn(page, owner);

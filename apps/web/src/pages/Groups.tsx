@@ -313,6 +313,8 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
       // El grupo ya está creado: si la foto falla, se puede volver a poner desde la info del grupo
       if (photo) await upload(`/groups/${id}/photo`, photo.file, photo.aiFields).catch(() => {});
       refreshGroups("refresh");
+      // En compu la lista sigue montada al lado del chat: si no se cierra acá, la hoja queda abierta
+      onClose();
       nav(`/grupos/${id}`);
     } catch (err) {
       setError((err as Error).message);
