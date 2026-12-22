@@ -69,6 +69,14 @@ p { margin: 0; }
 .notice.nochebuena { position: relative; padding-top: 30px; overflow: hidden; }
 .nochebuena .xmas-lights { position: absolute; top: 0; left: 0; right: 0; }
 .nochebuena .btn--ghost { background: var(--xmas-green-soft); border-color: var(--xmas-green-line); }
+/* La línea de ayuda de "Nadie brinda solo" (features/awareness/HelpLine.tsx): un renglón que se abre al tocarlo */
+.help-line { flex: none; margin: 4px 12px 0; }
+.help-line summary { padding: 12px 0; cursor: pointer; color: var(--text); font-weight: 600; }
+.help-line__body { display: grid; justify-items: start; gap: 8px; padding-bottom: 8px; }
+/* Mientras se escribe en el celu se esconde, para dejarle el lugar al chat */
+@media (any-pointer: coarse) {
+  .chat:has(.composer textarea:focus) .help-line { display: none; }
+}
 /* La consigna del momento, arriba del chat de "Nadie brinda solo" (features/awareness/NightPromptCard.tsx) */
 .night-prompt { margin: 8px 12px 0; background: var(--surface); border: 1px solid var(--xmas-green-line); }
 .night-prompt__text { flex: 1; display: grid; gap: 4px; min-width: 0; }
