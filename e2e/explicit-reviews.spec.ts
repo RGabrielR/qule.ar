@@ -70,8 +70,8 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(bar).toContainText("2 marcadas");
     expect(calls.lists).toBe(lists);
     expect(calls.batches).toEqual([]);
-    // La barra queda a la vista, pegada a la de navegación y sin nada encima
-    await expect(bar).toBeInViewport({ ratio: 1 });
+    // La barra queda a la vista, pegada a la de navegación y sin nada encima (0,99: puede quedar una fracción de píxel afuera)
+    await expect(bar).toBeInViewport({ ratio: 0.99 });
     await expect(page.getByRole("region", { name: "Activar avisos" })).toBeHidden();
     const gap = async () => (await page.locator(".tabbar").boundingBox())!.y - await bar.evaluate((el) => el.getBoundingClientRect().bottom);
     expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
