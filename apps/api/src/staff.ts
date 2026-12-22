@@ -73,6 +73,11 @@ export async function logAction(actorId: string | null, action: string, targetId
   await writer.insert(modAction).values({ id: crypto.randomUUID(), actorId, action, targetId, details: details ?? null });
 }
 
+/** Varias acciones de la misma persona en un solo insert (por ejemplo, una tanda de fotos). */
+export async function logActions(actorId: string, actions: { action: string; targetId: string }[], writer: Pick<typeof db, "insert"> = db) {
+  if (actions.length) await writer.insert(modAction).values(actions.map((a) => ({ id: crypto.randomUUID(), actorId, ...a })));
+}
+
 export async function grant(userId: string, perms: StaffPermission[], by: string) {
   await db.delete(staffPermission).where(eq(staffPermission.userId, userId));
   if (perms.length) await db.insert(staffPermission).values(perms.map((p) => ({ userId, permission: p, grantedBy: by })));
