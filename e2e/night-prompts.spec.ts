@@ -11,10 +11,8 @@ async function openGroup(page: Page, baseURL: string, { christmas = true } = {})
   const res = await page.request.post("/api/groups", { data: { name: uniqueName("Nadie brinda solo") }, headers: { Origin: baseURL } });
   await expect(res).toBeOK();
   const id = (await res.json()).id as string;
-  await page.route("**/api/config", async (route) => {
-    const config = await route.fetch();
-    await route.fulfill({ response: config, json: { ...(await config.json()), nochebuenaGroup: christmas ? id : "otro-grupo" } });
-  });
+  const config = await (await page.request.get("/api/config")).json();
+  await page.route("**/api/config", (route) => route.fulfill({ json: { ...config, nochebuenaGroup: christmas ? id : "otro-grupo" } }));
   await page.goto(`/grupos/${id}`);
   await expect(page.getByRole("textbox", { name: /^Mensaje para #/ })).toBeVisible();
 }
@@ -121,7 +119,11 @@ for (const [when, time, christmas] of [
 ] as const) {
   test(`No hay consigna ${when}`, async ({ page, baseURL }) => {
     await page.clock.setFixedTime(new Date(time));
+    // Recién con esta respuesta se sabe cuál es el grupo: mirar antes daría bien siempre
+    const config = page.waitForResponse("**/api/config");
     await openGroup(page, baseURL!, { christmas });
+    await (await config).finished();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     if (christmas) await expect(page.locator(".chat.navidad")).toBeVisible();
     await expect(card(page)).toHaveCount(0);
   });
