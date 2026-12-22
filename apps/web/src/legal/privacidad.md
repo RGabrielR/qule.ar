@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 22 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -28,7 +28,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 - Tus usuarios de Instagram y X, si los agregás. Quienes puedan ver tu perfil también pueden ver esos usuarios. Podés cambiarlos o quitarlos desde **Yo → Editar perfil**.
 - **Estado serológico y fecha del último test.** Es un dato de salud: mirá el punto 3.
 - Fotos y videos. Al subirlos les borramos los metadatos, incluida la ubicación GPS. Antes de borrarlos nos fijamos si el archivo dice que fue creado con inteligencia artificial (como hacen ChatGPT, Gemini o Firefly) y, si es así, guardamos solo eso para mostrar el aviso "Hecha con IA". No se usa para nada más ni se manda a nadie: el único análisis del contenido es el filtro local de fotos explícitas (punto 4).
-- **Tus historias:** la foto que sacás con la cámara o elegís del dispositivo. Se muestran a la comunidad habilitada durante 24 horas y después se borran. La cámara solo se usa mientras estás en la pantalla de publicar; no guardamos video ni audio de la cámara. También les borramos los metadatos, incluida la ubicación GPS.
+- **Tus historias:** la foto que sacás con la cámara o elegís del dispositivo. Se muestran a la comunidad habilitada durante 24 horas y después se borran. La cámara solo se usa mientras estás en la pantalla de publicar; no guardamos video ni audio de la cámara. También les borramos los metadatos, incluida la ubicación GPS. Si reaccionás a la historia de otra persona, guardamos tu reacción y solo la ve quien la publicó, con tu nombre.
 
 **Tu ubicación:** para mostrarte gente cerca, el celu nos manda tu ubicación, pero **nunca guardamos la posición exacta**: la redondeamos al centro de una zona de unos 500 metros. Mientras tenés la app abierta, esa zona se actualiza cada unos minutos para que la grilla siga donde estás; con la app cerrada no nos llega nada. Podés ocultar la distancia o usar el modo incógnito. Si la ocultás, no se usa para nada: ni para mostrarla, ni para ordenar la grilla, ni para filtrar por kilómetros.
 
@@ -95,7 +95,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - **Si desenviás un mensaje privado**, se borra para las dos personas.
 - **Si borrás un mensaje en un grupo**, se borra: deja de verse para todas las personas, y se eliminan el texto, la foto o el audio. No podemos borrar las copias que alguien ya haya guardado.
 - **Las fotos temporales** se borran del servidor después de verse.
-- **Las historias** se borran del servidor a las 24 horas de publicadas. Si alguien las reportó, se guarda una copia como prueba (mirá abajo).
+- **Las historias** se borran del servidor a las 24 horas de publicadas. Las reacciones se borran con ellas. Si respondiste una, tu mensaje queda en el chat privado, sin la foto. Si alguien las reportó, se guarda una copia como prueba (mirá abajo).
 - **Si moderación da de baja un grupo**, desaparece para todo el mundo pero queda guardado **90 días** como prueba, y solo lo ve moderación. Después se borra del todo. Lo mismo pasa si su dueño lo borra mientras tiene reportes.
 - **Los grupos que ya no usa nadie se cierran solos:** si un grupo queda **sin integrantes**, o **nadie escribe en 90 días**, se borra con sus mensajes, fotos y audios. A quien lo administra le avisamos una semana antes. Si el grupo es prueba de un reporte, queda guardado para moderación como en el punto anterior.
 - **Si alguien reporta un mensaje, una historia o un perfil**, guardamos una copia de lo reportado (el texto, las fotos, la historia y los audios) para que moderación lo pueda revisar aunque después se borre.

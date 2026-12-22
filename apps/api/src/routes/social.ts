@@ -21,7 +21,7 @@ import { pushDm } from "../push.js";
 import { EXPIRING_GRACE_MS, EXPIRING_SECONDS } from "../expiring.js";
 import { holdMinorSuspensions } from "../expireSuspensions.js";
 import { deleteImageUnlessEvidence, isUrgent, notifyModeratorsUrgent, REPORT_REASONS } from "../moderation.js";
-import { canViewStory } from "../stories.js";
+import { canViewStory, storyQuotes } from "../stories.js";
 import { reportGroupAttachment } from "../groupAttachments.js";
 import { limit } from "../ratelimit.js";
 import { blockedPage, blocksQuerySchema } from "../blocks.js";
@@ -192,6 +192,7 @@ async function serializeDms(
     : [];
   const quotedById = new Map(quoted.map((m) => [m.id, m]));
   const authors = quoted.length ? await authorsFor(quoted.map((m) => m.senderId)) : null;
+  const stories = await storyQuotes(rows.map((m) => m.storyId).filter((x): x is string => Boolean(x)));
   return rows.map((m) => {
     let replyTo: DmReply | null = null;
     if (m.replyToId) {
@@ -200,7 +201,7 @@ async function serializeDms(
         ? { id: q.id, authorName: authors?.get(q.senderId)?.name ?? "Cuenta borrada", body: replyPreview(q) }
         : { id: m.replyToId, authorName: null, body: null };
     }
-    return serializeDm(m, reactions.get(m.id), undefined, replyTo);
+    return serializeDm(m, reactions.get(m.id), undefined, replyTo, m.storyId ? stories.get(m.storyId) : null);
   });
 }
 
@@ -214,6 +215,16 @@ async function replyToIdFor(replyToId: string | undefined, conversationId: strin
     .limit(1);
   if (!orig) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
   return orig.id;
+}
+
+/** Valida que la historia que se responde sea de la otra persona de la charla y que quien escribe pueda verla. */
+async function storyIdFor(storyId: string | undefined, meId: string, otherId: string) {
+  if (!storyId) return null;
+  const [s] = await db.select().from(schema.story).where(eq(schema.story.id, storyId));
+  if (!s || s.authorId !== otherId || !(await canViewStory(meId, s))) {
+    throw new HTTPException(400, { message: "Esa historia ya no está" });
+  }
+  return s.id;
 }
 
 function settingsFor(userId: string, conversationId: string | SQLWrapper) {
@@ -493,6 +504,7 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
   let photoAi: AiOrigin | null = null;
   let expiring = false;
   let replyToId: string | null = null;
+  let storyId: string | null = null;
   if (multipart) {
     await limit(me.id, "dmPhoto");
     const form = await c.req.parseBody();
@@ -514,10 +526,12 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
     const r = z.object({
       body: z.string().trim().min(1).max(2000),
       replyToId: z.string().trim().min(1).max(64).optional(),
+      storyId: z.string().trim().min(1).max(64).optional(),
     }).safeParse(await c.req.json());
     if (!r.success) throw new HTTPException(400, { message: "Mensaje vacío o demasiado largo" });
     body = r.data.body;
     replyToId = await replyToIdFor(r.data.replyToId, conv.id);
+    storyId = await storyIdFor(r.data.storyId, me.id, otherId);
   }
 
   // El índice único decide qué pedido guarda el mensaje si llegan dos reintentos juntos.
@@ -529,7 +543,7 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
       conversationId: conv.id,
       senderId: me.id,
       kind: photoKey ? "photo" : "text",
-      body, photoKey, photoAi, expiring, replyToId, createdAt: now,
+      body, photoKey, photoAi, expiring, replyToId, storyId, createdAt: now,
     }).onConflictDoNothing({ target: [directMessage.senderId, directMessage.idempotencyKey] }).returning();
     if (!inserted) {
       const saved = await previous(tx);

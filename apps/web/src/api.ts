@@ -84,7 +84,14 @@ export type Story = {
   explicit?: true;
   createdAt: string;
   expiresAt: string;
+  /** En las propias: cuántas personas reaccionaron. */
+  reactions?: number;
+  /** En las de otras personas: con qué reaccioné yo. */
+  myReaction?: string;
 };
+
+/** Alguien que reaccionó a una historia mía. */
+export type StoryReactor = Author & { kind: string };
 
 /** Las historias de una persona, agrupadas como llegan en el feed. `mine` solo está en el bloque propio. */
 export type StoryPerson = Author & { mine?: true; stories: Story[] };
@@ -270,6 +277,8 @@ export type Dm = {
   readAt: string | null;
   createdAt: string;
   replyTo: { id: string; authorName: string | null; body: string | null } | null;
+  /** Historia a la que responde. Sin miniatura si ya no está. */
+  story?: { id: string; thumb: string | null; explicit?: true };
   reactions: { kind: string; by: string[] }[];
 };
 

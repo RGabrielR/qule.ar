@@ -123,6 +123,14 @@ export function StoriesFeed() {
     }));
   }
 
+  async function reactToStory(story: Story, kind: string | null) {
+    await api(`/stories/${story.id}/reaction`, { method: "PUT", json: { kind } });
+    setPeople((current) => current.map((entry) => ({
+      ...entry,
+      stories: entry.stories.map((item) => item.id === story.id ? { ...item, myReaction: kind ?? undefined } : item),
+    })));
+  }
+
   const mine = people.find((person) => person.mine);
   const own: StoryPerson | null = mine ?? (me ? {
     id: me.user.id,
@@ -278,6 +286,7 @@ export function StoriesFeed() {
           onAdd={goCamera}
           onReport={reportStory}
           onDelete={removeStory}
+          onReact={reactToStory}
           onLoadMore={loadMore}
           hasMore={Boolean(nextCursor)}
         />

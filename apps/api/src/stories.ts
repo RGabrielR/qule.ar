@@ -1,4 +1,4 @@
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import { aiOut, type AiOrigin } from "./aiOrigin.js";
 import { db, schema } from "./db/index.js";
 import { blockedWith, type Author } from "./lib.js";
@@ -28,6 +28,10 @@ export type StoryOut = {
   explicit?: true;
   createdAt: string;
   expiresAt: string;
+  /** En las propias: cuántas personas reaccionaron. */
+  reactions?: number;
+  /** En las de otras personas: con qué reaccioné yo. */
+  myReaction?: string;
 };
 
 export type StoryPerson = Author & {
@@ -80,6 +84,22 @@ export async function canViewStory(viewerId: string, s: Story): Promise<boolean>
   }).from(profile).where(eq(profile.userId, s.authorId));
   if (!author || author.incognito || isSuspended(author)) return false;
   return !(await hiddenStoryAuthors(viewerId)).has(s.authorId);
+}
+
+/** Lo que se muestra de una historia citada en un mensaje privado. Sin miniatura: venció, se borró o está oculta. */
+export type StoryQuote = { id: string; thumb: string | null; explicit?: true };
+
+/** Resuelve en lote las historias citadas por una tanda de mensajes. */
+export async function storyQuotes(ids: string[]): Promise<Map<string, StoryQuote>> {
+  const unique = [...new Set(ids)];
+  const rows = unique.length ? await db.select().from(story).where(inArray(story.id, unique)) : [];
+  const live = new Map(rows.filter((s) => !storyIsGone(s)).map((s) => [s.id, s]));
+  return new Map(unique.map((id) => {
+    const s = live.get(id);
+    return [id, s
+      ? { id, thumb: storyOut(s).thumb, ...(s.explicit && { explicit: true as const }) }
+      : { id, thumb: null }];
+  }));
 }
 
 /**

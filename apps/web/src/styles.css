@@ -912,7 +912,7 @@ a.gcard:active { background: var(--surface); }
 .ai-chip--cover { top: calc(28px + env(safe-area-inset-top, 0px)); left: auto; right: 16px; }
 .ai-chip--viewer { top: 12px; left: 16px; }
 /* En el visor de Historias va abajo a la izquierda, sin que lo tape el chrome. */
-.ai-chip--story { top: auto; bottom: calc(16px + var(--safe-b)); left: 16px; z-index: var(--z-menu); }
+.ai-chip--story { top: auto; bottom: calc(68px + var(--safe-b)); left: 16px; z-index: var(--z-menu); }
 .ai-chip--inline { position: static; margin-top: 8px; }
 .ai-chip--row { position: static; align-self: center; }
 .photos__item .ai-chip { top: 46px; }
@@ -1643,7 +1643,20 @@ html:has(.legal) { overscroll-behavior: none; }
 .story-pager__meta { color: var(--on-media-soft); font-size: var(--text-xs); text-shadow: var(--shadow-icon); }
 .story-pager__actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .story-pager__actions .iconbtn { width: 44px; height: 44px; color: var(--on-media); background: var(--on-media-faint); }
-.story-pager__more { position: absolute; left: 50%; bottom: 56px; z-index: var(--z-menu); display: grid; justify-items: center; gap: 8px; width: max-content; max-width: min(320px, calc(100% - 32px)); padding: 10px 14px; border-radius: var(--radius-xl); background: var(--scrim-strong); color: var(--on-media); font-size: var(--text-sm); text-align: center; pointer-events: auto; transform: translateX(-50%); }
+/* Reaccionar y responder, sobre la foto. Solo los botones reciben toques: el resto sigue pasando de historia. */
+.story-pager__foot { position: absolute; inset: auto 0 0; z-index: var(--z-menu); display: flex; justify-content: center; align-items: center; gap: 8px; padding: 8px 12px 12px; pointer-events: none; }
+.story-pager__foot > * { pointer-events: auto; }
+.story-pager__foot-btn { min-height: 44px; border-color: var(--on-media-dim); background: var(--scrim-strong); color: var(--on-media); }
+.story-pager__foot-reply { flex: 1; max-width: 320px; }
+.story-pager__foot-react { width: 44px; height: 44px; flex: none; border: 1px solid var(--on-media-dim); background: var(--scrim-strong); color: var(--on-media); }
+.story-react { display: grid; justify-items: center; gap: 10px; padding-bottom: calc(16px + var(--safe-b)); text-align: center; }
+.story-reply { display: grid; gap: 12px; padding-bottom: calc(16px + var(--safe-b)); }
+.story-quote { display: flex; align-items: center; gap: 10px; }
+.story-quote__photo { flex: none; width: 40px; aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--radius-xs); background: var(--media-bg); }
+.story-quote__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.story-quote__photo .story-quote__img--blur { filter: blur(var(--explicit-blur-avatar)); transform: scale(1.2); }
+.story-quote__text { display: grid; gap: 1px; min-width: 0; }
+.story-pager__more { position: absolute; left: 50%; bottom: 72px; z-index: var(--z-menu); display: grid; justify-items: center; gap: 8px; width: max-content; max-width: min(320px, calc(100% - 32px)); padding: 10px 14px; border-radius: var(--radius-xl); background: var(--scrim-strong); color: var(--on-media); font-size: var(--text-sm); text-align: center; pointer-events: auto; transform: translateX(-50%); }
 .story-pager__more-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .story-pager__more-btn { border-color: var(--on-media-dim); background: var(--on-media-faint); color: var(--on-media); }
 .story-people__list { overflow-y: auto; padding: 4px 8px calc(8px + var(--safe-b)); }

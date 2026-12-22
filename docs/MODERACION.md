@@ -53,6 +53,7 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 - **Se pueden reportar** desde el visor, con el botón de la bandera. Solo las historias de otras personas, mientras sigan vigentes.
 - **La copia queda como prueba** aunque la historia venza o su autora la borre. En Moderación aparece como **Historia** y se puede borrar con **Borrar esta historia**.
 - **Cada historia dura 24 horas** y después se borra sola. Si tenía un reporte abierto o una medida, la copia se conserva (ver "Las pruebas").
+- **Reacciones y respuestas:** las reacciones las ve solo quien publicó la historia y se borran con ella. No aparecen las de personas bloqueadas o suspendidas. Una respuesta es un mensaje privado común: se reporta desde el chat.
 - **Las historias explícitas** las marca el mismo modelo local que las fotos de perfil y se ven tapadas en la tarjeta y en el visor para quien eligió tapar fotos explícitas. Se pueden destapar desde el visor.
 
 ## Nombres de grupos que no se permiten

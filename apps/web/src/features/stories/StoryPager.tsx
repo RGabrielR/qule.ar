@@ -19,6 +19,7 @@ import { markTabSwipe } from "../navigation/pageTransition";
 import { TAB_PATHS } from "../navigation/useTabSwipe";
 import { AiChip } from "../photos/AiChip";
 import { StoriesAppBar } from "./StoriesAppBar";
+import { StoryActions, StoryActionSheet, type StoryAction } from "./StoryActions";
 import { StoryAvatar } from "./StoryAvatar";
 import { StoryDeleteDialog } from "./StoryDeleteDialog";
 import { StoryFrame } from "./StoryFrame";
@@ -57,6 +58,7 @@ export function StoryPager({
   onAdd,
   onReport,
   onDelete,
+  onReact,
   onLoadMore,
   hasMore = false,
 }: {
@@ -68,6 +70,7 @@ export function StoryPager({
   onAdd: () => void;
   onReport: (person: StoryPerson, story: Story) => void;
   onDelete: (story: Story) => Promise<void>;
+  onReact: (story: Story, kind: string | null) => Promise<void>;
   onLoadMore?: () => Promise<boolean>;
   hasMore?: boolean;
 }) {
@@ -86,6 +89,7 @@ export function StoryPager({
   const appBarRef = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLElement>(null);
+  const footRef = useRef<HTMLElement>(null);
   const programmaticPerson = useRef<number | null>(null);
   const personTimer = useRef<number | undefined>(undefined);
   const tapStart = useRef<{ x: number; y: number; time: number } | null>(null);
@@ -124,6 +128,9 @@ export function StoryPager({
   const [personIndex, setPersonIndex] = useState(startPerson);
   const [storyIndex, setStoryIndex] = useState(0);
   const [peopleOpen, setPeopleOpen] = useState(false);
+  /** Reaccionar, responder o ver reacciones: la historia queda fija aunque el feed cambie por atrás. */
+  const [action, setAction] = useState<{ kind: StoryAction; person: StoryPerson; story: Story } | null>(null);
+  const sheetOpen = peopleOpen || action !== null;
   const [holding, setHolding] = useState(false);
   const [pageHidden, setPageHidden] = useState(() => typeof document !== "undefined" && document.hidden);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
@@ -154,7 +161,7 @@ export function StoryPager({
   const pausedNow = paused
     || holding
     || pageHidden
-    || peopleOpen
+    || sheetOpen
     || deleteTarget !== null
     || needsReveal
     || focusInControls
@@ -292,10 +299,10 @@ export function StoryPager({
     focusViewer();
   }, [deleteTarget]);
 
-  // Al cerrar la hoja Personas (Escape, X, tocando afuera o eligiendo a alguien), el foco vuelve al visor y no al
+  // Al cerrar una hoja del visor, como Personas (Escape, X, tocando afuera o eligiendo a alguien), el foco vuelve al visor y no al
   // botón del pie: así la barra retoma en la misma foto en vez de quedar pausada por el foco en el chrome.
   useLayoutEffect(() => {
-    if (peopleOpen) {
+    if (sheetOpen) {
       peopleWasOpen.current = true;
       return;
     }
@@ -303,7 +310,7 @@ export function StoryPager({
     peopleWasOpen.current = false;
     viewerRef.current?.focus({ preventScroll: true });
     focusViewer();
-  }, [peopleOpen]);
+  }, [sheetOpen]);
 
   // Al cerrar (o enviar y cerrar) el diálogo de reportar, el foco vuelve al visor por la misma razón.
   useLayoutEffect(() => {
@@ -362,6 +369,7 @@ export function StoryPager({
         appBarRef.current?.contains(active)
         || chromeRef.current?.contains(active)
         || railRef.current?.contains(active)
+        || footRef.current?.contains(active)
       ));
       setFocusInControls(inside);
     };
@@ -405,7 +413,7 @@ export function StoryPager({
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("dialog, input, textarea, select, [contenteditable='true']")) return;
     if (event.key === "Escape") {
-      if (peopleOpen || deleteTarget) return;
+      if (sheetOpen || deleteTarget) return;
       event.preventDefault();
       closeViewerRef.current();
       return;
@@ -560,7 +568,7 @@ export function StoryPager({
   }
 
   function onTabSwipeStart(event: ReactTouchEvent<HTMLDivElement>) {
-    if (paused || peopleOpen || deleteTarget || currentTabIndex < 0 || event.touches.length !== 1) return;
+    if (paused || sheetOpen || deleteTarget || currentTabIndex < 0 || event.touches.length !== 1) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest("button, a, input, textarea, select, [contenteditable], .explicit-veil")) return;
     const { clientX, clientY } = event.touches[0];
@@ -595,7 +603,7 @@ export function StoryPager({
   function onTabSwipeEnd(event: ReactTouchEvent<HTMLDivElement>) {
     const from = tabSwipe.current;
     tabSwipe.current = null;
-    if (!from || paused || peopleOpen || deleteTarget) return;
+    if (!from || paused || sheetOpen || deleteTarget) return;
     const touch = event.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - from.x;
@@ -714,6 +722,12 @@ export function StoryPager({
                     const hidden = Boolean(hide({ id: person.id, explicit: story.explicit === true }) && !revealed.has(story.id));
                     const storyFailed = failed.has(story.id);
                     const isActive = personPosition === personIndex && storyPosition === position;
+                    // Solo se piden las fotos cercanas: la actual, sus vecinas y la primera de la persona anterior y la
+                    // siguiente. Las que ya cargaron quedan.
+                    const near = personPosition === personIndex
+                      ? Math.abs(storyPosition - position) <= 1
+                      : Math.abs(personPosition - personIndex) === 1 && storyPosition === 0;
+                    const showPhoto = near || loaded.has(story.id);
                     const showLoader = isActive && !loaded.has(story.id) && !storyFailed;
                     return (
                       <article
@@ -724,7 +738,7 @@ export function StoryPager({
                         inert={!isActive}
                       >
                         <StoryFrame fit="contain" className="story-pager__frame">
-                          <img
+                          {showPhoto && <img
                             className="story-pager__photo"
                             src={story.url}
                             alt={`Historia de ${person.mine ? "tu cuenta" : person.name}`}
@@ -738,7 +752,7 @@ export function StoryPager({
                               if (element.naturalWidth > 0) markLoaded(story.id);
                               else markFailed(story.id);
                             }}
-                          />
+                          />}
                           {showLoader && <span className="story-pager__loader" aria-hidden="true" />}
                           {hidden && !storyFailed && (
                             <ExplicitVeil
@@ -849,6 +863,16 @@ export function StoryPager({
             </div>
           </header>
 
+          {activePerson && activeStory && !activeFailed && (
+            <footer ref={footRef} className="story-pager__foot">
+              <StoryActions
+                person={activePerson}
+                story={activeStory}
+                onOpen={(kind) => setAction({ kind, person: activePerson, story: activeStory })}
+              />
+            </footer>
+          )}
+
           {atLastSlide && (moreLoading || moreError) && (
             <div className="story-pager__more">
               {moreError ? (
@@ -890,6 +914,16 @@ export function StoryPager({
           activeId={activePerson?.id}
           onPick={openPerson}
           onClose={() => setPeopleOpen(false)}
+        />
+      )}
+
+      {action && (
+        <StoryActionSheet
+          action={action.kind}
+          person={action.person}
+          story={action.story}
+          onReact={onReact}
+          onClose={() => setAction(null)}
         />
       )}
 
