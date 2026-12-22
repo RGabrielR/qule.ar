@@ -311,9 +311,10 @@ const block = (selector: string, vars: Record<string, string>) =>
 
 /**
  * Navidad: los colores del grupo de Nochebuena compartida y su aviso en Gente (clase navidad). Rojo del gorro de la
- * "q" y un verde pino oscuro, para que siga siendo discreto como el resto de la app.
+ * "q" (apenas más oscuro, para que el blanco encima llegue a 4,5 de contraste) y un verde pino oscuro, para que siga
+ * siendo discreto como el resto de la app.
  */
-const christmas = { red: "#e8283c", red2: "#f5505f", green: "#2f9e5b", gold: "#f5c451" };
+const christmas = { red: "#e2263a", red2: "#f5505f", green: "#2f9e5b", gold: "#f5c451" };
 function christmasVars(): Record<string, string> {
   return {
     accent: christmas.red,

@@ -38,7 +38,7 @@ export function NochebuenaNotice() {
     <section className="notice hiv-day navidad nochebuena" aria-labelledby="nochebuena-title">
       <ChristmasLights />
       <div className="hiv-day__text">
-        <p id="nochebuena-title"><b>Nadie brinda solo</b> <span aria-hidden="true">🎅</span></p>
+        <p id="nochebuena-title"><b>Nadie brinda solo</b></p>
         <p className="muted small">
           En Nochebuena y Navidad hay un grupo abierto para pasar las fiestas charlando, estés donde estés. Si las pasás sin
           compañía, o con gente con la que no podés ser quien sos, vení.
