@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+
+/**
+ * Las consignas del grupo "Nadie brinda solo": una por momento de la noche, para que siempre haya de qué hablar.
+ * Cada una dura hasta que empieza la siguiente. Los horarios son de Argentina, estés donde estés, así todo el grupo
+ * ve la misma. Para cambiar un texto o un horario alcanza con tocar esta lista, siempre ordenada por `startsAt`.
+ */
+export type NightPrompt = {
+  /** Identifica la consigna: cerrar una no cierra las que siguen. */
+  id: string;
+  startsAt: string;
+  /** Va después de "Consigna de". */
+  when: string;
+  question: string;
+  hint: string;
+};
+
+export const NIGHT_PROMPTS: NightPrompt[] = [
+  {
+    id: "desde-donde", startsAt: "2026-12-24T20:00:00-03:00", when: "las 20 h",
+    question: "¿Desde dónde escribís?",
+    hint: "Contá tu barrio, tu ciudad o tu provincia. La dirección, mejor no.",
+  },
+  {
+    id: "mesa", startsAt: "2026-12-24T21:00:00-03:00", when: "las 21 h",
+    question: "¿Vitel toné o ensalada rusa?",
+    hint: "También vale contar qué hay en tu mesa, aunque sea un sánguche.",
+  },
+  {
+    id: "cancion", startsAt: "2026-12-24T22:00:00-03:00", when: "las 22 h",
+    question: "¿Qué canción ponés esta noche?",
+    hint: "Decí el tema y quién lo canta, y armamos la lista en el chat.",
+  },
+  {
+    id: "frase", startsAt: "2026-12-24T23:00:00-03:00", when: "las 23 h",
+    question: "¿Qué frase de la mesa familiar no querés escuchar más?",
+    hint: "Dejala acá y seguimos con la noche.",
+  },
+  {
+    id: "brindis", startsAt: "2026-12-25T00:00:00-03:00", when: "las 12",
+    question: "¡Feliz Navidad! ¿Por qué brindás?",
+    hint: "Con sidra, mate o agua: lo que tengas a mano.",
+  },
+  {
+    id: "algo-lindo", startsAt: "2026-12-25T01:00:00-03:00", when: "la 1",
+    question: "Respondele algo lindo a alguien que no conozcas",
+    hint: "Elegí un mensaje del grupo y contestale.",
+  },
+  {
+    id: "sobras", startsAt: "2026-12-25T12:00:00-03:00", when: "el mediodía",
+    question: "¿Qué sobró de anoche?",
+    hint: "Y cómo la pasaste, si tenés ganas de contar.",
+  },
+];
+
+/** Hasta cuándo se ve la última: cuando termina el 25. */
+export const NIGHT_PROMPTS_END = "2026-12-26T00:00:00-03:00";
+
+/** La consigna de este momento (o null) y cuándo cambia (null si ya no queda ninguna). */
+export function nightPromptAt(now: number): { prompt: NightPrompt | null; changesAt: number | null } {
+  const end = Date.parse(NIGHT_PROMPTS_END);
+  if (now >= end) return { prompt: null, changesAt: null };
+  const next = NIGHT_PROMPTS.findIndex((p) => Date.parse(p.startsAt) > now);
+  if (next === -1) return { prompt: NIGHT_PROMPTS[NIGHT_PROMPTS.length - 1], changesAt: end };
+  return { prompt: NIGHT_PROMPTS[next - 1] ?? null, changesAt: Date.parse(NIGHT_PROMPTS[next].startsAt) };
+}
+
+/** setTimeout no soporta esperas más largas que esto (unos 24 días): se vuelve a calcular al llegar. */
+const MAX_WAIT_MS = 2 ** 31 - 1;
+
+/** La consigna de ahora. Cambia sola a la hora justa, y al volver a la app si el celu estaba bloqueado. */
+export function useNightPrompt(): NightPrompt | null {
+  const [prompt, setPrompt] = useState(() => nightPromptAt(Date.now()).prompt);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function update() {
+      clearTimeout(timer);
+      const now = Date.now();
+      const { prompt: current, changesAt } = nightPromptAt(now);
+      setPrompt(current);
+      if (changesAt !== null) timer = setTimeout(update, Math.min(changesAt - now, MAX_WAIT_MS));
+    }
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  return prompt;
+}

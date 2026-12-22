@@ -69,6 +69,12 @@ p { margin: 0; }
 .notice.nochebuena { position: relative; padding-top: 30px; overflow: hidden; }
 .nochebuena .xmas-lights { position: absolute; top: 0; left: 0; right: 0; }
 .nochebuena .btn--ghost { background: var(--xmas-green-soft); border-color: var(--xmas-green-line); }
+/* La consigna del momento, arriba del chat de "Nadie brinda solo" (features/awareness/NightPromptCard.tsx) */
+.night-prompt { margin: 8px 12px 0; background: var(--surface); border: 1px solid var(--xmas-green-line); }
+.night-prompt__text { flex: 1; display: grid; gap: 4px; min-width: 0; }
+.night-prompt__question { font-family: var(--display); font-weight: 600; font-size: var(--text-lg); color: var(--text); }
+.night-prompt__actions { display: flex; gap: 12px; align-items: center; margin-top: 4px; }
+.night-prompt .btn--ghost { background: var(--xmas-green-soft); border-color: var(--xmas-green-line); }
 .splash { height: 100%; display: grid; place-items: center; }
 /* El mate (components/Logo.tsx): mantiene su proporción, solo se le da el ancho */
 .logo { display: block; height: auto; }

@@ -1,0 +1,66 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createAccount, logIn, uniqueName } from "./fixtures";
+
+// Las consignas de "Nadie brinda solo" (features/awareness/nightPrompts.ts), en hora de Argentina (UTC-3).
+// El servidor de pruebas no tiene NOCHEBUENA_GROUP_ID: /api/config se completa en el navegador.
+const card = (page: Page) => page.getByRole("region", { name: /^Consigna de/ });
+
+async function openGroup(page: Page, baseURL: string, { christmas = true } = {}) {
+  await logIn(page, await createAccount(baseURL, "Andrea Consignas"));
+  const res = await page.request.post("/api/groups", { data: { name: uniqueName("Nadie brinda solo") }, headers: { Origin: baseURL } });
+  await expect(res).toBeOK();
+  const id = (await res.json()).id as string;
+  await page.route("**/api/config", async (route) => {
+    const config = await route.fetch();
+    await route.fulfill({ response: config, json: { ...(await config.json()), nochebuenaGroup: christmas ? id : "otro-grupo" } });
+  });
+  await page.goto(`/grupos/${id}`);
+  await expect(page.getByRole("textbox", { name: /^Mensaje para #/ })).toBeVisible();
+}
+
+for (const theme of ["oscuro", "penumbra"]) {
+  test(`La consigna del momento: escribir y cerrar solo esa (${theme}, 375 px)`, async ({ page, baseURL }) => {
+    await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
+    await page.clock.setFixedTime(new Date("2026-12-25T00:30:00Z")); // 21:30 del 24 en Buenos Aires
+    await openGroup(page, baseURL!);
+
+    await expect(card(page)).toContainText("¿Vitel toné o ensalada rusa?");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.screenshot({ path: test.info().outputPath(`consigna-${theme}.png`) });
+
+    await card(page).getByRole("button", { name: "Escribir" }).click();
+    await expect(page.getByRole("textbox", { name: /^Mensaje para #/ })).toBeFocused();
+
+    await card(page).getByRole("button", { name: "Cerrar" }).click();
+    await expect(card(page)).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator(".chat.navidad")).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+
+    // La siguiente vuelve a aparecer
+    await page.clock.setFixedTime(new Date("2026-12-25T01:00:00Z"));
+    await page.reload();
+    await expect(card(page)).toContainText("¿Qué canción ponés esta noche?");
+  });
+}
+
+test("A las 12 la consigna cambia sola, sin recargar", async ({ page, baseURL }) => {
+  await page.clock.install({ time: new Date("2026-12-25T02:59:00Z") }); // 23:59 del 24 en Buenos Aires
+  await openGroup(page, baseURL!);
+  await expect(card(page)).toContainText("Consigna de las 23 h");
+  await page.clock.fastForward("01:01");
+  await expect(card(page)).toContainText("¡Feliz Navidad! ¿Por qué brindás?");
+});
+
+for (const [when, time, christmas] of [
+  ["antes de las 20 del 24", "2026-12-24T22:59:00Z", true],
+  ["cuando termina el 25", "2026-12-26T03:00:00Z", true],
+  ["en otro grupo", "2026-12-25T00:30:00Z", false],
+] as const) {
+  test(`No hay consigna ${when}`, async ({ page, baseURL }) => {
+    await page.clock.setFixedTime(new Date(time));
+    await openGroup(page, baseURL!, { christmas });
+    if (christmas) await expect(page.locator(".chat.navidad")).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+  });
+}
