@@ -348,8 +348,15 @@
     {
       "idx": 49,
       "version": "7",
-      "when": 1797460117400,
-      "tag": "0049_historias_y_borrados",
+      "when": 1797728229855,
+      "tag": "0049_fotos_por_criterio",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797915873686,
+      "tag": "0050_historias",
       "breakpoints": true
     }
   ]

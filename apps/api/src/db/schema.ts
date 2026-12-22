@@ -221,6 +221,17 @@ export const story = pgTable("story", {
 ]);
 
 /**
+ * Reacción a una historia, una por persona. La ve solo quien la publicó. Se va sola cuando la historia vence o se
+ * borra, y cuando se borra cualquiera de las dos cuentas.
+ */
+export const storyReaction = pgTable("story_reaction", {
+  storyId: text("story_id").notNull().references(() => story.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // una de MESSAGE_REACTIONS
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.storyId, t.userId] }), index("story_reaction_user_idx").on(t.userId)]);
+
+/**
  * Archivos que no se pudieron borrar en el momento (por ejemplo, porque el almacenamiento no respondió).
  * El barrido de borrados los reintenta con espera creciente hasta que salen (ver src/deletions.ts).
  */
@@ -349,6 +360,9 @@ export const group = pgTable("group", {
   isGeneral: boolean("is_general").notNull().default(false),
   // Foto del grupo (la pone el dueño). El general no tiene: muestra el logo de la app.
   photoKey: text("photo_key"),
+  // Desde cuándo se pueden mandar fotos, por tamaño y antigüedad (ver groupPhotoRollout.ts). No se pierde si el
+  // grupo se achica: si no, sus fotos dejarían de verse.
+  photosEnabledAt: timestamp("photos_enabled_at", { withTimezone: true }),
   photoUploadsPaused: boolean("photo_uploads_paused").notNull().default(false),
   audioUploadsPaused: boolean("audio_uploads_paused").notNull().default(false),
   // Si la foto del grupo está hecha con IA (como photo.ai)
@@ -507,6 +521,8 @@ export const directMessage = pgTable("direct_message", {
   // Mensaje citado al responder (de la misma conversación). Sin FK a propósito:
   // si se borra el original, la cita queda huérfana y se muestra "Mensaje borrado".
   replyToId: text("reply_to_id"),
+  // Historia a la que responde. Sin FK, como replyToId: cuando vence, la cita dice que ya no está.
+  storyId: text("story_id"),
   photoKey: text("photo_key"),
   // Si la foto está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
