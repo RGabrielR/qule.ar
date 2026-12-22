@@ -47,6 +47,9 @@ import { cachedGroup, forgetGroup, rememberGroup } from "../features/groups/grou
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
 import { useTabData } from "../features/navigation/tabData";
 import { WrappedPoll } from "../features/wrapped/WrappedPoll";
+import { isChristmasSeason, useNochebuenaGroup } from "../features/awareness/christmas";
+import { ChristmasLights } from "../features/awareness/ChristmasLights";
+import { NightPromptCard } from "../features/awareness/NightPromptCard";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -79,6 +82,7 @@ function GroupChatThread({ id }: { id: string }) {
   const [cached] = useState(() => cachedGroup(scope));
   const [info, setInfo] = useState<GroupInfo | null>(cached?.info ?? null);
   const [infoTick, setInfoTick] = useState(0);
+  const nochebuenaGroup = useNochebuenaGroup();
   const [confirmed, setMessages] = useState<GroupMessage[]>(cached?.history?.messages ?? []);
   const { messages, pendingByMessage, remember, forget } = useTimeline(confirmed, pending, me?.user.id);
   const [quoteWindow, setQuoteWindow] = useState<QuoteWindow | null>(null);
@@ -792,6 +796,8 @@ function GroupChatThread({ id }: { id: string }) {
       </div>
     );
   }
+  // El grupo de Nochebuena compartida, en sus fechas, con colores y lucecitas de Navidad
+  const christmas = info.id === nochebuenaGroup && isChristmasSeason();
   const rulesText = slowModeText(info.rules);
 
   // Vista previa para quien todavía no es miembro del grupo
@@ -833,7 +839,7 @@ function GroupChatThread({ id }: { id: string }) {
   }
 
   return (
-    <div className="chat">
+    <div className={`chat${christmas ? " navidad" : ""}`}>
       <header className="topbar topbar--thread topbar--linked">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Grupos"><BackIcon /></button>
         <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="sm" />
@@ -856,9 +862,11 @@ function GroupChatThread({ id }: { id: string }) {
           onError={(message) => setNotice({ kind: "error", text: message })}
         />
       </header>
+      {christmas && <ChristmasLights />}
 
       <div className={`page__body ${enter}`}>
       {info.isGeneral && <WrappedPoll />}
+      {christmas && <NightPromptCard onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />}
 
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (
