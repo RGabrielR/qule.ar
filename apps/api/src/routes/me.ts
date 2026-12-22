@@ -3,6 +3,7 @@ import { serveRangedMedia } from "../rangedMedia.js";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { mailEnabled } from "../mail.js";
+import { nochebuenaGroupId } from "../openEntry.js";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -81,7 +82,7 @@ meRoutes.get("/config", (c) => c.json({
   reportCapture: Boolean(albumWatermarkKey),
   passwordReset: mailEnabled || process.env.NODE_ENV !== "production",
   // El grupo de Nochebuena compartida (ver features/awareness en la web). Sin él no sale el aviso ni los colores.
-  nochebuenaGroup: process.env.NOCHEBUENA_GROUP_ID?.trim() || null,
+  nochebuenaGroup: nochebuenaGroupId(),
 }));
 
 // Desafío anti-bots para crear una cuenta con mail (ver botCheck.ts). bits 0: no hace falta.

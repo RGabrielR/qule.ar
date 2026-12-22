@@ -749,7 +749,8 @@ function GroupChatThread({ id }: { id: string }) {
           <GroupTagList tags={info.tags} />
           <p className="muted small">{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · {rulesText}</p>
           <div className="preview__request">
-            {info.pending && info.pendingMessage && (
+            {info.openEntry && <p className="muted small">Hoy la puerta está abierta: entrás sin esperar.</p>}
+            {!info.openEntry && info.pending && info.pendingMessage && (
               <div className="preview__request-message">
                 <h3 className="small muted">Tu mensaje</h3>
                 <p className="group-description">{info.pendingMessage}</p>

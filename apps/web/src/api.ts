@@ -300,6 +300,8 @@ export type GroupListing = {
   role: Role | null;
   pending: boolean;
   cooldownUntil: string | null;
+  /** Se entra en el momento, sin que nadie acepte (ver openEntry.ts en el API). */
+  openEntry?: boolean;
 };
 
 export type GroupInfo = GroupListing & {

@@ -28,6 +28,7 @@ import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../gro
 import { burnViewerMark } from "../viewerMark.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
+import { canEnterDirectly, nochebuenaGroupId } from "../openEntry.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
 
 const { group, groupMember, groupMessage, groupJoinRequest, groupInvite, groupPoll, groupPollVote, profile, user } = schema;
@@ -329,6 +330,8 @@ groupRoutes.get("/groups/all", async (c) => {
     : [];
   const roles = new Map(mine.map((m) => [m.groupId, m.role]));
   const states = await requestStateFor(u.id, ids);
+  const festive = ids.find((id) => id === nochebuenaGroupId() && !roles.has(id));
+  const openEntry = festive !== undefined && await canEnterDirectly(festive, u.id);
   const list = rows.map((g) => ({
     id: g.id,
     name: g.name,
@@ -340,6 +343,7 @@ groupRoutes.get("/groups/all", async (c) => {
     role: roles.get(g.id) ?? null,
     pending: states.get(g.id)?.pending ?? false,
     cooldownUntil: states.get(g.id)?.cooldownUntil ?? null,
+    openEntry: openEntry && g.id === festive,
   }));
   return c.json({ groups: list, nextOffset: more ? offset + pageSize : null });
 });
@@ -367,11 +371,12 @@ groupRoutes.post("/groups", async (c) => {
 groupRoutes.get("/groups/:id", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
-  // Las tres consultas no dependen entre sí: van juntas para que el grupo abra antes
-  const [counts, states, pendings] = await Promise.all([
+  // Las consultas no dependen entre sí: van juntas para que el grupo abra antes
+  const [counts, states, pendings, openEntry] = await Promise.all([
     memberCounts([g.id]),
     requestStateFor(u.id, [g.id]),
     canModerate(member?.role) ? pendingCounts([g.id]) : Promise.resolve(new Map<string, number>()),
+    member ? false : canEnterDirectly(g.id, u.id),
   ]);
   const state = states.get(g.id);
   const pending = pendings.get(g.id) ?? 0;
@@ -389,6 +394,7 @@ groupRoutes.get("/groups/:id", async (c) => {
     pending: state?.pending ?? false,
     pendingMessage: state?.pendingMessage ?? null,
     cooldownUntil: state?.cooldownUntil ?? null,
+    openEntry,
     pendingCount: pending,
     photoPilot: Boolean(member && groupPhotoPilot(g)),
     photoUploadsPaused: g.photoUploadsPaused,
@@ -491,6 +497,18 @@ groupRoutes.post("/groups/:id/requests", async (c) => {
     return c.json({ joined: true });
   }
   const state = (await requestStateFor(u.id, [g.id])).get(g.id);
+  // Las noches fuertes de las fiestas, a "Nadie brinda solo" se entra sin esperar (ver openEntry.ts)
+  if (await canEnterDirectly(g.id, u.id)) {
+    await db.transaction(async (tx) => {
+      await lockActiveGroup(tx, g.id);
+      await addMember(tx, g.id, u.id, null, new Date());
+    });
+    forgetMemberCount(g.id);
+    syncGroupRoom(u.id, g.id, true);
+    // A quien modera se le avisa solo si se resolvió una solicitud: esa noche puede entrar mucha gente
+    if (state?.pending) await notifyAdmissionMods(g.id);
+    return c.json({ joined: true });
+  }
   if (state?.pending) throw new HTTPException(409, { message: "Ya mandaste una solicitud" });
   if (state?.cooldownUntil) {
     const d = new Date(state.cooldownUntil).toLocaleDateString("es-AR", { day: "numeric", month: "long" });
