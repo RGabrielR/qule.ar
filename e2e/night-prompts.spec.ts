@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { NIGHT_PROMPTS, NIGHT_PROMPTS_END, nightPromptAt } from "../apps/web/src/features/awareness/nightPrompts";
 import { createAccount, logIn, uniqueName } from "./fixtures";
 
 // Las consignas de "Nadie brinda solo" (features/awareness/nightPrompts.ts), en hora de Argentina (UTC-3).
 // El servidor de pruebas no tiene NOCHEBUENA_GROUP_ID: /api/config se completa en el navegador.
-const card = (page: Page) => page.getByRole("region", { name: /^Consigna de/ });
+const card = (page: Page) => page.getByRole("region", { name: /^Consigna del? / });
 
 async function openGroup(page: Page, baseURL: string, { christmas = true } = {}) {
   await logIn(page, await createAccount(baseURL, "Andrea Consignas"));
@@ -52,9 +53,29 @@ test("A las 12 la consigna cambia sola, sin recargar", async ({ page, baseURL })
   await expect(card(page)).toContainText("¡Feliz Navidad! ¿Por qué brindás?");
 });
 
+test("Al terminar el 25 sigue la consigna del día", async ({ page, baseURL }) => {
+  await page.clock.install({ time: new Date("2026-12-26T02:59:00Z") }); // 23:59 del 25 en Buenos Aires
+  await openGroup(page, baseURL!);
+  await expect(card(page)).toContainText("¿Qué sobró de anoche?");
+  await page.clock.fastForward("01:01");
+  await expect(card(page)).toContainText("Consigna del día");
+  await expect(card(page)).toContainText("¿Qué plan tenés para el finde?");
+});
+
+test("Las consignas están en orden, sin repetir, y hay una distinta cada día del 26 al 30", () => {
+  const starts = [...NIGHT_PROMPTS.map((p) => p.startsAt), NIGHT_PROMPTS_END].map((at) => Date.parse(at));
+  expect(starts).toEqual([...new Set(starts)].sort((a, b) => a - b));
+  expect(new Set(NIGHT_PROMPTS.map((p) => p.id)).size).toBe(NIGHT_PROMPTS.length);
+  for (const [day, id] of [[26, "finde"], [27, "domingo"], [28, "inocentes"], [29, "lo-mejor"], [30, "el-31"]] as const) {
+    for (const time of ["00:00:00", "23:59:59"]) {
+      expect(nightPromptAt(Date.parse(`2026-12-${day}T${time}-03:00`)).prompt?.id).toBe(id);
+    }
+  }
+});
+
 for (const [when, time, christmas] of [
   ["antes de las 20 del 24", "2026-12-24T22:59:00Z", true],
-  ["cuando termina el 25", "2026-12-26T03:00:00Z", true],
+  ["cuando termina el 30", "2026-12-31T03:00:00Z", true],
   ["en otro grupo", "2026-12-25T00:30:00Z", false],
 ] as const) {
   test(`No hay consigna ${when}`, async ({ page, baseURL }) => {

@@ -34,7 +34,7 @@ export function NightPromptCard({ onAnswer }: { onAnswer: () => void }) {
   return (
     <section key={prompt.id} className="notice night-prompt" aria-labelledby="night-prompt-title">
       <div className="night-prompt__text">
-        <p id="night-prompt-title" className="muted small">Consigna de {prompt.when}</p>
+        <p id="night-prompt-title" className="muted small">{prompt.title}</p>
         <p className="night-prompt__question">{prompt.question}</p>
         <p className="muted small">{prompt.hint}</p>
         <div className="night-prompt__actions">
