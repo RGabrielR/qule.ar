@@ -248,11 +248,12 @@ export const report = pgTable("report", {
   moderatorResponse: encryptedMessageText("moderator_response"),
   respondedAt: timestamp("responded_at", { withTimezone: true }),
   reason: text("reason").notNull(),
-  details: text("details"),
+  // Lo que cuenta quien reporta (o la alerta automática): cifrado, como la copia del mensaje
+  details: encryptedMessageText("details"),
   status: text("status").notNull().default("open"), // open | dismissed | actioned
   resolvedBy: text("resolved_by").references(() => user.id, { onDelete: "set null" }),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-  resolution: text("resolution"),
+  resolution: encryptedMessageText("resolution"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("report_status_idx").on(t.status, t.createdAt),
@@ -357,7 +358,8 @@ export const groupJoinRequest = pgTable("group_join_request", {
   id: text("id").primaryKey(),
   groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  message: text("message"),
+  // El mensaje para quien administra el grupo: cifrado (ver crypt.ts)
+  message: encryptedMessageText("message"),
   status: text("status").notNull().default("pending"),
   resolvedBy: text("resolved_by").references(() => user.id, { onDelete: "set null" }),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
@@ -557,12 +559,13 @@ export const appeal = pgTable("appeal", {
   // Copia del motivo y de quién suspendió, por si la suspensión cambia o se levanta
   suspendReason: text("suspend_reason"),
   suspendedBy: text("suspended_by"),
-  body: text("body").notNull(),
+  // Lo que escribe la persona suspendida y la respuesta del equipo: cifrados (ver crypt.ts)
+  body: encryptedMessageText("body").notNull(),
   // Una sola ampliación mientras está abierta
-  extra: text("extra"),
+  extra: encryptedMessageText("extra"),
   extraAt: timestamp("extra_at", { withTimezone: true }),
   status: text("status").notNull().default("open"), // open | upheld | lifted
-  response: text("response"),
+  response: encryptedMessageText("response"),
   reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -575,7 +578,8 @@ export const modAction = pgTable("mod_action", {
   action: text("action").notNull(),
   // Cuenta, grupo o reporte sobre el que se actuó (sin FK: el registro queda aunque se borren)
   targetId: text("target_id"),
-  details: text("details"),
+  // Puede contar motivos y datos de un caso: cifrado (ver crypt.ts)
+  details: encryptedMessageText("details"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("mod_action_created_idx").on(t.createdAt)]);
 

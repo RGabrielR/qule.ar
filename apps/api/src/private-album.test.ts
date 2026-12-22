@@ -306,7 +306,9 @@ test("accesos al álbum privado", async (t) => {
     evidence.append("details", "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo.");
     evidence.append("file", new File([capture], "captura.webp", { type: "image/webp" }));
     assert.equal((await request("/api/reports", owner, { method: "POST", body: evidence })).status, 200);
-    const [attachment] = await db.select().from(schema.report).where(eq(schema.report.details, "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo."));
+    // El detalle se guarda cifrado: se busca después de leerlo
+    const attachment = (await db.select().from(schema.report))
+      .find((r) => r.details === "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo.")!;
     assert.ok(attachment.captureKey);
     const stored = await getRawBlob(attachment.captureKey);
     assert.ok(stored && isEncryptedBlob(stored));

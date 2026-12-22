@@ -3,11 +3,12 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import type { DB } from "./db/index.js";
 
-test("mensajes privados y copias de reportes: se guardan cifrados y lo viejo se cifra en tandas", async (t) => {
+test("mensajes privados, reportes, revisiones, Registro y pedidos de ingreso: se guardan cifrados y lo viejo se cifra en tandas", async (t) => {
   const client = new PGlite();
   t.after(() => client.close());
   process.env.DATA_KEY ??= randomBytes(32).toString("base64");
@@ -31,6 +32,23 @@ test("mensajes privados y copias de reportes: se guardan cifrados y lo viejo se 
     INSERT INTO "report" ("id", "reporter_id", "target_user_id", "reason", "message_body")
       VALUES ('r1', 'beto', 'ana', 'acoso', 'texto reportado');
   `);
+  // Los textos que pasaron a cifrarse después: un reporte con detalle y resolución, un pedido de revisión, el Registro y
+  // un pedido para entrar a un grupo
+  await client.exec(`
+    INSERT INTO "report" ("id", "reporter_id", "target_user_id", "reason", "details", "resolution")
+      VALUES ('r2', 'ana', 'beto', 'acoso', 'me escribió cosas feas en el chat', 'Cuenta suspendida por acoso');
+    INSERT INTO "appeal" ("id", "user_id", "suspended_at", "body", "extra", "response")
+      VALUES ('a1', 'beto', now(), 'fue un malentendido', 'les cuento más', 'Revisamos y se mantiene');
+    INSERT INTO "mod_action" ("id", "action", "target_id", "details") VALUES ('x1', 'Suspendió', 'beto', 'acoso reiterado');
+    INSERT INTO "group" ("id", "name") VALUES ('g', 'Grupo');
+    INSERT INTO "group_join_request" ("id", "group_id", "user_id", "message") VALUES ('j1', 'g', 'ana', 'hola, ¿puedo entrar?');
+  `);
+  const others: [string, string, string][] = [
+    ["report", "r2", "details"], ["report", "r2", "resolution"], ["appeal", "a1", "body"], ["appeal", "a1", "extra"],
+    ["appeal", "a1", "response"], ["mod_action", "x1", "details"], ["group_join_request", "j1", "message"],
+  ];
+  const rawOf = async ([table, id, column]: [string, string, string]) =>
+    (await client.query<{ v: string }>(`SELECT "${column}" AS v FROM "${table}" WHERE "id" = $1`, [id])).rows[0].v;
   // Uno nuevo, escrito por la app: ya se guarda cifrado
   await db.insert(schema.directMessage).values({ id: "m4", conversationId: "c", senderId: "beto", body: "mensaje nuevo" });
 
@@ -45,15 +63,29 @@ test("mensajes privados y copias de reportes: se guardan cifrados y lo viejo se 
   // Antes de la pasada, lo viejo se lee bien (incluido el que empieza con "v1:")
   assert.deepEqual(await read(), expected);
 
-  assert.equal(await encryptLegacyMessages(db as unknown as DB), 3);
+  assert.equal(await encryptLegacyMessages(db as unknown as DB), 3 + others.length);
+  for (const cell of others) assert.match(await rawOf(cell), /^v1:[A-Za-z0-9+/]{38,}/, cell.join("."));
+  const [r2] = await db.select({ details: schema.report.details, resolution: schema.report.resolution }).from(schema.report)
+    .where(eq(schema.report.id, "r2"));
+  assert.deepEqual(r2, { details: "me escribió cosas feas en el chat", resolution: "Cuenta suspendida por acoso" });
+  const [a1] = await db.select({ body: schema.appeal.body, extra: schema.appeal.extra, response: schema.appeal.response }).from(schema.appeal);
+  assert.deepEqual(a1, { body: "fue un malentendido", extra: "les cuento más", response: "Revisamos y se mantiene" });
+  const [x1] = await db.select({ details: schema.modAction.details }).from(schema.modAction);
+  assert.equal(x1.details, "acoso reiterado");
+  const [j1] = await db.select({ message: schema.groupJoinRequest.message }).from(schema.groupJoinRequest);
+  assert.equal(j1.message, "hola, ¿puedo entrar?");
+
+  // Lo nuevo que escribe la app ya se guarda cifrado
+  await db.insert(schema.modAction).values({ id: "x2", action: "Descartó", details: "no correspondía" });
+  assert.match(await rawOf(["mod_action", "x2", "details"]), /^v1:/);
   const stored = await raw();
   for (const id of ["m1", "m2", "m4"]) assert.match(stored[id]!, /^v1:[A-Za-z0-9+/]{38,}/, id);
   assert.equal(stored.m3, null);
   assert.doesNotMatch(stored.m1!, /hola/);
   assert.deepEqual(await read(), expected);
-  const [rep] = await db.select({ body: schema.report.messageBody }).from(schema.report);
+  const [rep] = await db.select({ body: schema.report.messageBody }).from(schema.report).where(eq(schema.report.id, "r1"));
   assert.equal(rep.body, "texto reportado");
-  assert.match((await client.query<{ b: string }>(`SELECT "message_body" AS b FROM "report"`)).rows[0].b, /^v1:/);
+  assert.match(await rawOf(["report", "r1", "message_body"]), /^v1:/);
 
   // Otra pasada no toca nada
   assert.equal(await encryptLegacyMessages(db as unknown as DB), 0);
