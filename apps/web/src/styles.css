@@ -51,6 +51,24 @@ p { margin: 0; }
 .wordmark { font-family: var(--display); font-weight: 800; letter-spacing: -0.03em; color: var(--logo-cream); font-size: var(--title-xl); }
 .wordmark__tld { background: var(--logo-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .wordmark--big { font-size: var(--wordmark-hero); line-height: 1; }
+.wordmark__first { position: relative; display: inline-block; line-height: 1; }
+.wordmark__hat { position: absolute; width: 0.7em; height: auto; left: -0.16em; top: -0.12em; transform: rotate(-16deg); pointer-events: none; }
+.tabbar__brand .wordmark__hat { top: 0.02em; left: -0.14em; }
+.chat.navidad { background: var(--bg); }
+.chat.navidad .topbar { border-bottom: 0; }
+.xmas-lights { display: block; flex: none; overflow: visible; }
+.xmas-lights__wire { fill: none; stroke: var(--xmas-wire); stroke-width: 1.5; }
+.xmas-lights__socket { fill: var(--xmas-wire); }
+.xmas-lights__bulb--red ellipse { fill: var(--xmas-red); filter: drop-shadow(var(--shadow-xmas-red)); }
+.xmas-lights__bulb--gold ellipse { fill: var(--xmas-gold); filter: drop-shadow(var(--shadow-xmas-gold)); }
+.xmas-lights__bulb--green ellipse { fill: var(--xmas-green); filter: drop-shadow(var(--shadow-xmas-green)); }
+.xmas-lights__bulb--a ellipse { animation: xmas-twinkle 2.4s ease-in-out infinite; }
+.xmas-lights__bulb--b ellipse { animation: xmas-twinkle 2.4s ease-in-out 1.2s infinite; }
+@keyframes xmas-twinkle { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .xmas-lights ellipse { animation: none; } }
+.notice.nochebuena { position: relative; padding-top: 30px; overflow: hidden; }
+.nochebuena .xmas-lights { position: absolute; top: 0; left: 0; right: 0; }
+.nochebuena .btn--ghost { background: var(--xmas-green-soft); border-color: var(--xmas-green-line); }
 .splash { height: 100%; display: grid; place-items: center; }
 /* El mate (components/Logo.tsx): mantiene su proporción, solo se le da el ancho */
 .logo { display: block; height: auto; }

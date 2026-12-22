@@ -76,7 +76,13 @@ export const meRoutes = new Hono<AppEnv>();
 
 // Config pública: qué métodos de login hay
 // passwordReset: sin mails configurados no ofrecemos recuperar la contraseña (en desarrollo sí: el mail sale por consola)
-meRoutes.get("/config", (c) => c.json({ google: googleEnabled, reportCapture: Boolean(albumWatermarkKey), passwordReset: mailEnabled || process.env.NODE_ENV !== "production" }));
+meRoutes.get("/config", (c) => c.json({
+  google: googleEnabled,
+  reportCapture: Boolean(albumWatermarkKey),
+  passwordReset: mailEnabled || process.env.NODE_ENV !== "production",
+  // El grupo de Nochebuena compartida (ver features/awareness en la web). Sin él no sale el aviso ni los colores.
+  nochebuenaGroup: process.env.NOCHEBUENA_GROUP_ID?.trim() || null,
+}));
 
 // Desafío anti-bots para crear una cuenta con mail (ver botCheck.ts). bits 0: no hace falta.
 meRoutes.get("/signup-challenge", (c) => {
