@@ -41,10 +41,11 @@ async function withViewerMark(image: Buffer, label: string): Promise<Sharp | nul
   const [w, h] = orientation && orientation >= 5 ? [height, width] : [width, height];
   if (!w || !h) return null;
   let tile = await tileFor(label, Math.max(11, Math.round(Math.min(w, h) / 30)));
-  // Foto más chica que el azulejo (un nombre largo, una miniatura): sharp no deja pegar algo más grande
+  // Foto más chica que el azulejo (un nombre largo, una miniatura): sharp no deja pegar algo más grande. Se usa la
+  // esquina de abajo a la izquierda, por donde siempre pasa el nombre: en otra, una foto mínima podría quedar sin marca
   if (tile.info.width > w || tile.info.height > h) {
-    tile = await raw(sharp(tile.data, { raw: tile.info })
-      .extract({ left: 0, top: 0, width: Math.min(w, tile.info.width), height: Math.min(h, tile.info.height) }));
+    const [width, height] = [Math.min(w, tile.info.width), Math.min(h, tile.info.height)];
+    tile = await raw(sharp(tile.data, { raw: tile.info }).extract({ left: 0, top: tile.info.height - height, width, height }));
   }
   const { data, info } = tile;
   return input.composite([{ input: data, raw: info, tile: true, left: 0, top: 0 }]);
