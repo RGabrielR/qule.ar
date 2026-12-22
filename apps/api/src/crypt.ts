@@ -5,9 +5,9 @@ import { readOrCreateDevFile } from "./devFile.js";
 import { env } from "./env.js";
 
 /**
- * Cifrado de datos sensibles en la base: estado serológico y fecha del último test, mensajes privados, los reportes
- * (la copia del mensaje, lo que cuenta quien reporta y la resolución), los pedidos de revisión de una suspensión, el
- * Registro de moderación y los mensajes al pedir entrar a un grupo, entre otros (ver db/schema.ts).
+ * Cifrado de datos sensibles en la base: estado serológico y fecha del último test, mensajes privados y de grupos, los
+ * reportes (la copia del mensaje, lo que cuenta quien reporta y la resolución), los pedidos de revisión de una
+ * suspensión, el Registro de moderación y los mensajes al pedir entrar a un grupo, entre otros (ver db/schema.ts).
  * AES-256-GCM con la clave DATA_KEY. Quien vea la base o un backup sin la clave no puede leerlos.
  *
  * Formato guardado: "v1:" + base64(iv de 12 bytes | tag de 16 bytes | texto cifrado).
@@ -78,4 +78,22 @@ export const encryptedMessageText = customType<{ data: string; driverData: strin
   dataType: () => "text",
   toDriver: (v) => encrypt(v),
   fromDriver: (v) => (ENCRYPTED_SHAPE.test(v) ? decrypt(v) : v),
+});
+
+/**
+ * Como encryptedMessageText, para los mensajes de los grupos. Si un texto con forma de cifrado no se puede descifrar, se
+ * lee tal cual en vez de fallar: alguien pudo escribirlo así antes del cifrado, y un solo mensaje dejaría a todo el
+ * grupo sin poder abrir el chat.
+ */
+export const encryptedGroupText = customType<{ data: string; driverData: string }>({
+  dataType: () => "text",
+  toDriver: (v) => encrypt(v),
+  fromDriver: (v) => {
+    if (!ENCRYPTED_SHAPE.test(v)) return v;
+    try {
+      return decrypt(v);
+    } catch {
+      return v;
+    }
+  },
 });

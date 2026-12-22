@@ -95,3 +95,50 @@ test("mensajes privados, reportes, revisiones, Registro y pedidos de ingreso: se
   await client.exec(`UPDATE "direct_message" SET "body" = 'v1:${"A".repeat(60)}' WHERE "id" = 'm1'`);
   await assert.rejects(read());
 });
+
+test("mensajes de grupos: se guardan cifrados y los viejos se cifran en tandas", async (t) => {
+  const client = new PGlite();
+  t.after(() => client.close());
+  process.env.DATA_KEY ??= randomBytes(32).toString("base64");
+  const schema = await import("./db/schema.js");
+  const { encryptLegacyMessages } = await import("./db/messages.js");
+  const { ENCRYPTED_SHAPE } = await import("./crypt.js");
+  const db = drizzle(client, { schema });
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle/", import.meta.url)) });
+  await db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.test" });
+
+  // De antes del cifrado, escritos crudos: más de dos tandas, uno borrado (queda vacío) y dos que empiezan con "v1:"
+  // porque así los escribió alguien. El segundo imita un texto cifrado: no se puede descifrar, y no tiene que romper nada.
+  const fake = `v1:${"A".repeat(60)}`;
+  assert.match(fake, ENCRYPTED_SHAPE);
+  await client.exec(`
+    INSERT INTO "group" ("id", "name") VALUES ('g', 'Grupo');
+    INSERT INTO "group_message" ("id", "group_id", "user_id", "body", "status", "scheduled_at")
+      SELECT 'viejo-' || lpad(n::text, 4, '0'), 'g', 'ana', 'mensaje ' || n, 'published', now() FROM generate_series(1, 1100) n;
+    INSERT INTO "group_message" ("id", "group_id", "user_id", "body", "status", "scheduled_at") VALUES
+      ('borrado', 'g', 'ana', '', 'deleted', now()),
+      ('prefijo', 'g', 'ana', 'v1:hola', 'published', now()),
+      ('imita', 'g', 'ana', '${fake}', 'published', now());
+  `);
+  const { groupMessage } = schema;
+  await db.insert(groupMessage).values({ id: "nuevo", groupId: "g", userId: "ana", body: "¿quién va hoy?", status: "published", scheduledAt: new Date() });
+
+  const raw = async () => Object.fromEntries((await client.query<{ id: string; body: string }>(`SELECT "id", "body" FROM "group_message"`)).rows.map((r) => [r.id, r.body]));
+  const read = async () => Object.fromEntries((await db.select({ id: groupMessage.id, body: groupMessage.body }).from(groupMessage)).map((r) => [r.id, r.body]));
+  const before = await read();
+  assert.equal((await raw())["viejo-0001"], "mensaje 1");
+  assert.match((await raw()).nuevo, ENCRYPTED_SHAPE);
+  assert.equal(before.nuevo, "¿quién va hoy?");
+  assert.equal(before.imita, fake);
+
+  assert.equal(await encryptLegacyMessages(db as unknown as DB), 1101);
+  const stored = await raw();
+  for (const [id, body] of Object.entries(stored)) {
+    if (id !== "borrado") assert.match(body, ENCRYPTED_SHAPE, id);
+  }
+  assert.equal(stored.borrado, "");
+  // Se lee igual que antes, cada texto en su mensaje
+  assert.deepEqual(await read(), before);
+  assert.equal(before["viejo-1100"], "mensaje 1100");
+  assert.equal(await encryptLegacyMessages(db as unknown as DB), 0);
+});
