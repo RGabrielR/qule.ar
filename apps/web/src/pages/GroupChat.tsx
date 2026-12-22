@@ -737,7 +737,7 @@ function GroupChatThread({ id }: { id: string }) {
           <h1 className="topbar__title topbar__title--sm">{info.name}</h1>
         </header>
         <div className={`preview page__body ${enter}`}>
-          <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+          <GroupAvatar name={info.name} photo={info.photo} explicit={info.photoExplicit} general={info.isGeneral} size="big" />
           {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
           <h2>{info.name}</h2>
           {info.description && <p className="muted group-description">{info.description}</p>}
@@ -770,7 +770,7 @@ function GroupChatThread({ id }: { id: string }) {
     <div className="chat">
       <header className="topbar topbar--thread topbar--linked">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Grupos"><BackIcon /></button>
-        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="sm" />
+        <GroupAvatar name={info.name} photo={info.photo} explicit={info.photoExplicit} general={info.isGeneral} size="sm" />
         <div className="topbar__grow">
           <h1 className="topbar__title topbar__title--sm"><Link className="topbar__link" to={`/grupos/${id}/info`} state={{ fromGroupChat: true }}>{info.isGeneral ? "# " : ""}<UserName name={info.name} /></Link></h1>
           <p className="topbar__sub"><ClockIcon /> {rulesText}</p>
