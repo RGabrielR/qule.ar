@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { autoHiddenUsers } from "./moderation.js";
 
-const { block, groupJoinRequest, groupMember } = schema;
+const { block, group, groupJoinRequest, groupMember } = schema;
 
 /** Días con ingreso directo, en hora de Argentina. Van con el año: en otras fiestas se vuelve a decidir. */
 const OPEN_DAYS = ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"];
@@ -19,8 +19,12 @@ export function isOpenEntryDay(now = new Date()) {
   return OPEN_DAYS.includes(argentinaDay.format(now));
 }
 
+/** ¿Hoy este grupo tiene ingreso directo? Solo esos días quien lo administra ve el botón para cortarlo. */
+export const hasOpenEntry = (groupId: string, now = new Date()) => groupId === nochebuenaGroupId() && isOpenEntryDay(now);
+
 /**
- * ¿Esta persona puede entrar al grupo sin que nadie la acepte? Pasa siempre por solicitud:
+ * ¿Esta persona puede entrar al grupo sin que nadie la acepte? Si quien administra cortó el ingreso directo, nadie.
+ * Además, pasa siempre por solicitud:
  * - a quien alguna vez expulsaron o rechazaron en este grupo, aunque ya haya pasado la espera para volver a pedir
  *   (si no, alguien expulsado en Nochebuena entraría solo el 31);
  * - a quien bloqueó alguien que administra el grupo. No cuenta el bloqueo de cualquier miembro: en un grupo tan grande
@@ -28,8 +32,9 @@ export function isOpenEntryDay(now = new Date()) {
  * - a quien está oculto por precaución, con varios reportes urgentes sin revisar.
  */
 export async function canEnterDirectly(groupId: string, userId: string, now = new Date()): Promise<boolean> {
-  if (groupId !== nochebuenaGroupId() || !isOpenEntryDay(now)) return false;
-  const [turnedAway, blocked, hidden] = await Promise.all([
+  if (!hasOpenEntry(groupId, now)) return false;
+  const [open, turnedAway, blocked, hidden] = await Promise.all([
+    db.select({ id: group.id }).from(group).where(and(eq(group.id, groupId), eq(group.directEntryPaused, false))),
     db.select({ id: groupJoinRequest.id }).from(groupJoinRequest).where(and(
       eq(groupJoinRequest.userId, userId),
       eq(groupJoinRequest.groupId, groupId),
@@ -44,5 +49,5 @@ export async function canEnterDirectly(groupId: string, userId: string, now = ne
       .where(eq(block.blockedId, userId)).limit(1),
     autoHiddenUsers(),
   ]);
-  return !turnedAway.length && !blocked.length && !hidden.has(userId);
+  return open.length > 0 && !turnedAway.length && !blocked.length && !hidden.has(userId);
 }

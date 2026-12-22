@@ -37,7 +37,9 @@ test("ingreso directo a Nadie brinda solo", async (t) => {
     await db.insert(schema.profile).values({ userId: user.id, displayName: name, birthdate: "1990-01-01" });
     const login = await auth.api.signInEmail({ body: credentials, asResponse: true });
     const cookie = login.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
-    const call = async (method: string, url: string) => app.request(url, { method, headers: { cookie } });
+    const call = async (method: string, url: string, json?: unknown) => app.request(url, {
+      method, headers: { cookie, "content-type": "application/json" }, body: json === undefined ? undefined : JSON.stringify(json),
+    });
     return {
       id: user.id,
       call,
@@ -139,6 +141,50 @@ test("ingreso directo a Nadie brinda solo", async (t) => {
     }
     assert.deepEqual(await person.ask(), { status: 200, joined: false });
     assert.equal(await isMember(person.id), false);
+  });
+
+  await t.test("quien administra corta el ingreso directo y lo reabre, sin reiniciar", async () => {
+    const pause = (who: { call: typeof owner.call }, paused: boolean, id = groupId) => who.call("PUT", `/groups/${id}/direct-entry`, { paused });
+    const control = async (who: { call: typeof owner.call }, id = groupId) => (await (await who.call("GET", `/groups/${id}`)).json()).directEntry;
+    const mod = await account("moderadora");
+    const member = await account("integrante");
+    await db.insert(schema.groupMember).values([{ groupId, userId: mod.id, role: "moderator" }, { groupId, userId: member.id }]);
+    const early = await account("con-solicitud");
+    await db.insert(schema.groupJoinRequest).values({ id: "antes-del-corte", groupId, userId: early.id });
+
+    assert.equal(await control(owner), "open");
+    assert.equal(await control(member), null, "a quien no administra no se le ofrece");
+    assert.equal(await control(owner, "otro"), null);
+    assert.equal((await pause(member, true)).status, 403);
+    assert.equal((await pause(early, true)).status, 403);
+    assert.equal((await pause(owner, true, "otro")).status, 404);
+    assert.equal(await early.sees(), true, "los intentos sin permiso no cortaron nada");
+
+    assert.equal((await pause(mod, true)).status, 200);
+    assert.equal(await control(owner), "paused");
+    const late = await account("tardia");
+    assert.equal(await late.sees(), false);
+    const listed = (await (await late.call("GET", "/groups/all")).json()).groups as { id: string; openEntry: boolean }[];
+    assert.equal(listed.find((g) => g.id === groupId)?.openEntry, false);
+    assert.deepEqual(await late.ask(), { status: 200, joined: false });
+    assert.equal(await isMember(late.id), false);
+    assert.deepEqual(await statuses(late.id), ["pending"]);
+    assert.equal((await early.ask()).status, 409);
+    assert.equal(await isMember(member.id), true, "quien ya estaba se queda");
+
+    assert.equal((await pause(owner, false)).status, 200);
+    assert.deepEqual(await late.ask(), { status: 200, joined: true });
+    assert.deepEqual(await statuses(late.id), ["accepted"]);
+  });
+
+  await t.test("fuera de esos días no hay botón ni se puede cambiar", async () => {
+    t.mock.timers.setTime(new Date("2027-01-02T15:00:00Z").getTime());
+    try {
+      assert.equal((await (await owner.call("GET", `/groups/${groupId}`)).json()).directEntry, null);
+      assert.equal((await owner.call("PUT", `/groups/${groupId}/direct-entry`, { paused: true })).status, 404);
+    } finally {
+      t.mock.timers.setTime(NYE.getTime());
+    }
   });
 
   await t.test("sin NOCHEBUENA_GROUP_ID no hay ingreso directo", async () => {

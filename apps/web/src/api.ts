@@ -309,6 +309,8 @@ export type GroupInfo = GroupListing & {
   photoUploadsPaused?: boolean;
   audioPilot?: boolean;
   audioUploadsPaused?: boolean;
+  /** Solo para quien administra, y solo los días de ingreso directo: si está abierto o lo cortaron. */
+  directEntry?: "open" | "paused" | null;
   isGeneral: boolean;
   pendingMessage: string | null;
   muted: boolean;

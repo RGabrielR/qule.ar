@@ -58,7 +58,9 @@ Siempre pasan por solicitud, también esos días:
 - quien está **bloqueado por el dueño o un moderador** del grupo (el bloqueo de otro miembro no cuenta);
 - quien está **oculto por precaución** (ver más arriba).
 
-Si el grupo queda oculto por precaución, no entra nadie hasta que moderación lo revise. **Esas noches tiene que haber alguien de guardia.** Para cortar el ingreso directo hay que sacar `NOCHEBUENA_GROUP_ID` y reiniciar el API; con eso también se van el aviso y los colores.
+Si el grupo queda oculto por precaución, no entra nadie hasta que moderación lo revise. **Esas noches tiene que haber alguien de guardia.** 
+
+**Para cortar el ingreso directo en el momento,** el dueño o un moderador del grupo abre el menú del chat y toca **Cerrar ingreso directo**. Desde ahí se entra con solicitud; quienes ya entraron se quedan, y el aviso y los colores siguen. Se vuelve a abrir desde el mismo menú. Queda cerrado hasta que alguien lo reabra: si se cerró en Nochebuena, el 31 sigue cerrado. El botón aparece solo esos cuatro días.
 
 ## Nombres de grupos que no se permiten
 
