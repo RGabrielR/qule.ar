@@ -73,7 +73,7 @@ export function GroupChat() {
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
   const blurOf = useExplicitBlur();
-  const { markGroupMuted, groups } = useTabData();
+  const { markGroupMuted, groups, refreshGroups } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
@@ -460,6 +460,10 @@ function GroupChatThread({ id }: { id: string }) {
     };
     s.on("group:photo-visibility", onPhotoVisibility);
     s.on("group:photo-pilot", onPhotoPilot);
+    const onDirectEntry = (p: { groupId: string; paused: boolean }) => {
+      if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, directEntry: p.paused ? "paused" : "open" } : current);
+    };
+    s.on("group:direct-entry", onDirectEntry);
     const onRules = (p: { groupId: string; rules: GroupInfo["rules"] }) => {
       if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, rules: p.rules } : current);
     };
@@ -496,6 +500,7 @@ function GroupChatThread({ id }: { id: string }) {
       s.off("group:deleted", onDeleted);
       s.off("group:photo-visibility", onPhotoVisibility);
       s.off("group:photo-pilot", onPhotoPilot);
+      s.off("group:direct-entry", onDirectEntry);
       s.off("group:rules", onRules);
       s.off("group:audio-visibility", onAudioVisibility);
       s.off("group:audio-pilot", onAudioPilot);
@@ -730,6 +735,17 @@ function GroupChatThread({ id }: { id: string }) {
     }
   }
 
+  /** Cortar o reabrir el ingreso directo a "Nadie brinda solo". Quien ya entró, se queda. */
+  async function setDirectEntryPause(paused: boolean) {
+    try {
+      await api(`/groups/${id}/direct-entry`, { method: "PUT", json: { paused } });
+      setInfo((current) => current?.id === id ? { ...current, directEntry: paused ? "paused" : "open" } : current);
+      setNotice({ kind: "info", text: paused ? "Ingreso directo cerrado. Ahora se entra con solicitud." : "Ingreso directo abierto. Se entra sin esperar." });
+    } catch (error) {
+      setNotice({ kind: "error", text: (error as Error).message });
+    }
+  }
+
   async function cancel(m: GroupMessage) {
     setNotice(null);
     try {
@@ -817,13 +833,14 @@ function GroupChatThread({ id }: { id: string }) {
           <GroupTagList tags={info.tags} />
           <p className="muted small">{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · {rulesText}</p>
           <div className="preview__request">
-            {info.pending && info.pendingMessage && (
+            {info.openEntry && <p className="muted small">Hoy la puerta está abierta: entrás sin esperar.</p>}
+            {!info.openEntry && info.pending && info.pendingMessage && (
               <div className="preview__request-message">
                 <h3 className="small muted">Tu mensaje</h3>
                 <p className="group-description">{info.pendingMessage}</p>
               </div>
             )}
-            <JoinButton g={info} onChange={() => setInfoTick((t) => t + 1)} />
+            <JoinButton g={info} onChange={() => { setInfoTick((t) => t + 1); refreshGroups("refresh"); }} />
           </div>
           <p className="small">Los mensajes de este grupo solo los ven sus miembros.</p>
           {!info.isGeneral && (
@@ -859,6 +876,7 @@ function GroupChatThread({ id }: { id: string }) {
           onViewPhotos={info.photoPilot ? () => setViewingPhoto("todas") : undefined}
           onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
           onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
+          onDirectEntryPause={info.directEntry && isMod ? setDirectEntryPause : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
           onError={(message) => setNotice({ kind: "error", text: message })}
         />

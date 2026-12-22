@@ -77,7 +77,7 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 `ALBUM_WATERMARK_KEY` activa el piloto de fotos de álbumes privados compartidos. Consultá la [guía para configurarlo y verificar una copia](ALBUM-WATERMARK.md).
 
-`NOCHEBUENA_GROUP_ID` es el id del grupo de Nochebuena compartida (el que sale en la dirección, `/grupos/<id>`). Con él, el 24 y el 25 de diciembre (hora de Argentina) aparece el aviso "Nadie brinda solo" arriba de Gente, y ese grupo se ve con colores de Navidad del 20/12 al 6/1. Fuera de esas fechas no cambia nada, así que se puede dejar puesta o borrarla después de Reyes.
+`NOCHEBUENA_GROUP_ID` es el id del grupo de Nochebuena compartida (el que sale en la dirección, `/grupos/<id>`). Con él, el 24 y el 25 de diciembre (hora de Argentina) aparece el aviso "Nadie brinda solo" arriba de Gente, y ese grupo se ve con colores de Navidad del 20/12 al 6/1. El 24, 25, 31 y 1 además se entra sin que nadie acepte la solicitud (ver "Ingreso directo" en [MODERACION.md](MODERACION.md)). Fuera de esas fechas no cambia nada, así que se puede dejar puesta o borrarla después de Reyes.
 
 ### Capturas en los reportes
 

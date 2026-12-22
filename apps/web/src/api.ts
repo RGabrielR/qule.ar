@@ -306,6 +306,8 @@ export type GroupListing = {
   cooldownUntil: string | null;
   /** Apareció en la búsqueda por ser de una zona vecina a la que se buscó. */
   near?: boolean;
+  /** Se entra en el momento, sin que nadie acepte (ver openEntry.ts en el API). */
+  openEntry?: boolean;
 };
 
 export type GroupInfo = GroupListing & {
@@ -315,6 +317,8 @@ export type GroupInfo = GroupListing & {
   photoUploadsPaused?: boolean;
   audioPilot?: boolean;
   audioUploadsPaused?: boolean;
+  /** Solo para quien administra, y solo los días de ingreso directo: si está abierto o lo cortaron. */
+  directEntry?: "open" | "paused" | null;
   isGeneral: boolean;
   pendingMessage: string | null;
   muted: boolean;
