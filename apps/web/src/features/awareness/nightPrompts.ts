@@ -33,8 +33,8 @@ export const NIGHT_PROMPTS: NightPrompt[] = [
   },
   {
     id: "frase", startsAt: "2026-12-24T23:00:00-03:00", title: "Consigna de las 23 h",
-    question: "¿Qué frase de la mesa familiar no querés escuchar más?",
-    hint: "Dejala acá y seguimos con la noche.",
+    question: "¿Qué te hubiera gustado escuchar en tu mesa?",
+    hint: "Dejalo acá: capaz alguien más también lo necesita.",
   },
   {
     id: "brindis", startsAt: "2026-12-25T00:00:00-03:00", title: "Consigna de las 12",

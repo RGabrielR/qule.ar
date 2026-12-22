@@ -75,6 +75,12 @@ p { margin: 0; }
 .night-prompt__question { font-family: var(--display); font-weight: 600; font-size: var(--text-lg); color: var(--text); }
 .night-prompt__actions { display: flex; gap: 12px; align-items: center; margin-top: 4px; }
 .night-prompt .btn--ghost { background: var(--xmas-green-soft); border-color: var(--xmas-green-line); }
+/* Con el teclado abierto queda solo la pregunta, en una línea: en un celular chico la tarjeta entera tapaba el chat */
+@media (any-pointer: coarse) {
+  .chat:has(.composer textarea:focus) .night-prompt { padding-block: 6px; }
+  .chat:has(.composer textarea:focus) .night-prompt :is(.muted, .night-prompt__actions) { display: none; }
+  .chat:has(.composer textarea:focus) .night-prompt__question { font-size: var(--text-md); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
 .splash { height: 100%; display: grid; place-items: center; }
 /* El mate (components/Logo.tsx): mantiene su proporción, solo se le da el ancho */
 .logo { display: block; height: auto; }

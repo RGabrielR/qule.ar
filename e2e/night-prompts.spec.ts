@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { NIGHT_PROMPTS, NIGHT_PROMPTS_END, nightPromptAt } from "../apps/web/src/features/awareness/nightPrompts";
 import { createAccount, logIn, uniqueName } from "./fixtures";
 
@@ -42,6 +42,41 @@ for (const theme of ["oscuro", "penumbra"]) {
     await page.clock.setFixedTime(new Date("2026-12-25T01:00:00Z"));
     await page.reload();
     await expect(card(page)).toContainText("¿Qué canción ponés esta noche?");
+  });
+}
+
+for (const theme of ["oscuro", "penumbra"]) {
+  test(`En un celular chico, al escribir la consigna queda en una línea y se ve el chat (${theme})`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    try {
+      await page.addInitScript((value) => {
+        localStorage.setItem("mortero:tema", value);
+        localStorage.setItem("mortero:avisos-oculto", "1");
+      }, theme);
+      await page.clock.setFixedTime(new Date("2026-12-25T04:30:00Z")); // 1:30 del 25: la pregunta más larga
+      await openGroup(page, baseURL!);
+      const height = async (locator: Locator) => (await locator.boundingBox())!.height;
+      const whole = await height(card(page));
+      await card(page).getByRole("button", { name: "Escribir" }).tap();
+      const field = page.getByRole("textbox", { name: /^Mensaje para #/ });
+      await expect(field).toBeFocused();
+      await page.setViewportSize({ width: 375, height: 667 - 260 }); // el teclado de un iPhone SE
+      await expect(card(page).getByText("Respondele algo lindo a alguien que no conozcas")).toBeVisible();
+      await expect(card(page).getByRole("button")).toHaveCount(0);
+      expect(await height(card(page))).toBeLessThan(40);
+      expect(await height(page.getByRole("log"))).toBeGreaterThan(150);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+      await page.screenshot({ path: test.info().outputPath(`escribiendo-${theme}.png`) });
+
+      // Al dejar de escribir vuelve entera, con sus botones
+      await page.setViewportSize({ width: 375, height: 667 });
+      await field.blur();
+      await expect(card(page).getByRole("button", { name: "Cerrar" })).toBeVisible();
+      expect(await height(card(page))).toBe(whole);
+    } finally {
+      await context.close();
+    }
   });
 }
 
