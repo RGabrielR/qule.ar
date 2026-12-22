@@ -56,8 +56,10 @@ function tileFor(label: string, size: number): Promise<Raw> {
   let tile = tiles.get(key);
   // Se guarda antes de que termine: si se piden varias fotos juntas, se dibuja una sola vez
   if (!tile) {
-    tile = drawTile(label, size);
-    tile.catch(() => tiles.delete(key));
+    const pending = drawTile(label, size);
+    tile = pending;
+    // Si falla, se olvida, salvo que mientras tanto se haya guardado otro
+    pending.catch(() => { if (tiles.get(key) === pending) tiles.delete(key); });
   }
   // La última usada queda al final, y si no entran más se va la primera
   tiles.delete(key);
