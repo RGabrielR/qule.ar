@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, open, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -222,9 +222,11 @@ test("conservar datos por un posible delito", async (t) => {
     const run = () => promisify(execFile)(process.execPath, ["--import", "tsx", path.join(import.meta.dirname, "legal-hold-export.ts"), hold!.id, out], { env: process.env });
     await run();
     assert.equal((await stat(out)).mode & 0o777, 0o700);
-    const file = path.join(out, "datos.json");
-    assert.equal((await stat(file)).mode & 0o777, 0o600);
-    const data = JSON.parse(await readFile(file, "utf8")) as { copias: unknown[]; reportes: { evidenceKeys: string[] }[]; archivosQueFaltan: string[] };
+    const file = await open(path.join(out, "datos.json"));
+    assert.equal((await file.stat()).mode & 0o777, 0o600);
+    const text = await file.readFile("utf8");
+    await file.close();
+    const data = JSON.parse(text) as { copias: unknown[]; reportes: { evidenceKeys: string[] }[]; archivosQueFaltan: string[] };
     assert.match(JSON.stringify(data.copias), /un mensaje de prueba/);
     assert.deepEqual(data.archivosQueFaltan, []);
     assert.equal((await sharp(path.join(out, data.reportes[0]!.evidenceKeys[0]!)).metadata()).format, "webp");
