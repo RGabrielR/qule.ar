@@ -136,6 +136,8 @@ export type Me = {
   user: { id: string; email: string; name: string; isAdmin: boolean; access: StaffAccess[]; emailVerified: boolean; listed: boolean };
   profile: (Profile & {
     hasLocation: boolean;
+    /** Cuándo se mandó la última ubicación (ISO). */
+    locationUpdatedAt?: string | null;
     showDistance: boolean;
     incognito: boolean;
     showAge: boolean;
@@ -184,6 +186,8 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   myShares: { albumId: string; expiresAt: string | null }[];
   // El último toque que le mandé, si fue hace menos de 12 horas
   myToque: { kind: string; at: string } | null;
+  /** Grupos en los que están las dos personas (sin General). */
+  commonGroups?: { id: string; name: string; photo: string | null; photoExplicit?: boolean }[];
   paraYa?: ParaYa | null;
 };
 
@@ -226,6 +230,8 @@ export type GroupMessage = {
   audio?: { seconds: number | null; hidden: boolean };
   /** Si la foto está hecha con IA. */
   photoAi?: AiOrigin;
+  /** true: marcada como explícita. "pending": recién llega y el modelo todavía no la revisó. Ver features/explicit. */
+  photoExplicit?: boolean | "pending";
   // En los grupos solo se muestra nombre y foto, sin la edad
   author: Pick<Author, "id" | "name" | "photo" | "explicit">;
   replyTo: { id: string; authorName: string; body: string | null } | null;
@@ -276,6 +282,7 @@ export type MyGroup = {
   isGeneral: boolean;
   /** Foto del grupo (miniatura). null: sin foto. */
   photo: string | null;
+  photoExplicit?: boolean;
   role: Role;
   memberCount: number;
   pendingCount: number;
@@ -296,17 +303,27 @@ export type GroupListing = {
   tags: string[];
   photo: string | null;
   photoAi?: AiOrigin;
+  /** Su foto está marcada como explícita (ver features/explicit). */
+  photoExplicit?: boolean;
   memberCount: number;
   role: Role | null;
   pending: boolean;
   cooldownUntil: string | null;
+  /** Apareció en la búsqueda por ser de una zona vecina a la que se buscó. */
+  near?: boolean;
+  /** Se entra en el momento, sin que nadie acepte (ver openEntry.ts en el API). */
+  openEntry?: boolean;
 };
 
 export type GroupInfo = GroupListing & {
   photoPilot?: boolean;
+  /** Las fotos se habilitan solas cuando el grupo crece (ver @mortero/shared/groupPhotos). */
+  photoAuto?: boolean;
   photoUploadsPaused?: boolean;
   audioPilot?: boolean;
   audioUploadsPaused?: boolean;
+  /** Solo para quien administra, y solo los días de ingreso directo: si está abierto o lo cortaron. */
+  directEntry?: "open" | "paused" | null;
   isGeneral: boolean;
   pendingMessage: string | null;
   muted: boolean;
@@ -325,14 +342,14 @@ export type InviteState = "member" | "invited" | "requested" | "declined" | null
 /** Alguien para invitar a un grupo, de la lista larga (como la grilla de Gente). */
 export type InviteCandidate = Author & { online: boolean; distance: string | null; state: InviteState };
 export type InviteCandidates = { people: InviteCandidate[]; total: number; hasMore: boolean; hasLocation: boolean };
-export type InvitableGroup = { id: string; name: string; photo: string | null; state: InviteState };
+export type InvitableGroup = { id: string; name: string; photo: string | null; photoExplicit?: boolean; state: InviteState };
 /** Invitación pendiente de un grupo (la ven dueño y moderadores). */
 export type SentInvite = { id: string; createdAt: string; user: Author };
 /** Invitación que me mandaron. */
 export type MyInvite = {
   id: string;
   createdAt: string;
-  group: { id: string; name: string; description: string | null; photo: string | null; memberCount: number };
+  group: { id: string; name: string; description: string | null; photo: string | null; photoExplicit?: boolean; memberCount: number };
   invitedBy: Author | null;
 };
 

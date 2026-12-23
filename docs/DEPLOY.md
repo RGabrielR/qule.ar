@@ -56,7 +56,9 @@ Protegelo: `chmod 600 /opt/mortero/app.env`.
 
 **Antes de actualizar a una versión con la migración `0016_cifrar_salud`**, agregá `DATA_KEY` en `~/mortero/app.env` (o la ruta de `app.env` de tu instalación). Usá una clave de 32 bytes en base64, generada con `openssl rand -base64 32`, y guardala fuera del servidor junto con las claves de recuperación. Los backups anteriores a esta migración pueden contener los datos de salud en claro. Los posteriores necesitan `DATA_KEY` para leer esos campos.
 
-**Mensajes privados:** desde la versión que los cifra, el texto de los mensajes privados y de las copias de los reportes también usa `DATA_KEY`. No hace falta migración: al arrancar, la API cifra los mensajes viejos de a tandas y en segundo plano (`Mensajes cifrados: N` en el log). Una versión anterior mostraría los mensajes cifrados como texto raro, así que para volver atrás hay que restaurar la base del backup previo.
+**Mensajes privados:** desde la versión que los cifra, el texto de los mensajes privados y de las copias de los reportes también usa `DATA_KEY`. No hace falta migración: al arrancar, la API cifra los mensajes viejos de a tandas y en segundo plano (`Textos cifrados: N` en el log). Una versión anterior mostraría los mensajes cifrados como texto raro, así que para volver atrás hay que restaurar la base del backup previo.
+
+**Reportes, revisiones y Registro:** desde la versión que los cifra, también usan `DATA_KEY` lo que cuenta quien reporta y la resolución de cada reporte, los pedidos de revisión de una suspensión y su respuesta, el detalle del Registro de moderación y el mensaje al pedir entrar a un grupo. Se cifran igual que los mensajes, al arrancar y en segundo plano (`Textos cifrados: N` en el log). Para volver atrás, lo mismo: restaurar la base del backup previo.
 
 Si necesitás volver a una versión anterior al cifrado, restaurá también la base del backup previo a la actualización. La imagen anterior espera una fecha sin cifrar en `last_tested`. Conservá la clave para las copias tomadas después de cifrar.
 
@@ -77,7 +79,11 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 `ALBUM_WATERMARK_KEY` activa el piloto de fotos de álbumes privados compartidos. Consultá la [guía para configurarlo y verificar una copia](ALBUM-WATERMARK.md).
 
-`NOCHEBUENA_GROUP_ID` es el id del grupo de Nochebuena compartida (el que sale en la dirección, `/grupos/<id>`). Con él, el 24 y el 25 de diciembre (hora de Argentina) aparece el aviso "Nadie brinda solo" arriba de Gente, y ese grupo se ve con colores de Navidad del 20/12 al 6/1. Fuera de esas fechas no cambia nada, así que se puede dejar puesta o borrarla después de Reyes.
+`NOCHEBUENA_GROUP_ID` es el id del grupo de Nochebuena compartida (el que sale en la dirección, `/grupos/<id>`). Con él, el 24 y el 25 de diciembre (hora de Argentina) aparece el aviso "Nadie brinda solo" arriba de Gente, y ese grupo se ve con colores de Navidad del 20/12 al 6/1. El 24, 25, 31 y 1 además se entra sin que nadie acepte la solicitud (ver "Ingreso directo" en [MODERACION.md](MODERACION.md)). Fuera de esas fechas no cambia nada, así que se puede dejar puesta o borrarla después de Reyes.
+
+### Capturas en los reportes
+
+Al reportar a una persona se puede adjuntar una captura. Se guarda cifrada con `DATA_KEY`, en `report-captures/`. `REPORT_CAPTURES=off` lo apaga: las que ya estaban se siguen viendo.
 
 ### Links peligrosos en los chats
 
@@ -85,7 +91,7 @@ En producción, el API baja cada 6 horas dos listas públicas de sitios de phish
 
 ### Buzón de sugerencias
 
-Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias (permiso Sugerencias). Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
+Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias: lo ve todo el equipo, y publicar o descartar pide el permiso Sugerencias. Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
 
 ### Confirmar el mail y chequeo anti-bots
 
@@ -149,7 +155,7 @@ Node usa un solo núcleo por proceso. Con Postgres (`DATABASE_URL`), la app arra
 
 ### Fotos explícitas (contenedor aparte)
 
-Un modelo abierto ([NudeNet](https://github.com/notAI-tech/NudeNet), AGPL-3.0) revisa las fotos del perfil y marca las que muestran genitales o culo al descubierto, para taparlas a quien eligió no verlas (discusión #255). Corre en el servidor: **ninguna foto sale a otro lado**. La marca no ordena la grilla, no filtra y no cuenta en moderación. Código en `apps/api/src/explicit/`.
+Un modelo abierto ([NudeNet](https://github.com/notAI-tech/NudeNet), AGPL-3.0) revisa las fotos del perfil, las de los grupos y las que se mandan en los grupos, y marca las que muestran genitales o culo al descubierto, para taparlas a quien eligió no verlas (discusión #255). Corre en el servidor: **ninguna foto sale a otro lado**. La marca no ordena la grilla, no filtra y no cuenta en moderación. Código en `apps/api/src/explicit/`.
 
 Corre en su propio contenedor, con la misma imagen, el mismo `app.env` y el mismo volumen, y con CPU y memoria limitadas por Docker: así nunca le saca recursos al chat ni a la grilla. Si no está corriendo, la app anda igual y las fotos nuevas quedan sin revisar hasta que vuelva.
 
@@ -164,7 +170,7 @@ docker logs -f mortero-fotos   # tiene que decir "Fotos explícitas: revisando (
 
 - **Qué pesa:** el modelo (`320n.onnx`) son 12 MB y onnxruntime para Linux suma unos 47 MB a la imagen. El modelo se baja al construir la imagen (del paquete de NudeNet en PyPI) y se verifica por hash: ver `apps/api/scripts/nudenet-model.mjs`.
 - **Qué usa:** el proceso entero ronda los 200 MB de RAM (el modelo cargado, unos 55 MB). Cada foto lleva unos 40 ms de CPU en una Mac M1; en un VPS calculá entre 100 y 150 ms. Con el tope de 30 por minuto son unos segundos de CPU por minuto, y `--cpus=0.5` es el techo aunque algo salga mal.
-- **Límite de trabajo:** `EXPLICIT_PER_MINUTE` (por defecto 30) es cuántas fotos revisa por minuto, como mucho, de a una y con un hilo (`EXPLICIT_THREADS=1`). Las fotos nuevas van primero; las que ya estaban se revisan con lo que sobra. La primera pasada tarda: con 20.000 fotos de perfil y 30 por minuto, unas 11 horas.
+- **Límite de trabajo:** `EXPLICIT_PER_MINUTE` (por defecto 30) es cuántas fotos revisa por minuto, como mucho, de a una y con un hilo (`EXPLICIT_THREADS=1`). Primero van las fotos de los grupos (son pocas) y después las más nuevas; las que ya estaban se revisan con lo que sobra. La primera pasada tarda: con 20.000 fotos de perfil y 30 por minuto, unas 11 horas.
 - **Cuándo marca:** `EXPLICIT_MIN_SCORE` (por defecto 0.5) es qué tan seguro tiene que estar el modelo. El puntaje queda guardado en `photo.explicit_score`, para poder ajustar el umbral.
 - `EXPLICIT_CHECK` en el API queda sin poner (en producción el API no corre el modelo). En desarrollo corre adentro del API si bajaste el modelo con `npm run model --workspace api`; sin el modelo, no revisa nada.
 - Moderación corrige al modelo en el panel, pestaña **Fotos tapadas** (permiso Reportes): ve los pedidos de revisión y las últimas fotos marcadas. Lo que decide moderación, el modelo no lo pisa.

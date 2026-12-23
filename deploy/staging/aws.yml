@@ -1,0 +1,373 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Entorno de prueba de qule.ar. Una maquina chica que se prende por horarios, sin puertos abiertos: la web llega por un
+  tunel (Tailscale o Cloudflare) y las publicaciones por Systems Manager. No comparte datos ni claves con produccion.
+  Guia: docs/STAGING.md.
+
+Parameters:
+  Dominio:
+    Type: String
+    Description: Direccion del entorno de prueba, sin https (por ejemplo, prueba.tail1234.ts.net). No puede llevar "qule".
+    AllowedPattern: "^(?!.*[qQ][uU][lL][eE])[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+    ConstraintDescription: Va sin https y sin "qule", para que nadie lo confunda con la app real.
+  MailAviso:
+    Type: String
+    Description: Mail que recibe el aviso si el gasto se acerca a TopeMensual.
+    AllowedPattern: "^[^@ ]+@[^@ ]+\\.[^@ ]+$"
+  TopeMensual:
+    Type: Number
+    Default: 5
+    Description: Dolares por mes a partir de los que avisa. Avisa, no corta.
+  Tipo:
+    Type: String
+    Default: t4g.small
+    AllowedValues: [t4g.small, t4g.medium]
+    Description: t4g.small tiene 2 GB; t4g.medium, 4 GB.
+  CrearIdentidadDeGitHub:
+    Type: String
+    Default: "si"
+    AllowedValues: ["si", "no"]
+    Description: Poner "no" si la cuenta ya tiene el proveedor token.actions.githubusercontent.com en IAM.
+  Imagen:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+    Description: Amazon Linux 2023. No hace falta tocarlo.
+
+Conditions:
+  CrearIdentidad: !Equals [!Ref CrearIdentidadDeGitHub, "si"]
+
+Resources:
+  # ---------- La máquina ----------
+  Red:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Entorno de prueba de qule.ar. No entra nada, solo sale.
+      # Sin reglas de entrada a propósito: ni SSH ni web. No agregar ninguna.
+
+  RolMaquina:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: lo-justo
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Lo que necesita Systems Manager. No se usa AmazonSSMManagedInstanceCore porque deja leer todos los
+              # parámetros de la cuenta, incluidos los que no son de este entorno.
+              - Effect: Allow
+                Action:
+                  - ssm:UpdateInstanceInformation
+                  - ssmmessages:CreateControlChannel
+                  - ssmmessages:CreateDataChannel
+                  - ssmmessages:OpenControlChannel
+                  - ssmmessages:OpenDataChannel
+                  - ec2messages:AcknowledgeMessage
+                  - ec2messages:DeleteMessage
+                  - ec2messages:FailMessage
+                  - ec2messages:GetEndpoint
+                  - ec2messages:GetMessages
+                  - ec2messages:SendReply
+                Resource: "*"
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/qule-staging/*"
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${Imagenes.Arn}/*"
+
+  PerfilMaquina:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref RolMaquina]
+
+  Maquina:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Imagen
+      InstanceType: !Ref Tipo
+      IamInstanceProfile: !Ref PerfilMaquina
+      SecurityGroupIds: [!GetAtt Red.GroupId]
+      InstanceInitiatedShutdownBehavior: stop
+      # "standard": si usa mucho procesador va más lenta, en vez de cobrar extra
+      CreditSpecification: { CPUCredits: standard }
+      # Con un solo salto, los contenedores (que corren código de los PRs) no llegan a las credenciales de la máquina
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1 }
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 20, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
+      Tags:
+        - { Key: Name, Value: qule-staging }
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          # Corre una sola vez, al crear la máquina. La app la instala deploy/staging-receive.sh en cada publicación.
+          set -euxo pipefail
+          dd if=/dev/zero of=/swap bs=1M count=2048 status=none && chmod 600 /swap && mkswap /swap && swapon /swap
+          echo '/swap none swap sw 0 0' >> /etc/fstab
+          dnf install -y docker
+          mkdir -p /etc/docker
+          echo '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"}}' > /etc/docker/daemon.json
+          systemctl enable --now docker
+
+          # Freno de gastos: si el horario de apagado falla, se apaga sola a las 4 horas de prendida.
+          # De 17:45 a 21:00, de lunes a viernes, espera a que termine el horario fijo (ver horario.mjs).
+          cat > /usr/local/sbin/qule-apagado <<'FIN'
+          #!/bin/bash
+          export TZ=America/Argentina/Buenos_Aires
+          ahora=$((10#$(date +%H%M)))
+          if (( $(date +%u) <= 5 && ahora >= 1745 && ahora < 2100 )); then exit 0; fi
+          /usr/sbin/shutdown -h now
+          FIN
+          chmod 755 /usr/local/sbin/qule-apagado
+          cat > /etc/systemd/system/qule-apagado.service <<'FIN'
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/sbin/qule-apagado
+          FIN
+          cat > /etc/systemd/system/qule-apagado.timer <<'FIN'
+          [Timer]
+          OnBootSec=4h
+          OnUnitActiveSec=10min
+          [Install]
+          WantedBy=timers.target
+          FIN
+          systemctl daemon-reload
+          systemctl enable --now qule-apagado.timer
+
+  ParametroHost:
+    Type: AWS::SSM::Parameter
+    Properties:
+      # Nombre fijo: lo lee deploy/staging-receive.sh. Al lado van, cargados a mano y cifrados, "tunel" y "clave-cuentas".
+      Name: /qule-staging/host
+      Type: String
+      Value: !Ref Dominio
+
+  # ---------- Cuándo se prende ----------
+  Horarios:
+    Type: AWS::Scheduler::ScheduleGroup
+    Properties:
+      Name: !Sub "${AWS::StackName}-horarios"
+
+  RolHorarios:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                aws:SourceArn: !GetAtt Horarios.Arn
+      Policies:
+        - PolicyName: prender-y-apagar
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["ec2:StartInstances", "ec2:StopInstances"]
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Maquina}"
+
+  # Los mismos días y horas que HORARIO en horario.mjs: una prueba controla que coincidan
+  Prender:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      GroupName: !Ref Horarios
+      Description: Diez minutos antes de abrir, para que a la hora ya responda
+      ScheduleExpression: cron(50 17 ? * MON-FRI *)
+      ScheduleExpressionTimezone: America/Argentina/Buenos_Aires
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !Sub "arn:${AWS::Partition}:scheduler:::aws-sdk:ec2:startInstances"
+        RoleArn: !GetAtt RolHorarios.Arn
+        Input: !Sub '{"InstanceIds":["${Maquina}"]}'
+
+  Apagar:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      GroupName: !Ref Horarios
+      ScheduleExpression: cron(0 21 ? * MON-FRI *)
+      ScheduleExpressionTimezone: America/Argentina/Buenos_Aires
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !Sub "arn:${AWS::Partition}:scheduler:::aws-sdk:ec2:stopInstances"
+        RoleArn: !GetAtt RolHorarios.Arn
+        Input: !Sub '{"InstanceIds":["${Maquina}"]}'
+
+  # ---------- Cómo se publica ----------
+  Imagenes:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      # Es solo el pasamanos entre GitHub y la máquina: se borra solo, sin versiones viejas que sumen gasto
+      LifecycleConfiguration:
+        Rules:
+          - Id: borrar-pronto
+            Status: Enabled
+            ExpirationInDays: 2
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+
+  ImagenesSoloHttps:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Imagenes
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Imagenes.Arn, !Sub "${Imagenes.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  Publicar:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      # Lo único que GitHub puede correr en la máquina. El script sale siempre de main, nunca del PR que se prueba.
+      Content:
+        schemaVersion: "2.2"
+        description: Publica un commit en el entorno de prueba
+        parameters:
+          sha: { type: String, allowedPattern: "^[a-f0-9]{40}$" }
+          datos: { type: String, default: conservar, allowedValues: [conservar, reiniciar] }
+        mainSteps:
+          - action: aws:runShellScript
+            name: publicar
+            inputs:
+              timeoutSeconds: "1200"
+              runCommand:
+                - set -eu
+                - umask 077
+                # Espera a que termine la instalación. Sale con 2 si hubo avisos menores: lo que importa es que haya Docker
+                - cloud-init status --wait >/dev/null || true
+                - systemctl is-active --quiet docker
+                - >-
+                  curl --proto '=https' -fsSL -o /root/qule-staging-receive.sh
+                  https://raw.githubusercontent.com/RGabrielR/qule.ar/main/deploy/staging-receive.sh
+                - !Sub "export AWS_DEFAULT_REGION=${AWS::Region} IMAGENES=${Imagenes}"
+                - bash /root/qule-staging-receive.sh '{{ sha }}' '{{ datos }}'
+
+  IdentidadDeGitHub:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CrearIdentidad
+    # Se conserva si se borra el entorno: otros roles de la cuenta podrían usarla
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  # GitHub entra con un pase temporal, sin claves guardadas. Cada rol vale solo para este repo (con su número, que no
+  # cambia aunque alguien use el nombre) y para su entorno de GitHub.
+  RolPublicar:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:RGabrielR@63560574/qule.ar@1463468573:environment:staging
+      Policies:
+        - PolicyName: publicar
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${Imagenes.Arn}/*"
+              - Effect: Allow
+                Action: ec2:StartInstances
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Maquina}"
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Maquina}"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${Publicar}"
+              # AWS no deja limitar estas lecturas a una sola máquina
+              - Effect: Allow
+                Action: ["ec2:DescribeInstances", "ssm:DescribeInstanceInformation", "ssm:GetCommandInvocation"]
+                Resource: "*"
+
+  RolPedidos:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:RGabrielR@63560574/qule.ar@1463468573:environment:staging-horario
+      Policies:
+        - PolicyName: agendar
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["scheduler:CreateSchedule", "scheduler:DeleteSchedule"]
+                Resource: !Sub "arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/${Horarios}/pedido-*"
+              - Effect: Allow
+                Action: scheduler:ListSchedules
+                Resource: "*"
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt RolHorarios.Arn
+                Condition: { StringEquals: { "iam:PassedToService": scheduler.amazonaws.com } }
+
+  # ---------- Cuánto se gasta ----------
+  Presupuesto:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref TopeMensual, Unit: USD }
+        # Solo lo de este entorno: los mails de producción salen de la misma cuenta y no cuentan acá
+        CostFilters:
+          Service:
+            - Amazon Elastic Compute Cloud - Compute
+            - EC2 - Other
+            - Amazon Virtual Private Cloud
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref MailAviso }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref MailAviso }]
+
+# Van como variables del repo en GitHub (no son secretos). Ver docs/STAGING.md.
+Outputs:
+  STAGINGREGION: { Value: !Ref "AWS::Region" }
+  STAGINGINSTANCIA: { Value: !Ref Maquina }
+  STAGINGIMAGENES: { Value: !Ref Imagenes }
+  STAGINGDOCUMENTO: { Value: !Ref Publicar }
+  STAGINGROLPUBLICAR: { Value: !GetAtt RolPublicar.Arn }
+  STAGINGROLPEDIDOS: { Value: !GetAtt RolPedidos.Arn }
+  STAGINGROLHORARIOS: { Value: !GetAtt RolHorarios.Arn }
+  STAGINGHORARIOS: { Value: !Ref Horarios }

@@ -19,6 +19,8 @@ import { copyText } from "../features/chat/copyText";
 import { useSwipeToReply } from "../features/chat/useSwipeToReply";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
+import { ReplySuggestions } from "../features/replies/ReplySuggestions";
+import { useReplySuggestions } from "../features/replies/useReplySuggestions";
 import { useDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
 import { hasGroupLink, MessageText } from "../features/chat/MessageText";
@@ -26,8 +28,12 @@ import { batchReadReceipts } from "../features/messages/readReceipts";
 import { albumExpiryLabel, albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
 import { ShareAlbumMenu } from "../features/chat/ShareAlbumMenu";
 import { AiChip } from "../features/photos/AiChip";
+import { PhotoPreviewDialog } from "../features/photos/PhotoPreviewDialog";
+import { PASTE_KEYS, usePastedPhoto } from "../features/photos/usePastedPhoto";
+import { useDesktop } from "../features/desktop/useDesktop";
 import { ChatPhotoViewer } from "../features/messages/ChatPhotoViewer";
 import { useNewArrivals } from "../features/messages/useNewArrivals";
+import { useChatPlace, useReturnPlace } from "../features/messages/useChatPlace";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { useConversationActions } from "../features/messages/ConversationActions";
 import { ConversationHeaderMenu } from "../features/messages/ConversationHeaderMenu";
@@ -39,6 +45,8 @@ function addMessage(list: Dm[], message: Dm) {
   return list.some((m) => m.id === message.id) ? list : [...list, message].sort(compareDmOrder);
 }
 
+const LOAD_ERROR = "No se pudo cargar la charla.";
+
 /** Texto corto para la cita en el composer y en la burbuja. */
 function replyPreview(m: Dm) {
   const body = m.body?.trim() || null;
@@ -47,6 +55,9 @@ function replyPreview(m: Dm) {
   if (m.kind === "photo" || m.photo) return body ?? "Foto";
   return body ?? "Mensaje borrado";
 }
+
+/** Hasta cuántas páginas se piden, al volver al chat, para llegar al mensaje que se estaba viendo. */
+const PLACE_PAGES = 10;
 
 export function Conversation() {
   const { id = "" } = useParams();
@@ -61,11 +72,15 @@ function ConversationThread({ id }: { id: string }) {
   const nav = useNavigate();
   const goBack = useSectionBack("/mensajes");
   const enter = usePageTransition();
-  const [details, setDetails] = useState<{ id: string; other?: ChatContact; muted: boolean }>();
+  const [details, setDetails] = useState<{ id: string; other?: ChatContact; muted: boolean; unavailable?: boolean }>();
   const other = details?.id === id ? details.other : undefined;
   const muted = details?.id === id && details.muted;
+  /** No se le puede escribir: la charla queda para leer (y para reportar). */
+  const unavailable = details?.id === id && Boolean(details.unavailable);
   const { act, dialog, errorNotice } = useConversationActions(() => nav("/mensajes", { replace: true }));
   const [confirmed, setMessages] = useState<Dm[]>([]);
+  const latestConfirmed = useRef(confirmed);
+  latestConfirmed.current = confirmed;
   /** Si hay mensajes más viejos que los cargados (se piden con "Ver mensajes anteriores"). */
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -86,50 +101,96 @@ function ConversationThread({ id }: { id: string }) {
   const messageActions = useMessageActions(msgMenu, setMsgMenu);
   const swipeToReply = useSwipeToReply();
   const positionMessageMenu = useMessageMenuPosition(listRef, setMsgMenu);
-  const stickToBottom = useRef(true);
+  // Al volver del perfil, el chat queda donde estaba y no al final
+  const place = useReturnPlace(scope);
+  const stickToBottom = useRef(!place);
   const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardAfterSend(inputRef);
   const expiringNext = useRef(false);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const desktop = useDesktop();
+  // En la compu: la foto que se pegó o se arrastró al chat, hasta que se confirma
+  const [pastedPhoto, setPastedPhoto] = useState<{ file: File; chosen: number } | null>(null);
+  const draggingPhoto = usePastedPhoto({
+    enabled: Boolean(other) && !preparingPhoto,
+    onPhoto: (file, chosen) => { setError(""); setPhotoMenu(false); setPastedPhoto({ file, chosen }); },
+    onError: setError,
+  });
   const myId = me?.user.id;
   const albumNoticeTime = useAlbumNoticeTime(messages);
   // Los mensajes que llegan después de abrir el chat entran animados (el historial no)
   const [historyReady, setHistoryReady] = useState(false);
   const { arrivals, settle } = useNewArrivals(messages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
   const today = useChatToday();
+  const { replies, remember: rememberReply } = useReplySuggestions(messages, myId, id, historyReady);
 
   useEffect(() => {
     setPhotoMessageId(null);
     let alive = true;
     setReplyTo(null);
     setMessages([]);
-    let beforeHistory: Array<(messages: Dm[]) => Dm[]> | null = [];
+    // Mientras se pide el historial, los cambios que llegan se guardan para aplicarlos sobre la respuesta
+    let beforeHistory: Array<(messages: Dm[]) => Dm[]> | null = null;
     const receipts = batchReadReceipts(id);
     const applyMessageUpdate = (update: (messages: Dm[]) => Dm[]) => {
       beforeHistory?.push(update);
       setMessages(update);
     };
-    api<{ id: string; other?: ChatContact; muted: boolean }>(`/conversations/${id}`)
+    api<{ id: string; other?: ChatContact; muted: boolean; unavailable?: boolean }>(`/conversations/${id}`)
       .then((c) => alive && setDetails(c))
       .catch(() => nav("/mensajes", { replace: true }));
-    api<{ messages: Dm[]; hasMore: boolean }>(`/conversations/${id}/messages`).then((d) => {
-      if (!alive) return;
-      for (const m of d.messages) {
-        if (m.senderId === myId) privateOutbox.acknowledge(scope, m);
+    let request: AbortController | undefined;
+    /** Pide lo último de la charla. Al reconectar, conserva las páginas más viejas que ya se habían cargado. */
+    async function refreshHistory() {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      const updates: Array<(messages: Dm[]) => Dm[]> = [];
+      beforeHistory = updates;
+      try {
+        const d = await api<{ messages: Dm[]; hasMore: boolean }>(
+          `/conversations/${id}/messages`, { signal: controller.signal, cache: "no-store" },
+        );
+        if (controller.signal.aborted) return;
+        for (const m of d.messages) {
+          if (m.senderId === myId) privateOutbox.acknowledge(scope, m);
+        }
+        const oldest = d.messages[0];
+        const overlap = !!oldest && latestConfirmed.current.some((m) => m.id === oldest.id);
+        const keepOlder = d.hasMore && overlap;
+        setMessages((current) => {
+          const older = keepOlder ? current.filter((m) => compareDmOrder(m, oldest) < 0) : [];
+          const next = updates.reduce((list, update) => update(list), [...older, ...d.messages]).sort(compareDmOrder);
+          // Si no cambió nada, la lista queda como está: redibujarla podía mover la vista mientras alguien sube
+          return JSON.stringify(next) === JSON.stringify(current) ? current : next;
+        });
+        setHistoryReady(true);
+        // Si se conservan páginas más viejas, ya se sabe si hay algo antes de ellas
+        if (!keepOlder) setHasMore(d.hasMore);
+        setError((current) => (current === LOAD_ERROR ? "" : current));
+        // Al abrir el chat (o si llegó más de una página), marcá también los mensajes anteriores a esta página.
+        if (oldest && d.hasMore && !overlap) receipts.includeOlderMessages(oldest.id);
+        receipts.schedule(...d.messages.filter((m) => m.senderId !== myId && !m.readAt).map((m) => m.id));
+      } catch {
+        if (!controller.signal.aborted) setError(LOAD_ERROR);
+      } finally {
+        if (request === controller) {
+          request = undefined;
+          beforeHistory = null;
+        }
       }
-      const history = beforeHistory?.reduce((list, update) => update(list), d.messages) ?? d.messages;
-      const loaded = [...history].sort(compareDmOrder);
-      beforeHistory = null;
-      setMessages(loaded);
-      setHistoryReady(true);
-      setHasMore(d.hasMore);
-      // Al abrir el chat, marcá también los mensajes anteriores a la página de historial.
-      const oldestLoaded = d.messages[0];
-      if (oldestLoaded && d.hasMore) receipts.includeOlderMessages(oldestLoaded.id);
-      receipts.schedule(...loaded.filter((message) => message.senderId !== myId && !message.readAt).map(({ id }) => id));
-    }).catch(() => { beforeHistory = null; if (alive) setError("No se pudo cargar la charla."); });
+    }
+    void refreshHistory();
     const s = getSocket();
+    // Lo que pasa sin conexión en vivo no llega después: al volver (o si la primera conexión tardó más que el
+    // historial), se pide de nuevo.
+    let connectedBefore = s.connected;
+    const onConnect = () => {
+      if (connectedBefore || !request) void refreshHistory();
+      connectedBefore = true;
+    };
+    s.on("connect", onConnect);
     const onMsg = (m: Dm) => {
       if (m.conversationId !== id) return;
       if (m.senderId === myId) privateOutbox.acknowledge(scope, m);
@@ -195,6 +256,8 @@ function ConversationThread({ id }: { id: string }) {
     return () => {
       stopWatching();
       alive = false;
+      request?.abort();
+      s.off("connect", onConnect);
       receipts.close();
       s.off("reaction", onReaction);
       s.off(DM_EVENTS.message, onMsg);
@@ -227,6 +290,8 @@ function ConversationThread({ id }: { id: string }) {
     try {
       const query = new URLSearchParams({ before: oldest.createdAt, beforeId: oldest.id });
       const page = await api<{ messages: Dm[]; hasMore: boolean }>(`/conversations/${id}/messages?${query}`);
+      // Si mientras tanto se recargó la charla y ese mensaje ya no está, esta página dejaría un hueco
+      if (!latestConfirmed.current.some((m) => m.id === oldest.id)) return;
       const list = listRef.current;
       const anchor = document.getElementById(`dm-${oldest.id}`);
       const top = anchor?.getBoundingClientRect().top;
@@ -251,7 +316,40 @@ function ConversationThread({ id }: { id: string }) {
     if (list && stickToBottom.current) list.scrollTop = list.scrollHeight;
   }
 
+  /** Al volver, trae páginas anteriores hasta la del mensaje que se estaba viendo. */
+  async function findOlder(messageId: string) {
+    if (!historyReady || !hasMore) return false;
+    let list = confirmed;
+    let more = true;
+    for (let i = 0; more && list[0] && i < PLACE_PAGES; i++) {
+      const query = new URLSearchParams({ before: list[0].createdAt, beforeId: list[0].id });
+      const page = await api<{ messages: Dm[]; hasMore: boolean }>(`/conversations/${id}/messages?${query}`).catch(() => null);
+      if (!page) break;
+      const known = new Set(list.map((m) => m.id));
+      list = [...page.messages.filter((m) => !known.has(m.id)), ...list].sort(compareDmOrder);
+      more = page.hasMore;
+      if (page.messages.some((m) => m.id === messageId)) {
+        flushSync(() => {
+          setMessages((current) => {
+            const now = new Set(current.map((m) => m.id));
+            return [...list.filter((m) => !now.has(m.id)), ...current].sort(compareDmOrder);
+          });
+          setHasMore(more);
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+
   useLayoutEffect(followLatestMessage, [messages, typing]);
+  useChatPlace({
+    scope, place, listRef, prefix: "dm-", loaded: historyReady, atEnd: () => stickToBottom.current, find: findOlder,
+    toEnd: () => {
+      stickToBottom.current = true;
+      followLatestMessage();
+    },
+  });
   // Al abrir el teclado, lo último que se veía queda pegado al campo de texto; y si estabas al final, seguís al final
   // aunque crezca el campo de texto
   useBottomAnchor(listRef, stickToBottom, { followWhenStuck: true });
@@ -281,6 +379,12 @@ function ConversationThread({ id }: { id: string }) {
     inputRef.current?.focus();
   }
 
+  /** Una respuesta sugerida va al campo para editarla o mandarla: nunca se manda sola. */
+  function pickReply(reply: string, focus: boolean) {
+    onType(reply);
+    if (focus) inputRef.current?.focus({ preventScroll: true });
+  }
+
   function jumpTo(messageId: string) {
     const el = document.getElementById(`dm-${messageId}`);
     if (!el) return;
@@ -297,6 +401,8 @@ function ConversationThread({ id }: { id: string }) {
     keyboard.restore();
     setError("");
     setText("");
+    // Una cita contesta a otro mensaje, no al último
+    if (!replyTo) rememberReply(body);
     enqueue(body);
   }
 
@@ -513,7 +619,7 @@ function ConversationThread({ id }: { id: string }) {
                   {msgMenu === m.id && (
                     <div className={`menu menu--bubble ${mine ? "" : "menu--bubble-theirs"}`} id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
                       <ReactionPicker current={myReaction(m.reactions ?? [], myId)} onPick={(k) => react(m, k)} />
-                      {!albumNotice && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
+                      {!albumNotice && !unavailable && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
                       {!albumNotice && m.body && <button role="menuitem" onClick={() => void copyMessage(m.body!)}>Copiar</button>}
                       {mine && !albumNotice && <button role="menuitem" className="danger" onClick={() => unsend(m)}>Desenviar (se borra para los dos)</button>}
                     </div>
@@ -527,7 +633,7 @@ function ConversationThread({ id }: { id: string }) {
               {startsDay && <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(sentAt)}</time>}
               {gesture ? (
                 // Se desliza la fila entera para responder, no solo el globo
-                <div className="bubble-row message-swipe" {...swipeToReply(() => startReply(m))}>
+                <div className="bubble-row message-swipe" {...(!unavailable && swipeToReply(() => startReply(m)))}>
                   <span className="swipe-reply" aria-hidden="true"><ReplyIcon /></span>
                   {bubble}
                 </div>
@@ -537,12 +643,19 @@ function ConversationThread({ id }: { id: string }) {
         })}
         {lastSeen && messages[messages.length - 1]?.id === lastMine.id && <p className="seen">Visto</p>}
         {typing && <div className="bubble typing" aria-label="Está escribiendo"><i /><i /><i /></div>}
+        {replies.length > 0 && (
+          // Con algo escrito no se ofrecen, para no pisarlo; si lo escrito es una sugerencia tal cual, se puede cambiar por otra
+          <ReplySuggestions key={messages[messages.length - 1]?.id} options={replies} text={text} hidden={Boolean(replyTo) || (text !== "" && !replies.includes(text))} onPick={pickReply} />
+        )}
       </div>
 
       {error && <div className="notice notice--error" role="alert">{error}</div>}
       {copied && <div className="notice notice--info" role="status">{copied}</div>}
       {preparingPhoto && <p className="notice muted small" role="status">Preparando foto…</p>}
 
+      {unavailable ? (
+        <p className="composer composer--unavailable" role="status">Este perfil no está disponible.</p>
+      ) : (
       <form className="composer" onSubmit={send}>
         {photoMenu === "album" && other && (
           <ShareAlbumMenu userId={other.id} name={other.name} onBack={() => setPhotoMenu("options")} />
@@ -556,6 +669,7 @@ function ConversationThread({ id }: { id: string }) {
             <button type="button" role="menuitem" onClick={() => setPhotoMenu("album")}>
               <LockIcon /> Álbum privado <span className="muted small">compartilo</span>
             </button>
+            {desktop && <p className="photo-menu__hint muted small">También podés arrastrar una foto al chat o pegarla con {PASTE_KEYS}.</p>}
           </div>
         )}
         {phrasesOpen && (
@@ -580,8 +694,8 @@ function ConversationThread({ id }: { id: string }) {
         )}
         <div className="composer__row">
           <div className="composer__action">
-            <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={preparingPhoto} aria-expanded={Boolean(photoMenu)} onClick={() => { setPhotoMenu((v) => (v ? false : "options")); setPhrasesOpen(false); }}>
-              <ImageIcon />
+            <button type="button" className="iconbtn photo-button" aria-label="Mandar foto" disabled={preparingPhoto} aria-expanded={Boolean(photoMenu)} onClick={() => { setPhotoMenu((v) => (v ? false : "options")); setPhrasesOpen(false); }}>
+              <ImageIcon />{desktop && <span>Foto</span>}
             </button>
           </div>
           <div className="composer__action">
@@ -604,7 +718,7 @@ function ConversationThread({ id }: { id: string }) {
             aria-label="Mensaje"
             rows={1}
             maxLength={2000}
-            placeholder="Escribí un mensaje…"
+            placeholder={desktop ? "Escribí un mensaje o pegá una foto…" : "Escribí un mensaje…"}
             value={text}
             onChange={(e) => onType(e.target.value)}
             onKeyDown={(e) => {
@@ -623,10 +737,16 @@ function ConversationThread({ id }: { id: string }) {
           </div>
         </div>
       </form>
+      )}
       </div>
 
       {openPhoto && <ChatPhotoViewer src={openPhoto} ai={openPhotoMessage?.photoAi} watermark={openPhotoMessage?.senderId !== myId} onClose={() => setPhotoMessageId(null)} />}
       {dialog}
+      {draggingPhoto && <div className="photo-drop" aria-hidden="true"><p><ImageIcon /> Soltá la foto acá</p></div>}
+      {pastedPhoto && other && (
+        <PhotoPreviewDialog {...pastedPhoto} to={<UserName name={other.name} />} canExpire onClose={() => setPastedPhoto(null)}
+          onSend={(file, expiring) => { expiringNext.current = expiring; void sendPhoto(file); inputRef.current?.focus(); }} />
+      )}
       {viewer && <ExpiringViewer src={viewer.src} seconds={viewer.seconds} ai={viewer.ai} onClose={() => setViewer(null)} />}
     </div>
   );

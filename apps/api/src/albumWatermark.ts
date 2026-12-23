@@ -1,5 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import sharp, { type Sharp } from "sharp";
+import type { Raw } from "./viewerMark.js";
 
 const BLOCK = 8;
 const MIN_STRENGTH = 2;
@@ -43,8 +44,11 @@ const pixels = (image: Sharp) => image.toColourspace("srgb").ensureAlpha().raw()
 
 /** Suma un coeficiente DCT de luminancia por bloque. Aplicarlo como una base espacial
  * evita calcular el resto de la transformada y conserva el alfa de la foto. */
-export async function markAlbumImage(image: Buffer, mark: Watermark) {
-  const { data, info: { width, height } } = await pixels(sharp(image, { limitInputPixels: MAX_PIXELS }));
+export async function markAlbumImage(image: Buffer | Raw, mark: Watermark) {
+  // Si viene de la marca visible ya son píxeles (y propios: se pueden escribir encima)
+  const { data, info: { width, height } } = Buffer.isBuffer(image)
+    ? await pixels(sharp(image, { limitInputPixels: MAX_PIXELS }))
+    : image;
   const columns = Math.ceil(width / BLOCK);
   const bits = pattern(mark, columns * Math.ceil(height / BLOCK));
   for (let top = 0; top < height; top += BLOCK) {
@@ -74,7 +78,7 @@ export async function markAlbumImage(image: Buffer, mark: Watermark) {
       }
     }
   }
-  return sharp(data, { raw: { width, height, channels: 4 } }).webp({ quality: 88 }).toBuffer();
+  return sharp(data, { raw: { width, height, channels: 4 } }).webp({ quality: 88, effort: 1 }).toBuffer();
 }
 
 const luma = (data: Buffer, i: number) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];

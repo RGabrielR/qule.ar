@@ -1,7 +1,8 @@
-import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { GROUP_TAG_COUNT, GROUP_TOPIC_TAGS, GROUP_ZONE_TAGS, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { classifyGroup, parseGroupSearch, type GroupSearchTerm } from "@mortero/shared/groupTopics";
 import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
-import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -9,7 +10,9 @@ import { aiOriginOf, aiOut } from "../aiOrigin.js";
 import { stripBidiControls } from "../names.js";
 import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
+import { profileNameMatches } from "../profileNameSearch.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
+import { env } from "../env.js";
 import { ageFrom, authorsFor, blockedWith, messageKey, newId, requireProfile, requireUser, thumbUrl, type AppEnv } from "../lib.js";
 import { inviteCandidates, parseInviteFilters } from "../inviteCandidates.js";
 import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
@@ -25,9 +28,10 @@ import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateG
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
 import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../groupAttachments.js";
-import { burnViewerMark } from "../viewerMark.js";
+import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
+import { canEnterDirectly, hasOpenEntry, nochebuenaGroupId } from "../openEntry.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
 
 const { group, groupMember, groupMessage, groupJoinRequest, groupInvite, groupPoll, groupPollVote, profile, user } = schema;
@@ -257,6 +261,9 @@ export async function closeGroup(groupId: string, reason: string) {
 
 // ---------- Listados ----------
 
+/** La foto del grupo está marcada como explícita: va solo si es así, y cada cliente la tapa según su configuración. */
+const explicitOut = (explicit: boolean | null) => explicit ? { photoExplicit: true as const } : {};
+
 /**
  * Mis grupos, como los chats: el general fijo arriba y después el del mensaje más nuevo. Con solicitudes
  * pendientes si modero y si hay mensajes sin leer. Todo sale de la fila del grupo y la de la membresía
@@ -266,7 +273,7 @@ groupRoutes.get("/groups", async (c) => {
   const u = c.get("user");
   const rows = await db
     .select({
-      id: group.id, name: group.name, description: group.description, tags: group.tags, isGeneral: group.isGeneral, photoKey: group.photoKey,
+      id: group.id, name: group.name, description: group.description, tags: group.tags, isGeneral: group.isGeneral, photoKey: group.photoKey, photoExplicit: group.photoExplicit,
       role: groupMember.role, muted: groupMember.muted, lastMessageAt: group.lastMessageAt, lastReadAt: groupMember.lastReadAt,
     })
     .from(groupMember)
@@ -277,9 +284,10 @@ groupRoutes.get("/groups", async (c) => {
   const counts = await memberCounts(ids);
   const pending = await pendingCounts(rows.filter((r) => canModerate(r.role)).map((r) => r.id));
   const mentions = await unreadGroupMentions(u.id);
-  return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
+  return c.json(rows.map(({ photoKey, photoExplicit, lastMessageAt, lastReadAt, ...r }) => ({
     ...r,
     photo: thumbUrl(photoKey),
+    ...explicitOut(photoExplicit),
     memberCount: counts.get(r.id) ?? 0,
     pendingCount: pending.get(r.id) ?? 0,
     lastMessageAt: lastMessageAt?.toISOString() ?? null,
@@ -293,6 +301,49 @@ groupRoutes.get("/groups", async (c) => {
 export const EXPLORE_PAGE = 60;
 /** Un grupo tiene movimiento si alguien escribió en los últimos días. */
 const ACTIVE_DAYS = 3;
+
+/** El nombre o la descripción sin tildes ni mayúsculas, como `plain` en groupTopics.ts. */
+const searchable = (column: typeof group.name | typeof group.description) =>
+  sql`translate(lower(coalesce(${column}, '')), 'áéíóúüñàèìòùâêîôûãõç', 'aeiouunaeiouaeiouaoc')`;
+
+const hasAnyTag = (tags: string[]) => sql`${group.tags} ?| array[${sql.join(tags.map((t) => sql`${t}`), sql`, `)}]::text[]`;
+
+/** ¿Este texto dice lo que se buscó? Una palabra conocida, entera y con o sin plural; el resto, en cualquier parte. */
+function says(column: SQL, term: GroupSearchTerm) {
+  if (!term.whole) return sql`${column} like ${`%${term.text.replace(/[%_\\]/g, "\\$&")}%`}`;
+  return sql`${column} ~ ${`\\m${term.text.replace(/[^\p{L}\p{N} ]/gu, "\\$&")}(s|es)?\\M`}`;
+}
+
+/**
+ * Lo que se escribió en el buscador, como condiciones: cada término vale si lo dice el nombre, la descripción o una
+ * etiqueta que significa lo mismo. `near` es cierto en los grupos que entran solo por ser de una zona vecina.
+ */
+function groupSearch(q: string) {
+  const { terms, nearOf } = parseGroupSearch(q);
+  const name = searchable(group.name);
+  const about = searchable(group.description);
+  const direct = terms.map((t) => or(says(name, t), says(about, t), t.tags.length ? hasAnyTag(t.tags) : undefined)!);
+  const matches = terms.map((t, i) => (t.near.length ? or(direct[i], hasAnyTag(t.near))! : direct[i]));
+  return {
+    nearOf,
+    where: and(...matches),
+    near: nearOf ? sql<boolean>`not (${and(...direct)})` : sql<boolean>`false`,
+    // Los que lo dicen en el nombre van antes que los que solo tienen la etiqueta
+    inName: terms.length ? sql<boolean>`(${and(...terms.map((t) => says(name, t)))})` : sql<boolean>`(true)`,
+  };
+}
+
+/** Temas y zonas: alcanza con uno de cada lista (un grupo no es de Salta y de Jujuy). Las demás, todas. */
+function tagConditions(tags: string[]) {
+  const topics = tags.filter((t) => GROUP_TOPIC_TAGS.has(t));
+  const zones = tags.filter((t) => GROUP_ZONE_TAGS.has(t));
+  const rest = tags.filter((t) => !GROUP_TOPIC_TAGS.has(t) && !GROUP_ZONE_TAGS.has(t));
+  return [
+    ...(topics.length ? [hasAnyTag(topics)] : []),
+    ...(zones.length ? [hasAnyTag(zones)] : []),
+    ...(rest.length ? [sql`${group.tags} @> ${JSON.stringify(rest)}::jsonb`] : []),
+  ];
+}
 
 /**
  * Todos los grupos, para explorar y pedir ingreso: los que tienen más gente primero, de a páginas.
@@ -308,14 +359,15 @@ groupRoutes.get("/groups/all", async (c) => {
   const offset = Math.max(0, Math.min(10_000, Number(c.req.query("offset")) || 0));
   const pageSize = Math.max(1, Math.min(300, Number(c.req.query("limit")) || EXPLORE_PAGE));
   const conds = [eq(group.isGeneral, false), isNull(group.removedAt)];
-  if (q) conds.push(or(ilike(group.name, `%${q}%`), ilike(group.description, `%${q}%`))!);
+  const search = q ? groupSearch(q) : null;
+  if (search?.where) conds.push(search.where);
   // Los que se sugieren al terminar el registro: con mensajes en los últimos días, así el pedido no queda en un grupo quieto
   if (c.req.query("activos") === "1") conds.push(gt(group.lastMessageAt, new Date(Date.now() - ACTIVE_DAYS * 86_400_000)));
-  if (tags.length) conds.push(sql`${group.tags} @> ${JSON.stringify(tags)}::jsonb`);
+  conds.push(...tagConditions(tags));
   // Cuenta con el índice de la clave de group_member (group_id, user_id)
   const members = sql<number>`(select count(*)::int from ${groupMember} where ${groupMember.groupId} = ${group.id})`;
-  const page = await db.select({ g: group, n: members }).from(group).where(and(...conds))
-    .orderBy(desc(members), desc(group.createdAt), asc(group.id))
+  const page = await db.select({ g: group, n: members, near: search?.near ?? sql<boolean>`false` }).from(group).where(and(...conds))
+    .orderBy(...(search?.nearOf ? [asc(search.near)] : []), ...(search ? [desc(search.inName)] : []), desc(members), desc(group.createdAt), asc(group.id))
     .limit(pageSize + 1)
     .offset(offset);
   const more = page.length > pageSize;
@@ -323,12 +375,15 @@ groupRoutes.get("/groups/all", async (c) => {
   const visible = page.slice(0, pageSize).filter((r) => !hiddenGroups.has(r.g.id)); // ocultos por precaución: varios reportes urgentes sin revisar
   const rows = visible.map((r) => r.g);
   const counts = new Map(visible.map((r) => [r.g.id, r.n]));
+  const near = new Set(visible.filter((r) => r.near).map((r) => r.g.id));
   const ids = rows.map((r) => r.id);
   const mine = ids.length
     ? await db.select().from(groupMember).where(and(eq(groupMember.userId, u.id), inArray(groupMember.groupId, ids)))
     : [];
   const roles = new Map(mine.map((m) => [m.groupId, m.role]));
   const states = await requestStateFor(u.id, ids);
+  const festive = ids.find((id) => id === nochebuenaGroupId() && !roles.has(id));
+  const openEntry = festive !== undefined && await canEnterDirectly(festive, u.id);
   const list = rows.map((g) => ({
     id: g.id,
     name: g.name,
@@ -336,15 +391,29 @@ groupRoutes.get("/groups/all", async (c) => {
     tags: g.tags,
     photo: thumbUrl(g.photoKey),
     photoAi: aiOut(g.photoAi),
+    ...explicitOut(g.photoExplicit),
     memberCount: counts.get(g.id) ?? 0,
     role: roles.get(g.id) ?? null,
     pending: states.get(g.id)?.pending ?? false,
     cooldownUntil: states.get(g.id)?.cooldownUntil ?? null,
+    near: near.has(g.id),
+    openEntry: openEntry && g.id === festive,
   }));
-  return c.json({ groups: list, nextOffset: more ? offset + pageSize : null });
+  // nearOf: la zona que se buscó, para separar los grupos de las zonas vecinas
+  return c.json({ groups: list, nextOffset: more ? offset + pageSize : null, nearOf: search?.nearOf ?? null });
 });
 
 // ---------- Crear, editar, borrar ----------
+
+/** Completa los temas y la zona que falten según el nombre y la descripción. Lo que eligió la persona no se toca. */
+export function withAutoTags(name: string, description: string | null | undefined, tags: string[]): string[] {
+  const { topics, zones } = classifyGroup(name, description);
+  return [...new Set([
+    ...tags,
+    ...(tags.some((t) => GROUP_TOPIC_TAGS.has(t)) ? [] : topics),
+    ...(tags.some((t) => GROUP_ZONE_TAGS.has(t)) ? [] : zones),
+  ])];
+}
 
 groupRoutes.post("/groups", async (c) => {
   const u = c.get("user");
@@ -357,7 +426,8 @@ groupRoutes.post("/groups", async (c) => {
   if (owned >= MAX_OWNED) throw new HTTPException(400, { message: `Podés ser dueño de hasta ${MAX_OWNED} grupos` });
   if (await groupNameTaken(data.name)) throw new HTTPException(409, { message: NAME_TAKEN });
   const id = newId();
-  await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags: data.tags ?? [], ownerId: u.id });
+  const tags = withAutoTags(data.name, data.description, data.tags ?? []);
+  await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags, topicsSetAt: new Date(), ownerId: u.id });
   await db.insert(groupMember).values({ groupId: id, userId: u.id, role: "owner" });
   forgetMemberCount(id);
   syncGroupRoom(u.id, id, true);
@@ -367,11 +437,12 @@ groupRoutes.post("/groups", async (c) => {
 groupRoutes.get("/groups/:id", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
-  // Las tres consultas no dependen entre sí: van juntas para que el grupo abra antes
-  const [counts, states, pendings] = await Promise.all([
+  // Las consultas no dependen entre sí: van juntas para que el grupo abra antes
+  const [counts, states, pendings, openEntry] = await Promise.all([
     memberCounts([g.id]),
     requestStateFor(u.id, [g.id]),
     canModerate(member?.role) ? pendingCounts([g.id]) : Promise.resolve(new Map<string, number>()),
+    member ? false : canEnterDirectly(g.id, u.id),
   ]);
   const state = states.get(g.id);
   const pending = pendings.get(g.id) ?? 0;
@@ -382,6 +453,7 @@ groupRoutes.get("/groups/:id", async (c) => {
     tags: g.tags,
     photo: thumbUrl(g.photoKey),
     photoAi: aiOut(g.photoAi),
+    ...explicitOut(g.photoExplicit),
     isGeneral: g.isGeneral,
     rules: g.spamRules,
     role: member?.role ?? null,
@@ -389,8 +461,12 @@ groupRoutes.get("/groups/:id", async (c) => {
     pending: state?.pending ?? false,
     pendingMessage: state?.pendingMessage ?? null,
     cooldownUntil: state?.cooldownUntil ?? null,
+    openEntry,
+    directEntry: canModerate(member?.role) && hasOpenEntry(g.id) ? (g.directEntryPaused ? "paused" : "open") : null,
     pendingCount: pending,
     photoPilot: Boolean(member && groupPhotoPilot(g)),
+    // Las fotos se habilitan solas al cumplir el criterio (ver groupPhotoRollout.ts)
+    photoAuto: env.GROUP_PHOTO_AUTO,
     photoUploadsPaused: g.photoUploadsPaused,
     audioPilot: Boolean(member && groupAudioPilot(g)),
     audioUploadsPaused: g.audioUploadsPaused,
@@ -424,7 +500,7 @@ groupRoutes.patch("/groups/:id", async (c) => {
     .set({
       ...(data.name !== undefined && { name: data.name }),
       ...(data.description !== undefined && { description: data.description ?? null }),
-      ...(data.tags !== undefined && { tags: data.tags }),
+      ...(data.tags !== undefined && { tags: data.tags, topicsSetAt: new Date() }),
       ...(data.rules && { spamRules: { ...DEFAULT_SPAM_RULES, ...data.rules } }),
     })
     .where(eq(group.id, g.id));
@@ -451,7 +527,7 @@ groupRoutes.post("/groups/:id/photo", async (c) => {
   } catch {
     throw new HTTPException(400, { message: "No pudimos leer esa imagen" });
   }
-  await db.update(group).set({ photoKey: key, photoAi }).where(eq(group.id, g.id));
+  await db.update(group).set({ photoKey: key, photoAi, photoExplicit: null }).where(eq(group.id, g.id));
   if (g.photoKey) await deleteImageUnlessEvidence(g.photoKey);
   return c.json({ photo: thumbUrl(key), photoAi });
 });
@@ -462,7 +538,7 @@ groupRoutes.delete("/groups/:id/photo", async (c) => {
   const { group: g, member } = await membership(c.req.param("id"), u.id);
   if (member?.role !== "owner") throw new HTTPException(403, { message: "Solo el dueño puede cambiar la foto del grupo" });
   if (g.photoKey) {
-    await db.update(group).set({ photoKey: null, photoAi: null }).where(eq(group.id, g.id));
+    await db.update(group).set({ photoKey: null, photoAi: null, photoExplicit: null }).where(eq(group.id, g.id));
     await deleteImageUnlessEvidence(g.photoKey);
   }
   return c.json({ photo: null });
@@ -491,6 +567,21 @@ groupRoutes.post("/groups/:id/requests", async (c) => {
     return c.json({ joined: true });
   }
   const state = (await requestStateFor(u.id, [g.id])).get(g.id);
+  // Las noches fuertes de las fiestas, a "Nadie brinda solo" se entra sin esperar (ver openEntry.ts)
+  const entered = await canEnterDirectly(g.id, u.id) && await db.transaction(async (tx) => {
+    // Con el grupo bloqueado se vuelve a mirar: si lo acaban de cortar, este pedido sigue como solicitud
+    const { directEntryPaused } = await lockActiveGroup(tx, g.id);
+    if (directEntryPaused) return false;
+    await addMember(tx, g.id, u.id, null, new Date());
+    return true;
+  });
+  if (entered) {
+    forgetMemberCount(g.id);
+    syncGroupRoom(u.id, g.id, true);
+    // A quien modera se le avisa solo si se resolvió una solicitud: esa noche puede entrar mucha gente
+    if (state?.pending) await notifyAdmissionMods(g.id);
+    return c.json({ joined: true });
+  }
   if (state?.pending) throw new HTTPException(409, { message: "Ya mandaste una solicitud" });
   if (state?.cooldownUntil) {
     const d = new Date(state.cooldownUntil).toLocaleDateString("es-AR", { day: "numeric", month: "long" });
@@ -648,9 +739,10 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Bloquea primero el grupo: aceptar una solicitud y aceptar una invitación pueden modificar las mismas filas en distinto orden. */
 async function lockActiveGroup(tx: Transaction, groupId: string) {
-  const [active] = await tx.select({ id: group.id }).from(group)
+  const [active] = await tx.select({ id: group.id, directEntryPaused: group.directEntryPaused }).from(group)
     .where(and(eq(group.id, groupId), isNull(group.removedAt))).for("no key update");
   if (!active) throw new HTTPException(404, { message: "Ese grupo ya no existe" });
+  return active;
 }
 
 /** Evita que cambie el rol mientras el moderador resuelve el ingreso. */
@@ -758,14 +850,14 @@ groupRoutes.get("/groups/invitable/:uid", async (c) => {
   const u = c.get("user");
   const target = c.req.param("uid");
   const rows = await db
-    .select({ id: group.id, name: group.name, photoKey: group.photoKey })
+    .select({ id: group.id, name: group.name, photoKey: group.photoKey, photoExplicit: group.photoExplicit })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
     .where(and(eq(groupMember.userId, u.id), inArray(groupMember.role, ["owner", "moderator"]), eq(group.isGeneral, false), isNull(group.removedAt)))
     .orderBy(asc(group.name));
   if (target === u.id || (await blockedWith(u.id)).has(target)) return c.json([]);
   const states = await inviteStateFor(target, rows.map((r) => r.id));
-  return c.json(rows.map(({ photoKey, ...r }) => ({ ...r, photo: thumbUrl(photoKey), state: states.get(r.id) ?? null })));
+  return c.json(rows.map(({ photoKey, photoExplicit, ...r }) => ({ ...r, photo: thumbUrl(photoKey), ...explicitOut(photoExplicit), state: states.get(r.id) ?? null })));
 });
 
 groupRoutes.post("/groups/:id/invites", async (c) => {
@@ -847,7 +939,7 @@ groupRoutes.delete("/groups/:id/invites/:iid", async (c) => {
 groupRoutes.get("/invites", requireUser, requireProfile, async (c) => {
   const u = c.get("user");
   const rows = await db
-    .select({ id: groupInvite.id, invitedBy: groupInvite.invitedBy, createdAt: groupInvite.createdAt, groupId: group.id, name: group.name, description: group.description, photoKey: group.photoKey })
+    .select({ id: groupInvite.id, invitedBy: groupInvite.invitedBy, createdAt: groupInvite.createdAt, groupId: group.id, name: group.name, description: group.description, photoKey: group.photoKey, photoExplicit: group.photoExplicit })
     .from(groupInvite)
     .innerJoin(group, eq(group.id, groupInvite.groupId))
     .where(and(eq(groupInvite.userId, u.id), eq(groupInvite.status, "pending"), isNull(group.removedAt)))
@@ -859,7 +951,7 @@ groupRoutes.get("/invites", requireUser, requireProfile, async (c) => {
   return c.json(visible.map((r) => ({
     id: r.id,
     createdAt: r.createdAt.toISOString(),
-    group: { id: r.groupId, name: r.name, description: r.description, photo: thumbUrl(r.photoKey), memberCount: counts.get(r.groupId) ?? 0 },
+    group: { id: r.groupId, name: r.name, description: r.description, photo: thumbUrl(r.photoKey), ...explicitOut(r.photoExplicit), memberCount: counts.get(r.groupId) ?? 0 },
     invitedBy: (r.invitedBy && authors.get(r.invitedBy)) || null,
   })));
 });
@@ -897,15 +989,25 @@ groupRoutes.post("/invites/:iid/:decision{accept|decline}", requireUser, require
 /** De a 25, como la grilla de Gente: la información del grupo no trae cientos de integrantes de una. */
 const MEMBER_PAGE = 25;
 
+/** Con `q` busca por nombre entre todos los integrantes, no solo en la página que se ve. */
 groupRoutes.get("/groups/:id/members", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
   if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
   const offset = parse(z.coerce.number().int().min(0), c.req.query("offset") ?? 0);
+  const q = parse(z.string().trim().max(60), c.req.query("q") ?? "");
+  if (q) {
+    // En General está toda la app: ahí no se busca gente así
+    if (g.isGeneral) throw new HTTPException(400, { message: "En este grupo no se puede buscar" });
+    await limit(u.id, "groupMemberSearch");
+  }
+  const named = q
+    ? exists(db.select({ one: sql`1` }).from(profile).where(and(eq(profile.userId, groupMember.userId), profileNameMatches(q, "%"))))
+    : undefined;
   const rows = await db
     .select()
     .from(groupMember)
-    .where(eq(groupMember.groupId, g.id))
+    .where(and(eq(groupMember.groupId, g.id), named))
     .orderBy(
       sql`case ${groupMember.role} when 'owner' then 0 when 'moderator' then 1 else 2 end`,
       asc(groupMember.joinedAt),
@@ -1188,6 +1290,16 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
   return c.json({ message: msg, reasons: slot.reasons, intervalSeconds: slot.intervalSeconds });
 });
 
+// Cortar o reabrir el ingreso directo a "Nadie brinda solo" en el momento, sin reiniciar el API (ver openEntry.ts)
+groupRoutes.put("/groups/:id/direct-entry", async (c) => {
+  const { group: g } = await requireMod(c.req.param("id"), c.get("user").id);
+  if (!hasOpenEntry(g.id)) throw new HTTPException(404, { message: "Hoy este grupo no tiene ingreso directo" });
+  const { paused } = parse(z.object({ paused: z.boolean() }), await c.req.json());
+  await db.update(group).set({ directEntryPaused: paused }).where(eq(group.id, g.id));
+  await notifyMods(g.id, "group:direct-entry", { groupId: g.id, paused });
+  return c.json({ paused });
+});
+
 groupRoutes.put("/groups/:id/photo-pilot", async (c) => {
   const { group: g } = await requireMod(c.req.param("id"), c.get("user").id);
   if (!groupPhotoPilot(g)) return c.notFound();
@@ -1328,12 +1440,14 @@ groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
   const viewer = c.get("user").id;
   const key = await canOpenGroupAttachment("photo", groupId, messageId, viewer);
   if (!key) return c.notFound();
-  const image = await readImage(key);
-  // El estado puede cambiar mientras se obtiene el archivo del almacenamiento.
-  if (!image || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   // A quien no la mandó le llega con su nombre escrito en la foto (ver viewerMark.ts)
   const [sent] = await db.select({ userId: groupMessage.userId }).from(groupMessage).where(eq(groupMessage.id, messageId));
-  const body = sent?.userId === viewer ? image : await burnViewerMark(image, await viewerLabel(viewer));
+  const read = () => readImage(key);
+  const body = sent?.userId === viewer
+    ? await read()
+    : await markedPhoto({ fileKey: key, label: await heldLabel(viewer, viewerLabel), keep: true, read });
+  // El estado puede cambiar mientras se lee y se marca la foto.
+  if (!body || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp" });
 });
 
@@ -1451,7 +1565,7 @@ groupRoutes.get("/groups/:id/messages/:mid/audio/video", async (c) => {
     .where(and(eq(schema.groupMessage.id, messageId), eq(schema.groupMessage.userId, viewer)));
   if (!own) throw new HTTPException(403, { message: "Solo podés guardar tus propios audios." });
   await limit(viewer, "audioSave");
-  const video = await groupAudioVideo(key, await viewerLabel(viewer)).catch((error) => {
+  const video = await groupAudioVideo(key, await viewerLabel(viewer, { time: true })).catch((error) => {
     if (error instanceof AudioBusyError) throw new HTTPException(503, { message: error.message });
     throw error;
   });

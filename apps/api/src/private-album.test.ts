@@ -201,6 +201,26 @@ test("accesos al álbum privado", async (t) => {
     assert.notDeepEqual(Buffer.from(await sharedPoster.arrayBuffer()), Buffer.from(await ownerPoster.arrayBuffer()));
   });
 
+  await t.test("con la copia marcada ya guardada, quitar el acceso corta al toque", async () => {
+    const { markedPhotosStats } = await import("./markedPhotos.js");
+    const see = async () => {
+      const res = await request(photoItem.url, person);
+      return { status: res.status, cache: res.headers.get("cache-control"), body: Buffer.from(await res.arrayBuffer()) };
+    };
+    await giveAccess(owner, person);
+    const first = await see();
+    assert.equal(first.status, 200);
+    assert.ok(markedPhotosStats().copies > 0);
+    const again = await see();
+    assert.deepEqual(again.body, first.body);
+    assert.equal(again.cache, "no-store");
+
+    await request(`/api/album/grants/${person.id}`, owner, { method: "DELETE" });
+    assert.equal((await see()).status, 404);
+    await giveAccess(owner, person);
+    assert.equal((await see()).status, 200);
+  });
+
   await t.test("quitar un acceso conserva los demás", async () => {
     await giveAccess(owner, person);
     await giveAccess(owner, other);
@@ -286,7 +306,9 @@ test("accesos al álbum privado", async (t) => {
     evidence.append("details", "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo.");
     evidence.append("file", new File([capture], "captura.webp", { type: "image/webp" }));
     assert.equal((await request("/api/reports", owner, { method: "POST", body: evidence })).status, 200);
-    const [attachment] = await db.select().from(schema.report).where(eq(schema.report.details, "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo."));
+    // El detalle se guarda cifrado: se busca después de leerlo
+    const attachment = (await db.select().from(schema.report))
+      .find((r) => r.details === "Captura adjunta al reportar. Cuenta qué pasó, dónde fue y cuándo, con el largo que pide un reporte para poder revisarlo.")!;
     assert.ok(attachment.captureKey);
     const stored = await getRawBlob(attachment.captureKey);
     assert.ok(stored && isEncryptedBlob(stored));

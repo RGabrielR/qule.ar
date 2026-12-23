@@ -3,9 +3,10 @@ import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { aiOut, type AiOrigin } from "./aiOrigin.js";
-import { auth, type AuthUser } from "./auth.js";
+import type { AuthUser } from "./auth.js";
 import { db, schema } from "./db/index.js";
 
+import { sessionFor } from "./session.js";
 import { isOnline } from "./shared.js";
 import { needsEmailVerification } from "./verification.js";
 
@@ -16,7 +17,7 @@ export type AppEnv = { Variables: { user: AuthUser; profile: Profile | null } };
 
 /** Exige sesión. Deja `user` y `profile` (puede ser null si falta completar el perfil). */
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
-  const s = await auth.api.getSession({ headers: c.req.raw.headers });
+  const s = await sessionFor(c.req.raw.headers);
   if (!s) throw new HTTPException(401, { message: "Tenés que iniciar sesión" });
   if (needsEmailVerification(s.user)) {
     // Conservamos la sesión para confirmar el mail y el acceso al borrado de la propia cuenta.
@@ -106,6 +107,16 @@ export const blurFor = (viewer: { userId: string; hideExplicit: boolean }, owner
 export const LINKS_MIN_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
 export const canOpenLinks = (sentAt: Date, accountCreatedAt: Date) =>
   sentAt.getTime() - accountCreatedAt.getTime() >= LINKS_MIN_ACCOUNT_AGE_MS;
+
+/**
+ * Si no se le puede escribir a alguien porque su cuenta está suspendida. A quien le escribe se le dice solo que el
+ * perfil no está disponible, igual que en el perfil: nunca que está suspendido.
+ */
+export async function isUnavailable(userId: string) {
+  const [p] = await db.select({ suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil })
+    .from(profile).where(eq(profile.userId, userId));
+  return !p || isSuspended(p);
+}
 
 /**
  * Nombre, edad y foto principal (pública) de varios usuarios. La edad va null si la persona eligió no mostrarla,

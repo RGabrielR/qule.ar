@@ -1,0 +1,40 @@
+name: Pedir el entorno de prueba
+description: Que se prenda en otro horario, para probar algo
+title: "Prueba: "
+labels: ["entorno-de-prueba"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        De lunes a viernes de 18 a 21 ya está prendido: para ese horario no hace falta pedirlo.
+        Alguien del equipo lo aprueba y se prende solo.
+  - type: input
+    id: dia
+    attributes:
+      label: Día
+      description: Con año, mes y día. Hasta 14 días para adelante.
+      placeholder: "2026-12-28"
+    validations:
+      required: true
+  - type: input
+    id: hora
+    attributes:
+      label: Desde qué hora
+      description: Hora argentina, de 00:00 a 23:59.
+      placeholder: "15:00"
+    validations:
+      required: true
+  - type: dropdown
+    id: horas
+    attributes:
+      label: Cuánto tiempo
+      options: ["1 hora", "2 horas", "3 horas"]
+    validations:
+      required: true
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué querés probar
+      placeholder: "El PR #123, desde un iPhone"
+    validations:
+      required: true

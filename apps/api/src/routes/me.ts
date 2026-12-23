@@ -1,8 +1,9 @@
-import { MAX_AGE, MIN_AGE } from "@mortero/shared/age";
+import { isImpossibleAge, MAX_AGE, MIN_AGE } from "@mortero/shared/age";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { mailEnabled } from "../mail.js";
+import { nochebuenaGroupId } from "../openEntry.js";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -11,14 +12,14 @@ import { db, schema } from "../db/index.js";
 import { aiOriginOf } from "../aiOrigin.js";
 import { ageFrom, mediaOut, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { syncGroupRoom } from "../realtime.js";
-import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, saveImage, saveVideo, videoEnabled, videoFile } from "../storage.js";
+import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, reportCapturesEnabled, saveImage, saveVideo, videoEnabled, videoFile } from "../storage.js";
 import { googleEnabled } from "../auth.js";
 import { env } from "../env.js";
 import { issueChallenge } from "../botCheck.js";
 import { needsEmailVerification } from "../verification.js";
 import { hasAlbumAccess } from "./premium.js";
-import { markAlbumImage, parseWatermarkKey, type Watermark } from "../albumWatermark.js";
-import { burnViewerMark } from "../viewerMark.js";
+import { parseWatermarkKey, type Watermark } from "../albumWatermark.js";
+import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { defaultAlbum, MAX_ALBUM_ITEMS, myAlbums, renumberPhotos } from "../albums.js";
 
@@ -78,10 +79,10 @@ export const meRoutes = new Hono<AppEnv>();
 // passwordReset: sin mails configurados no ofrecemos recuperar la contraseña (en desarrollo sí: el mail sale por consola)
 meRoutes.get("/config", (c) => c.json({
   google: googleEnabled,
-  reportCapture: Boolean(albumWatermarkKey),
+  reportCapture: reportCapturesEnabled(),
   passwordReset: mailEnabled || process.env.NODE_ENV !== "production",
   // El grupo de Nochebuena compartida (ver features/awareness en la web). Sin él no sale el aviso ni los colores.
-  nochebuenaGroup: process.env.NOCHEBUENA_GROUP_ID?.trim() || null,
+  nochebuenaGroup: nochebuenaGroupId(),
 }));
 
 // Desafío anti-bots para crear una cuenta con mail (ver botCheck.ts). bits 0: no hace falta.
@@ -136,22 +137,24 @@ meRoutes.get("/files/:key", requireUserForFiles, async (c) => {
     : undefined;
   // Foto privada ajena (de álbum, miniatura de un video, o que te mandaron por privado): lleva escrito quién la mira
   const visibleMark = (ph?.isPrivate && ph.userId !== viewer) || (dm && dm.senderId !== viewer) || (pq && pq.ownerId !== viewer)
-    ? await viewerLabel(viewer)
+    ? await heldLabel(viewer, viewerLabel)
     : undefined;
   // La portada es para perfiles. En un álbum compartido servimos la variante completa
   // marcada para que la señal corresponda a una referencia que Moderación puede verificar.
-  return sendImage(c, key, watermark && variant === "cover" ? undefined : variant, noStore || Boolean(visibleMark), watermark, visibleMark);
+  return sendImage(c, key, watermark && variant === "cover" ? undefined : variant, noStore || Boolean(visibleMark), watermark, visibleMark,
+    // Lo que se promete que desaparece (fotos temporales y "para ya") no queda guardado ni un rato
+    !(dm?.expiring || pq));
 });
 
 async function sendImage(
   c: Context<AppEnv>, key: string, variant: Parameters<typeof readImage>[1], noStore: boolean,
-  watermark?: Watermark, visibleMark?: string,
+  watermark?: Watermark, visibleMark?: string, keep = false,
 ) {
-  const buf = await readImage(key, variant);
-  if (!buf) return c.notFound();
-  // Primero la marca visible con quién mira y después la invisible de Moderación (que tiene que quedar intacta)
-  const marked = visibleMark ? await burnViewerMark(buf, visibleMark) : buf;
-  const body = watermark ? await markAlbumImage(marked, watermark) : marked;
+  const read = () => readImage(key, variant);
+  const body = visibleMark
+    ? await markedPhoto({ fileKey: key, variant, label: visibleMark, watermark, keep, read })
+    : await read();
+  if (!body) return c.notFound();
   return c.body(new Uint8Array(body), 200, {
     "Content-Type": "image/webp",
     "Cache-Control": noStore ? "no-store" : "private, max-age=31536000, immutable",
@@ -220,13 +223,35 @@ meRoutes.put("/me/profile", requireUser, async (c) => {
       syncGroupRoom(u.id, general.id, true);
     }
   } else {
-    // La fecha de nacimiento no se puede cambiar después del alta
+    // La fecha de nacimiento no se puede cambiar después del alta (salvo una imposible: ver /me/birthdate)
     const { birthdate: _ignored, acceptTerms: _a, ...rest } = data;
     await db.update(profile).set({ ...rest, updatedAt: new Date() }).where(eq(profile.userId, u.id));
     checkMinorSignals({ userId: u.id, name: rest.displayName }, { "el nombre": rest.displayName, "la descripción": rest.about })
       .catch((e) => console.error("checkMinorSignals", e));
   }
   return c.json({ ok: true });
+});
+
+/**
+ * Corregir una fecha de nacimiento imposible (más de MAX_AGE años), de cuentas creadas antes de que hubiera un tope.
+ * Es la única forma de cambiarla, y sirve una sola vez: con una edad posible, la fecha vuelve a quedar fija.
+ */
+meRoutes.put("/me/birthdate", requireUser, requireProfile, async (c) => {
+  const u = c.get("user");
+  const current = c.get("profile")!.birthdate;
+  const fixed = "Tu fecha de nacimiento no se puede cambiar";
+  if (!isImpossibleAge(ageFrom(current))) throw new HTTPException(409, { message: fixed });
+  const parsed = z.object({ birthdate: z.iso.date() }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) throw new HTTPException(400, { message: "Falta la fecha de nacimiento" });
+  const { birthdate } = parsed.data;
+  const age = ageFrom(birthdate);
+  if (age < MIN_AGE) throw new HTTPException(403, { message: `${APP_NAME} es solo para mayores de 18` });
+  if (age > MAX_AGE) throw new HTTPException(400, { message: "Revisá el año de tu fecha de nacimiento" });
+  // Se compara con la fecha que se leyó: si llegan dos pedidos juntos, vale uno solo
+  const saved = await db.update(profile).set({ birthdate, updatedAt: new Date() })
+    .where(and(eq(profile.userId, u.id), eq(profile.birthdate, current))).returning({ id: profile.userId });
+  if (!saved.length) throw new HTTPException(409, { message: fixed });
+  return c.json({ age });
 });
 
 /** Aceptar la versión vigente de los términos (para cuentas creadas antes, o cuando cambian). */

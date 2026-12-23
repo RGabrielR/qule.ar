@@ -1,5 +1,5 @@
 import { groupTagsFromQuery } from "@mortero/shared/groupTags";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { loadedCount, useRememberScroll } from "../features/navigation/viewMemory";
 import { api, getSocket, ROLE_LABEL, upload, type GroupListing, type MyGroup } from "../api";
@@ -25,7 +25,7 @@ import { useMessageMenuPosition } from "../useMessageMenuPosition";
 
 /** Tiene que coincidir con EXPLORE_PAGE en apps/api/src/routes/groups.ts */
 const GROUPS_PAGE = 60;
-type GroupPage = { groups: GroupListing[]; nextOffset: number | null };
+type GroupPage = { groups: GroupListing[]; nextOffset: number | null; nearOf?: string | null };
 
 export function Groups() {
   const [params, setParams] = useSearchParams();
@@ -39,6 +39,7 @@ export function Groups() {
   const [resultKey, setResultKey] = useState<string | null>(null);
   const [tagFilterOpen, setTagFilterOpen] = useState(false);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [nearOf, setNearOf] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   // La búsqueda y las etiquetas van en la dirección para recuperarlas al volver de un grupo.
   const q = params.get("q") ?? "";
@@ -101,6 +102,7 @@ export function Groups() {
         if (currentKey.current !== searchKey) return;
         setAll(r.groups);
         setNextOffset(r.nextOffset);
+        setNearOf(r.nearOf ?? null);
         setResultKey(searchKey);
       }).catch(() => {});
   }, [query, searchKey]);
@@ -191,7 +193,7 @@ export function Groups() {
               <GroupRow key={g.id} group={g} className={className} style={style} positionMenu={positionMenu}
                 selecting={selecting} selected={selecting && !!selected?.has(g.id)} onSelect={() => toggle(g.id)}
                 onAction={(action) => action === "leave" ? setLeaving(g) : void setMuted([g], !g.muted)}>
-                <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear />
+                <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} general={g.isGeneral} appear />
                 <div className="gcard__text">
                   <div className="gcard__top">
                     <b>{g.name}</b>
@@ -224,7 +226,7 @@ export function Groups() {
       ) : (
         <>
           <div className="searchbar group-search">
-            <input className="input" type="search" placeholder="Buscar grupos…" value={q} onChange={(e) => setSearch(e.target.value, tags)} aria-label="Buscar grupos" />
+            <input className="input" type="search" placeholder="Tema, zona o nombre…" value={q} onChange={(e) => setSearch(e.target.value, tags)} aria-label="Buscar grupos" />
             <button type="button" className={tags.length ? "btn btn--primary" : "btn"} aria-haspopup="dialog"
               aria-label={tags.length ? `Filtrar por etiquetas · ${tags.length}` : "Filtrar por etiquetas"} onClick={() => setTagFilterOpen(true)}>
               <HashIcon />{tags.length > 0 && <span>{tags.length}</span>}
@@ -238,11 +240,15 @@ export function Groups() {
             </div>
           ) : (
             <ul className="glist">
-              {visible.map((g) => {
+              {visible.map((g, i) => {
                 const { className, style } = arriveAll(g.id);
+                // Los de zonas vecinas vienen al final, con su título
+                const firstNear = g.near && !visible[i - 1]?.near;
                 return (
-                <li key={g.id} className={`gcard gcard--static ${className}`} style={style}>
-                  <GroupAvatar name={g.name} photo={g.photo} appear />
+                <Fragment key={g.id}>
+                {firstNear && <li className="glist__near"><h2 className="subhead">Cerca de {nearOf}</h2></li>}
+                <li className={`gcard gcard--static ${className}`} style={style}>
+                  <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} appear />
                   <div className="gcard__text">
                     <Link className="gcard__details" to={`/grupos/${g.id}${g.role ? "/info" : ""}`}>
                       <b>{g.name}</b>
@@ -257,6 +263,7 @@ export function Groups() {
                     <JoinButton g={g} onChange={() => { loadAll(shown); refreshGroups("refresh"); }} />
                   </div>
                 </li>
+                </Fragment>
                 );
               })}
               {nextOffset != null && (
@@ -302,6 +309,8 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Mientras se crea no se puede cerrar: el grupo se crearía igual aunque se haya tocado Cancelar
+  const close = () => { if (!busy) onClose(); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -313,6 +322,8 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
       // El grupo ya está creado: si la foto falla, se puede volver a poner desde la info del grupo
       if (photo) await upload(`/groups/${id}/photo`, photo.file, photo.aiFields).catch(() => {});
       refreshGroups("refresh");
+      // En compu la lista sigue montada al lado del chat: si no se cierra acá, la hoja queda abierta
+      onClose();
       nav(`/grupos/${id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -321,9 +332,9 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" onClick={close}>
       <form className="sheet sheet--tall" role="dialog" aria-modal aria-labelledby="create-title" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <DialogFocus onClose={onClose} />
+        <DialogFocus onClose={close} />
         <div className="sheet__head">
           <h2 id="create-title">Crear un grupo</h2>
         </div>
@@ -342,7 +353,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
           {error && <p className="error" role="alert">{error}</p>}
         </div>
         <div className="row sheet__foot">
-          <button type="button" className="btn" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn" disabled={busy} onClick={close}>Cancelar</button>
           <button className="btn btn--primary" disabled={busy || preparingPhoto || name.trim().length < 3}>{busy ? "Creando…" : "Crear grupo"}</button>
         </div>
       </form>

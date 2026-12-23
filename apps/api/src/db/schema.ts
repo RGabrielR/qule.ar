@@ -248,11 +248,12 @@ export const report = pgTable("report", {
   moderatorResponse: encryptedMessageText("moderator_response"),
   respondedAt: timestamp("responded_at", { withTimezone: true }),
   reason: text("reason").notNull(),
-  details: text("details"),
+  // Lo que cuenta quien reporta (o la alerta automática): cifrado, como la copia del mensaje
+  details: encryptedMessageText("details"),
   status: text("status").notNull().default("open"), // open | dismissed | actioned
   resolvedBy: text("resolved_by").references(() => user.id, { onDelete: "set null" }),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-  resolution: text("resolution"),
+  resolution: encryptedMessageText("resolution"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("report_status_idx").on(t.status, t.createdAt),
@@ -298,6 +299,9 @@ export const group = pgTable("group", {
   name: text("name").notNull(),
   description: text("description"),
   tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  // Cuándo se revisaron sus temas y su zona (solas al crearlo, o a mano por el dueño). null = falta pasar las reglas
+  // de groupTopics.ts (ver groupAutoTags.ts). Después de eso no se tocan más solas.
+  topicsSetAt: timestamp("topics_set_at", { withTimezone: true }),
   ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }),
   isGeneral: boolean("is_general").notNull().default(false),
   // Foto del grupo (la pone el dueño). El general no tiene: muestra el logo de la app.
@@ -307,8 +311,12 @@ export const group = pgTable("group", {
   photosEnabledAt: timestamp("photos_enabled_at", { withTimezone: true }),
   photoUploadsPaused: boolean("photo_uploads_paused").notNull().default(false),
   audioUploadsPaused: boolean("audio_uploads_paused").notNull().default(false),
+  // Quien administra "Nadie brinda solo" cortó el ingreso directo: se vuelve a entrar con solicitud (ver openEntry.ts)
+  directEntryPaused: boolean("direct_entry_paused").notNull().default(false),
   // Si la foto del grupo está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
+  // Si el modelo la marcó como explícita (ver src/explicit/): solo la tapa a quien eligió no verlas. null: sin revisar
+  photoExplicit: boolean("photo_explicit"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   // Cuándo se publicó el último mensaje: ordena "Mis grupos" como los chats y dice si hay algo sin leer, sin
@@ -318,7 +326,13 @@ export const group = pgTable("group", {
   // guardado 90 días como prueba (ver moderation.ts y docs/MODERACION.md). null = activo.
   removedAt: timestamp("removed_at", { withTimezone: true }),
   removedReason: text("removed_reason"),
-}, (t) => [index("group_tags_idx").using("gin", t.tags)]);
+  // Cuándo se le avisó a la única persona que queda que el grupo se va a cerrar (ver groupCleanup.ts)
+  aloneWarnedAt: timestamp("alone_warned_at", { withTimezone: true }),
+}, (t) => [
+  index("group_tags_idx").using("gin", t.tags),
+  // La cola del modelo: fotos de grupos sin revisar
+  index("group_photo_explicit_queue_idx").on(t.createdAt).where(sql`${t.photoKey} is not null and ${t.photoExplicit} is null`),
+]);
 
 export const groupMember = pgTable("group_member", {
   groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
@@ -350,7 +364,8 @@ export const groupJoinRequest = pgTable("group_join_request", {
   id: text("id").primaryKey(),
   groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  message: text("message"),
+  // El mensaje para quien administra el grupo: cifrado (ver crypt.ts)
+  message: encryptedMessageText("message"),
   status: text("status").notNull().default("pending"),
   resolvedBy: text("resolved_by").references(() => user.id, { onDelete: "set null" }),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
@@ -390,6 +405,8 @@ export const groupMessage = pgTable("group_message", {
   photoKey: text("photo_key"),
   // Si la foto está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
+  // Si el modelo la marcó como explícita (como group.photoExplicit). null: sin revisar
+  photoExplicit: boolean("photo_explicit"),
   photoHiddenAt: timestamp("photo_hidden_at", { withTimezone: true }),
   audioKey: text("audio_key"),
   audioSeconds: integer("audio_seconds"),
@@ -408,6 +425,8 @@ export const groupMessage = pgTable("group_message", {
   index("gm_photo_idx").on(t.photoKey).where(sql`${t.photoKey} is not null`),
   // Las fotos de un grupo, de la más nueva a la más vieja (GET /groups/:id/photos), sin recorrer los demás mensajes
   index("gm_group_photo_idx").on(t.groupId, t.scheduledAt, t.id).where(sql`${t.photoKey} is not null`),
+  // La cola del modelo: fotos sin revisar, de la más nueva a la más vieja
+  index("gm_photo_explicit_queue_idx").on(t.createdAt).where(sql`${t.photoKey} is not null and ${t.photoExplicit} is null`),
   index("gm_audio_idx").on(t.audioKey).where(sql`${t.audioKey} is not null`),
   // publishDue (realtime.ts) busca cada segundo los mensajes en cola que ya tienen que salir: sin esto recorría
   // la tabla entera
@@ -550,12 +569,13 @@ export const appeal = pgTable("appeal", {
   // Copia del motivo y de quién suspendió, por si la suspensión cambia o se levanta
   suspendReason: text("suspend_reason"),
   suspendedBy: text("suspended_by"),
-  body: text("body").notNull(),
+  // Lo que escribe la persona suspendida y la respuesta del equipo: cifrados (ver crypt.ts)
+  body: encryptedMessageText("body").notNull(),
   // Una sola ampliación mientras está abierta
-  extra: text("extra"),
+  extra: encryptedMessageText("extra"),
   extraAt: timestamp("extra_at", { withTimezone: true }),
   status: text("status").notNull().default("open"), // open | upheld | lifted
-  response: text("response"),
+  response: encryptedMessageText("response"),
   reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -568,7 +588,8 @@ export const modAction = pgTable("mod_action", {
   action: text("action").notNull(),
   // Cuenta, grupo o reporte sobre el que se actuó (sin FK: el registro queda aunque se borren)
   targetId: text("target_id"),
-  details: text("details"),
+  // Puede contar motivos y datos de un caso: cifrado (ver crypt.ts)
+  details: encryptedMessageText("details"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("mod_action_created_idx").on(t.createdAt)]);
 

@@ -1,11 +1,6 @@
+import { GROUP_PHOTO_CRITERIA } from "@mortero/shared/groupPhotos";
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
-
-/** Un grupo puede mandar fotos si cumple cualquiera de estas condiciones. Están contadas en docs/FOTOS-GRUPOS.md. */
-export const GROUP_PHOTO_CRITERIA = [
-  { members: 100, days: 7 },
-  { members: 50, days: 15 },
-];
 
 /**
  * Habilita las fotos en los grupos que ya cumplen el criterio. La marca queda aunque después el grupo se achique.

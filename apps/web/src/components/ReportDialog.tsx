@@ -2,7 +2,7 @@ import { isMinorReason, reasonLabel } from "@mortero/shared/reports";
 import { useEffect, useState } from "react";
 import { api, upload } from "../api";
 import { UserName } from "./UserName";
-import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, REPORT_REASONS, URGENT_REASONS } from "../options";
+import { REPORT_DETAILS_MAX, reportDetailsMin, REPORT_REASONS, URGENT_REASONS } from "../options";
 import { DialogFocus } from "./DialogFocus";
 import { useSheetExit } from "./useSheetExit";
 
@@ -28,7 +28,8 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, in
   const [error, setError] = useState("");
   const { close, backdrop } = useSheetExit(onClose);
   const text = details.trim();
-  const missing = REPORT_DETAILS_MIN - text.length;
+  const min = reportDetailsMin(reason);
+  const missing = min - text.length;
   const showCapture = capturesEnabled && Boolean(userId) && !groupId && Boolean(reason) && !isMinorReason(reason);
 
   useEffect(() => {
@@ -97,7 +98,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, in
               />
               <span id="report-details-hint">
                 {missing > 0
-                  ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${REPORT_DETAILS_MIN} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
+                  ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${min} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
                   : "Gracias, con esto lo podemos revisar mejor."}
               </span>
             </label>
@@ -106,7 +107,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, in
                 <span>Adjuntá una captura (opcional)</span>
                 <input className="input" type="file" accept="image/jpeg,image/png,image/webp" disabled={state === "sending"}
                   onChange={(e) => setCapture(e.target.files?.[0] ?? null)} />
-                <span>Solo la ve el equipo autorizado de Moderación.</span>
+                <span>Solo la ve el equipo autorizado de Moderación. Si no querés que se sepa quién reporta, tapá tu nombre antes.</span>
               </label>
             )}
             {state === "error" && <p className="error" role="alert">{error || "No se pudo mandar el reporte. Probá de nuevo."}</p>}

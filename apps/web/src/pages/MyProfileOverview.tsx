@@ -1,16 +1,20 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
+import { isImpossibleAge } from "@mortero/shared/age";
 import { useMe } from "../App";
 import { albumCount, AlbumViewer } from "../components/AlbumViewer";
 import { EditIcon, EyeIcon, LockIcon, SettingsIcon, StarIcon } from "../components/Icons";
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
 import { VerifyEmailBanner } from "../features/auth/VerifyEmailBanner";
 import { useTabTransition } from "../features/navigation/pageTransition";
+import { useRememberScroll } from "../features/navigation/viewMemory";
 
 export function MyProfileOverview() {
   const { me } = useMe();
   const [viewingAlbum, setViewingAlbum] = useState<string | null>(null);
   const enter = useTabTransition();
+  const pageRef = useRef<HTMLDivElement>(null);
+  useRememberScroll(pageRef, Boolean(me?.profile));
 
   if (!me?.profile) return null;
   const { profile, photos } = me;
@@ -24,7 +28,7 @@ export function MyProfileOverview() {
   const viewing = albums.find((a) => a.id === viewingAlbum);
 
   return (
-    <div className="page profile">
+    <div className="page profile" ref={pageRef}>
       <header className="topbar">
         <p className="topbar__title">Mi perfil</p>
         <Link to="/yo/configuracion" className="iconbtn" aria-label="Configuración" title="Configuración">
@@ -38,6 +42,9 @@ export function MyProfileOverview() {
       <div className="profile__body">
         <Link to="/yo/editar" className="btn btn--primary"><EditIcon /> Editar perfil</Link>
         <VerifyEmailBanner />
+        {isImpossibleAge(profile.age) && (
+          <p className="notice notice--info"><span>Tu edad está mal: el año de nacimiento no puede ser. <Link to="/yo/editar">Corregila acá</Link>.</span></p>
+        )}
 
         <section aria-labelledby="my-profile-activity">
           <h2 id="my-profile-activity" className="section__title">Tu actividad</h2>

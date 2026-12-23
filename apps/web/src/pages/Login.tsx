@@ -10,6 +10,7 @@ import { EyeIcon, EyeOffIcon } from "../components/Icons";
 import { botCheckHeaders } from "../features/auth/botCheck";
 import { InAppBrowserNotice } from "../features/auth/InAppBrowserNotice";
 import { isInAppBrowser } from "../inAppBrowser";
+import { renewPushOnReturn } from "../push";
 import { GoogleSignInError } from "../features/auth/GoogleSignInError";
 
 export function Login({ callbackURL }: { callbackURL: string }) {
@@ -54,6 +55,7 @@ export function Login({ callbackURL }: { callbackURL: string }) {
   async function continueWithGoogle() {
     if (toGoogle) return;
     setToGoogle(true);
+    renewPushOnReturn();
     const res = await authClient.signIn.social({ provider: "google", callbackURL, errorCallbackURL: "/entrar" }).catch(() => null);
     // Si salió bien, el navegador ya está yendo a Google; si no, se puede probar de nuevo
     if (!res || res.error) setToGoogle(false);

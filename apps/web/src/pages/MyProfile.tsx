@@ -21,6 +21,8 @@ import { BODY_TYPES, HIV_STATUS, LOOKING_FOR, POSITIONS, PRONOUNS, RELATIONSHIP,
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 
+import { isImpossibleAge } from "@mortero/shared/age";
+import { FixBirthdate } from "../features/profile/FixBirthdate";
 import { SocialUsernameFields } from "../features/profile/SocialUsernames";
 
 type Form = Omit<Profile, "birthdate" | "age">;
@@ -386,6 +388,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
 
       {!cropBatch && photoNotice && createPortal(photoNotice, document.body)}
       {mediaError && <p className="notice notice--error" role="alert">{mediaError}</p>}
+      {isImpossibleAge(profile.age) && <FixBirthdate onDone={reload} />}
       <section className="section">
         <h2 className="section__title">Fotos <span className="muted">{publicPhotos.length}/6</span></h2>
         <p className="muted small lead">Los cambios en fotos y en el álbum se aplican en el momento.</p>
@@ -514,7 +517,12 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
       </section>
 
       <form className="section form profile-editor__form" onSubmit={save}>
-        <h2 className="section__title">Sobre vos <span className="muted">{profile.age} años</span></h2>
+        <h2 className="section__title">Sobre vos {!isImpossibleAge(profile.age) && <span className="muted">{profile.age} años</span>}</h2>
+        {!isImpossibleAge(profile.age) && (
+          <p className="muted small">
+            La edad no se puede cambiar. Si está mal, escribinos a <a href="mailto:privacidad@qule.ar">privacidad@qule.ar</a>.
+          </p>
+        )}
         <label className="field">
           <span>Nombre</span>
           <input className="input" required maxLength={40} dir="auto" value={form.displayName} onChange={(e) => set("displayName", e.target.value)} />

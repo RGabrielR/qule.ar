@@ -1,7 +1,9 @@
 import { REPORT_RESPONSE_EVENT } from "@mortero/shared/realtime";
-import { useEffect, useState } from "react";
+import { reasonLabel } from "@mortero/shared/reports";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { usePageTransition } from "../features/navigation/pageTransition";
+import { useReturnScroll } from "../features/navigation/viewMemory";
 import { UserName } from "../components/UserName";
 import { useSectionBack } from "../useSectionBack";
 import { api, getSocket } from "../api";
@@ -62,9 +64,11 @@ export function MyReports() {
   const { data: reports, error } = useReportData<ReportSummary[]>("/me/reportes");
   const goBack = useSectionBack("/yo/configuracion");
   const enter = usePageTransition();
+  const pageRef = useRef<HTMLDivElement>(null);
+  useReturnScroll(pageRef);
 
   return (
-    <div className="page">
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Configuración"><BackIcon /></button>
         <h1 className="topbar__title topbar__title--sm">Mis reportes</h1>
@@ -80,11 +84,11 @@ export function MyReports() {
                 <Link to={`/yo/reportes/${encodeURIComponent(report.id)}`} className="inbox__item">
                   <div className="inbox__text">
                     <div className="inbox__top">
-                      <strong>{report.targetName == null ? report.reason : <UserName name={report.targetName} />}</strong>
+                      <strong>{report.targetName == null ? reasonLabel(report.reason) : <UserName name={report.targetName} />}</strong>
                       <time dateTime={report.respondedAt ?? report.createdAt}>{date(report.respondedAt ?? report.createdAt)}</time>
                     </div>
                     <p className="inbox__preview">
-                      {report.targetName && `${report.reason} · `}{report.respondedAt ? "Respuesta de Moderación" : status(report)}
+                      {report.targetName && `${reasonLabel(report.reason)} · `}{report.respondedAt ? "Respuesta de Moderación" : status(report)}
                     </p>
                   </div>
                 </Link>
@@ -120,7 +124,7 @@ function ReportConversation({ id }: { id: string }) {
           <div className="chat__list--dm" role="log" aria-label="Conversación del reporte">
             <div className="bubble bubble--mine">
               <strong>Tu reporte</strong>
-              <p>Motivo: {report.reason}</p>
+              <p>Motivo: {reasonLabel(report.reason)}</p>
               {report.details && <p>{report.details}</p>}
               {report.hasCapture && <p>Adjuntaste una captura.</p>}
               <time dateTime={report.createdAt}>{dateTime(report.createdAt)}</time>
@@ -131,7 +135,7 @@ function ReportConversation({ id }: { id: string }) {
                 <p>{report.response}</p>
                 <time dateTime={report.respondedAt}>{dateTime(report.respondedAt)}</time>
               </div>
-            ) : <p className="seen">{status(report)} · Sin respuesta de Moderación</p>}
+            ) : <p className="seen">{report.open ? status(report) : "Moderación ya cerró este reporte. Por privacidad, no contamos qué se decidió."}</p>}
           </div>
         )}
       </div>

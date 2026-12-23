@@ -1,6 +1,8 @@
 import { SuspensionTiming } from "../features/moderation/SuspensionTiming";
 import { EMPTY_DURATION, parseSuspensionDuration, SuspensionDurationField } from "../features/moderation/SuspensionDurationField";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useReturning } from "../features/navigation/pageTransition";
+import { useReturnScroll } from "../features/navigation/viewMemory";
 import { Navigate, useNavigate } from "react-router";
 import { api, ApiError, type Author, type StaffAccess } from "../api";
 import { UserName } from "../components/UserName";
@@ -64,7 +66,8 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
   { id: "appeals", label: "Revisiones", need: ["appeals"] },
   { id: "suspended", label: "Suspendidas", need: ["sanctions", "appeals"] },
   { id: "explicit", label: "Fotos tapadas", need: ["reports"] },
-  { id: "suggestions", label: "Sugerencias", need: ["suggestions"] },
+  // Leer el buzón, todo el equipo; publicar y descartar, solo con el permiso Sugerencias (ver SuggestionDesk)
+  { id: "suggestions", label: "Sugerencias", need: ["reports", "sanctions", "appeals", "photoVerification", "suggestions"] },
   { id: "people", label: "Personas", need: ["owner"] },
   { id: "groups", label: "Grupos de baja", need: ["owner"] },
   { id: "team", label: "Equipo", need: ["owner"] },
@@ -75,13 +78,18 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
+let lastTab: Tab | undefined;
+
 export function Admin() {
   const nav = useNavigate();
   const { me } = useMe();
   const access = me?.user.access ?? [];
   const has = (...need: StaffAccess[]) => need.some((a) => access.includes(a));
   const tabs = TABS.filter((t) => has(...t.need));
-  const [tab, setTab] = useState<Tab>(tabs[0]?.id ?? "open");
+  // Al volver de un perfil, el panel sigue en la pestaña que se estaba mirando
+  const returning = useReturning();
+  const [tab, setTab] = useState<Tab>(() => (returning && tabs.find((t) => t.id === lastTab)?.id) || (tabs[0]?.id ?? "open"));
+  const pageRef = useRef<HTMLDivElement>(null);
   // En compu, los reportes se ven en una mesa: lista densa a la izquierda y el tema elegido a la derecha
   const desktop = useDesktop();
   const desk = desktop && (tab === "open" || tab === "closed");
@@ -104,6 +112,7 @@ export function Admin() {
   // Hasta que termina la primera carga no se muestra el panel; si el servidor dice que no hay permiso, se sale.
   const [loaded, setLoaded] = useState(false);
   const [denied, setDenied] = useState(false);
+  useReturnScroll(pageRef, loaded && stats != null);
 
   // Un 403 al cargar es que esta cuenta ya no puede ver el panel (o nunca pudo): se va a la portada.
   // Un 403 de una acción (por ejemplo, tocar los permisos de la administración general) es solo un error.
@@ -183,7 +192,7 @@ export function Admin() {
   }
 
   return (
-    <div className={`page admin${desk ? " admin--desk" : ""}`}>
+    <div className={`page admin${desk ? " admin--desk" : ""}`} ref={pageRef}>
       {topbar}
 
       <dl className="kpis">
@@ -198,7 +207,7 @@ export function Admin() {
 
       <div className="tabs tabs--scroll" role="tablist">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { lastTab = t.id; setTab(t.id); }}>
             {t.label}
             {t.id === "reporters" && reporters?.alerts.length ? (
               <b className="badge tabs__badge" aria-label={`${reporters.alerts.length} para mirar`}>{reporters.alerts.length}</b>

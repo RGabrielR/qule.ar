@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Media, type PublicProfile } from "../api";
 import { UserName } from "../components/UserName";
+import { isLoadFailure, LoadError, useRetryOnReconnect } from "../components/LoadError";
 import { ParaYaContent } from "../features/paraYa/ParaYaContent";
 import { isActive, minutesLeft } from "../features/paraYa/ParaYaMark";
 import { BackIcon, FlameIcon, LockIcon, StarIcon } from "../components/Icons";
 import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
+import { GroupAvatar } from "../components/GroupAvatar";
 import { InviteToGroups } from "../components/Invite";
 import { ReportDialog } from "../components/ReportDialog";
 import { FavoriteNote } from "../features/favorites/FavoriteNote";
@@ -20,6 +22,7 @@ import { ProfileSwitcher } from "../features/profileSwipe/ProfileSwitcher";
 import { useProfileSwipe } from "../features/profileSwipe/useProfileSwipe";
 import { ShareAlbums } from "../features/photos/ShareAlbums";
 import { usePageTransition } from "../features/navigation/pageTransition";
+import { useReturnScroll } from "../features/navigation/viewMemory";
 import { useSectionBack } from "../useSectionBack";
 import { ToquePicker } from "../features/profile/ToquePicker";
 import { Skeleton, SkeletonText, SkeletonWait } from "../components/Skeleton";
@@ -38,6 +41,8 @@ function ProfileView({ id }: { id: string }) {
   const goBack = useSectionBack("/cerca");
   const [p, setP] = useState<PublicProfile | null>(null);
   const [missing, setMissing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [reporting, setReporting] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
   // A quién se acaba de marcar como favorito (al pasar a otro perfil, ya no cuenta)
@@ -67,19 +72,30 @@ function ProfileView({ id }: { id: string }) {
   const [toqueMsg, setToqueMsg] = useState("");
   const swipe = useProfileSwipe(id, viewing == null && !reporting && !staffing);
   const swipeProps = { ref: swipe.page, ...swipe.handlers };
+  useReturnScroll(swipe.page);
   const swipeClass = swipe.active ? " profile--swipe" : "";
 
   useEffect(() => {
+    let alive = true;
     setP(null);
     setMissing(false);
+    setLoadFailed(false);
     api<PublicProfile>(`/users/${id}`).then((x) => {
+      if (!alive) return;
       setP(x);
       const albums = x.privateAlbum?.albums;
       const selected = requestedAlbum === "1" ? albums?.[0] : albums?.find((album) => album.id === requestedAlbum);
       if (selected) setViewing({ items: selected.items, start: 0, title: selected.name, fromChat: Boolean(location.state?.fromChat) });
-    }).catch(() => setMissing(true));
+    }).catch((error) => {
+      if (!alive) return;
+      if (isLoadFailure(error)) setLoadFailed(true);
+      else setMissing(true);
+    });
+    return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, attempt]);
+  const retry = () => setAttempt((n) => n + 1);
+  useRetryOnReconnect(loadFailed, retry);
 
   function closeViewer() {
     // Si el álbum se abrió desde el chat, cerrarlo vuelve al chat
@@ -131,14 +147,16 @@ function ProfileView({ id }: { id: string }) {
     nav(-1);
   }
 
-  if (missing) {
+  if (missing || loadFailed) {
     return (
       <div className={`page${swipeClass}`} {...swipeProps}>
         <header className="topbar topbar--thread">
           <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
           {swipe.active && <ProfileSwitcher swipe={swipe} className="topbar__actions" />}
         </header>
-        <div className={`empty page__body ${enter}`}><p className="empty__title">Este perfil no está disponible</p></div>
+        {loadFailed
+          ? <div className={`page__body ${enter}`}><LoadError title="No se pudo cargar el perfil" onRetry={retry} /></div>
+          : <div className={`empty page__body ${enter}`}><p className="empty__title">Este perfil no está disponible</p></div>}
       </div>
     );
   }
@@ -205,6 +223,21 @@ function ProfileView({ id }: { id: string }) {
         ))}
 
         <ProfileStats p={p} />
+        {Boolean(p.commonGroups?.length) && (
+          <section aria-labelledby="common-groups">
+            <h2 id="common-groups" className="section__title">{p.commonGroups!.length === 1 ? "Un grupo en común" : "Grupos en común"}</h2>
+            <ul className="common-groups">
+              {p.commonGroups!.map((g) => (
+                <li key={g.id}>
+                  <Link to={`/grupos/${g.id}`} className="common-groups__item">
+                    <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} size="sm" />
+                    <UserName name={g.name} className="common-groups__name" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {!p.isMe && me && (
           <ShareAlbums

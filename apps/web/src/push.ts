@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { isInAppBrowser } from "./inAppBrowser";
+import { installStepsText, isIOS, isStandalone } from "./iosInstall";
 
 /**
  * - in-app: el navegador interno de Instagram, X, TikTok, etc. No permite avisos: hay que abrir el link en Chrome o Safari.
@@ -8,9 +9,6 @@ import { isInAppBrowser } from "./inAppBrowser";
 export type PushState = "unsupported" | "in-app" | "ios-install" | "denied" | "off" | "on" | "disabled";
 
 const ua = () => navigator.userAgent;
-const isIos = () => /iphone|ipad|ipod/i.test(ua());
-const isStandalone = () =>
-  window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 function urlBase64ToUint8Array(base64: string) {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -29,7 +27,7 @@ async function swReady(): Promise<ServiceWorkerRegistration | null> {
 export async function pushState(): Promise<PushState> {
   if (isInAppBrowser()) return "in-app";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    return isIos() && !isStandalone() ? "ios-install" : "unsupported";
+    return isIOS() && !isStandalone() ? "ios-install" : "unsupported";
   }
   const { enabled } = await api<{ enabled: boolean }>("/push/key");
   if (!enabled) return "disabled";
@@ -52,6 +50,34 @@ export async function enablePush(): Promise<PushState> {
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) }));
   await api("/push/subscribe", { method: "POST", json: sub.toJSON() });
   return "on";
+}
+
+const RENEW = "qule:renovar-avisos";
+
+/** Antes de ir a Google. Al volver, renewPushAfterGoogle vuelve a anotar este dispositivo. */
+export function renewPushOnReturn() {
+  try {
+    localStorage.setItem(RENEW, "1");
+  } catch {
+    /* sin storage: si hizo falta, se prenden de nuevo en Configuración */
+  }
+}
+
+/**
+ * Entrar con Google a una cuenta con el mail sin confirmar saca los avisos de todos los dispositivos (googleLink.ts en
+ * el API). En este, si ya estaban prendidos, se vuelven a anotar: el navegador sigue suscripto y la app los muestra
+ * prendidos, así que sin esto dejarían de llegar sin que nadie se entere.
+ */
+export async function renewPushAfterGoogle() {
+  try {
+    if (!localStorage.getItem(RENEW)) return;
+    localStorage.removeItem(RENEW);
+  } catch {
+    return;
+  }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  const sub = await (await swReady())?.pushManager.getSubscription();
+  if (sub) await api("/push/subscribe", { method: "POST", json: sub.toJSON() });
 }
 
 export async function disablePush(): Promise<PushState> {
@@ -85,7 +111,7 @@ export function pushHelp(state: PushState, appName: string): string {
     case "in-app":
       return `Estás en el navegador de otra app, que no permite avisos. Abrí ${appName} en Chrome o Safari (menú ⋯ → Abrir en el navegador).`;
     case "ios-install":
-      return `En iPhone los avisos llegan solo con la app instalada: en Safari, tocá Compartir → Agregar a inicio y abrila desde ahí.`;
+      return `En iPhone y iPad los avisos llegan solo con la app instalada. Tocá ${installStepsText()}, y abrila desde ahí. La primera vez te va a pedir que entres de nuevo.`;
     case "unsupported":
       return "Este navegador no permite notificaciones. Probá con Chrome, Firefox, Edge o Safari.";
     default:

@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 22 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -62,7 +62,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 **Cuidado de menores:** qule.ar es solo para mayores de 18. Para detectar a tiempo si entra alguien menor, la app revisa automáticamente los nombres y las descripciones de los perfiles y los grupos, y busca señales como "+14" o "15 años". Si encuentra una, no borra ni oculta nada: manda el caso a moderación para que lo revise una persona.
 
-**Fotos explícitas:** para que quien no quiera verlas pueda taparlas (Configuración → Fotos), un modelo abierto (NudeNet) revisa las fotos de tu perfil y marca las que muestran genitales o culo al descubierto. Corre en nuestro servidor: **ninguna foto sale a otra empresa ni a una IA externa**. La marca solo sirve para mostrar esa foto borrosa a quien eligió taparlas: no baja la foto, no cambia dónde aparecés en la grilla y no es una sanción. No se revisan los álbumes privados ni las fotos de los mensajes. Si el modelo se equivoca, podés pedir que moderación lo revise desde Editar perfil. Si tenés las fotos explícitas tapadas y ves una que se escapó, podés avisar desde su perfil: guardamos quién avisó, para que nadie sume dos veces el mismo aviso, y moderación decide. Las decisiones de moderación se usan para ajustar el modelo; de eso solo se comparten números, nunca fotos.
+**Fotos explícitas:** para que quien no quiera verlas pueda taparlas (Configuración → Fotos), un modelo abierto (NudeNet) revisa las fotos de tu perfil, las fotos de los grupos y las que se mandan en ellos, y marca las que muestran genitales o culo al descubierto. Corre en nuestro servidor: **ninguna foto sale a otra empresa ni a una IA externa**. La marca solo sirve para mostrar esa foto borrosa a quien eligió taparlas: no baja la foto, no cambia dónde aparecés en la grilla y no es una sanción. No se revisan los álbumes privados ni las fotos de los mensajes privados. Si el modelo se equivoca con una foto de tu perfil, podés pedir que moderación lo revise desde Editar perfil. Si tenés las fotos explícitas tapadas y ves una que se escapó, podés avisar desde su perfil: guardamos quién avisó, para que nadie sume dos veces el mismo aviso, y moderación decide. Las decisiones de moderación se usan para ajustar el modelo; de eso solo se comparten números, nunca fotos.
 
 **Links en los chats:** al tocar un link, nuestro servidor lo compara con listas públicas de sitios de estafas ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)). El link no se guarda ni se le manda a nadie.
 
@@ -95,8 +95,9 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - **Si borrás un mensaje en un grupo**, se borra: deja de verse para todas las personas, y se eliminan el texto, la foto o el audio. No podemos borrar las copias que alguien ya haya guardado.
 - **Las fotos temporales** se borran del servidor después de verse.
 - **Si moderación da de baja un grupo**, desaparece para todo el mundo pero queda guardado **90 días** como prueba, y solo lo ve moderación. Después se borra del todo. Lo mismo pasa si su dueño lo borra mientras tiene reportes.
-- **Los grupos que ya no usa nadie se cierran solos:** si un grupo queda **sin integrantes**, o **nadie escribe en 90 días**, se borra con sus mensajes, fotos y audios. A quien lo administra le avisamos una semana antes. Si el grupo es prueba de un reporte, queda guardado para moderación como en el punto anterior.
+- **Los grupos que ya no usa nadie se cierran solos:** si un grupo queda **sin integrantes**, pasa **14 días con una sola persona y sin mensajes**, o **nadie escribe en 90 días**, se borra con sus mensajes, fotos y audios. Si queda una sola persona, le avisamos dos días antes; si es por falta de mensajes, a quien lo administra le avisamos una semana antes. Si el grupo es prueba de un reporte, queda guardado para moderación como en el punto anterior.
 - **Si alguien reporta un mensaje o un perfil**, guardamos una copia de lo reportado (el texto, las fotos y los audios) para que moderación lo pueda revisar aunque después se borre.
+  - Si al reportar **adjuntás una captura**, la guardamos cifrada junto con el reporte. Solo la ve quien tiene permiso para eso en el equipo de moderación, y sigue las mismas reglas que la copia.
   - Si moderación **descarta** el reporte, la copia se borra.
   - Si el reporte **terminó en una medida** (borrar el mensaje o suspender la cuenta), la copia se conserva como registro y como prueba, aunque después se borre la cuenta. Solo la ve moderación, y se entrega a una autoridad únicamente si una orden judicial lo pide. La ley permite no borrar datos cuando hacerlo perjudicaría derechos de otras personas o cuando hay obligación de conservarlos (Ley 25.326, art. 16, inc. 5).
 

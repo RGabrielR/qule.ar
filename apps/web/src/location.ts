@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { STALE_LOCATION_MS } from "@mortero/shared/nearby";
+import { useEffect, useState } from "react";
 import { api } from "./api";
 
 /**
@@ -10,8 +11,10 @@ import { api } from "./api";
  * Si la persona borró su ubicación (en cualquier dispositivo), el servidor ignora las actualizaciones automáticas.
  */
 
-/** Se dispara cada vez que se mandó una ubicación nueva, para que la grilla se recargue. */
+/** Se dispara cada vez que se mandó la ubicación. */
 export const LOCATION_EVENT = "mortero:ubicacion";
+/** `reorders`: si la grilla puede haber cambiado. Si la mandó la app sola y seguís en la misma zona, no. */
+export type LocationEvent = CustomEvent<{ reorders: boolean }>;
 
 const KEY = "mortero:ubicacion";
 /** Cada cuánto se actualiza mientras la app está en pantalla. */
@@ -55,10 +58,14 @@ function position(): Promise<GeolocationPosition> {
   );
 }
 
+/** Cuándo se mandó la ubicación por última vez desde que se abrió la app. */
+let sentHere = 0;
+
 async function send(pos: GeolocationPosition, auto: boolean) {
-  await api("/me/location", { method: "PUT", json: { lat: pos.coords.latitude, lng: pos.coords.longitude, auto } });
-  save({ sentAt: Date.now(), pausedUntil: 0 });
-  window.dispatchEvent(new Event(LOCATION_EVENT));
+  const { changed } = await api<{ changed?: boolean }>("/me/location", { method: "PUT", json: { lat: pos.coords.latitude, lng: pos.coords.longitude, auto } });
+  sentHere = Date.now();
+  save({ sentAt: sentHere, pausedUntil: 0 });
+  window.dispatchEvent(new CustomEvent(LOCATION_EVENT, { detail: { reorders: !auto || changed !== false } }));
 }
 
 export type ShareResult = "ok" | "denied" | "unsupported" | "error";
@@ -111,4 +118,36 @@ export function useLocationSync(hasLocation: boolean) {
       clearInterval(t);
     };
   }, [hasLocation]);
+}
+
+/** Con el permiso dado, la app la actualiza sola al abrir: se le da este tiempo antes de avisar que quedó vieja. */
+const AUTO_WAIT_MS = 20_000;
+
+/** Hace cuántos días que no se actualiza tu ubicación, si pasó más de uno. Null: está al día, o se está actualizando. */
+export function useStaleLocation(updatedAt: string | null | undefined) {
+  const [days, setDays] = useState<number | null>(null);
+  useEffect(() => {
+    const age = Date.now() - Math.max(updatedAt ? Date.parse(updatedAt) : 0, sentHere);
+    if (!updatedAt || age < STALE_LOCATION_MS) return setDays(null);
+    let timer: number | undefined;
+    let done = false;
+    const show = () => setDays(Math.floor(age / 86_400_000));
+    void permission().then((state) => {
+      if (done) return;
+      if (state === "granted") timer = window.setTimeout(show, AUTO_WAIT_MS);
+      else show();
+    });
+    const onSent = () => {
+      done = true;
+      window.clearTimeout(timer);
+      setDays(null);
+    };
+    window.addEventListener(LOCATION_EVENT, onSent);
+    return () => {
+      done = true;
+      window.clearTimeout(timer);
+      window.removeEventListener(LOCATION_EVENT, onSent);
+    };
+  }, [updatedAt]);
+  return days;
 }

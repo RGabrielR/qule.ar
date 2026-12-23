@@ -12,12 +12,16 @@ import { setGroupMuted } from "../features/groups/groupNotifications";
 import { ReportDialog } from "../components/ReportDialog";
 import { slowModeText } from "../features/groups/groupRules";
 import { useTabData } from "../features/navigation/tabData";
-import { markBack, usePageTransition } from "../features/navigation/pageTransition";
+import { markBack, usePageTransition, useReturning } from "../features/navigation/pageTransition";
+import { loadedCount, savedQuery, useReturnScroll } from "../features/navigation/viewMemory";
 import { GroupAvatar } from "../components/GroupAvatar";
 import { Skeleton, SkeletonRows, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { useInstalledAndroidBack } from "../useSectionBack";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 import { AiChip } from "../features/photos/AiChip";
+
+/** Con menos integrantes se ven todos de una y no hace falta buscar. */
+const SEARCH_FROM = 10;
 
 export function GroupInfo() {
   const { id = "" } = useParams();
@@ -32,8 +36,17 @@ export function GroupInfo() {
   // Los miembros llegan después que la info: mientras tanto, su esqueleto
   const [membersReady, setMembersReady] = useState(false);
   // Las recargas por socket llaman a load() sin cantidad: el ref conserva lo que se ve.
-  const visibleMembers = useRef(0);
+  // Al volver del perfil de alguien, sigue la búsqueda y se cargan tantos integrantes como había, para quedar en el
+  // mismo lugar.
+  const returning = useReturning();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const membersKey = `integrantes:${id}`;
+  const visibleMembers = useRef(returning ? loadedCount.get(membersKey) : 0);
   const [memberNext, setMemberNext] = useState<number | null>(null);
+  const [query, setQuery] = useState(returning ? savedQuery.get(membersKey) : "");
+  // Lo que se está buscando: va en un ref para que las recargas por socket y las acciones sigan sobre la búsqueda
+  const search = useRef(query);
+  const memberRequest = useRef(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [memberMenu, setMemberMenu] = useState<string | null>(null);
@@ -43,28 +56,58 @@ export function GroupInfo() {
   const isMod = info?.role === "owner" || info?.role === "moderator";
   const isOwner = info?.role === "owner";
 
+  const memberPage = useCallback((offset: number) => {
+    const params = new URLSearchParams();
+    if (search.current) params.set("q", search.current);
+    if (offset) params.set("offset", String(offset));
+    return api<MemberPage>(`/groups/${id}/members${params.size ? `?${params}` : ""}`);
+  }, [id]);
+
+  const loadMembers = useCallback(async (keepMembers: number) => {
+    const request = ++memberRequest.current;
+    // De a 25; si hace falta (por ejemplo al expulsar a alguien), se vuelven a pedir las páginas ya abiertas.
+    const first = await memberPage(0);
+    let list = first.members;
+    let next = first.nextOffset;
+    while (next != null && list.length < keepMembers && request === memberRequest.current) {
+      const more = await memberPage(next);
+      list = [...list, ...more.members];
+      next = more.nextOffset;
+    }
+    if (request !== memberRequest.current) return;
+    visibleMembers.current = list.length;
+    loadedCount.set(membersKey, list.length);
+    savedQuery.set(membersKey, search.current);
+    setMembers(list);
+    setMembersReady(true);
+    setMemberNext(next);
+  }, [memberPage, membersKey]);
+
   const load = useCallback(async (keepMembers = visibleMembers.current) => {
     try {
       const g = await api<Info>(`/groups/${id}`);
       setInfo(g);
       if (!g.role) return nav(`/grupos/${id}`, { replace: true });
-      // De a 25; si hace falta (por ejemplo al expulsar a alguien), se vuelven a pedir las páginas ya abiertas.
-      const first = await api<MemberPage>(`/groups/${id}/members`);
-      let list = first.members;
-      let next = first.nextOffset;
-      while (next != null && list.length < keepMembers) {
-        const more = await api<MemberPage>(`/groups/${id}/members?offset=${next}`);
-        list = [...list, ...more.members];
-        next = more.nextOffset;
-      }
-      visibleMembers.current = list.length;
-      setMembers(list);
-      setMembersReady(true);
-      setMemberNext(next);
-    } catch {
-      nav("/grupos", { replace: true });
+      await loadMembers(keepMembers);
+    } catch (e) {
+      // Si falla una búsqueda, el grupo sigue estando
+      if (search.current) setError((e as Error).message);
+      else nav("/grupos", { replace: true });
     }
-  }, [id, nav]);
+  }, [id, loadMembers, nav]);
+
+  useEffect(() => {
+    const next = query.trim();
+    if (next === search.current) return;
+    const timer = setTimeout(() => {
+      search.current = next;
+      visibleMembers.current = 0;
+      setError("");
+      setMemberMenu(null);
+      loadMembers(0).catch((e: Error) => setError(e.message));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, loadMembers]);
 
   useEffect(() => {
     load();
@@ -98,11 +141,14 @@ export function GroupInfo() {
     if (memberNext == null || loadingMore) return;
     setError("");
     setLoadingMore(true);
+    const request = memberRequest.current;
     try {
-      const page = await api<MemberPage>(`/groups/${id}/members?offset=${memberNext}`);
+      const page = await memberPage(memberNext);
+      if (request !== memberRequest.current) return;
       setMembers((prev) => {
         const nextList = [...prev, ...page.members];
         visibleMembers.current = nextList.length;
+        loadedCount.set(membersKey, nextList.length);
         return nextList;
       });
       setMemberNext(page.nextOffset);
@@ -122,6 +168,8 @@ export function GroupInfo() {
 
   useInstalledAndroidBack(Boolean(location.state?.fromDirectInvitations && !reporting), goBack);
 
+  useReturnScroll(pageRef, info != null);
+
   if (location.hash === "#solicitudes") return <Navigate to={`/grupos/${id}/solicitudes`} replace />;
   if (!info) return <div className="page"><GroupInfoSkeleton /></div>;
   const showChatLink = Boolean(info.role && !location.state?.fromGroupChat);
@@ -129,7 +177,7 @@ export function GroupInfo() {
   const hasPendingRequests = canManageGroup && info.pendingCount > 0;
 
   return (
-    <div className="page">
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         <h1 className="topbar__grow topbar__title topbar__title--sm">{info.isGeneral ? "# " : ""}<UserName name={info.name} /></h1>
@@ -160,7 +208,7 @@ export function GroupInfo() {
 
       <div className={`page__body ${enter}`}>
       <section className="section group-head">
-        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+        <GroupAvatar name={info.name} photo={info.photo} explicit={info.photoExplicit} general={info.isGeneral} size="big" />
         {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
       </section>
 
@@ -183,7 +231,15 @@ export function GroupInfo() {
       {!info.isGeneral && (
         <section className="section">
           <h2 className="section__title">Miembros <span className="muted">{info.memberCount}</span></h2>
-          {!membersReady ? <SkeletonRows flush count={Math.min(Math.max(info.memberCount, 1), 6)} avatar={40} lines={1} /> : (
+          {info.memberCount > SEARCH_FROM && (
+            <div className="form members-search">
+              <input className="input" type="search" placeholder="Buscar por nombre" aria-label="Buscar miembros por nombre"
+                value={query} maxLength={60} onChange={(e) => setQuery(e.target.value)} />
+            </div>
+          )}
+          {!membersReady ? <SkeletonRows flush count={Math.min(Math.max(info.memberCount, 1), 6)} avatar={40} lines={1} /> : members.length === 0 && memberNext == null ? (
+            <p className="muted" role="status">Nadie con ese nombre.</p>
+          ) : (
           <ul className="members">
             {members.map((m) => {
               const isMe = m.id === me?.user.id;
