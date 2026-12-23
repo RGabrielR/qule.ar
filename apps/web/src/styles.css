@@ -1267,6 +1267,8 @@ button.quote:hover { background: var(--surface-3); }
   animation: rise-in var(--dur-base) var(--ease-out) backwards;
 }
 .shell:has(.invite-sheet) > .notify-banner { visibility: hidden; }
+/* Con el cartel a la vista, la página deja lugar abajo: si no, tapa sus últimos botones (Borrar grupo) */
+.shell:has(> .notify-banner) .page:not(.admin--desk) { padding-bottom: 220px; }
 .notify-banner__text { flex: 1; display: grid; gap: 2px; min-width: 0; }
 /* Los textos legales se tienen que poder abrir antes de aceptar: que se note que son links */
 .notify-banner__text a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

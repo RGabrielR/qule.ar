@@ -20,13 +20,15 @@ export function isNochebuena() {
 
 // Se pide una sola vez por carga de la app: el id no cambia mientras está abierta
 let groupRequest: Promise<string | null> | null = null;
+// Ya resuelto, para que al volver a Gente el aviso esté desde el primer dibujo y no empuje la grilla
+let knownGroup: string | null = null;
 
 /** El id del grupo de Nochebuena compartida (NOCHEBUENA_GROUP_ID en el servidor), o null si no hay. */
 export function useNochebuenaGroup(): string | null {
-  const [id, setId] = useState<string | null>(null);
+  const [id, setId] = useState(() => (isChristmasSeason() ? knownGroup : null));
   useEffect(() => {
     if (!isChristmasSeason()) return;
-    groupRequest ??= api<{ nochebuenaGroup?: string | null }>("/config").then((c) => c.nochebuenaGroup ?? null).catch(() => {
+    groupRequest ??= api<{ nochebuenaGroup?: string | null }>("/config").then((c) => (knownGroup = c.nochebuenaGroup ?? null)).catch(() => {
       groupRequest = null;
       return null;
     });
