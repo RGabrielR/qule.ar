@@ -257,6 +257,9 @@ export async function closeGroup(groupId: string, reason: string) {
 
 // ---------- Listados ----------
 
+/** La foto del grupo está marcada como explícita: va solo si es así, y cada cliente la tapa según su configuración. */
+const explicitOut = (explicit: boolean | null) => explicit ? { photoExplicit: true as const } : {};
+
 /**
  * Mis grupos, como los chats: el general fijo arriba y después el del mensaje más nuevo. Con solicitudes
  * pendientes si modero y si hay mensajes sin leer. Todo sale de la fila del grupo y la de la membresía
@@ -266,7 +269,7 @@ groupRoutes.get("/groups", async (c) => {
   const u = c.get("user");
   const rows = await db
     .select({
-      id: group.id, name: group.name, description: group.description, tags: group.tags, isGeneral: group.isGeneral, photoKey: group.photoKey,
+      id: group.id, name: group.name, description: group.description, tags: group.tags, isGeneral: group.isGeneral, photoKey: group.photoKey, photoExplicit: group.photoExplicit,
       role: groupMember.role, muted: groupMember.muted, lastMessageAt: group.lastMessageAt, lastReadAt: groupMember.lastReadAt,
     })
     .from(groupMember)
@@ -277,9 +280,10 @@ groupRoutes.get("/groups", async (c) => {
   const counts = await memberCounts(ids);
   const pending = await pendingCounts(rows.filter((r) => canModerate(r.role)).map((r) => r.id));
   const mentions = await unreadGroupMentions(u.id);
-  return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
+  return c.json(rows.map(({ photoKey, photoExplicit, lastMessageAt, lastReadAt, ...r }) => ({
     ...r,
     photo: thumbUrl(photoKey),
+    ...explicitOut(photoExplicit),
     memberCount: counts.get(r.id) ?? 0,
     pendingCount: pending.get(r.id) ?? 0,
     lastMessageAt: lastMessageAt?.toISOString() ?? null,
@@ -336,6 +340,7 @@ groupRoutes.get("/groups/all", async (c) => {
     tags: g.tags,
     photo: thumbUrl(g.photoKey),
     photoAi: aiOut(g.photoAi),
+    ...explicitOut(g.photoExplicit),
     memberCount: counts.get(g.id) ?? 0,
     role: roles.get(g.id) ?? null,
     pending: states.get(g.id)?.pending ?? false,
@@ -382,6 +387,7 @@ groupRoutes.get("/groups/:id", async (c) => {
     tags: g.tags,
     photo: thumbUrl(g.photoKey),
     photoAi: aiOut(g.photoAi),
+    ...explicitOut(g.photoExplicit),
     isGeneral: g.isGeneral,
     rules: g.spamRules,
     role: member?.role ?? null,
@@ -451,7 +457,7 @@ groupRoutes.post("/groups/:id/photo", async (c) => {
   } catch {
     throw new HTTPException(400, { message: "No pudimos leer esa imagen" });
   }
-  await db.update(group).set({ photoKey: key, photoAi }).where(eq(group.id, g.id));
+  await db.update(group).set({ photoKey: key, photoAi, photoExplicit: null }).where(eq(group.id, g.id));
   if (g.photoKey) await deleteImageUnlessEvidence(g.photoKey);
   return c.json({ photo: thumbUrl(key), photoAi });
 });
@@ -462,7 +468,7 @@ groupRoutes.delete("/groups/:id/photo", async (c) => {
   const { group: g, member } = await membership(c.req.param("id"), u.id);
   if (member?.role !== "owner") throw new HTTPException(403, { message: "Solo el dueño puede cambiar la foto del grupo" });
   if (g.photoKey) {
-    await db.update(group).set({ photoKey: null, photoAi: null }).where(eq(group.id, g.id));
+    await db.update(group).set({ photoKey: null, photoAi: null, photoExplicit: null }).where(eq(group.id, g.id));
     await deleteImageUnlessEvidence(g.photoKey);
   }
   return c.json({ photo: null });
@@ -758,14 +764,14 @@ groupRoutes.get("/groups/invitable/:uid", async (c) => {
   const u = c.get("user");
   const target = c.req.param("uid");
   const rows = await db
-    .select({ id: group.id, name: group.name, photoKey: group.photoKey })
+    .select({ id: group.id, name: group.name, photoKey: group.photoKey, photoExplicit: group.photoExplicit })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
     .where(and(eq(groupMember.userId, u.id), inArray(groupMember.role, ["owner", "moderator"]), eq(group.isGeneral, false), isNull(group.removedAt)))
     .orderBy(asc(group.name));
   if (target === u.id || (await blockedWith(u.id)).has(target)) return c.json([]);
   const states = await inviteStateFor(target, rows.map((r) => r.id));
-  return c.json(rows.map(({ photoKey, ...r }) => ({ ...r, photo: thumbUrl(photoKey), state: states.get(r.id) ?? null })));
+  return c.json(rows.map(({ photoKey, photoExplicit, ...r }) => ({ ...r, photo: thumbUrl(photoKey), ...explicitOut(photoExplicit), state: states.get(r.id) ?? null })));
 });
 
 groupRoutes.post("/groups/:id/invites", async (c) => {
@@ -847,7 +853,7 @@ groupRoutes.delete("/groups/:id/invites/:iid", async (c) => {
 groupRoutes.get("/invites", requireUser, requireProfile, async (c) => {
   const u = c.get("user");
   const rows = await db
-    .select({ id: groupInvite.id, invitedBy: groupInvite.invitedBy, createdAt: groupInvite.createdAt, groupId: group.id, name: group.name, description: group.description, photoKey: group.photoKey })
+    .select({ id: groupInvite.id, invitedBy: groupInvite.invitedBy, createdAt: groupInvite.createdAt, groupId: group.id, name: group.name, description: group.description, photoKey: group.photoKey, photoExplicit: group.photoExplicit })
     .from(groupInvite)
     .innerJoin(group, eq(group.id, groupInvite.groupId))
     .where(and(eq(groupInvite.userId, u.id), eq(groupInvite.status, "pending"), isNull(group.removedAt)))
@@ -859,7 +865,7 @@ groupRoutes.get("/invites", requireUser, requireProfile, async (c) => {
   return c.json(visible.map((r) => ({
     id: r.id,
     createdAt: r.createdAt.toISOString(),
-    group: { id: r.groupId, name: r.name, description: r.description, photo: thumbUrl(r.photoKey), memberCount: counts.get(r.groupId) ?? 0 },
+    group: { id: r.groupId, name: r.name, description: r.description, photo: thumbUrl(r.photoKey), ...explicitOut(r.photoExplicit), memberCount: counts.get(r.groupId) ?? 0 },
     invitedBy: (r.invitedBy && authors.get(r.invitedBy)) || null,
   })));
 });

@@ -6,6 +6,8 @@ import { CloseIcon, ReactIcon } from "../../components/Icons";
 import { myReaction, ReactionBar, ReactionPicker } from "../../components/Reactions";
 import { UserName } from "../../components/UserName";
 import { usingKeyboard } from "../../inputModality";
+import { ExplicitVeil } from "../explicit/ExplicitVeil";
+import { useHideExplicit } from "../explicit/useExplicitBlur";
 import { AiChip } from "../photos/AiChip";
 
 type Page = { photos: GroupMessage[]; hasOlder: boolean; hasNewer: boolean };
@@ -41,6 +43,9 @@ export function GroupPhotoFeed({ groupId, start, myId, blurOf, onWrite, onReport
   const [failed, setFailed] = useState<{ direction: "start" | "older" | "newer"; from?: string } | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const loading = useRef(false);
+  // Las explícitas van tapadas para quien lo eligió, hasta que pida verlas
+  const hideExplicit = useHideExplicit();
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
   // Qué fotos se piden. Con loading="lazy" lo decide el navegador, y Safari adelanta una sola: pasando rápido se esperaba
   // en una de cada dos. Primero van la que se abrió y la que sigue, para que con mala conexión las demás no les saquen lugar.
   const [view, setView] = useState({ id: start?.id, step: 1 });
@@ -184,15 +189,20 @@ export function GroupPhotoFeed({ groupId, start, myId, blurOf, onWrite, onReport
       <div className="photo-feed__list" ref={listRef} onScroll={track}>
         {photos.map((m) => {
           const mine = m.author.id === myId;
+          const covered = Boolean(m.photoExplicit) && hideExplicit && !mine && !revealed.has(m.id);
           return (
             <article className="photo-feed__item" key={m.id} aria-label={`Foto de ${m.author.name}`}>
-              <div className="photo-feed__photo">
+              <div className={covered ? "photo-feed__photo photo-feed__photo--blur" : "photo-feed__photo"}>
                 {/* La foto ajena ya trae escrito quién la mira (lo hace el servidor) */}
                 {wanted.has(m.id) && (
-                  <img src={`/api/groups/${groupId}/messages/${m.id}/photo`} alt={`Foto de ${m.author.name}`} draggable={false}
+                  <img src={`/api/groups/${groupId}/messages/${m.id}/photo`} alt={covered ? "Foto tapada" : `Foto de ${m.author.name}`} draggable={false}
                     onLoad={() => setFirstDone(true)} onError={() => setFirstDone(true)} onContextMenu={(e) => e.preventDefault()} />
                 )}
                 <AiChip origin={m.photoAi} className="ai-chip--viewer" />
+                {covered && (
+                  <ExplicitVeil label={m.photoExplicit === "pending" ? "Foto sin revisar todavía" : undefined}
+                    onReveal={() => setRevealed((ids) => new Set(ids).add(m.id))} />
+                )}
               </div>
               <footer className="photo-feed__author">
                 {pickerFor === m.id && (

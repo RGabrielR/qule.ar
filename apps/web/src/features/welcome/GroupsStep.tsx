@@ -47,7 +47,7 @@ export function GroupsStep({ titleRef }: { titleRef: RefObject<HTMLHeadingElemen
         <ul className="welcome__groups">
           {groups.map((g) => (
             <li key={g.id} className="welcome__group">
-              <GroupAvatar name={g.name} photo={g.photo} appear />
+              <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} appear />
               <div className="gcard__text">
                 <b>{g.name}</b>
                 <p className="gcard__meta">{g.memberCount} {g.memberCount === 1 ? "miembro" : "miembros"}</p>
