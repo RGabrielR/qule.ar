@@ -85,7 +85,7 @@ En producción, el API baja cada 6 horas dos listas públicas de sitios de phish
 
 ### Buzón de sugerencias
 
-Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias (permiso Sugerencias). Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
+Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias: lo ve todo el equipo, y publicar o descartar pide el permiso Sugerencias. Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
 
 ### Confirmar el mail y chequeo anti-bots
 
