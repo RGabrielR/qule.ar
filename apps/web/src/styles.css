@@ -1426,8 +1426,6 @@ html:has(.legal) { overscroll-behavior: none; }
 .beta-notice__terms { max-height: 46vh; overflow-y: auto; padding: 4px 12px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--line); font-size: var(--text-md); }
 .beta-notice__terms h1 { font-size: var(--title-xs); margin-top: 12px; }
 .beta-notice__terms h2 { font-size: var(--text-lg); margin-top: 20px; }
-.check--disabled { color: var(--muted); }
-.check__hint { display: block; margin-top: 4px; }
 
 /* Moderación: lo urgente se marca en el panel y en el diálogo de reporte (ver docs/MODERACION.md) */
 .rcard__pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }
