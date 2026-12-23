@@ -1,6 +1,6 @@
 # Términos y condiciones
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 23 de diciembre de 2026**
 
 Te damos la bienvenida a qule.ar. Al crear tu cuenta aceptás estos términos y la [Política de privacidad](/privacidad). Los escribimos en criollo para que se entiendan.
 
@@ -98,7 +98,7 @@ qule.ar sirve para conocer gente, y a veces eso termina en un encuentro. **No ve
 - No respondemos por lo que vos publicás ni por cómo usás la app: eso es responsabilidad tuya.
 - No respondemos por daños causados por cortes, errores o pérdida de datos propios de una versión de prueba, salvo en los casos en que la ley no permite limitar esta responsabilidad, como el dolo o la culpa grave.
 
-Nada de esto limita los derechos que te dan la Ley de Defensa del Consumidor (24.240), el Código Civil y Comercial ni la Ley de Protección de Datos Personales (25.326).
+Nada de esto limita los derechos que te dan el Código Civil y Comercial ni la Ley de Protección de Datos Personales (25.326).
 
 ## 9. Borrar tu cuenta
 
@@ -117,5 +117,3 @@ Como la app está en beta, estos términos pueden cambiar. Si el cambio es impor
 **11.2. Resolución amistosa.** Las partes procurarán resolver de buena fe toda controversia relativa a la interpretación, validez, cumplimiento o ejecución de los presentes Términos y Condiciones. A tal efecto, el Usuario podrá formular su reclamo por los medios de contacto indicados en el punto 1.
 
 **11.3. Jurisdicción.** De no arribarse a una solución, toda controversia será sometida a la jurisdicción de los Tribunales Ordinarios de la Ciudad Autónoma de Buenos Aires.
-
-**11.4. Usuarios consumidores.** Lo dispuesto en el punto 11.3 se establece sin perjuicio de los derechos que asisten al Usuario que revista el carácter de consumidor en los términos del artículo 1° de la Ley N° 24.240 de Defensa del Consumidor y del artículo 1092 del Código Civil y Comercial de la Nación. En tal caso, el Usuario podrá optar por el tribunal correspondiente al lugar en que recibió o debió recibir la prestación, conforme el artículo 1109 del Código Civil y Comercial de la Nación, y toda cláusula de prórroga de jurisdicción que limite ese derecho se tendrá por no escrita.
