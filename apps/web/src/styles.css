@@ -624,6 +624,10 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .photos__main { background: var(--accent); color: var(--accent-ink); }
 .photos__action { background: var(--scrim); color: var(--text); }
 .photos__remove { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: var(--radius-pill); border: 0; background: var(--scrim); font-size: var(--text-xs); }
+/* El dibujo mide 28 px, pero se puede tocar en 44 x 44 */
+.photos__remove::after, .photos__lock::after { content: ""; position: absolute; }
+.photos__remove::after { inset: -6px -6px -10px -10px; }
+.photos__lock::after { inset: -6px -10px -10px -6px; }
 .photos__add { width: 100%; align-self: start; border: 1.5px dashed var(--line); background: var(--surface); color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; }
 button.photos__add:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .photos__spinner {
