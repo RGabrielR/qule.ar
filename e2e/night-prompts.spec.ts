@@ -11,10 +11,8 @@ async function openGroup(page: Page, baseURL: string, { christmas = true } = {})
   const res = await page.request.post("/api/groups", { data: { name: uniqueName("Nadie brinda solo") }, headers: { Origin: baseURL } });
   await expect(res).toBeOK();
   const id = (await res.json()).id as string;
-  await page.route("**/api/config", async (route) => {
-    const config = await route.fetch();
-    await route.fulfill({ response: config, json: { ...(await config.json()), nochebuenaGroup: christmas ? id : "otro-grupo" } });
-  });
+  const config = await (await page.request.get("/api/config")).json();
+  await page.route("**/api/config", (route) => route.fulfill({ json: { ...config, nochebuenaGroup: christmas ? id : "otro-grupo" } }));
   await page.goto(`/grupos/${id}`);
   await expect(page.getByRole("textbox", { name: /^Mensaje para #/ })).toBeVisible();
 }
@@ -108,14 +106,24 @@ test("Las consignas están en orden, sin repetir, y hay una distinta cada día d
   }
 });
 
+test("El 24 hay consigna desde que abre el ingreso, también de día", () => {
+  for (const [time, id] of [["00:00", "con-quien"], ["11:59", "con-quien"], ["12:00", "cocina"], ["17:00", "look"], ["19:59", "look"], ["20:00", "desde-donde"]]) {
+    expect(nightPromptAt(Date.parse(`2026-12-24T${time}:00-03:00`)).prompt?.id).toBe(id);
+  }
+});
+
 for (const [when, time, christmas] of [
-  ["antes de las 20 del 24", "2026-12-24T22:59:00Z", true],
+  ["antes del 24", "2026-12-24T02:59:00Z", true],
   ["cuando termina el 30", "2026-12-31T03:00:00Z", true],
   ["en otro grupo", "2026-12-25T00:30:00Z", false],
 ] as const) {
   test(`No hay consigna ${when}`, async ({ page, baseURL }) => {
     await page.clock.setFixedTime(new Date(time));
+    // Recién con esta respuesta se sabe cuál es el grupo: mirar antes daría bien siempre
+    const config = page.waitForResponse("**/api/config");
     await openGroup(page, baseURL!, { christmas });
+    await (await config).finished();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     if (christmas) await expect(page.locator(".chat.navidad")).toBeVisible();
     await expect(card(page)).toHaveCount(0);
   });
