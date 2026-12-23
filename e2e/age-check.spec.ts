@@ -32,8 +32,13 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     const card = page.getByRole("region", { name: "Verificar tu edad" });
     await expect(card.getByText("Es opcional.")).toBeVisible();
     await expect(card.getByRole("button", { name: "Mandar foto" })).toBeDisabled();
+    // Un archivo que no es una foto se nota antes de mandarlo
+    await card.getByLabel(/Foto del documento/).setInputFiles({ name: "roto.png", mimeType: "image/png", buffer: Buffer.from("no es una foto") });
+    await expect(card.getByRole("alert")).toHaveText(/No pudimos leer esa foto/);
+    await expect(card.getByRole("button", { name: "Mandar foto" })).toBeDisabled();
     await card.getByLabel(/Foto del documento/).setInputFiles({ name: "dni.png", mimeType: "image/png", buffer: await photo() });
-    await expect(card.getByAltText("La foto que vas a mandar")).toBeVisible();
+    const preview = card.getByRole("img", { name: "La foto que vas a mandar" });
+    await expect.poll(() => preview.evaluate((c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(5, 5, 1, 1).data[3])).toBe(255);
     await noOverflow(page);
     await card.getByRole("button", { name: "Mandar foto" }).click();
     await expect(card.getByText(/Recibimos tu foto/)).toBeVisible();

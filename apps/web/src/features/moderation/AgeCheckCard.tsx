@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError, upload, type AgeCheck } from "../../api";
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long" });
+
+/** Lado más largo de la vista previa, en píxeles. */
+const PREVIEW_SIZE = 1000;
 
 /**
  * Verificar la edad con un documento, en la pantalla de cuenta suspendida. Solo aparece si la suspensión es porque
@@ -10,7 +13,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "n
 export function AgeCheckCard({ onGone }: { onGone: () => Promise<void> | void }) {
   const [check, setCheck] = useState<AgeCheck | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const preview = useRef<HTMLCanvasElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,11 +21,25 @@ export function AgeCheckCard({ onGone }: { onGone: () => Promise<void> | void })
     api<AgeCheck | null>("/appeal/age").then(setCheck).catch(() => {});
   }, []);
 
+  // La vista previa se dibuja achicada: así también se nota antes de mandarla si el archivo no es una foto
   useEffect(() => {
-    if (!file) return setPreview(null);
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
+    if (!file) return;
+    let stale = false;
+    createImageBitmap(file).then((image) => {
+      const canvas = preview.current;
+      if (!stale && canvas) {
+        const scale = Math.min(1, PREVIEW_SIZE / Math.max(image.width, image.height));
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+      }
+      image.close();
+    }).catch(() => {
+      if (stale) return;
+      setFile(null);
+      setError("No pudimos leer esa foto. Probá con otra en JPG o PNG");
+    });
+    return () => { stale = true; };
   }, [file]);
 
   async function run(fn: () => Promise<AgeCheck>) {
@@ -75,7 +92,7 @@ export function AgeCheckCard({ onGone }: { onGone: () => Promise<void> | void })
             <input className="input" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
               onChange={(e) => { setError(""); setFile(e.target.files?.[0] ?? null); }} />
           </label>
-          {preview && <img className="agecheck__preview" src={preview} alt="La foto que vas a mandar" />}
+          {file && <canvas ref={preview} className="agecheck__preview" role="img" aria-label="La foto que vas a mandar" />}
           <button type="button" className="btn btn--primary" disabled={busy || !file} onClick={() => file && run(() => upload<AgeCheck>("/appeal/age", file))}>
             {busy ? "Mandando…" : "Mandar foto"}
           </button>
