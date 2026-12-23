@@ -4,12 +4,16 @@ import { useState, type FormEvent } from "react";
 import { api } from "../../api";
 import { UserName } from "../../components/UserName";
 import { EMPTY_DURATION, parseSuspensionDuration, SuspensionDurationField } from "./SuspensionDurationField";
+import { ReasonTemplateField } from "./ReasonTemplateField";
+import { MINOR_SUSPEND_TEMPLATES, REPLY_TEMPLATES, SUSPEND_TEMPLATES } from "@mortero/shared/reasonTemplates";
 import { suspendReportAccount } from "./suspendReportAccount";
 import type { Report } from "./types";
 
 export type ReportReply = { response: string | null; respondedAt: string | null };
 
 export type Measure = { kind: "removed" } | ({ kind: "suspended" } & SuspensionWindow);
+
+const SUSPEND = [...SUSPEND_TEMPLATES, ...MINOR_SUSPEND_TEMPLATES];
 
 type Props = {
   report: Report;
@@ -115,6 +119,7 @@ export function ReportPhotoActions({ report, path, reply, onReply, measure, onMe
               <p className="muted small">Se cierran sus sesiones y sus reportes abiertos.</p>
               <SuspensionDurationField value={durationInput} onChange={setDuration} disabled={pending !== null} />
               {duration === null && <p className="muted small">Se borran sus mensajes en grupos y lo que subió. Se conservan las pruebas de los reportes.</p>}
+              <ReasonTemplateField templates={SUSPEND} reason={report.reason} onPick={setSuspendReason} disabled={pending !== null} />
               <label className="field">
                 <span>Motivo de la suspensión (la persona lo va a ver)</span>
                 <textarea className="input" rows={3} maxLength={300} value={suspendReason} disabled={pending !== null}
@@ -140,6 +145,7 @@ export function ReportPhotoActions({ report, path, reply, onReply, measure, onMe
             </blockquote>
           ) : (
             <form className="stack" onSubmit={sendResponse}>
+              <ReasonTemplateField templates={REPLY_TEMPLATES} onPick={setResponse} disabled={pending !== null} />
               <label className="field">
                 <span>Respuesta privada</span>
                 <textarea className="input" rows={4} maxLength={1000} value={response} disabled={pending !== null}
