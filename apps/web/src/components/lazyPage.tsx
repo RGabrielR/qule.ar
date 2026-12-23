@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ComponentType } from "react";
-import { latestVersion, THIS_VERSION } from "./UpdateBanner";
+import { latestVersion, THIS_VERSION, updateTo } from "../appVersion";
 
 /**
  * Una pantalla que baja aparte, recién cuando hace falta, para que la primera carga sea más liviana.
@@ -23,8 +23,8 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
         setPage(() => loaded);
       } catch {
         const latest = await latestVersion();
-        if (latest && latest !== THIS_VERSION) window.location.reload();
-        else setFailed(true);
+        const updating = latest && latest !== THIS_VERSION && await updateTo(latest);
+        if (!updating) setFailed(true);
       }
     }, []);
     useEffect(() => { if (!page) void open(); }, [open]);
