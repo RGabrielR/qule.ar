@@ -44,6 +44,7 @@ import { useTabData } from "../features/navigation/tabData";
 import { WrappedPoll } from "../features/wrapped/WrappedPoll";
 import { isChristmasSeason, useNochebuenaGroup } from "../features/awareness/christmas";
 import { ChristmasLights } from "../features/awareness/ChristmasLights";
+import { NightPromptCard } from "../features/awareness/NightPromptCard";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -799,6 +800,7 @@ function GroupChatThread({ id }: { id: string }) {
 
       <div className={`page__body ${enter}`}>
       {info.isGeneral && <WrappedPoll />}
+      {christmas && <NightPromptCard onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />}
 
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (
