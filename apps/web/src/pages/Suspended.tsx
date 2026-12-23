@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, authClient, closeSocket, type Appeal, type Me } from "../api";
 import { SuspensionTiming } from "../features/moderation/SuspensionTiming";
+import { AgeCheckCard } from "../features/moderation/AgeCheckCard";
 import { Logo } from "../components/Logo";
 import { Wordmark } from "../components/Wordmark";
 
@@ -54,6 +55,8 @@ export function Suspended({ me, onReload }: { me: Me; onReload: () => Promise<vo
           <p><SuspensionTiming suspendedAt={me.profile.suspendedAt} suspendedUntil={until} own /></p>
         )}
         <p className="muted small">Mientras esté suspendida no aparecés en la app ni podés usarla.</p>
+
+        <AgeCheckCard onGone={onReload} />
 
         {appeal === undefined ? null : appeal === null ? (
           <AppealForm onSent={setAppeal} onError={setError} />

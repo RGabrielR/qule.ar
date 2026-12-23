@@ -118,7 +118,7 @@ export type Profile = {
 /** Tipos de aviso que se pueden apagar. Tienen que coincidir con NOTIFY_KINDS de la API (push.ts). */
 export type NotifyKind = "mensajes" | "toques" | "respuestas" | "grupos" | "solicitudes" | "reportes" | "moderacion" | "moderacion_urgente";
 
-export type StaffAccess = "owner" | "reports" | "sanctions" | "appeals" | "photoVerification" | "suggestions";
+export type StaffAccess = "owner" | "reports" | "sanctions" | "appeals" | "photoVerification" | "ageVerification" | "suggestions";
 
 /** Pedido de revisión de una suspensión, como lo ve la persona suspendida. */
 export type Appeal = {
@@ -128,6 +128,14 @@ export type Appeal = {
   response: string | null;
   createdAt: string;
   reviewedAt: string | null;
+};
+
+/** Verificar la edad con un documento, si la suspensión es porque parece menor. */
+export type AgeCheck = {
+  status: "available" | "pending" | "approved" | "rejected";
+  attemptsLeft: number;
+  response: string | null;
+  submittedAt: string | null;
 };
 
 export type Me = {

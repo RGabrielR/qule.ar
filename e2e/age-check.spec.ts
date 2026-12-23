@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+import sharp from "sharp";
+import { createAccount, signIn } from "./fixtures";
+
+test.use({ viewport: { width: 375, height: 812 }, serviceWorkers: "block" });
+
+const photo = () => sharp({ create: { width: 600, height: 380, channels: 3, background: { r: 136, g: 153, b: 170 } } }).png().toBuffer();
+const noOverflow = async (page: import("@playwright/test").Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
+for (const theme of ["oscuro", "penumbra"] as const) {
+  test(`una cuenta suspendida por parecer menor puede mandar un documento (${theme})`, async ({ page, baseURL }) => {
+    await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
+    await signIn(page, await createAccount(baseURL!, "Luz"));
+    await page.route("**/api/me", async (route) => {
+      const me = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...me, profile: { ...me.profile, suspendedAt: new Date().toISOString(), suspendedUntil: null, suspendReason: "Hay señales de que tenés menos de 18 años." } } });
+    });
+    await page.route("**/api/appeal", (route) => route.fulfill({ json: null }));
+    let check: object = { status: "available", attemptsLeft: 3, response: null, submittedAt: null };
+    let sent = "";
+    await page.route("**/api/appeal/age", (route) => {
+      const method = route.request().method();
+      if (method === "POST") {
+        sent = route.request().headers()["content-type"];
+        check = { status: "pending", attemptsLeft: 2, response: null, submittedAt: new Date().toISOString() };
+      }
+      if (method === "DELETE") check = { status: "available", attemptsLeft: 2, response: null, submittedAt: null };
+      return route.fulfill({ json: check });
+    });
+    await page.goto("/");
+    const card = page.getByRole("region", { name: "Verificar tu edad" });
+    await expect(card.getByText("Es opcional.")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Mandar foto" })).toBeDisabled();
+    await card.getByLabel(/Foto del documento/).setInputFiles({ name: "dni.png", mimeType: "image/png", buffer: await photo() });
+    await expect(card.getByAltText("La foto que vas a mandar")).toBeVisible();
+    await noOverflow(page);
+    await card.getByRole("button", { name: "Mandar foto" }).click();
+    await expect(card.getByText(/Recibimos tu foto/)).toBeVisible();
+    expect(sent).toMatch(/^multipart\/form-data/);
+    // Pedir una revisión sin documento sigue estando
+    await expect(page.getByRole("button", { name: "Pedir revisión" })).toBeVisible();
+    await card.getByRole("button", { name: "Borrar la foto" }).click();
+    await expect(card.getByText("Te quedan 2 intentos.")).toBeVisible();
+  });
+
+  test(`Moderación revisa el documento y decide (${theme})`, async ({ page, baseURL }) => {
+    await page.addInitScript((value) => {
+      localStorage.setItem("mortero:tema", value);
+      localStorage.setItem("mortero:avisos-oculto", String(Date.now()));
+    }, theme);
+    await signIn(page, await createAccount(baseURL!, "Verifica"));
+    await page.route("**/api/me", async (route) => {
+      const me = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...me, user: { ...me.user, isAdmin: true, access: ["ageVerification"] } } });
+    });
+    await page.route("**/api/admin/stats", (route) => route.fulfill({
+      json: { users: 2, groups: 0, openReports: 0, suspended: 1, openAppeals: 0, openAgeDocuments: 1 },
+    }));
+    let decided: unknown;
+    const item = {
+      id: "d1", person: { id: "luz", name: "Luz", age: 22, photo: null }, submittedAt: new Date().toISOString(), suspendedAt: new Date().toISOString(),
+      suspendReason: "Parece menor", attempts: 2, suspendedByMe: false, othersCanReview: true,
+    };
+    await page.route("**/api/admin/age", (route) => route.fulfill({ json: decided ? [] : [item] }));
+    await page.route("**/api/admin/age/d1/photo", async (route) => route.fulfill({ contentType: "image/png", body: await photo() }));
+    await page.route("**/api/admin/age/d1/decide", (route) => {
+      decided = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto("/admin");
+    const list = page.getByRole("region", { name: "Verificar edad" });
+    await expect(list.getByText("intento 2")).toBeVisible();
+    // Sin abrir la foto no se puede decidir
+    await expect(list.getByRole("button", { name: "Aprobar" })).toHaveCount(0);
+    await list.getByRole("button", { name: "Ver documento" }).click();
+    await expect(list.getByAltText("Documento para verificar la edad")).toBeVisible();
+    await list.getByRole("button", { name: "Rechazar" }).click();
+    await expect(list.getByRole("textbox", { name: /Respuesta/ })).toHaveValue(/fecha de nacimiento/);
+    await list.getByRole("button", { name: "Cancelar" }).click();
+    await list.getByRole("button", { name: "Aprobar" }).click();
+    await list.getByRole("checkbox", { name: /Reactivar la cuenta/ }).uncheck();
+    await noOverflow(page);
+    await list.getByRole("button", { name: "Aprobar sin reactivar" }).click();
+    await expect(list.getByText("No hay verificaciones pendientes.")).toBeVisible();
+    expect(decided).toEqual({ decision: "approve", lift: false });
+  });
+}

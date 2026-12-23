@@ -232,6 +232,7 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 |---|---|
 | Reportes | Ver los reportes, descartarlos y borrar el mensaje reportado. Ante un reporte por menor de edad, suspender de forma preventiva (ver abajo) |
 | Suspensiones | Suspender y reactivar cuentas |
+| Verificar edad | Ver el documento que manda alguien suspendido por parecer menor, y aprobarlo o rechazarlo (ver "Verificar la edad"). Es un dato muy sensible: conviene dárselo a pocas personas |
 | Revisiones | Responder los pedidos de revisión de suspensiones (mantener o levantar) |
 | Verificar fotos | Comparar capturas con fotos de los álbumes privados de las cuentas vinculadas a un reporte. También requiere Reportes |
 
@@ -250,6 +251,21 @@ Quien está suspendido ve el motivo al entrar y puede **pedir una revisión** de
 - Lo revisa alguien con el permiso **Revisiones**. Quien suspendió no puede resolverlo si hay otra persona con ese permiso; si no hay nadie más, puede, y queda registrado.
 - El panel muestra el motivo, lo que escribió la persona y los reportes que terminaron en la medida, **sin decir quién reportó**.
 - La respuesta es obligatoria y la persona la lee en la app. Si se levanta, la cuenta vuelve a funcionar enseguida.
+
+## Verificar la edad
+
+Quien está suspendido por un reporte que involucra a menores puede mandar una foto de un documento desde la pantalla de cuenta suspendida. **Es opcional**: siempre puede pedir una revisión sin mandarla. Si la suspensión fue por otro camino (por ejemplo, desde Personas), alguien con Suspensiones se lo puede ofrecer desde **Suspendidas**, con **Ofrecer verificar edad**.
+
+- La revisa alguien con el permiso **Verificar edad**, en la pestaña del mismo nombre. Si hay otra persona con ese permiso, quien suspendió no puede revisarla.
+- **Qué mirar:** que se vean la foto y la fecha de nacimiento, y que dé 18 años o más. El nombre no tiene que coincidir con el de la app: puede ser una persona trans o alguien que usa otro nombre. Le pedimos que tape el nombre, el número y el domicilio.
+- **Qué no prueba:** que el documento sea de quien usa la cuenta. Si algo no cierra, rechazala y contale por qué.
+- **Aprobar** reactiva la cuenta. Si además hay otro motivo (por ejemplo, una persona adulta que busca menores), destildá **Reactivar la cuenta**: la edad queda verificada y la suspensión sigue.
+- **Rechazar** pide una respuesta, que la persona lee. Tiene hasta 3 intentos por suspensión.
+- **La foto se borra al decidir.** También si nadie la revisa en 30 días, si la suspensión termina antes o si la cuenta se borra. Queda el resultado en el Registro, no el documento.
+- **No la copies, no la reenvíes y no hagas capturas.** Lleva escrito el nombre de quien la mira, y cada vez que se abre queda en el Registro.
+- **No la pidas por mail ni por chat.** Ese es el único lugar por donde se manda.
+
+El código está en `apps/api/src/ageDocument.ts` y `apps/api/src/routes/ageDocument.ts`.
 
 ## Pedidos de supresión de datos
 

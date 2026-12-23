@@ -6,6 +6,7 @@ export const PERMISSION_LABELS: { id: Exclude<StaffAccess, "owner">; label: stri
   { id: "sanctions", label: "Suspensiones", hint: "Suspender y reactivar cuentas" },
   { id: "photoVerification", label: "Verificar fotos", hint: "Comparar capturas con fotos privadas vinculadas a un reporte. También requiere el permiso Reportes" },
   { id: "appeals", label: "Revisiones", hint: "Responder pedidos de revisión de suspensiones" },
+  { id: "ageVerification", label: "Verificar edad", hint: "Ver el documento que manda alguien suspendido por parecer menor, y aprobarlo o rechazarlo. Es un dato muy sensible: dáselo a pocas personas" },
   { id: "suggestions", label: "Sugerencias", hint: "Leer el buzón de sugerencias y publicarlas en GitHub o descartarlas" },
 ];
 

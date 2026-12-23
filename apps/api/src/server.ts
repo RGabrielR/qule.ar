@@ -24,6 +24,8 @@ import { premiumRoutes } from "./routes/premium.js";
 import { adminRoutes } from "./routes/admin.js";
 import { toqueRoutes } from "./routes/toques.js";
 import { appealRoutes } from "./routes/appeals.js";
+import { ageRoutes } from "./routes/ageDocument.js";
+import { sweepAgeDocuments } from "./ageDocument.js";
 import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
@@ -98,6 +100,11 @@ if (leader) {
   await clearExpired();
   setInterval(clearExpired, EXPIRE_EVERY_MINUTES * 60_000).unref();
 
+  // Documentos para verificar la edad que ya no hacen falta (ver ageDocument.ts)
+  const ageDocuments = () => sweepAgeDocuments().catch((e) => console.error("sweepAgeDocuments", e));
+  await ageDocuments();
+  setInterval(ageDocuments, 30 * 60_000).unref();
+
   // Fotos explícitas: en desarrollo y en las pruebas, el modelo corre acá. En producción, en su propio contenedor
   // (ver src/explicitWorker.ts y docs/DEPLOY.md). Nunca frena el arranque.
   const explicit = explicitMode();
@@ -149,6 +156,7 @@ app.route("/api", premiumRoutes);
 app.route("/api", adminRoutes);
 app.route("/api", toqueRoutes);
 app.route("/api", appealRoutes);
+app.route("/api", ageRoutes);
 app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
 app.route("/api", suggestionRoutes);
