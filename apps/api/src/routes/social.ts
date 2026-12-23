@@ -76,14 +76,14 @@ const COMMON_GROUPS_MAX = 30;
 async function groupsInCommon(a: string, b: string) {
   const { group, groupMember } = schema;
   const theirs = alias(groupMember, "theirs");
-  const rows = await db.select({ id: group.id, name: group.name, photoKey: group.photoKey })
+  const rows = await db.select({ id: group.id, name: group.name, photoKey: group.photoKey, photoExplicit: group.photoExplicit })
     .from(groupMember)
     .innerJoin(theirs, and(eq(theirs.groupId, groupMember.groupId), eq(theirs.userId, b)))
     .innerJoin(group, eq(group.id, groupMember.groupId))
     .where(and(eq(groupMember.userId, a), eq(group.isGeneral, false), isNull(group.removedAt)))
     .orderBy(asc(group.name), asc(group.id))
     .limit(COMMON_GROUPS_MAX);
-  return rows.map((g) => ({ id: g.id, name: g.name, photo: thumbUrl(g.photoKey) }));
+  return rows.map((g) => ({ id: g.id, name: g.name, photo: thumbUrl(g.photoKey), ...(g.photoExplicit && { photoExplicit: true as const }) }));
 }
 
 socialRoutes.get("/users/:id", async (c) => {

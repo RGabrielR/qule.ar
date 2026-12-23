@@ -208,7 +208,7 @@ export function GroupInfo() {
 
       <div className={`page__body ${enter}`}>
       <section className="section group-head">
-        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+        <GroupAvatar name={info.name} photo={info.photo} explicit={info.photoExplicit} general={info.isGeneral} size="big" />
         {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
       </section>
 

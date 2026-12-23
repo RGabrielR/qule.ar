@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 19 de diciembre de 2026**
+**Versión beta · 22 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -62,7 +62,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 **Cuidado de menores:** qule.ar es solo para mayores de 18. Para detectar a tiempo si entra alguien menor, la app revisa automáticamente los nombres y las descripciones de los perfiles y los grupos, y busca señales como "+14" o "15 años". Si encuentra una, no borra ni oculta nada: manda el caso a moderación para que lo revise una persona.
 
-**Fotos explícitas:** para que quien no quiera verlas pueda taparlas (Configuración → Fotos), un modelo abierto (NudeNet) revisa las fotos de tu perfil y marca las que muestran genitales o culo al descubierto. Corre en nuestro servidor: **ninguna foto sale a otra empresa ni a una IA externa**. La marca solo sirve para mostrar esa foto borrosa a quien eligió taparlas: no baja la foto, no cambia dónde aparecés en la grilla y no es una sanción. No se revisan los álbumes privados ni las fotos de los mensajes. Si el modelo se equivoca, podés pedir que moderación lo revise desde Editar perfil. Si tenés las fotos explícitas tapadas y ves una que se escapó, podés avisar desde su perfil: guardamos quién avisó, para que nadie sume dos veces el mismo aviso, y moderación decide. Las decisiones de moderación se usan para ajustar el modelo; de eso solo se comparten números, nunca fotos.
+**Fotos explícitas:** para que quien no quiera verlas pueda taparlas (Configuración → Fotos), un modelo abierto (NudeNet) revisa las fotos de tu perfil, las fotos de los grupos y las que se mandan en ellos, y marca las que muestran genitales o culo al descubierto. Corre en nuestro servidor: **ninguna foto sale a otra empresa ni a una IA externa**. La marca solo sirve para mostrar esa foto borrosa a quien eligió taparlas: no baja la foto, no cambia dónde aparecés en la grilla y no es una sanción. No se revisan los álbumes privados ni las fotos de los mensajes privados. Si el modelo se equivoca con una foto de tu perfil, podés pedir que moderación lo revise desde Editar perfil. Si tenés las fotos explícitas tapadas y ves una que se escapó, podés avisar desde su perfil: guardamos quién avisó, para que nadie sume dos veces el mismo aviso, y moderación decide. Las decisiones de moderación se usan para ajustar el modelo; de eso solo se comparten números, nunca fotos.
 
 **Links en los chats:** al tocar un link, nuestro servidor lo compara con listas públicas de sitios de estafas ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)). El link no se guarda ni se le manda a nadie.
 

@@ -1,6 +1,6 @@
 # Términos y condiciones
 
-**Versión beta · 19 de diciembre de 2026**
+**Versión beta · 22 de diciembre de 2026**
 
 Te damos la bienvenida a qule.ar. Al crear tu cuenta aceptás estos términos y la [Política de privacidad](/privacidad). Los escribimos en criollo para que se entiendan.
 
@@ -59,7 +59,7 @@ Las reglas completas de convivencia están en el [Código de conducta](https://g
 - Sos responsable de lo que publicás y de tener derecho a publicarlo.
 - Podemos ocultar o borrar contenido que rompa estas reglas, sobre todo si alguien lo reporta.
 
-**Fotos del perfil.** Si una foto del perfil muestra desnudos explícitos, a quien eligió taparlas se la mostramos borrosa, con un botón para verla igual. Para eso, la app revisa las fotos públicas del perfil en nuestro servidor (lo explica la [Política de privacidad](/privacidad)). Esa marca solo tapa la foto: no es una sanción, y si creés que se equivocó podés pedir una revisión. Si una foto trae en sus propios datos la marca de que se hizo con IA, la mostramos con el aviso "Hecha con IA".
+**Fotos del perfil y de los grupos.** Si una foto del perfil o de un grupo muestra desnudos explícitos, a quien eligió taparlas se la mostramos borrosa, con un botón para verla igual. Para eso, la app revisa en nuestro servidor las fotos públicas del perfil y las de los grupos (lo explica la [Política de privacidad](/privacidad)). Esa marca solo tapa la foto: no es una sanción, y si creés que se equivocó con una foto de tu perfil podés pedir una revisión. Si una foto trae en sus propios datos la marca de que se hizo con IA, la mostramos con el aviso "Hecha con IA".
 
 **Grupos.** Quien crea un grupo lo administra, y puede sumar a otras personas para moderarlo. Puede aceptar o rechazar a quien pide entrar, expulsar, poner reglas contra el spam y, si el grupo tiene fotos, pausarlas. Quienes administran un grupo tienen que cuidar que se respeten estas reglas. El equipo de moderación de qule.ar puede intervenir en cualquier grupo y darlo de baja.
 

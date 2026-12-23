@@ -315,6 +315,8 @@ export const group = pgTable("group", {
   directEntryPaused: boolean("direct_entry_paused").notNull().default(false),
   // Si la foto del grupo está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
+  // Si el modelo la marcó como explícita (ver src/explicit/): solo la tapa a quien eligió no verlas. null: sin revisar
+  photoExplicit: boolean("photo_explicit"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   // Cuándo se publicó el último mensaje: ordena "Mis grupos" como los chats y dice si hay algo sin leer, sin
@@ -326,7 +328,11 @@ export const group = pgTable("group", {
   removedReason: text("removed_reason"),
   // Cuándo se le avisó a la única persona que queda que el grupo se va a cerrar (ver groupCleanup.ts)
   aloneWarnedAt: timestamp("alone_warned_at", { withTimezone: true }),
-}, (t) => [index("group_tags_idx").using("gin", t.tags)]);
+}, (t) => [
+  index("group_tags_idx").using("gin", t.tags),
+  // La cola del modelo: fotos de grupos sin revisar
+  index("group_photo_explicit_queue_idx").on(t.createdAt).where(sql`${t.photoKey} is not null and ${t.photoExplicit} is null`),
+]);
 
 export const groupMember = pgTable("group_member", {
   groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
@@ -399,6 +405,8 @@ export const groupMessage = pgTable("group_message", {
   photoKey: text("photo_key"),
   // Si la foto está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
+  // Si el modelo la marcó como explícita (como group.photoExplicit). null: sin revisar
+  photoExplicit: boolean("photo_explicit"),
   photoHiddenAt: timestamp("photo_hidden_at", { withTimezone: true }),
   audioKey: text("audio_key"),
   audioSeconds: integer("audio_seconds"),
@@ -417,6 +425,8 @@ export const groupMessage = pgTable("group_message", {
   index("gm_photo_idx").on(t.photoKey).where(sql`${t.photoKey} is not null`),
   // Las fotos de un grupo, de la más nueva a la más vieja (GET /groups/:id/photos), sin recorrer los demás mensajes
   index("gm_group_photo_idx").on(t.groupId, t.scheduledAt, t.id).where(sql`${t.photoKey} is not null`),
+  // La cola del modelo: fotos sin revisar, de la más nueva a la más vieja
+  index("gm_photo_explicit_queue_idx").on(t.createdAt).where(sql`${t.photoKey} is not null and ${t.photoExplicit} is null`),
   index("gm_audio_idx").on(t.audioKey).where(sql`${t.audioKey} is not null`),
   // publishDue (realtime.ts) busca cada segundo los mensajes en cola que ya tienen que salir: sin esto recorría
   // la tabla entera
