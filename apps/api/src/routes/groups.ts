@@ -10,6 +10,7 @@ import { stripBidiControls } from "../names.js";
 import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
+import { env } from "../env.js";
 import { ageFrom, authorsFor, blockedWith, messageKey, newId, requireProfile, requireUser, thumbUrl, type AppEnv } from "../lib.js";
 import { inviteCandidates, parseInviteFilters } from "../inviteCandidates.js";
 import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
@@ -398,6 +399,8 @@ groupRoutes.get("/groups/:id", async (c) => {
     directEntry: canModerate(member?.role) && hasOpenEntry(g.id) ? (g.directEntryPaused ? "paused" : "open") : null,
     pendingCount: pending,
     photoPilot: Boolean(member && groupPhotoPilot(g)),
+    // Las fotos se habilitan solas al cumplir el criterio (ver groupPhotoRollout.ts)
+    photoAuto: env.GROUP_PHOTO_AUTO,
     photoUploadsPaused: g.photoUploadsPaused,
     audioPilot: Boolean(member && groupAudioPilot(g)),
     audioUploadsPaused: g.audioUploadsPaused,
