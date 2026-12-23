@@ -23,6 +23,7 @@ import { removeGroup } from "./groups.js";
 import { alertKey, dismissableReportsBy, mutedReporterList, mutedReporters, REPORT_SPAM_IGNORED, reportCounts, REPORTS_MUTED, REPORTS_UNMUTED, reportSpamAlerts, resolveAlert, resolveMuted } from "../reportSpam.js";
 import { AUTO_SUSPENDED, pendingAutoSuspensions } from "../autoSuspend.js";
 import { keepEvidence, purgeSuspendedContent } from "../suspension.js";
+import { blockSignups } from "../signupBlock.js";
 import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatus.js";
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
 import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
@@ -705,6 +706,8 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
     if (!existing) throw new HTTPException(404, { message: "Esa cuenta no existe" });
     throw new HTTPException(409, { message: "Esa cuenta ya está suspendida" });
   }
+  // Sin plazo (permanente o preventiva): que no se pueda registrar de nuevo. Antes de cerrar las sesiones, que tienen las IP.
+  if (!suspendedUntil) await blockSignups(target, suspendedAt);
   await db.delete(session).where(eq(session.userId, target));
   disconnectUser(target);
   // Primero la prueba: los reportes guardan los archivos que necesitan antes de que se borren (ver suspension.ts)

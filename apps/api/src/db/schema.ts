@@ -575,6 +575,22 @@ export const modAction = pgTable("mod_action", {
 }, (t) => [index("mod_action_created_idx").on(t.createdAt)]);
 
 /**
+ * Bloqueo de registro después de una suspensión grave (ver signupBlock.ts). No guarda el mail ni la IP: solo una huella
+ * con clave. Cuenta mientras siga en pie la suspensión de `suspendedAt` (o si la cuenta se borró) y hasta `expiresAt`.
+ */
+export const signupBlock = pgTable("signup_block", {
+  id: text("id").primaryKey(),
+  // Al borrarse la cuenta queda en null y el bloqueo sigue
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }).notNull(),
+  kind: text("kind").$type<"email" | "ip">().notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  // null: el del mail, que dura lo que la suspensión
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("signup_block_fingerprint_idx").on(t.fingerprint), index("signup_block_user_idx").on(t.userId)]);
+
+/**
  * Mails mandados, para los topes (general por día y por dirección). No guarda la dirección: solo un hash.
  * Se borra lo de más de 2 días.
  */

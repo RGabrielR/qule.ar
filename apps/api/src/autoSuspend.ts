@@ -5,6 +5,7 @@ import { sendMail, suspendedMail } from "./mail.js";
 import { disconnectUser } from "./realtime.js";
 import { reportCounts } from "./reportSpam.js";
 import { keepEvidence } from "./suspension.js";
+import { blockSignups } from "./signupBlock.js";
 import { accessFor, isOwner, notifyStaff } from "./staff.js";
 import { threshold } from "./moderationConfig.js";
 
@@ -153,6 +154,8 @@ export async function runAutoSuspensions(now = new Date()): Promise<number> {
     const [p] = await db.update(profile).set({ suspendedAt: now, suspendedUntil: null, suspendReason: reason, suspendedBy: null })
       .where(and(eq(profile.userId, t.id), sql`not ${activeSuspension()}`)).returning({ id: profile.userId });
     if (!p) continue;
+    // Como cualquier suspensión sin plazo (ver signupBlock.ts). Si el equipo la levanta, deja de valer.
+    await blockSignups(t.id, now);
     await db.delete(session).where(eq(session.userId, t.id));
     disconnectUser(t.id);
     // La prueba se guarda ya. Lo público (mensajes en grupos, fotos, álbumes) no se borra todavía: podría ser un

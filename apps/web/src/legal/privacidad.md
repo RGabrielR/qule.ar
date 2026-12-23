@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 23 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -43,7 +43,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 
 **Datos técnicos:**
 
-- La dirección IP y el navegador desde el que entrás, para mantener tu sesión y detectar accesos raros. Se guardan lo que dura la sesión: hasta 7 días sin usar la app, o hasta que cerrás sesión.
+- La dirección IP y el navegador desde el que entrás, para mantener tu sesión y detectar accesos raros. Se guardan lo que dura la sesión: hasta 7 días sin usar la app, o hasta que cerrás sesión. Si suspendemos tu cuenta por algo grave, guardamos más tiempo una huella de esa IP y de tu mail (mirá el punto 6).
 - Si activás las notificaciones, un identificador que nos da tu navegador para mandártelas.
 - Algunas preferencias quedan guardadas solo en tu dispositivo, como los filtros. No usamos cookies de publicidad ni de seguimiento: la única cookie es la de tu sesión.
 
@@ -96,6 +96,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - **Las fotos temporales** se borran del servidor después de verse.
 - **Si moderación da de baja un grupo**, desaparece para todo el mundo pero queda guardado **90 días** como prueba, y solo lo ve moderación. Después se borra del todo. Lo mismo pasa si su dueño lo borra mientras tiene reportes.
 - **Los grupos que ya no usa nadie se cierran solos:** si un grupo queda **sin integrantes**, o **nadie escribe en 90 días**, se borra con sus mensajes, fotos y audios. A quien lo administra le avisamos una semana antes. Si el grupo es prueba de un reporte, queda guardado para moderación como en el punto anterior.
+- **Si suspendemos una cuenta sin plazo** (por algo grave, por indicios de que es de una persona menor, o hasta revisar reportes de varias personas), guardamos una **huella** de su mail y de las IP desde las que entraba. No es el mail ni la IP: es un código que sirve para reconocerlos, pero no para saber cuáles son. Sirve para que no pueda crear otra cuenta enseguida: con ese mail, mientras dure la suspensión, y desde esas IP, durante **30 días**. Si levantamos la suspensión, se borra. Si la cuenta se borra, la del mail sigue. A quien ya tiene cuenta no le afecta: solo frena crear una nueva.
 - **Si alguien reporta un mensaje o un perfil**, guardamos una copia de lo reportado (el texto, las fotos y los audios) para que moderación lo pueda revisar aunque después se borre.
   - Si moderación **descarta** el reporte, la copia se borra.
   - Si el reporte **terminó en una medida** (borrar el mensaje o suspender la cuenta), la copia se conserva como registro y como prueba, aunque después se borre la cuenta. Solo la ve moderación, y se entrega a una autoridad únicamente si una orden judicial lo pide. La ley permite no borrar datos cuando hacerlo perjudicaría derechos de otras personas o cuando hay obligación de conservarlos (Ley 25.326, art. 16, inc. 5).
