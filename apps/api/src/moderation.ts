@@ -5,6 +5,7 @@ import { pushTo } from "./push.js";
 import { notifyStaff } from "./staff.js";
 import { deleteImage, deleteReportCapture } from "./storage.js";
 import { forgetFile } from "./fileCache.js";
+import { releaseReportHolds } from "./legalHold.js";
 import { reportCounts } from "./reportSpam.js";
 import { extraPatterns, threshold } from "./moderationConfig.js";
 
@@ -60,11 +61,23 @@ export async function isEvidence(key: string): Promise<boolean> {
   return Boolean(r);
 }
 
+/** ¿Se conserva por un posible delito (ver legalHold.ts)? Aparte de isEvidence: moderación no puede abrir estos archivos. */
+async function isHeld(key: string): Promise<boolean> {
+  const [h] = await db.select({ id: schema.legalHold.id }).from(schema.legalHold)
+    .where(sql`${schema.legalHold.fileKeys} @> ${JSON.stringify([key])}::jsonb`).limit(1);
+  return Boolean(h);
+}
+
+/** Borra un archivo que ya nadie usa, no es prueba de un reporte ni se conserva por un posible delito. */
+export async function deleteImageIfUnused(key: string) {
+  if (!(await isEvidence(key)) && !(await isHeld(key)) && !(await stillInUse(key))) await deleteImage(key);
+}
+
 /** Borra un archivo, salvo que sea prueba de un reporte (en ese caso queda guardado para moderación). */
 export async function deleteImageUnlessEvidence(key: string) {
   // Si quedó como prueba, desde ahora solo la ve moderación
   forgetFile(key);
-  if (await isEvidence(key)) return;
+  if (await isEvidence(key) || await isHeld(key)) return;
   await deleteImage(key);
 }
 
@@ -93,9 +106,9 @@ export async function releaseEvidence(reportIds: string[]) {
   for (const { capture } of rows) {
     if (capture) await deleteReportCapture(capture);
   }
-  for (const key of new Set(rows.flatMap((r) => r.keys))) {
-    if (!(await isEvidence(key)) && !(await stillInUse(key))) await deleteImage(key);
-  }
+  for (const key of new Set(rows.flatMap((r) => r.keys))) await deleteImageIfUnused(key);
+  // Lo que se conservaba por estos reportes, si alguna cuenta ya se había borrado
+  await releaseReportHolds(reportIds);
 }
 
 // ---------- Grupos ----------

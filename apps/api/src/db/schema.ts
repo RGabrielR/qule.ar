@@ -561,6 +561,28 @@ export const appeal = pgTable("appeal", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("appeal_suspension_idx").on(t.userId, t.suspendedAt), index("appeal_status_idx").on(t.status, t.createdAt)]);
 
+/**
+ * Datos conservados por un posible delito, aunque se borre la cuenta (ver legalHold.ts). Sin FK a la cuenta: tiene que
+ * sobrevivirla. Lo personal va cifrado y no se ve en el panel.
+ */
+export const legalHold = pgTable("legal_hold", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  source: text("source").notNull(), // report (al borrarse una cuenta con un reporte urgente) | manual (administración general)
+  name: encryptedMessageText("name").notNull(),
+  reason: encryptedMessageText("reason").notNull(),
+  // Los reportes que lo justifican: si se descartan todos, se borra
+  reportIds: jsonb("report_ids").$type<string[]>().notNull().default([]),
+  // Archivos que se conservan por esto (los de un reporte ya los conserva el reporte)
+  fileKeys: jsonb("file_keys").$type<string[]>().notNull().default([]),
+  // JSON con las copias (HeldCopy en legalHold.ts)
+  data: encryptedMessageText("data").notNull(),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  accountDeletedAt: timestamp("account_deleted_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("legal_hold_user_idx").on(t.userId), index("legal_hold_expires_idx").on(t.expiresAt)]);
+
 /** Registro de lo que hace moderación: quién, cuándo, sobre qué y por qué. Lo ve solo quien administra. */
 export const modAction = pgTable("mod_action", {
   id: text("id").primaryKey(),

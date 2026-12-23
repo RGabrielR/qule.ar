@@ -257,9 +257,29 @@ Cualquier persona puede pedir que borremos su cuenta y sus datos (Ley 25.326), a
 
 1. **Verificar:** el pedido tiene que llegar desde el mail de la cuenta. Si no, se le pide que escriba desde ese.
 2. **Acusar recibo** el mismo día. El plazo es de 5 días hábiles desde que llegó.
-3. **Revisar la cuenta** en **Personas**. Si tiene reportes urgentes abiertos (menores, contenido íntimo, amenazas), primero se resuelven: puede hacer falta conservar datos.
-4. **Borrar** con "Borrar cuenta" en **Personas** (solo la administración general). Usa el mismo código que "Borrar mi cuenta": lo que sea prueba de un reporte queda guardado y el resto se borra. Queda en el registro, sin el mail.
-5. **Confirmar por mail** qué se borró y qué queda (copias de seguridad, que se borran solas, y la prueba de un reporte, si la hay).
+3. **Revisar la cuenta** en **Personas**. Si tiene reportes urgentes abiertos (menores, contenido íntimo, amenazas), primero se resuelven. Fijate también si hay que conservar datos por un posible delito (ver abajo).
+4. **Borrar** con "Borrar cuenta" en **Personas** (solo la administración general). Usa el mismo código que "Borrar mi cuenta": lo que sea prueba de un reporte queda guardado, con los datos que correspondan por un posible delito, y el resto se borra. Queda en el registro, sin el mail.
+5. **Confirmar por mail** qué se borró y qué queda (copias de seguridad, que se borran solas, y la prueba de un reporte, si la hay). Si quedaron datos por un posible delito y te preguntan, decí que se conservan por el art. 16 inc. 5 de la Ley 25.326, sin contar quién reportó ni qué dijo.
+
+## Conservar datos por un posible delito
+
+La regla general es borrar. La excepción (Ley 25.326, art. 16 inc. 5) es cuando borrar perjudicaría los derechos de otra persona. **Nunca se guarda por las dudas:** hace falta un indicio concreto, se guarda lo mínimo y vence.
+
+- **Sola, al borrarse la cuenta:** si tiene un reporte urgente (menores, contenido íntimo sin consentimiento, amenazas) abierto o que terminó en una medida. Si después se descarta el reporte, se borra.
+- **A mano, solo la administración general:** en **Personas**, "Conservar datos", con el motivo. Sirve cuando no hay un reporte: por ejemplo, alguien escribe que un encuentro terminó en un delito. Con el ID de la otra persona se guarda también la charla entre las dos cuentas. Hacelo apenas te enterás: si la cuenta ya se borró, no queda nada para conservar.
+- **Qué se guarda:** los datos para identificar a la persona (nombre, mail, fecha de nacimiento, redes, fechas, IP y dispositivo de las sesiones abiertas), la charla con la persona afectada y las fotos. **Nunca** la ubicación, el estado serológico ni las charlas con otras personas.
+- **Cuánto:** 3 años. En **Datos conservados** se puede extender de a un año, solo si hay una causa o un pedido de una autoridad en curso. Al vencer se borra solo.
+- **Nadie lo lee en el panel.** Si lo pide la justicia, quien administra el servidor lo saca con el ID del caso, y queda en el Registro:
+
+```bash
+docker exec mortero-app node --import tsx src/legal-hold-export.ts <id del caso> /tmp/caso
+```
+
+La carpeta queda **sin cifrar** dentro del contenedor: entregala por el medio que indique la autoridad y borrala. Antes de entregar algo, revisá que el pedido sea una orden judicial y consultá con quien lleve lo legal.
+
+**Límites:** si quien reportó borra su cuenta antes, la charla ya no está (queda la copia del mensaje reportado). Tampoco se recupera lo que se desenvió antes de conservar.
+
+El código está en `apps/api/src/legalHold.ts`.
 
 ## Pendiente
 

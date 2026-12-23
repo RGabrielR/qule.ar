@@ -1,6 +1,6 @@
 # Términos y condiciones
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 23 de diciembre de 2026**
 
 Te damos la bienvenida a qule.ar. Al crear tu cuenta aceptás estos términos y la [Política de privacidad](/privacidad). Los escribimos en criollo para que se entiendan.
 
@@ -103,6 +103,8 @@ Nada de esto limita los derechos que te dan la Ley de Defensa del Consumidor (24
 ## 9. Borrar tu cuenta
 
 Podés borrar tu cuenta cuando quieras desde **Yo**. Se borran tu perfil, tus fotos, tus mensajes y todo lo asociado. Los detalles, incluido qué pasa con los backups, están en la [Política de privacidad](/privacidad).
+
+**Hay una excepción:** si hay indicios concretos de un posible delito, como una amenaza o un encuentro que terminó en un hecho de violencia, conservamos los datos necesarios aunque borres la cuenta o pidas la baja. Es para proteger a las personas afectadas y poder responderle a la justicia. Se guardan por un plazo limitado, cifrados y sin que nadie los vea en la app. Qué guardamos, cuánto tiempo y por qué está en la [Política de privacidad](/privacidad).
 
 También podemos dar de baja qule.ar o cerrarla. Si pasa, vamos a avisar con tiempo para que puedas irte con tranquilidad, salvo que sea por una urgencia.
 
