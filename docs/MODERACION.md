@@ -48,6 +48,14 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 - **Dar de baja** (botón en el reporte, con motivo obligatorio): el grupo desaparece para todo el mundo, incluidos sus miembros, y queda guardado **90 días** como prueba, sin que nadie de la app lo vea. Después se borra del todo, y los reportes conservan la copia del nombre y la descripción. Si fue un error, se reactiva desde la pestaña "Grupos de baja".
 - **Si el dueño borra un grupo con reportes**, o se va la última persona, no se borra: se da de baja igual que arriba, así no se pierde la prueba.
 
+## Historias
+
+- **Se pueden reportar** desde el visor, con el botón de la bandera. Solo las historias de otras personas, mientras sigan vigentes.
+- **La copia queda como prueba** aunque la historia venza o su autora la borre. En Moderación aparece como **Historia** y se puede borrar con **Borrar esta historia**.
+- **Cada historia dura 24 horas** y después se borra sola. Si tenía un reporte abierto o una medida, la copia se conserva (ver "Las pruebas").
+- **Reacciones y respuestas:** las reacciones las ve solo quien publicó la historia y se borran con ella. No aparecen las de personas bloqueadas o suspendidas. Una respuesta es un mensaje privado común: se reporta desde el chat.
+- **Las historias explícitas** las marca el mismo modelo local que las fotos de perfil y se ven tapadas en la tarjeta y en el visor para quien eligió tapar fotos explícitas. Se pueden destapar desde el visor.
+
 ## Nombres de grupos que no se permiten
 
 Un grupo **no se puede crear ni editar** si el nombre o la descripción apuntan a:
@@ -147,7 +155,7 @@ Fotos o videos íntimos de alguien compartidos sin su permiso. La Ley 27.736 ("L
 
 ## Fotos tapadas (fotos explícitas)
 
-Un modelo que corre en nuestro servidor marca las fotos del perfil con genitales o culo al descubierto, para que se vean borrosas a quien eligió taparlas (Configuración → Fotos). **No es un reporte ni una sanción**: subir fotos así está permitido, la marca no baja la foto, no cambia el orden de la grilla y no suma en el historial de nadie (discusión #255).
+Un modelo que corre en nuestro servidor marca las fotos del perfil y las historias con genitales o culo al descubierto, para que se vean borrosas a quien eligió taparlas (Configuración → Fotos). **No es un reporte ni una sanción**: subir fotos así está permitido, la marca no baja la foto, no cambia el orden de la grilla y no suma en el historial de nadie (discusión #255). Las historias se tapan en la tarjeta y en el visor; como viven 24 horas, por ahora no aparecen en la pestaña **Fotos tapadas**.
 
 En la pestaña **Fotos tapadas** (permiso Reportes) se corrige al modelo cuando se equivoca:
 
@@ -178,11 +186,12 @@ Cuando se llega a la meta:
 
 ## Las pruebas
 
-Al reportar, la app guarda una copia de lo reportado: el texto del mensaje y sus fotos o, si se reporta un perfil por algo urgente, sus fotos públicas. Esa copia **no se borra aunque la persona desenvíe el mensaje, borre la foto o borre su cuenta**. El reporte también queda aunque se borre alguna de las dos cuentas.
+Al reportar, la app guarda una copia de lo reportado: el texto del mensaje y sus fotos, la foto de una historia o, si se reporta un perfil por algo urgente, sus fotos públicas. Esa copia **no se borra aunque la persona desenvíe el mensaje, borre la foto o borre su cuenta**. El reporte también queda aunque se borre alguna de las dos cuentas.
 
 - Si **descartás** el reporte, la copia se borra.
+- Si el servidor no puede borrar un archivo en el momento, lo reintenta solo; antes de borrarlo vuelve a comprobar que no sea prueba de otro reporte.
 - Si el reporte **termina en una medida** (borrar el mensaje o suspender), la copia se conserva como prueba.
-- **Al suspender de forma permanente o preventiva** se borra lo público de la persona: sus mensajes en grupos (también los que tenía en cola), sus reacciones en grupos, sus fotos, álbumes y videos, y las fotos que mandó por privado. Quienes tienen los grupos o las charlas abiertas lo ven desaparecer en vivo. Antes de borrar se guarda la prueba: si tiene un reporte urgente abierto o que terminó en una medida, **todos** sus archivos quedan guardados con ese reporte; los demás reportes sobre su perfil guardan sus fotos públicas. Los textos de sus mensajes privados no se borran: son privados y son la prueba de quien los recibió. Si después se reactiva la cuenta, lo borrado no vuelve.
+- **Al suspender de forma permanente o preventiva** se borra lo público de la persona: sus mensajes en grupos (también los que tenía en cola), sus reacciones en grupos, sus fotos, álbumes, videos, historias y las fotos que mandó por privado. Quienes tienen los grupos o las charlas abiertas lo ven desaparecer en vivo. Antes de borrar se guarda la prueba: si tiene un reporte urgente abierto o que terminó en una medida, **todos** sus archivos quedan guardados con ese reporte; los demás reportes sobre su perfil guardan sus fotos públicas. Los textos de sus mensajes privados no se borran: son privados y son la prueba de quien los recibió. Si después se reactiva la cuenta, lo borrado no vuelve.
 - **Con un reporte abierto por menor de edad no se puede poner un plazo**, porque la cuenta volvería sola. Se suspende sin plazo o, si el reporte no corresponde, se descarta antes.
 - **Si el reporte por menor de edad llega durante una suspensión con plazo**, la cuenta tampoco vuelve sola: al acercarse el vencimiento, la suspensión se extiende de a un día hasta que alguien revise el reporte. Queda en el Registro. Si se descarta, la suspensión vence sola, como mucho un día después.
 - **Las fotos de un reporte se ven pixeladas.** Con el permiso Reportes, la tarjeta muestra las fotos del reporte muy pixeladas, lo justo para saber de qué tipo de imagen se trata. Cada toque la muestra un poco más nítida, así nadie se encuentra de golpe con algo fuerte. La versión nítida recién llega al celu en el último toque, y verla queda en el Registro. No se guardan en el dispositivo.

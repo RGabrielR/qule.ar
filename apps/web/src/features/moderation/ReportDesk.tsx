@@ -22,7 +22,9 @@ function ago(iso: string) {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-const kindOf = (g: ReportGroup) => (g.first.group ? "Grupo" : g.messages.length ? "Mensajes" : "Perfil");
+const kindOf = (g: ReportGroup) => (
+  g.first.group ? "Grupo" : g.messages.some((m) => m.kind === "story") ? "Historia" : g.messages.length ? "Mensajes" : "Perfil"
+);
 
 /** Lo que tiene el foco no es para moverse por la lista: se escribe, se elige o hay una hoja abierta. */
 function typing(target: EventTarget | null) {
@@ -282,7 +284,7 @@ function buildTimeline(h: AccountHistory): TimelineItem[] {
         <div>
           <span className="desk__what">
             <span className="pill pill--reason">{x.reason}</span>
-            {x.automatic ? "Alerta de la app" : x.messageKind ? "Reporte de un mensaje" : "Reporte"}
+            {x.automatic ? "Alerta de la app" : x.messageKind === "story" ? "Reporte de una historia" : x.messageKind ? "Reporte de un mensaje" : "Reporte"}
           </span>
           {x.details && <q className="muted">{x.details}</q>}
           <span className={x.status === "actioned" ? "rcard__resolution" : "muted"}>

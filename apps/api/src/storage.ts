@@ -82,6 +82,25 @@ async function deleteBlob(key: string) {
   await unlink(path.join(dir, key)).catch(() => {});
 }
 
+/** Como deleteBlob, pero avisa si no pudo borrar. Lo usa la cola durable de borrados (src/deletions.ts). */
+async function deleteBlobStrict(key: string) {
+  let failure: unknown = null;
+  if (s3) {
+    try {
+      await s3.del(key);
+    } catch (error) {
+      failure = error;
+    }
+  }
+  try {
+    await unlink(path.join(dir, key));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && !failure) failure = error;
+  }
+  if (failure) throw failure;
+}
+
 export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
 /**
@@ -128,10 +147,6 @@ export function readReportCapture(key: string) {
   return REPORT_CAPTURE_RE.test(key) ? getBlob(key) : null;
 }
 
-export async function deleteReportCapture(key: string) {
-  if (REPORT_CAPTURE_RE.test(key)) await deleteBlob(key);
-}
-
 const VIDEO_RE = /^[0-9a-f-]{36}\.mp4$/;
 const GROUP_AUDIO_RE = /^group-audio\/[0-9a-f-]{36}\.m4a$/;
 export const isGroupAudioKey = (key: string) => GROUP_AUDIO_RE.test(key);
@@ -159,15 +174,19 @@ export async function readImage(key: string, size?: "thumb" | "cover"): Promise<
   }
 }
 
-export async function deleteImage(key: string) {
-  if (VIDEO_RE.test(key) || isGroupAudioKey(key)) {
-    await deleteBlob(key);
+/**
+ * Borra cualquier archivo guardado (foto, miniatura, video, audio o captura de reporte) y avisa si falló.
+ * Es el que usa la cola durable para reintentar.
+ */
+export async function deleteStoredFileStrict(key: string) {
+  if (REPORT_CAPTURE_RE.test(key) || VIDEO_RE.test(key) || isGroupAudioKey(key)) {
+    await deleteBlobStrict(key);
     return;
   }
   if (!KEY_RE.test(key)) return;
-  await deleteBlob(key);
-  await deleteBlob(`thumbs/${key}`);
-  await deleteBlob(`thumbs/cover-${key}`);
+  await deleteBlobStrict(key);
+  await deleteBlobStrict(`thumbs/${key}`);
+  await deleteBlobStrict(`thumbs/cover-${key}`);
 }
 
 // ---------- Videos (solo para el álbum privado) ----------

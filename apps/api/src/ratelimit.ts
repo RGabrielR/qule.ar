@@ -30,6 +30,10 @@ export const LIMITS = {
   upload: { max: 60, windowMs: HOUR, message: "Subiste muchas fotos. Probá de nuevo en un rato." },
   /** Guardar audios de grupos (cada uno se arma como video en el momento) */
   audioSave: { max: 20, windowMs: HOUR, message: "Guardaste muchos audios. Probá de nuevo en un rato." },
+  /** Historias: además hay un cupo de 10 vigentes por persona (ver routes/stories.ts) */
+  storyUpload: { max: 20, windowMs: HOUR, message: "Subiste muchas historias. Probá de nuevo en un rato." },
+  /** Reaccionar a historias (cambiar o sacar la reacción también cuenta) */
+  storyReaction: { max: 120, windowMs: HOUR, message: "Reaccionaste a muchas historias. Probá de nuevo en un rato." },
   /** Reportes */
   report: { max: 15, windowMs: HOUR, message: "Mandaste muchos reportes. Si es urgente, esperá un rato y volvé a intentar." },
   /** Reportes por día: frena a quien reporta sin parar, hora tras hora (ver reportSpam.ts) */

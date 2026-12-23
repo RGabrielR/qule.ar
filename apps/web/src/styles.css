@@ -234,7 +234,7 @@ html:has(.shell--thread), body:has(.shell--thread) { overflow: hidden; overscrol
 .shell__main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .shell--swipe { overflow-x: clip; }
 .shell--swipe .shell__main > .page { touch-action: pan-y pinch-zoom; }
-.tabbar { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding-bottom: var(--tabbar-inset); flex: none; }
+.tabbar { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding-bottom: var(--tabbar-inset); flex: none; }
 .shell:has(.profile-editor[data-keyboard-open]) > .tabbar { display: none; }
 /* La pestaña activa cambia de color con transición */
 .tabbar__item { height: var(--tabbar-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: var(--text-2xs); font-weight: 600; position: relative; transition: color var(--dur-fast) var(--ease-out); }
@@ -274,7 +274,7 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
   .pull-refresh__spin { animation: none; }
 }
 /* Encabezado: el mismo alto en todas las pantallas (--topbar-h), tenga o no botones o subtítulo.
-   - Pestañas (Gente, Grupos, Mensajes, Yo): título grande, a 16 px del borde.
+   - Pestañas (Gente, Grupos, Historias, Mensajes, Yo): título grande, a 16 px del borde.
    - Pantallas internas (.topbar--thread): flecha de volver a 8 px del borde y título más chico, en una sola línea. */
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px; border-bottom: 1px solid var(--line); background: var(--bg); flex: none; position: sticky; top: 0; z-index: var(--z-sticky); }
 .topbar--thread { justify-content: flex-start; padding-left: 8px; }
@@ -929,6 +929,8 @@ a.gcard:active { background: var(--surface); }
 .ai-chip--compact { top: 6px; left: 6px; gap: 3px; padding: 2px 6px 2px 5px; font-size: var(--text-2xs); }
 .ai-chip--cover { top: calc(28px + env(safe-area-inset-top, 0px)); left: auto; right: 16px; }
 .ai-chip--viewer { top: 12px; left: 16px; }
+/* En el visor de Historias va abajo a la izquierda, sin que lo tape el chrome. */
+.ai-chip--story { top: auto; bottom: calc(68px + var(--safe-b)); left: 16px; z-index: var(--z-menu); }
 .ai-chip--inline { position: static; margin-top: 8px; }
 .ai-chip--row { position: static; align-self: center; }
 .photos__item .ai-chip { top: 46px; }
@@ -963,6 +965,8 @@ a.gcard:active { background: var(--surface); }
 /* Al abrir: el fondo se funde y la foto crece apenas. Pasar de una foto a otra no se anima (solo el arrastre) */
 .lightbox { position: fixed; inset: 0; z-index: var(--z-lightbox); background: var(--media-bg); display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: fade-in var(--dur-base) var(--ease-out) backwards; }
 .lightbox__bar { display: flex; align-items: center; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; font-weight: 600; font-size: var(--text-md); color: var(--on-media); }
+.lightbox__bar .iconbtn { color: var(--on-media); }
+.lightbox__actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .lightbox__stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: pan-y; animation: photo-in var(--dur-base) var(--ease-out) backwards; }
 .lightbox__track { position: absolute; inset: 0; }
 .lightbox__track--animate { transition: transform 190ms ease-out; }
@@ -1144,6 +1148,12 @@ a.gcard:active { background: var(--surface); }
 .modnotices .prefs { padding: 0 12px 8px; }
 
 /* ---------- Hoja modal ---------- */
+/* Las hojas que son modales de verdad viven en un <dialog> abierto con showModal(): el fondo queda inerte y el foco
+   atrapado por el navegador. Adentro va la misma .sheet-backdrop para conservar la animación de salida. */
+.sheet-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--text); overflow: hidden; }
+.sheet-dialog:not([open]) { display: none; }
+.sheet-dialog::backdrop { background: transparent; }
+.sheet-dialog:focus { outline: none; }
 .sheet-backdrop { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; z-index: var(--z-sheet); }
 .sheet { width: 100%; max-width: 480px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; padding: 20px 16px calc(20px + var(--safe-b)); display: flex; flex-direction: column; gap: 14px; position: relative; animation: sheet-up var(--dur-sheet) var(--ease-sheet) backwards; }
 .sheet h2 { font-size: var(--text-xl); }
@@ -1422,6 +1432,8 @@ html:has(.legal) { overscroll-behavior: none; }
 
 /* Verificación de fotos desde un reporte */
 .report-dialog { overflow-y: auto; }
+/* Los motivos de reporte se tocan con el dedo: 44 px de alto aunque el texto sea corto */
+.report-dialog .chip { height: auto; min-height: 44px; padding-block: 8px; }
 .verify-photo { height: 88dvh; }
 
 .verify-photo__form {
@@ -1556,6 +1568,7 @@ html:has(.legal) { overscroll-behavior: none; }
 .tile__veil svg { filter: drop-shadow(var(--shadow-icon)); }
 .profile__cover-media--blur { overflow: hidden; }
 .profile__cover-media--blur img { filter: blur(var(--explicit-blur-cover)); transform: scale(1.2); }
+.lightbox__slide--blur img { filter: blur(var(--explicit-blur-cover)); transform: scale(1.08); }
 .explicit-veil { position: absolute; inset: 0; z-index: var(--z-sticky); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--on-media); text-align: center; pointer-events: none; }
 .explicit-veil svg { filter: drop-shadow(var(--shadow-icon)); }
 .explicit-veil p { font-weight: 600; font-size: var(--text-md); }
@@ -1572,6 +1585,140 @@ html:has(.legal) { overscroll-behavior: none; }
 .explicit-reviews__calibration { margin: 12px 16px 0; display: flex; flex-direction: column; gap: 6px; }
 .explicit-reviews__calibration progress { width: 100%; accent-color: var(--accent); }
 
+/* ---------- Historias: fotos que duran 24 horas (features/stories) ---------- */
+.stories-appbar { position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px; border-bottom: 1px solid var(--line); background: var(--bg); color: var(--text); touch-action: pinch-zoom; }
+.stories-appbar__title { margin: 0; font-family: var(--display); font-size: var(--title-sm); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.stories-appbar__actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.stories-appbar .iconbtn { width: 44px; height: 44px; color: var(--text); }
+.stories-appbar__people--hidden { visibility: hidden; pointer-events: none; }
+.stories-list { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 12px; }
+.story-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px; border: 0; border-radius: var(--radius-xl); background: transparent; text-align: left; }
+.story-row:hover { background: var(--surface-2); }
+.story-row__who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.story-row__name { font-size: var(--text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-row__meta { color: var(--muted); font-size: var(--text-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-row > svg { flex: none; color: var(--muted); }
+.story-avatar { width: 44px; height: 44px; border-radius: var(--radius-pill); overflow: hidden; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-family: var(--display); font-weight: 800; font-size: var(--text-lg); outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.story-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.story-avatar--blur img { filter: blur(var(--explicit-blur-avatar)); transform: scale(1.2); }
+.stories-empty > svg { width: 40px; height: 40px; color: var(--accent); }
+.stories-empty p { max-width: 32ch; }
+.stories-more { align-self: center; margin-top: 4px; }
+
+/* Marco 9:16 compartido por el visor y la cámara. El padre tiene container-type: size y el marco se encaja
+   conservando la proporción: así nunca se sale del stage ni recorta la foto por abajo. */
+.story-frame {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 9 / 16));
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background: var(--media-bg);
+}
+.story-frame > img, .story-frame > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.story-frame--cover > img, .story-frame--cover > video { object-fit: cover; }
+.story-frame--contain > img, .story-frame--contain > video { object-fit: contain; }
+
+/* El visor: una foto por pantalla, barras por foto y avance cada 10 segundos. No es modal: en compu deja ver la
+   barra lateral; el índice de atrás queda inerte. Arriba lleva su propia barra con las acciones, fuera de la foto. */
+.story-pager { position: fixed; inset: 0; z-index: var(--z-viewer); display: flex; flex-direction: column; background: var(--media-bg); color: var(--on-media); animation: fade-in var(--dur-base) var(--ease-out) backwards; }
+.story-pager:focus, .story-pager:focus-visible { outline: none; }
+.story-pager__body { flex: 1; min-width: 0; min-height: 0; display: flex; padding-bottom: var(--safe-b); }
+.story-pager__rail { display: none; }
+.story-pager__main { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: grid; place-items: center; container-type: size; }
+.story-pager__shell { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--media-bg); }
+.story-pager__scroll { height: 100%; width: 100%; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-width: none; scroll-snap-type: y mandatory; touch-action: pan-y; }
+.story-pager__scroll::-webkit-scrollbar { display: none; }
+.story-pager__person { position: relative; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
+.story-pager__track { display: grid; width: 100%; height: 100%; }
+.story-pager__slide { grid-area: 1 / 1; position: relative; width: 100%; height: 100%; min-width: 0; display: grid; place-items: center; overflow: hidden; container-type: size; pointer-events: none; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+.story-pager__slide[data-active="true"] { pointer-events: auto; opacity: 1; }
+.story-pager__photo { z-index: var(--z-raised); }
+.story-pager__loader { position: absolute; inset: 0; z-index: var(--z-raised); display: grid; place-items: center; pointer-events: none; }
+.story-pager__loader::after { content: ""; width: 28px; height: 28px; border: 2px solid var(--on-media-track); border-top-color: var(--on-media); border-radius: var(--radius-pill); animation: nearby-refresh-spin 0.8s linear infinite; }
+.story-pager__gone { position: absolute; inset: 0; z-index: var(--z-sticky); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 24px; background: var(--media-bg); color: var(--on-media); font-size: var(--text-md); text-align: center; }
+.story-pager__gone-next { border-color: var(--on-media-dim); background: var(--on-media-faint); color: var(--on-media); }
+.story-pager__slide--hidden .story-pager__photo { filter: blur(var(--explicit-blur-cover)); transform: scale(1.08); }
+.story-pager__shade { position: absolute; inset: 0; z-index: var(--z-sticky); pointer-events: none; background: linear-gradient(to bottom, var(--scrim-strong) 0, var(--scrim-light) 15%, transparent 30%, transparent 68%, var(--scrim) 100%); }
+.story-pager__chrome { position: absolute; inset: 0 0 auto; z-index: var(--z-menu); padding: calc(10px + env(safe-area-inset-top)) 12px 0; pointer-events: none; }
+.story-pager__chrome > * { pointer-events: auto; }
+.story-pager__bars { display: flex; gap: 3px; height: 3px; margin-bottom: 10px; pointer-events: none; }
+.story-pager__bar { flex: 1; height: 3px; overflow: hidden; border-radius: var(--radius-hair); background: var(--on-media-track); }
+.story-pager__bar--done { background: var(--on-media-soft); }
+.story-pager__bar-fill { display: block; width: 100%; height: 100%; background: var(--on-media); transform-origin: left center; animation-name: story-bar-fill; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes story-bar-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.story-pager__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.story-pager__avatar { width: 36px; height: 36px; font-size: var(--text-md); outline-color: var(--on-media-soft); }
+.story-pager__who { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.story-pager__name { margin: 0; overflow: hidden; color: var(--on-media); font-size: var(--text-md); font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; text-shadow: var(--shadow-icon); }
+.story-pager__meta { color: var(--on-media-soft); font-size: var(--text-xs); text-shadow: var(--shadow-icon); }
+.story-pager__actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.story-pager__actions .iconbtn { width: 44px; height: 44px; color: var(--on-media); background: var(--on-media-faint); }
+/* Reaccionar y responder, sobre la foto. Solo los botones reciben toques: el resto sigue pasando de historia. */
+.story-pager__foot { position: absolute; inset: auto 0 0; z-index: var(--z-menu); display: flex; justify-content: center; align-items: center; gap: 8px; padding: 8px 12px 12px; pointer-events: none; }
+.story-pager__foot > * { pointer-events: auto; }
+.story-pager__foot-btn { min-height: 44px; border-color: var(--on-media-dim); background: var(--scrim-strong); color: var(--on-media); }
+.story-pager__foot-reply { flex: 1; max-width: 320px; }
+.story-pager__foot-react { width: 44px; height: 44px; flex: none; border: 1px solid var(--on-media-dim); background: var(--scrim-strong); color: var(--on-media); }
+.story-react { display: grid; justify-items: center; gap: 10px; padding-bottom: calc(16px + var(--safe-b)); text-align: center; }
+.story-reply { display: grid; gap: 12px; padding-bottom: calc(16px + var(--safe-b)); }
+.story-quote { display: flex; align-items: center; gap: 10px; }
+.story-quote__photo { flex: none; width: 40px; aspect-ratio: 9 / 16; overflow: hidden; border-radius: var(--radius-xs); background: var(--media-bg); }
+.story-quote__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.story-quote__photo .story-quote__img--blur { filter: blur(var(--explicit-blur-avatar)); transform: scale(1.2); }
+.story-quote__text { display: grid; gap: 1px; min-width: 0; }
+.story-pager__more { position: absolute; left: 50%; bottom: 72px; z-index: var(--z-menu); display: grid; justify-items: center; gap: 8px; width: max-content; max-width: min(320px, calc(100% - 32px)); padding: 10px 14px; border-radius: var(--radius-xl); background: var(--scrim-strong); color: var(--on-media); font-size: var(--text-sm); text-align: center; pointer-events: auto; transform: translateX(-50%); }
+.story-pager__more-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.story-pager__more-btn { border-color: var(--on-media-dim); background: var(--on-media-faint); color: var(--on-media); }
+.story-people__list { overflow-y: auto; padding: 4px 8px calc(8px + var(--safe-b)); }
+.story-person { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--text); text-align: left; }
+.story-person:hover { background: var(--surface-2); }
+.story-person[aria-current="true"] { background: var(--surface-2); }
+.story-person[aria-current="true"] .story-person__name { color: var(--accent-2); }
+.story-person__who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.story-person__name { font-size: var(--text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-person__meta { color: var(--muted); font-size: var(--text-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-person > svg { flex: none; color: var(--muted); }
+
+/* La cámara también usa el marco 9:16 centrado y deja ver la barra de pestañas: fondo oscuro y controles agrupados. */
+.story-camera { display: flex; flex-direction: column; align-items: center; overflow: hidden; padding-bottom: 0; background: var(--media-bg); color: var(--on-media); }
+.story-camera:focus, .story-camera:focus-visible { outline: none; }
+.story-camera__bar, .story-camera__stage, .story-camera__error, .story-camera__controls, .story-camera__hint { width: 100%; max-width: 560px; }
+.story-camera__bar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; flex: none; }
+.story-camera__iconbtn { width: 44px; height: 44px; color: var(--on-media); background: var(--on-media-faint); }
+.story-camera__heading { flex: 1; min-width: 0; text-align: center; }
+.story-camera__title { font-family: var(--display); font-size: var(--text-lg); font-weight: 700; line-height: 1.2; }
+.story-camera__sub { margin-top: 1px; color: var(--on-media-muted); font-size: var(--text-xs); }
+.story-camera__spacer { width: 44px; height: 44px; flex: none; }
+.story-camera__stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; container-type: size; background: var(--media-bg); }
+.story-camera__message { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 34ch; padding: 24px; text-align: center; color: var(--on-media-muted); }
+.story-camera__message svg { width: 40px; height: 40px; color: var(--on-media-muted); }
+.story-camera__message p { font-size: var(--text-md); }
+.story-camera__fallback-note { color: var(--on-media-muted); font-size: var(--text-xs); }
+.story-camera__spinner { width: 28px; height: 28px; border: 2px solid var(--on-media-track); border-top-color: var(--on-media); border-radius: var(--radius-pill); animation: nearby-refresh-spin 0.8s linear infinite; }
+.story-camera__draft-label { position: absolute; bottom: 12px; left: 12px; z-index: var(--z-sticky); padding: 4px 10px; border-radius: var(--radius-pill); background: var(--scrim); color: var(--on-media); font-size: var(--text-xs); font-weight: 600; }
+.story-camera__error { padding: 0 16px 10px; color: var(--danger-2); font-size: var(--text-sm); text-align: center; }
+.story-camera__controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; }
+.story-camera__secondary { background: var(--on-media-faint); border-color: var(--on-media-dim); color: var(--on-media); }
+.story-camera__file { width: 44px; height: 44px; color: var(--on-media); background: var(--on-media-faint); }
+.story-camera__shutter { width: 72px; height: 72px; flex: none; border: 5px solid var(--on-media); border-radius: var(--radius-pill); background: transparent; }
+.story-camera__shutter:active:not(:disabled) { scale: 0.95; }
+.story-camera__slot { width: 44px; height: 44px; flex: none; }
+.story-camera__hint { padding: 0 16px 14px; color: var(--on-media-muted); font-size: var(--text-xs); text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .story-camera__shutter { transition: none; }
+  .story-camera__spinner { animation: none; }
+  .story-pager { animation: none; }
+  .story-pager__slide { transition: none; }
+  .story-pager__loader::after { animation: none; }
+}
 /* ---------- Compu: barra lateral y lista y detalle lado a lado ----------
    Desde 1024 px (el mismo ancho que useDesktop en features/desktop/useDesktop.ts). La barra de abajo pasa a ser una
    barra lateral fija; Mensajes y Grupos muestran la lista y lo abierto lado a lado (features/desktop/SplitView.tsx);
@@ -1579,6 +1726,19 @@ html:has(.legal) { overscroll-behavior: none; }
    pantallas de una sola columna (perfil, Yo, configuración) quedan centradas, a un ancho cómodo para leer. */
 @media (min-width: 1024px) {
   .shell { --sidebar-w: 232px; --split-list-w: 360px; --people-grid-columns: 6; max-width: none; border-inline: 0; padding-left: var(--sidebar-w); }
+  /* El visor deja ver la barra lateral y arma un riel de personas + marco 9:16 centrado con el chrome adentro. */
+  .story-pager { left: var(--sidebar-w); background: var(--bg); }
+  .story-pager__body { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .story-pager__rail { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; padding: 16px 8px; background: var(--surface); border-right: 1px solid var(--line); }
+  .story-pager__rail-title { padding: 6px 10px 8px; color: var(--text); font-family: var(--display); font-size: var(--text-lg); font-weight: 800; }
+  .story-pager__rail-list { display: flex; flex-direction: column; gap: 2px; }
+  .story-rail-person { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--text); text-align: left; }
+  .story-rail-person[aria-current="true"] { background: var(--surface-2); }
+  .story-rail-person[aria-current="true"]::before { content: ""; position: absolute; inset-block: 8px; left: 0; width: 3px; border-radius: var(--radius-pill); background: var(--accent); }
+  .story-rail-person .story-avatar { width: 38px; height: 38px; font-size: var(--text-md); outline-color: var(--line); }
+  .story-pager__main { padding: 20px; }
+  .story-pager__shell { width: min(100cqw, calc(100cqh * 9 / 16)); height: auto; max-height: 100%; aspect-ratio: 9 / 16; border-radius: var(--radius-2xl); box-shadow: var(--shadow-pop); }
+  .story-pager__chrome { padding-top: 10px; }
 
   /* La barra de pestañas, al costado */
   .tabbar { position: fixed; inset-block: 0; left: 0; z-index: var(--z-sticky); width: var(--sidebar-w); display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; border-top: 0; border-right: 1px solid var(--line); }
@@ -1599,7 +1759,7 @@ html:has(.legal) { overscroll-behavior: none; }
   .sheet { border-radius: var(--radius-4xl); padding-bottom: 20px; max-height: 100%; overflow-y: auto; }
 
   /* Pantallas de una columna: centradas */
-  .shell__main > .page:not(.nearby-page, .admin, :has(.grid)) { width: 100%; max-width: 760px; margin-inline: auto; border-inline: 1px solid var(--line); }
+  .shell__main > .page:not(.nearby-page, .admin, .story-camera, :has(.grid)) { width: 100%; max-width: 760px; margin-inline: auto; border-inline: 1px solid var(--line); }
 
   /* Perfiles: la foto a la izquierda, quieta, y los datos a la derecha */
   .shell__main > .page.profile { max-width: 1040px; }
@@ -1668,6 +1828,7 @@ html:has(.legal) { overscroll-behavior: none; }
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .desk__row:hover { background: var(--surface); }
+  .story-rail-person:hover { background: var(--surface-2); }
   .tabbar__item:hover:not(.active) { background: var(--surface); color: var(--text); }
 }
 @media (min-width: 1440px) {

@@ -27,6 +27,7 @@ import { appealRoutes } from "./routes/appeals.js";
 import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
+import { storyRoutes } from "./routes/stories.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
 import { sweepParaYa } from "./paraYa.js";
@@ -34,7 +35,9 @@ import { canonicalRedirect, securityHeaders } from "./security.js";
 import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
-import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
+import { sweepExpiredStories } from "./stories.js";
+import { sweepPendingDeletions } from "./deletions.js";
+import { isEvidence, purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { enableGroupPhotos } from "./groupPhotoRollout.js";
 import { sweepGroups } from "./groupCleanup.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
@@ -63,6 +66,15 @@ if (leader) {
   // Fotos temporales ya vistas: se borran al arrancar (por si el API se reinició justo después de abrir una) y cada minuto
   await sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e));
   setInterval(() => sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e)), 60_000).unref();
+  // Historias: a las 24 h dejan de servirse y se borran el archivo y la fila
+  await sweepExpiredStories().catch((e) => console.error("sweepExpiredStories", e));
+  setInterval(() => sweepExpiredStories().catch((e) => console.error("sweepExpiredStories", e)), 60_000).unref();
+  const sweepDeletions = () => sweepPendingDeletions(50, undefined, new Date(), isEvidence)
+    .then(({ failed }) => { if (failed) console.warn(`Borrados pendientes: ${failed} archivo(s) para reintentar`); })
+    .catch((e) => console.error("sweepPendingDeletions", e));
+  // En segundo plano: si el almacenamiento no responde, no frena el arranque del API.
+  void sweepDeletions();
+  setInterval(sweepDeletions, 60_000).unref();
 
   // "Para ya" que ya terminaron: se borran el texto y las fotos
   await sweepParaYa().catch((e) => console.error("sweepParaYa", e));
@@ -151,6 +163,7 @@ app.route("/api", toqueRoutes);
 app.route("/api", appealRoutes);
 app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
+app.route("/api", storyRoutes);
 app.route("/api", suggestionRoutes);
 app.route("/api", paraYaRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));

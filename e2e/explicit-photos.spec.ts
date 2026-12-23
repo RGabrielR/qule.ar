@@ -27,12 +27,12 @@ async function addPhotos(baseURL: string, account: Account, colors: string[]) {
 }
 
 const tile = (page: Page, account: Account) => page.getByRole("link", { name: new RegExp(`^${account.name}(?:,|$)`) });
-/** El cartel de avisos queda fijo abajo y, con mucha gente en la grilla, puede tapar la foto que se quiere tocar. */
-async function closeNotifyBanner(page: Page) {
-  const banner = page.getByRole("region", { name: "Activar avisos" });
-  if (await banner.isVisible()) await banner.getByRole("button", { name: "Ahora no" }).click();
-  await expect(banner).toHaveCount(0);
-}
+/**
+ * El cartel de avisos queda fijo abajo y, con mucha gente en la grilla, puede tapar la foto que se quiere tocar.
+ * Va cerrado desde antes de entrar: aparece cuando responde el servidor, así que cerrarlo después dependía del momento.
+ */
+const hideNotifyBanner = (page: Page) =>
+  page.addInitScript(() => localStorage.setItem("mortero:avisos-oculto", String(Date.now())));
 
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
@@ -46,6 +46,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
 
     // Cuenta nueva: la opción viene prendida. En la grilla, la foto del autor se ve borrosa.
+    await hideNotifyBanner(page);
     await signIn(page, viewer);
     const cell = tile(page, author);
     await expect(cell).toHaveAccessibleName(/foto tapada/);
@@ -55,7 +56,6 @@ for (const theme of ["oscuro", "penumbra"]) {
     expect(await noSideScroll(page)).toBe(375);
 
     // En el perfil sigue tapada, con "Ver foto". La segunda (naranja) no está tapada.
-    await closeNotifyBanner(page);
     await cell.click();
     await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
     const cover = page.locator(".profile__photo");
@@ -123,8 +123,8 @@ test("quien tapa las fotos explícitas puede avisar de una que se escapó (375 p
   const author = await createAccount(baseURL!, "Autor Escapada");
   const viewer = await createAccount(baseURL!, "Mira Avisa");
   await addPhotos(baseURL!, author, ["orange"]);
+  await hideNotifyBanner(page);
   await signIn(page, viewer);
-  await closeNotifyBanner(page);
   await tile(page, author).click();
   await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
   const cover = page.locator(".profile__photo");

@@ -15,7 +15,8 @@ import { inviteCandidates, parseInviteFilters } from "../inviteCandidates.js";
 import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
 import { BULK_MAX, bulkInput, pendingConds, requestFilters, requestPage } from "../joinRequests.js";
 import { limit } from "../ratelimit.js";
-import { AudioBusyError, deleteImage, groupAudioFile, MAX_UPLOAD_BYTES, readImage, saveGroupAudio, saveImage } from "../storage.js";
+import { AudioBusyError, groupAudioFile, MAX_UPLOAD_BYTES, readImage, saveGroupAudio, saveImage } from "../storage.js";
+import { deleteFileDurably } from "../deletions.js";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { groupAudioVideo } from "../groupAudioShare.js";
 import { emitPublishedMessage, emitToGroup, emitToGroupRoom, emitToUser, serializeGroupMessages, syncGroupRoom } from "../realtime.js";
@@ -1247,7 +1248,7 @@ groupRoutes.post("/groups/:id/messages/photo", async (c) => {
     if (publishNow && !current.isGeneral) await markGroupPublished(message, tx);
     return message;
   }).catch(async (error) => {
-    await deleteImage(photoKey);
+    await deleteFileDurably(photoKey, "foto de grupo no publicada");
     throw error;
   });
   const [message] = await serializeGroupMessages([row]);
@@ -1410,10 +1411,10 @@ groupRoutes.post("/groups/:id/messages/audio", async (c) => {
     if (publishNow) await markGroupPublished(row, tx);
     return { row, fresh: true };
   }).catch(async (error) => {
-    await deleteImage(audio.key);
+    await deleteFileDurably(audio.key, "audio de grupo no publicado");
     throw error;
   });
-  if (!fresh) await deleteImage(audio.key);
+  if (!fresh) await deleteFileDurably(audio.key, "audio de grupo duplicado");
   const [message] = await serializeGroupMessages([row], u.id);
   if (fresh && row.status === "published") {
     await emitPublishedMessage(message, row.idempotencyKey);

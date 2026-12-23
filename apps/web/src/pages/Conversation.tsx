@@ -34,6 +34,7 @@ import { ConversationHeaderMenu } from "../features/messages/ConversationHeaderM
 import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
+import { StoryQuote } from "../features/stories/StoryQuote";
 
 function addMessage(list: Dm[], message: Dm) {
   return list.some((m) => m.id === message.id) ? list : [...list, message].sort(compareDmOrder);
@@ -440,6 +441,7 @@ function ConversationThread({ id }: { id: string }) {
               onAnimationEnd={arrived ? (e) => e.target === e.currentTarget && settle(key) : undefined}
               {...(gesture && messageActions(m.id))}
             >
+              {m.story && <StoryQuote story={m.story} authorId={(mine ? other?.id : myId) ?? ""} mine={mine} />}
               {quoted && (quoted.authorName && loadedMessageIds.has(quoted.id) ? (
                 <button
                   type="button"

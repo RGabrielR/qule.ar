@@ -24,6 +24,7 @@ const TYPES: { id: ReportType; label: string }[] = [
   { id: "todo", label: "Todo" },
   { id: "perfil", label: "Perfiles" },
   { id: "mensaje", label: "Mensajes" },
+  { id: "historia", label: "Historias" },
   { id: "grupo", label: "Grupos" },
 ];
 
@@ -296,9 +297,9 @@ function MessageBlock({ m, has, act }: { m: ReportedMessage; has: (...need: Staf
   return (
     <blockquote className="rcard__msg">
       <span className="muted small">
-        {m.kind === "group" ? "Mensaje en un grupo" : "Mensaje privado"}
-        {m.message.deleted && " (ya borrado)"}
-        {m.ids.length > 1 ? ` · lo mandó en ${m.ids.length} ${m.kind === "group" ? "mensajes" : "charlas"}` : ""}
+        {m.kind === "group" ? "Mensaje en un grupo" : m.kind === "story" ? "Historia" : "Mensaje privado"}
+        {m.message.deleted && (m.kind === "story" ? " (ya no está disponible)" : " (ya borrado)")}
+        {m.ids.length > 1 && m.kind !== "story" ? ` · lo mandó en ${m.ids.length} ${m.kind === "group" ? "mensajes" : "charlas"}` : ""}
         {m.reports.length > 1 && ` · ${plural(m.reports.length, "reporte", "reportes")}`}
       </span>
       {m.message.body && <p>{m.message.body}</p>}
@@ -308,14 +309,16 @@ function MessageBlock({ m, has, act }: { m: ReportedMessage; has: (...need: Staf
       {m.message.deleted && m.message.body && <span className="muted small">Copia guardada al reportarlo</span>}
       {has("reports") && !m.message.deleted && toDelete.length > 0 && (
         <div className="rcard__actions">
-          {m.message.hidden && toDelete.length === 1 && (urgentOpen && !has("sanctions") ? (
+          {m.message.hidden && m.kind !== "story" && toDelete.length === 1 && (urgentOpen && !has("sanctions") ? (
             <p className="muted small">Tiene un reporte urgente. Hace falta el permiso Suspensiones para restaurar.</p>
           ) : (
             <button className="btn btn--small" onClick={() => act(() => api(`/admin/reports/${toDelete[0]}/restore-group-${m.message.audio ? "audio" : "photo"}`, { method: "POST" }))}>
               {m.message.audio ? "Restaurar nota de voz" : "Restaurar foto"}
             </button>
           ))}
-          <button className="btn btn--small" onClick={remove}>{toDelete.length > 1 ? `Borrar los ${toDelete.length} mensajes` : "Borrar este mensaje"}</button>
+          <button className="btn btn--small" onClick={remove}>
+            {m.kind === "story" ? "Borrar esta historia" : toDelete.length > 1 ? `Borrar los ${toDelete.length} mensajes` : "Borrar este mensaje"}
+          </button>
         </div>
       )}
     </blockquote>

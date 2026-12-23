@@ -27,6 +27,12 @@ export function usePullToRefresh(pageRef: RefObject<HTMLElement | null>, onRefre
     let alive = true;
 
     const start = (event: TouchEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      // El visor de Historias está adentro de la página pero tiene su propio swipe vertical: no es "tirar para actualizar".
+      if (target?.closest(".story-pager")) {
+        cancelPull();
+        return;
+      }
       if (busy.current || page.scrollTop > 0 || event.touches.length !== 1) {
         cancelPull();
         return;

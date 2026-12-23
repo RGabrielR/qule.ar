@@ -187,6 +187,64 @@ export const explicitFlag = pgTable("explicit_flag", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.photoId, t.userId] })]);
 
+/**
+ * Historias: fotos que se muestran a toda la comunidad durante 24 horas y después se borran (ver routes/stories.ts).
+ * Cada historia es una fila y un archivo propio. `hiddenAt` la oculta sin borrarla, para moderación.
+ */
+export const story = pgTable("story", {
+  id: text("id").primaryKey(),
+  authorId: text("author_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  // Reintento de la misma publicación desde la web: no se duplica (ver messageKey en lib.ts)
+  idempotencyKey: text("idempotency_key"),
+  // Hecha con IA según sus metadatos: "generated" o "edited"; null si no trae señal (ver src/aiOrigin.ts)
+  ai: text("ai"),
+  // Misma revisión de fotos explícitas que las del perfil (ver src/explicit/)
+  explicitCheckedAt: timestamp("explicit_checked_at", { withTimezone: true }),
+  explicitScore: real("explicit_score"),
+  explicit: boolean("explicit").notNull().default(false),
+  explicitReviewRequestedAt: timestamp("explicit_review_requested_at", { withTimezone: true }),
+  explicitReviewedAt: timestamp("explicit_reviewed_at", { withTimezone: true }),
+  explicitReviewedBy: text("explicit_reviewed_by").references(() => user.id, { onDelete: "set null" }),
+  // Se calcula al publicar (24 h) y se filtra en cada lectura. El barrido de vencidas borra el archivo y la fila.
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Moderación la oculta sin borrarla; deja de aparecer y de servirse. */
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  // El mismo reintento de la misma persona no crea otra historia (varias filas con NULL están permitidas)
+  uniqueIndex("story_author_idempotency_idx").on(t.authorId, t.idempotencyKey),
+  index("story_author_idx").on(t.authorId, t.createdAt),
+  index("story_created_idx").on(t.createdAt, t.id),
+  index("story_expiry_idx").on(t.expiresAt),
+  index("story_key_idx").on(t.key),
+]);
+
+/**
+ * Reacción a una historia, una por persona. La ve solo quien la publicó. Se va sola cuando la historia vence o se
+ * borra, y cuando se borra cualquiera de las dos cuentas.
+ */
+export const storyReaction = pgTable("story_reaction", {
+  storyId: text("story_id").notNull().references(() => story.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // una de MESSAGE_REACTIONS
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.storyId, t.userId] }), index("story_reaction_user_idx").on(t.userId)]);
+
+/**
+ * Archivos que no se pudieron borrar en el momento (por ejemplo, porque el almacenamiento no respondió).
+ * El barrido de borrados los reintenta con espera creciente hasta que salen (ver src/deletions.ts).
+ */
+export const fileDeletion = pgTable("file_deletion", {
+  key: text("key").primaryKey(),
+  // Para el registro: no dice quién, solo de qué tipo de contenido era
+  reason: text("reason"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("file_deletion_due_idx").on(t.nextAttemptAt)]);
+
 /** A quién le compartiste cada álbum privado. Se puede revocar en cualquier momento. */
 export const albumGrant = pgTable("album_grant", {
   albumId: text("album_id").notNull().references(() => album.id, { onDelete: "cascade" }),
@@ -233,7 +291,7 @@ export const report = pgTable("report", {
   reporterId: text("reporter_id").references(() => user.id, { onDelete: "set null" }),
   targetUserId: text("target_user_id").references(() => user.id, { onDelete: "set null" }),
   messageId: text("message_id"),
-  messageKind: text("message_kind"), // "group" | "dm"
+  messageKind: text("message_kind"), // "group" | "dm" | "story"
   // Reporte de un grupo (por su nombre, su descripción o lo que pasa adentro). Si el grupo se purga, queda la copia.
   groupId: text("group_id").references(() => group.id, { onDelete: "set null" }),
   // Copia al momento del reporte: el nombre visible, el texto del mensaje y los archivos (la foto del mensaje
@@ -463,6 +521,8 @@ export const directMessage = pgTable("direct_message", {
   // Mensaje citado al responder (de la misma conversación). Sin FK a propósito:
   // si se borra el original, la cita queda huérfana y se muestra "Mensaje borrado".
   replyToId: text("reply_to_id"),
+  // Historia a la que responde. Sin FK, como replyToId: cuando vence, la cita dice que ya no está.
+  storyId: text("story_id"),
   photoKey: text("photo_key"),
   // Si la foto está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),

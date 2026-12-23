@@ -1,6 +1,6 @@
 # Términos y condiciones
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 22 de diciembre de 2026**
 
 Te damos la bienvenida a qule.ar. Al crear tu cuenta aceptás estos términos y la [Política de privacidad](/privacidad). Los escribimos en criollo para que se entiendan.
 
@@ -39,7 +39,7 @@ qule.ar es un espacio para la comunidad LGBTIQ+ y las personas aliadas. Al usarl
 
 - Tratar bien a las demás personas. Nada de acoso, amenazas, discriminación ni discursos de odio, incluidos los que apuntan a la identidad de género, la orientación sexual, el estado serológico, el cuerpo, el origen o la clase.
 - Respetar el nombre y los pronombres de cada persona.
-- **No compartir fotos, mensajes ni datos de otra persona sin su permiso**, ni capturas del álbum privado o de las fotos temporales.
+- **No compartir fotos, mensajes ni datos de otra persona sin su permiso**, ni capturas del álbum privado, las fotos temporales o las historias de otras personas.
 - No hacerte pasar por otra persona ni crear perfiles falsos. Si agregás tu usuario de Instagram o X, usá una cuenta propia.
 - **No crear ni compartir imágenes falsas de una persona real**, por ejemplo hechas o retocadas con IA, sin su consentimiento, y menos si son sexuales. Es violencia digital (Ley 27.736, "Ley Olimpia").
 - **No hacer reportes falsos** ni usar los reportes para perjudicar a alguien. Los reportes son para cuidar a la comunidad.
@@ -55,19 +55,21 @@ Las reglas completas de convivencia están en el [Código de conducta](https://g
 
 ## 5. Lo que publicás
 
-- Lo que subís (fotos, videos, textos y mensajes) sigue siendo tuyo. Nos das permiso para guardarlo y mostrarlo dentro de la app, solo a quienes elegiste que lo vean y solo para que la app funcione. No lo vendemos ni lo usamos para publicidad.
+- Lo que subís (fotos, videos, textos, historias y mensajes) sigue siendo tuyo. Nos das permiso para guardarlo y mostrarlo dentro de la app, solo a quienes elegiste que lo vean y, en el caso de las historias, a la comunidad habilitada mientras estén vigentes. No lo vendemos ni lo usamos para publicidad.
 - Sos responsable de lo que publicás y de tener derecho a publicarlo.
 - Podemos ocultar o borrar contenido que rompa estas reglas, sobre todo si alguien lo reporta.
 
-**Fotos del perfil.** Si una foto del perfil muestra desnudos explícitos, a quien eligió taparlas se la mostramos borrosa, con un botón para verla igual. Para eso, la app revisa las fotos públicas del perfil en nuestro servidor (lo explica la [Política de privacidad](/privacidad)). Esa marca solo tapa la foto: no es una sanción, y si creés que se equivocó podés pedir una revisión. Si una foto trae en sus propios datos la marca de que se hizo con IA, la mostramos con el aviso "Hecha con IA".
+**Historias.** Son fotos que sacás con la cámara o elegís del dispositivo. Se muestran a la comunidad habilitada durante 24 horas y después se borran. Respetan bloqueos, suspensiones, el modo incógnito y las medidas de moderación. No hay contador de vistas ni aviso de quién las vio. Si reaccionás a una, quien la publicó ve tu nombre y tu reacción; si la respondés, le llega un mensaje privado, y se pueden reportar desde el visor.
+
+**Fotos del perfil e historias.** Si una foto del perfil o una historia muestra desnudos explícitos, a quien eligió taparlas se la mostramos borrosa, con un botón para verla igual. Para eso, la app revisa las fotos públicas del perfil y las historias en nuestro servidor (lo explica la [Política de privacidad](/privacidad)). Esa marca solo tapa la foto: no es una sanción, y si creés que se equivocó podés pedir una revisión de tu foto de perfil. Si una foto trae en sus propios datos la marca de que se hizo con IA, la mostramos con el aviso "Hecha con IA".
 
 **Grupos.** Quien crea un grupo lo administra, y puede sumar a otras personas para moderarlo. Puede aceptar o rechazar a quien pide entrar, expulsar, poner reglas contra el spam y, si el grupo tiene fotos, pausarlas. Quienes administran un grupo tienen que cuidar que se respeten estas reglas. El equipo de moderación de qule.ar puede intervenir en cualquier grupo y darlo de baja.
 
 ## 6. Moderación
 
-- Podés reportar perfiles, mensajes, fotos y grupos desde la app. Un equipo de moderación voluntario revisa los reportes.
-- Para revisar un reporte, quien modera puede ver el mensaje o el perfil reportado, y la copia que se guarda como prueba.
-- Si alguien rompe las reglas, podemos avisarle, borrar contenido, o suspender o borrar su cuenta. **Al suspender una cuenta, se borra lo que publicó a la vista de otras personas** (mensajes en grupos, fotos, álbumes y videos), salvo lo que haga falta guardar como prueba.
+- Podés reportar perfiles, mensajes, fotos, historias y grupos desde la app. Un equipo de moderación voluntario revisa los reportes.
+- Para revisar un reporte, quien modera puede ver el mensaje, la historia o el perfil reportado, y la copia que se guarda como prueba.
+- Si alguien rompe las reglas, podemos avisarle, borrar contenido, o suspender o borrar su cuenta. **Al suspender una cuenta de forma permanente o preventiva, se borra lo que publicó a la vista de otras personas** (mensajes en grupos, fotos, álbumes, videos e historias). Una suspensión temporal conserva el contenido para cuando la cuenta vuelva, salvo lo que haga falta guardar como prueba.
 
 **Medidas automáticas.** Para cuidar a la comunidad cuando nadie del equipo llega a revisar a tiempo, la app toma algunas medidas sola. Ninguna es definitiva: siempre las revisa una persona del equipo.
 
@@ -102,7 +104,7 @@ Nada de esto limita los derechos que te dan la Ley de Defensa del Consumidor (24
 
 ## 9. Borrar tu cuenta
 
-Podés borrar tu cuenta cuando quieras desde **Yo**. Se borran tu perfil, tus fotos, tus mensajes y todo lo asociado. Los detalles, incluido qué pasa con los backups, están en la [Política de privacidad](/privacidad).
+Podés borrar tu cuenta cuando quieras desde **Yo**. Se borran tu perfil, tus fotos, tus historias, tus mensajes y todo lo asociado. Los detalles, incluido qué pasa con los backups, están en la [Política de privacidad](/privacidad).
 
 También podemos dar de baja qule.ar o cerrarla. Si pasa, vamos a avisar con tiempo para que puedas irte con tranquilidad, salvo que sea por una urgencia.
 

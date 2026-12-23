@@ -8,7 +8,7 @@ import { emitToGroupRoom, emitToUser } from "./realtime.js";
 import { dropPolls } from "./polls.js";
 import { endParaYa, paraYaKeys } from "./paraYa.js";
 
-const { report, photo, album, groupMessage, directMessage, conversation, reaction } = schema;
+const { report, photo, album, groupMessage, directMessage, conversation, reaction, story } = schema;
 
 /** Suma archivos a la prueba de estos reportes, sin repetir. */
 async function addEvidence(where: SQL | undefined, keys: string[]) {
@@ -35,8 +35,9 @@ export async function keepEvidence(userId: string) {
     .where(and(eq(directMessage.senderId, userId), isNotNull(directMessage.photoKey)));
   const groupFiles = await db.select({ photo: groupMessage.photoKey, audio: groupMessage.audioKey }).from(groupMessage)
     .where(and(eq(groupMessage.userId, userId), or(isNotNull(groupMessage.photoKey), isNotNull(groupMessage.audioKey))));
+  const storyFiles = await db.select({ key: story.key }).from(story).where(eq(story.authorId, userId));
   const ready = await paraYaKeys(userId);
-  const all = [...ready, ...groupFiles.flatMap(({ photo, audio }) => [photo, audio].filter((key) => key !== null)), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
+  const all = [...ready, ...storyFiles.map((s) => s.key), ...groupFiles.flatMap(({ photo, audio }) => [photo, audio].filter((key) => key !== null)), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
   const kept = and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]));
   await addEvidence(and(kept, inArray(report.reason, [...URGENT_REASONS])), all);
   await addEvidence(and(kept, isNull(report.messageId), isNull(report.groupId)), [...ready, ...pics.filter((p) => !p.isPrivate).map((p) => p.key)]);
@@ -83,7 +84,7 @@ export async function purgeSuspendedContent(userId: string) {
   }
 
   // ---- Fotos y videos (perfil y álbumes) ----
-  const { removed, notices } = await db.transaction(async (tx) => {
+  const { removed, notices, stories } = await db.transaction(async (tx) => {
     // Los avisos de álbum en sus charlas pasan a "ya no está compartido", como cuando se borra un álbum
     const notices = await tx.update(directMessage).set({ kind: "album_revoked" })
       .where(and(eq(directMessage.senderId, userId), inArray(directMessage.kind, ["album", "album_expired"])))
@@ -91,9 +92,10 @@ export async function purgeSuspendedContent(userId: string) {
     const removed = await tx.delete(photo).where(eq(photo.userId, userId))
       .returning({ key: photo.key, posterKey: photo.posterKey });
     await tx.delete(album).where(eq(album.userId, userId)); // los accesos compartidos se borran en cascada
-    return { removed, notices };
+    const stories = await tx.delete(story).where(eq(story.authorId, userId)).returning({ key: story.key });
+    return { removed, notices, stories };
   });
-  const files = removed.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key]));
+  const files = [...stories.map((s) => s.key), ...removed.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key]))];
 
   // ---- Fotos que mandó por privado ----
   const dmPhotos = await db.delete(directMessage)

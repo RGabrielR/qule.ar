@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /**
  * Va como primer hijo de una hoja (role="dialog"). Al abrirse le pasa el foco (así el lector de pantalla la anuncia
@@ -9,11 +9,16 @@ export function DialogFocus({ onClose }: { onClose: () => void }) {
   const close = useRef(onClose);
   close.current = onClose;
 
-  useEffect(() => {
-    const dialog = marker.current?.closest<HTMLElement>('[role="dialog"]');
+  useLayoutEffect(() => {
+    const markerEl = marker.current;
+    if (!markerEl) return;
+    const dialog = markerEl.closest<HTMLElement>('[role="dialog"], .sheet');
     if (!dialog) return;
+    // Con un <dialog> nativo abierto con showModal(), el navegador ya enfoca el primer control y atrapa el foco:
+    // no se lo sacamos. En las hojas con div, el foco va a la hoja para que el lector la anuncie.
+    const nativeDialog = markerEl.closest("dialog");
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!dialog.contains(document.activeElement)) {
+    if (!nativeDialog && !dialog.contains(document.activeElement)) {
       if (!dialog.hasAttribute("tabindex")) dialog.tabIndex = -1;
       dialog.focus({ preventScroll: true });
     }

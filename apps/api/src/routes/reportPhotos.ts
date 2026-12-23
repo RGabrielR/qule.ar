@@ -24,6 +24,8 @@ reportPhotoRoutes.use("*", requireAccess("reports"), requireAccess("photoVerific
 
 export function canVerifyReportPhoto(r: typeof report.$inferSelect, actorId: string) {
   return Boolean(secret && r.reporterId && r.targetUserId && !r.groupId && r.status !== "dismissed" &&
+    // La verificación con marca invisible es para álbumes privados, no para historias.
+    r.messageKind !== "story" &&
     !isMinorReason(r.reason) && r.reporterId !== actorId && r.targetUserId !== actorId &&
     !isAudioReport(r));
 }

@@ -23,6 +23,8 @@ import { useChatViewport } from "./features/messages/useChatViewport";
 import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
 import { Groups } from "./pages/Groups";
+import { Stories } from "./pages/Stories";
+import { StoryCamera } from "./pages/StoryCamera";
 import { GroupInfo } from "./pages/GroupInfo";
 import { GroupEdit } from "./pages/GroupEdit";
 import { GroupInvitations } from "./pages/GroupInvitations";
@@ -38,7 +40,7 @@ import { ParaYa } from "./pages/ParaYa";
 import { SuggestionBox } from "./pages/SuggestionBox";
 import { Settings } from "./pages/Settings";
 import { BlockedPeople } from "./pages/BlockedPeople";
-import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
+import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, StoriesIcon, UserIcon } from "./components/Icons";
 import { Wordmark } from "./components/Wordmark";
 import { SplitView, ThreadWithAside } from "./features/desktop/SplitView";
 import { useDesktop } from "./features/desktop/useDesktop";
@@ -105,6 +107,8 @@ export function App() {
               <Route path="solicitudes" element={<GroupRequests />} />
             </Route>
           </Route>
+          <Route path="/historias" element={<Stories />} />
+          <Route path="/historias/nueva" element={<StoryCamera />} />
           <Route path="/mensajes" element={<SplitView list={<Inbox />} empty={MESSAGES_EMPTY} />}>
             <Route path=":id" element={<ConversationRoute />} />
           </Route>
@@ -256,6 +260,10 @@ function ShellContent() {
   // En compu no: la barra va al costado y el chat comparte la pantalla con la lista.
   const desktop = useDesktop();
   const inThread = !desktop && (/^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname));
+  const inCamera = loc.pathname === "/historias/nueva";
+  // En Historias el celu usa su propia barra de arriba (cámara + y personas); la de pestañas de abajo no se muestra.
+  const inStoriesRoute = /^\/historias\/?$/.test(loc.pathname);
+  const inStoriesFeed = !desktop && inStoriesRoute;
   const chatShell = useChatViewport(inThread);
   const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
   const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
@@ -269,14 +277,14 @@ function ShellContent() {
       <main className="shell__main" ref={main} {...swipeHandlers}>
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
-      {!inThread && <TermsBanner />}
-      {!inThread && !inMyProfile && <NotifyBanner />}
+      {!inThread && !inCamera && !inStoriesRoute && <TermsBanner />}
+      {!inThread && !inCamera && !inMyProfile && !inStoriesRoute && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}
         </div>
       )}
-      {!inThread && (
+      {!inThread && !inStoriesFeed && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
           <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item">
@@ -290,10 +298,13 @@ function ShellContent() {
               : pending > 0 && <b className="badge badge--dot" aria-label="Solicitudes pendientes" />}
           </NavLink>
           <NavLink to={TAB_PATHS[2]} className="tabbar__item">
+            <StoriesIcon /> <span>Historias</span>
+          </NavLink>
+          <NavLink to={TAB_PATHS[3]} className="tabbar__item">
             <ChatIcon /> <span>Mensajes</span>
             {unread > 0 && <b className="badge" key={unreadLabel}>{unreadLabel}</b>}
           </NavLink>
-          <NavLink to={TAB_PATHS[3]} className="tabbar__item">
+          <NavLink to={TAB_PATHS[4]} className="tabbar__item">
             <UserIcon /> <span>Yo</span>
           </NavLink>
           {/* En el celular, Moderación se abre desde Yo; en compu está a mano en la barra */}
