@@ -6,6 +6,7 @@
 // - Permisos chicos, que la administración general da desde el panel, de a uno:
 //   · reports: revisar reportes, descartarlos y borrar el mensaje reportado.
 //     Ante un reporte abierto por menor de edad, también suspender de forma preventiva (la revisa alguien con sanctions).
+//     Ante cualquier otro reporte abierto de otra persona, suspender por un plazo corto (hasta SHORT_SUSPENSION_DAYS días).
 //   · sanctions: suspender y reactivar cuentas.
 //   · appeals: revisar pedidos de revisión de suspensiones (mantener o levantar la medida).
 //   · photoVerification: verificar fotos de los reportes junto con el permiso reports.
