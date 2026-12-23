@@ -6,6 +6,7 @@ import { Avatar } from "../components/Avatar";
 import { BackIcon, PlusIcon } from "../components/Icons";
 import { InvitePeopleSheet } from "../components/Invite";
 import { useInstalledAndroidBack } from "../useSectionBack";
+import { useReturnScroll } from "../features/navigation/viewMemory";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 
 export function GroupInvitations() {
@@ -17,6 +18,8 @@ export function GroupInvitations() {
   const details = `${chat}/info`;
   const path = `/groups/${id}/invites`;
   const loadVersion = useRef(0);
+  const pageRef = useRef<HTMLDivElement>(null);
+  useReturnScroll(pageRef);
   const [group, setGroup] = useState<GroupInfo | null>(null);
   const [invites, setInvites] = useState<SentInvite[] | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -111,7 +114,7 @@ export function GroupInvitations() {
   }
 
   return (
-    <div className="page">
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" aria-label="Volver" onClick={goBack}><BackIcon /></button>
         <div className="topbar__grow">
