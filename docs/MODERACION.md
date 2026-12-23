@@ -261,7 +261,8 @@ Quien está suspendido por un reporte que involucra a menores puede mandar una f
 - **Qué no prueba:** que el documento sea de quien usa la cuenta. Si algo no cierra, rechazala y contale por qué.
 - **Aprobar** reactiva la cuenta. Si además hay otro motivo (por ejemplo, una persona adulta que busca menores), destildá **Reactivar la cuenta**: la edad queda verificada y la suspensión sigue.
 - **Rechazar** pide una respuesta, que la persona lee. Tiene hasta 3 intentos por suspensión.
-- **La foto se borra al decidir.** También si nadie la revisa en 30 días, si la suspensión termina antes o si la cuenta se borra. Queda el resultado en el Registro, no el documento.
+- **La foto queda asociada a la cuenta**, aprobada o rechazada. Desde ese momento solo la puede abrir la administración general, en **Personas**, con **Documento de edad**.
+- **Se borra** si la persona borra su cuenta, si manda otra después de un rechazo, si nadie la revisa en 30 días o si la suspensión termina antes de revisarla. Si alguien pide que se borre, la administración general lo hace desde el mismo lugar: el resultado queda.
 - **No la copies, no la reenvíes y no hagas capturas.** Lleva escrito el nombre de quien la mira, y cada vez que se abre queda en el Registro.
 - **No la pidas por mail ni por chat.** Ese es el único lugar por donde se manda.
 

@@ -12,7 +12,7 @@ import type { AppEnv } from "./lib.js";
 
 /**
  * Verificar la edad con un documento: solo para quien está suspendido por parecer menor, solo lo ve quien tiene el
- * permiso, y el archivo no sobrevive a la decisión, al arrepentimiento, al vencimiento ni al borrado de la cuenta.
+ * permiso y, ya revisado, la administración general. No sobrevive al arrepentimiento, al vencimiento ni al borrado de la cuenta.
  */
 test("verificar la edad con un documento", async (t) => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "qule-edad-"));
@@ -34,6 +34,7 @@ test("verificar la edad con un documento", async (t) => {
   close = closeDb;
   await runMigrations();
   const { eq } = await import("drizzle-orm");
+  const { env } = await import("./env.js");
   const { auth } = await import("./auth.js");
   const { adminRoutes } = await import("./routes/admin.js");
   const { ageRoutes } = await import("./routes/ageDocument.js");
@@ -65,7 +66,8 @@ test("verificar la edad con un documento", async (t) => {
     await db.insert(schema.profile).values({ userId: user.id, displayName: name, birthdate: "1990-01-01" });
     return { id: user.id, name, cookie: cookies(res) };
   }
-  const [mod, revisa, otra] = [await account("Mod"), await account("Revisa"), await account("Otra")];
+  const [mod, revisa, otra, gabi] = [await account("Mod"), await account("Revisa"), await account("Otra"), await account("Gabi")];
+  env.ADMIN_USER_IDS.push(gabi.id);
   await db.insert(schema.staffPermission).values([
     { userId: mod.id, permission: "sanctions" }, { userId: mod.id, permission: "ageVerification" }, { userId: mod.id, permission: "reports" },
     { userId: revisa.id, permission: "ageVerification" }, { userId: otra.id, permission: "appeals" },
@@ -140,15 +142,19 @@ test("verificar la edad con un documento", async (t) => {
     const stats = await (await request("/api/admin/stats", revisa)).json() as { openAgeDocuments: number };
     assert.equal(stats.openAgeDocuments, 1);
 
-    // Rechazar borra la foto y deja mandar otra
+    // Rechazar guarda la foto y deja mandar otra, que la reemplaza
     assert.equal((await decide(row.id, revisa, { decision: "reject", response: "corto" })).status, 400);
     assert.equal((await decide(row.id, revisa, { decision: "reject", response: "No se lee la fecha de nacimiento." })).status, 200);
-    assert.deepEqual(await files(), []);
+    const rejected = await files();
+    assert.equal(rejected.length, 1);
+    assert.equal(await sweepAgeDocuments(), 0, "las revisadas no se barren");
     assert.deepEqual({ ...(await viewOf(luz)), submittedAt: null }, { status: "rejected", attemptsLeft: 2, response: "No se lee la fecha de nacimiento.", submittedAt: null });
     assert.equal((await request(`/api/admin/age/${row.id}/photo`, revisa)).status, 404);
 
-    // Aprobar reactiva la cuenta, cierra el pedido de revisión y borra la foto
+    // Aprobar reactiva la cuenta, cierra el pedido de revisión y guarda la foto
     assert.equal((await send(luz)).status, 200);
+    assert.equal((await files()).length, 1);
+    assert.notDeepEqual(await files(), rejected);
     await db.insert(schema.appeal).values({ id: "ap1", userId: luz.id, suspendedAt: row.suspendedAt, body: "Tengo más de 18, es un error" });
     assert.equal((await decide(row.id, revisa, { decision: "approve", lift: true })).status, 200);
     assert.equal((await decide(row.id, revisa, { decision: "approve", lift: true })).status, 404);
@@ -156,9 +162,37 @@ test("verificar la edad con un documento", async (t) => {
     assert.equal(p.suspendedAt, null);
     const [a] = await db.select().from(schema.appeal).where(eq(schema.appeal.id, "ap1"));
     assert.equal(a.status, "lifted");
-    assert.deepEqual(await files(), []);
+    assert.equal(await sweepAgeDocuments(), 0, "sigue guardada aunque la suspensión terminó");
     const done = await rowOf(luz);
-    assert.deepEqual([done.status, done.fileKey, done.reviewedBy], ["approved", null, revisa.id]);
+    assert.deepEqual([done.status, done.reviewedBy], ["approved", revisa.id]);
+    assert.ok(done.fileKey);
+  });
+
+  await t.test("ya revisada, solo la abre y la borra la administración general", async () => {
+    const [luz] = await db.select().from(schema.profile).where(eq(schema.profile.displayName, "Luz"));
+    const people = async () => (await (await request("/api/admin/people", gabi, json({ q: luz.userId }))).json() as {
+      people: { ageDocuments: { id: string; approved: boolean; reviewedAt: string }[] }[];
+    }).people[0].ageDocuments;
+    const [doc] = await people();
+    assert.equal(doc.approved, true);
+    assert.ok(doc.reviewedAt);
+    const url = `/api/admin/age/kept/${doc.id}`;
+    for (const who of [revisa, mod, otra]) {
+      assert.equal((await request(`${url}/photo`, who)).status, 403);
+      assert.equal((await request(url, who, { method: "DELETE" })).status, 403);
+    }
+    assert.equal((await request(`${url}/photo`)).status, 401);
+    const photo = await request(`${url}/photo`, gabi);
+    assert.equal(photo.status, 200);
+    assert.equal(photo.headers.get("cache-control"), "no-store");
+    assert.equal((await request(url, gabi, { method: "DELETE" })).status, 200);
+    assert.deepEqual(await files(), []);
+    assert.deepEqual(await people(), []);
+    assert.equal((await request(`${url}/photo`, gabi)).status, 404);
+    const [row] = await db.select().from(schema.ageDocument).where(eq(schema.ageDocument.id, doc.id));
+    assert.equal(row.status, "approved", "el resultado queda");
+    const log = (await db.select().from(schema.modAction).where(eq(schema.modAction.actorId, gabi.id))).map((a) => a.action);
+    assert.deepEqual(log.sort(), ["Borró un documento de edad ya revisado", "Vio un documento de edad ya revisado"]);
   });
 
   await t.test("la edad puede estar bien y la suspensión seguir por otra cosa", async () => {
@@ -169,7 +203,9 @@ test("verificar la edad con un documento", async (t) => {
     assert.ok(p.suspendedAt);
     assert.equal((await viewOf(beto))?.status, "approved");
     assert.equal((await send(beto)).status, 409);
-    assert.deepEqual(await files(), []);
+    assert.equal((await files()).length, 1);
+    await deleteAccount(beto.id);
+    assert.deepEqual(await files(), [], "se va con la cuenta");
   });
 
   await t.test("hay tres intentos, y arrepentirse borra la foto", async () => {
@@ -184,6 +220,13 @@ test("verificar la edad con un documento", async (t) => {
     }
     assert.equal((await viewOf(cami))?.attemptsLeft, 0);
     assert.equal((await send(cami)).status, 409);
+    assert.equal((await files()).length, 1, "queda solo la última");
+    // Una pendiente no se puede abrir por el camino de las revisadas
+    const dina = await suspended("Dina");
+    assert.equal((await send(dina)).status, 200);
+    assert.equal((await request(`/api/admin/age/kept/${(await rowOf(dina)).id}/photo`, gabi)).status, 404);
+    await deleteAccount(cami.id);
+    await deleteAccount(dina.id);
     assert.deepEqual(await files(), []);
   });
 
@@ -205,9 +248,9 @@ test("verificar la edad con un documento", async (t) => {
     assert.deepEqual(await files(), []);
     assert.equal(await rowOf(fran), undefined);
 
-    // Un archivo que no se pudo borrar al decidir se borra en la próxima pasada
+    // Un archivo que no se pudo borrar al arrepentirse se borra en la próxima pasada
     assert.equal((await send(eli)).status, 200);
-    await db.update(schema.ageDocument).set({ status: "rejected" }).where(eq(schema.ageDocument.userId, eli.id));
+    await db.update(schema.ageDocument).set({ status: "requested" }).where(eq(schema.ageDocument.userId, eli.id));
     assert.equal(await sweepAgeDocuments(), 1);
     assert.deepEqual(await files(), []);
   });

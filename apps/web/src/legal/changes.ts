@@ -8,7 +8,7 @@ import { TERMS_VERSION } from "./version";
 const LAST_CHANGES = {
   version: "2026-12-23",
   items: [
-    "Si suspendemos tu cuenta porque parece de una persona menor, podés verificar tu edad con una foto de un documento. Es opcional, la ve solo quien verifica edades y la borramos al responderte.",
+    "Si suspendemos tu cuenta porque parece de una persona menor, podés verificar tu edad con una foto de un documento. Es opcional, la guardamos cifrada mientras tengas la cuenta y podés pedir que la borremos.",
   ],
 };
 

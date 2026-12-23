@@ -1,8 +1,9 @@
 // Verificar la edad con un documento. Se le ofrece a quien está suspendido porque parece menor de 18: manda una foto,
 // una persona del equipo la mira y la aprueba o la rechaza. Es opcional, y siempre puede pedir una revisión sin mandarla.
 //
-// Es el dato más delicado que guarda la app, así que vive lo mínimo: cifrado, en su propia carpeta, solo para quien
-// tiene el permiso Verificar edad, y se borra al decidir. Queda el resultado, no el documento.
+// Es el dato más delicado que guarda la app: va cifrado y en su propia carpeta. Mientras espera la ve quien tiene el
+// permiso Verificar edad. Ya revisada queda asociada a la cuenta, solo para la administración general (en Personas),
+// hasta que la cuenta se borre, la persona mande otra en su lugar o la administración general la borre.
 import { MINOR_REASONS } from "@mortero/shared/reports";
 import { and, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
@@ -52,15 +53,17 @@ export async function dropAgeFile(id: string, key: string) {
 }
 
 /**
- * Que no quede ningún documento de más: los de suspensiones que ya terminaron (venció, se levantó por otro lado), los
- * que nadie revisó en AGE_DOCUMENT_DAYS y los que no se pudieron borrar al decidir. Corre cada media hora.
+ * Que no quede ningún documento sin revisar de más: los de suspensiones que ya terminaron (venció, se levantó por otro
+ * lado), los que nadie revisó en AGE_DOCUMENT_DAYS y los que no se pudieron borrar cuando la persona se arrepintió.
+ * Los ya revisados se quedan. Corre cada media hora.
  */
 export async function sweepAgeDocuments(): Promise<number> {
   const rows = await db.select({
     id: ageDocument.id, key: ageDocument.fileKey, status: ageDocument.status,
     old: sql<boolean>`coalesce(${ageDocument.submittedAt} < now() - make_interval(days => ${AGE_DOCUMENT_DAYS}::int), false)`,
     over: sql<boolean>`${profile.suspendedAt} is distinct from ${ageDocument.suspendedAt}`,
-  }).from(ageDocument).leftJoin(profile, eq(profile.userId, ageDocument.userId)).where(isNotNull(ageDocument.fileKey));
+  }).from(ageDocument).leftJoin(profile, eq(profile.userId, ageDocument.userId))
+    .where(and(isNotNull(ageDocument.fileKey), inArray(ageDocument.status, ["pending", "requested"])));
   let dropped = 0;
   for (const row of rows) {
     if (row.status === "pending") {

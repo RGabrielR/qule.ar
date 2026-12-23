@@ -563,14 +563,14 @@ export const appeal = pgTable("appeal", {
 
 /**
  * Verificación de edad de una cuenta suspendida porque parece de una persona menor (ver ageDocument.ts). Una por
- * suspensión (suspendedAt identifica cuál). El archivo se borra al decidir: queda solo el resultado, quién lo revisó y cuándo.
+ * suspensión (suspendedAt identifica cuál). Ya revisado, el archivo queda asociado a la cuenta.
  */
 export const ageDocument = pgTable("age_document", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   suspendedAt: timestamp("suspended_at", { withTimezone: true }).notNull(),
   status: text("status").notNull(), // requested | pending | approved | rejected
-  // Solo mientras espera la revisión. Si quedó puesto con otro estado, el archivo no se pudo borrar y se reintenta
+  // Con status "requested", el archivo no se pudo borrar y se reintenta
   fileKey: text("file_key"),
   attempts: integer("attempts").notNull().default(0),
   submittedAt: timestamp("submitted_at", { withTimezone: true }),
@@ -580,7 +580,7 @@ export const ageDocument = pgTable("age_document", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("age_document_suspension_idx").on(t.userId, t.suspendedAt),
-  // Las que esperan revisión y las que todavía tienen un archivo por borrar: siempre pocas
+  // Las que tienen un archivo: siempre pocas
   index("age_document_file_idx").on(t.submittedAt).where(sql`${t.fileKey} is not null`),
 ]);
 

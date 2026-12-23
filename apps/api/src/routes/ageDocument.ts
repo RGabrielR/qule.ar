@@ -1,6 +1,6 @@
 // Verificar la edad con un documento (ver ageDocument.ts). La persona suspendida usa /appeal/age, dentro de lo único a
 // lo que puede entrar (requireUser en lib.ts). El equipo la revisa desde el panel, en /admin/age.
-import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -65,6 +65,10 @@ ageRoutes.post("/appeal/age", requireUser, async (c) => {
   }
   let saved: Row | undefined;
   try {
+    // La nueva reemplaza a la rechazada. Primero se borra la anterior: su clave no se puede perder
+    if (found.row?.fileKey && !(await dropAgeFile(found.row.id, found.row.fileKey))) {
+      throw new HTTPException(503, { message: "No pudimos reemplazar la foto anterior. Probá de nuevo en un rato" });
+    }
     const sent = { status: "pending", fileKey: key, submittedAt: new Date(), response: null, reviewedBy: null, reviewedAt: null };
     [saved] = await db.insert(ageDocument)
       .values({ id: newId(), userId: found.userId, suspendedAt: found.suspendedAt, attempts: 1, ...sent })
@@ -90,7 +94,7 @@ ageRoutes.delete("/appeal/age", requireUser, async (c) => {
   await limit(found.userId, "ageDocument");
   const [row] = await db.update(ageDocument).set({ status: "requested" })
     .where(and(eq(ageDocument.id, found.row.id), eq(ageDocument.status, "pending"))).returning();
-  if (!row) throw new HTTPException(409, { message: "Ya revisamos esa foto y la borramos" });
+  if (!row) throw new HTTPException(409, { message: "Ya revisamos esa foto. Si querés que la borremos, escribinos a privacidad@qule.ar" });
   if (row.fileKey) await dropAgeFile(row.id, row.fileKey);
   return c.json(view(row));
 });
@@ -184,9 +188,33 @@ ageAdminRoutes.post("/:id/decide", verify, async (c) => {
       details: row.suspendedByMe ? "La revisó la misma persona que suspendió" : null,
     });
   });
-  if (row.fileKey && !(await dropAgeFile(row.id, row.fileKey))) console.error("No se pudo borrar un documento de edad, se reintenta", row.id);
   const [u] = await db.select({ email: user.email }).from(user).where(eq(user.id, row.userId));
   if (u) void sendMail(appealReviewedMail(u.email, lift), "account");
+  return c.json({ ok: true });
+});
+
+/** Una ya revisada, con su foto. Solo la administración general, desde la ficha de la cuenta en Personas. */
+async function kept(id: string) {
+  const [row] = await db.select().from(ageDocument)
+    .where(and(eq(ageDocument.id, id), inArray(ageDocument.status, ["approved", "rejected"]), isNotNull(ageDocument.fileKey)));
+  if (!row) throw new HTTPException(404, { message: "Esa foto ya no está" });
+  return { ...row, fileKey: row.fileKey! };
+}
+
+ageAdminRoutes.get("/kept/:id/photo", requireAccess("owner"), async (c) => {
+  const me = c.get("user").id;
+  const row = await kept(c.req.param("id"));
+  const image = await readAgeDocument(row.fileKey);
+  if (!image) throw new HTTPException(404, { message: "Esa foto ya no está" });
+  await logAction(me, "Vio un documento de edad ya revisado", row.userId);
+  return c.body(new Uint8Array(await burnViewerMark(image, await viewerLabel(me))), 200, { "Content-Type": "image/webp" });
+});
+
+/** Por ejemplo, si la persona pide que se borre. El resultado queda. */
+ageAdminRoutes.delete("/kept/:id", requireAccess("owner"), async (c) => {
+  const row = await kept(c.req.param("id"));
+  if (!(await dropAgeFile(row.id, row.fileKey))) throw new HTTPException(503, { message: "No pudimos borrarla. Probá de nuevo en un rato" });
+  await logAction(c.get("user").id, "Borró un documento de edad ya revisado", row.userId);
   return c.json({ ok: true });
 });
 

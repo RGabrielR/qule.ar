@@ -11,7 +11,7 @@ type Item = {
 const REJECT_TEXT = "Con esa foto no pudimos confirmar tu edad. Fijate que se vean bien tu foto y tu fecha de nacimiento.";
 const fmt = (iso: string) => new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-/** Verificar edad: los documentos que mandaron personas suspendidas por parecer menores. Al decidir, la foto se borra. */
+/** Verificar edad: los documentos que mandaron personas suspendidas por parecer menores. Al decidir, la foto queda en la cuenta (ver AgeDocumentDialog). */
 export function AgeReviews({ onDecided }: { onDecided: () => void }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
@@ -27,7 +27,7 @@ export function AgeReviews({ onDecided }: { onDecided: () => void }) {
     <section aria-label="Verificar edad">
       <p className="muted small explicit-reviews__help">
         Mirá que la persona de la foto tenga 18 años o más según la fecha de nacimiento. No hace falta que el nombre coincida. No hagas capturas ni copies los datos:
-        la foto lleva tu nombre, cada vez que la abrís queda en el Registro y al decidir se borra.
+        la foto lleva tu nombre y cada vez que la abrís queda en el Registro. Después de decidir, solo la ve la administración general.
       </p>
       {error && <div className="notice notice--error" role="alert">{error}</div>}
       {items && items.length === 0 && <div className="empty"><p className="muted">No hay verificaciones pendientes.</p></div>}
@@ -107,7 +107,7 @@ function AgeItem({ item, onDecided }: { item: Item; onDecided: () => void }) {
               <button type="button" className="btn btn--small" disabled={busy} onClick={() => setMode(null)}>Cancelar</button>
               <button type="button" className={`btn btn--small ${mode === "approve" ? "btn--primary" : "btn--danger"}`}
                 disabled={busy || (mode === "reject" && response.trim().length < 10)} onClick={decide}>
-                {busy ? "Guardando…" : mode === "reject" ? "Rechazar y borrar la foto" : lift ? "Aprobar y reactivar" : "Aprobar sin reactivar"}
+                {busy ? "Guardando…" : mode === "reject" ? "Rechazar y responder" : lift ? "Aprobar y reactivar" : "Aprobar sin reactivar"}
               </button>
             </div>
           )}

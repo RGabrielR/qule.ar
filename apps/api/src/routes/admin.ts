@@ -1050,8 +1050,13 @@ adminRoutes.post("/admin/people", requireAccess("owner"), async (c) => {
     .orderBy(desc(user.createdAt)).limit(LIMIT + 1);
   const page = rows.slice(0, LIMIT);
   const ids = page.map((r) => r.id);
-  const [people, open] = await Promise.all([
+  const [people, documents, open] = await Promise.all([
     authorsFor(ids, { realAge: true }),
+    // Los documentos de edad ya revisados que siguen guardados (ver ageDocument.ts)
+    db.select({ id: schema.ageDocument.id, userId: schema.ageDocument.userId, status: schema.ageDocument.status, reviewedAt: schema.ageDocument.reviewedAt })
+      .from(schema.ageDocument).where(and(
+        inArray(schema.ageDocument.userId, ids.concat("")), inArray(schema.ageDocument.status, ["approved", "rejected"]), isNotNull(schema.ageDocument.fileKey),
+      )).orderBy(desc(schema.ageDocument.reviewedAt)),
     ids.length
       ? db.select({ id: report.targetUserId, n: sql<number>`count(*)::int` }).from(report)
         .where(and(inArray(report.targetUserId, ids), eq(report.status, "open"))).groupBy(report.targetUserId)
@@ -1073,6 +1078,7 @@ adminRoutes.post("/admin/people", requireAccess("owner"), async (c) => {
         suspendReason: suspended ? r.suspendReason : null,
         hidden: hidden.has(r.id),
         openReports: openBy.get(r.id) ?? 0,
+        ageDocuments: documents.filter((d) => d.userId === r.id).map((d) => ({ id: d.id, approved: d.status === "approved", reviewedAt: d.reviewedAt?.toISOString() ?? null })),
       }] : [];
     }),
     more: rows.length > LIMIT,

@@ -90,4 +90,43 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     await expect(list.getByText("No hay verificaciones pendientes.")).toBeVisible();
     expect(decided).toEqual({ decision: "approve", lift: false });
   });
+
+  test(`La administración general ve y borra un documento ya revisado (${theme})`, async ({ page, baseURL }) => {
+    await page.addInitScript((value) => {
+      localStorage.setItem("mortero:tema", value);
+      localStorage.setItem("mortero:avisos-oculto", String(Date.now()));
+    }, theme);
+    await signIn(page, await createAccount(baseURL!, "Admin"));
+    await page.route("**/api/me", async (route) => {
+      const me = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...me, user: { ...me.user, isAdmin: true, access: ["owner"] } } });
+    });
+    await page.route("**/api/admin/stats", (route) => route.fulfill({
+      json: { users: 2, groups: 0, openReports: 0, suspended: 0, openAppeals: 0, openAgeDocuments: 0 },
+    }));
+    await page.route((url) => url.pathname === "/api/admin/reports", (route) => route.fulfill({ json: [] }));
+    await page.route("**/api/admin/report-spam", (route) => route.fulfill({ json: { alerts: [], muted: [] } }));
+    let deleted = false;
+    await page.route("**/api/admin/people", (route) => route.fulfill({ json: { more: false, people: [{
+      id: "luz", name: "Luz", photo: null, joinedAt: "2026-10-01T12:00:00.000Z", owner: false, permissions: [], suspendedAt: null, suspendedUntil: null,
+      suspendReason: null, hidden: false, openReports: 0, ageDocuments: deleted ? [] : [{ id: "d1", approved: true, reviewedAt: "2026-12-23T12:00:00.000Z" }],
+    }] } }));
+    await page.route("**/api/admin/age/kept/d1/photo", async (route) => route.fulfill({ contentType: "image/png", body: await photo() }));
+    await page.route("**/api/admin/age/kept/d1", (route) => {
+      deleted = route.request().method() === "DELETE";
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Personas" }).click();
+    await page.getByRole("button", { name: "Documento de edad" }).click();
+    const dialog = page.getByRole("dialog", { name: "Documento de Luz" });
+    await expect(dialog.getByText("Edad verificada")).toBeVisible();
+    await dialog.getByRole("button", { name: "Ver documento" }).click();
+    await expect(dialog.getByAltText("Documento para verificar la edad")).toBeVisible();
+    await noOverflow(page);
+    await dialog.getByRole("button", { name: "Borrar la foto" }).click();
+    await dialog.getByRole("button", { name: "Borrar", exact: true }).click();
+    await dialog.getByRole("button", { name: "Listo" }).click();
+    await expect(page.getByRole("button", { name: "Documento de edad" })).toHaveCount(0);
+  });
 }

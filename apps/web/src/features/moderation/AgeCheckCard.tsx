@@ -84,9 +84,10 @@ export function AgeCheckCard({ onGone }: { onGone: () => Promise<void> | void })
             <li>Tapá el resto: nombre, número, número de trámite, domicilio y códigos. No importa si el nombre no es el que usás.</li>
           </ul>
           <p className="muted small">
-            Es opcional. La ve solo quien del equipo verifica edades, y <b>la borramos cuando te respondemos</b>. Guardamos el resultado, no la foto.
-            Al mandarla aceptás que la usemos para esto. Más en la <a href="/privacidad" target="_blank" rel="noreferrer">Política de privacidad</a>.
+            Es opcional. La ve solo quien del equipo verifica edades. Después de responderte <b>queda guardada, cifrada, mientras tengas la cuenta</b>, y
+            solo la puede abrir la administración general. Podés pedir que la borremos cuando quieras. Al mandarla aceptás que la usemos para esto. Más en la <a href="/privacidad" target="_blank" rel="noreferrer">Política de privacidad</a>.
           </p>
+          {check.status === "rejected" && <p className="muted small">Si mandás otra, reemplaza a la anterior.</p>}
           <label className="field">
             <span>Foto del documento (JPG, PNG o WebP)</span>
             <input className="input" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
