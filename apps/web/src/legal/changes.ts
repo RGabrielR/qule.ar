@@ -8,7 +8,7 @@ import { TERMS_VERSION } from "./version";
 const LAST_CHANGES = {
   version: "2026-12-23",
   items: [
-    "Sacamos la mención a la Ley de Defensa del Consumidor: qule.ar es gratis, así que no aplica. Los reclamos van a los tribunales de la Ciudad de Buenos Aires.",
+    "Los reclamos van a los tribunales de la Ciudad de Buenos Aires.",
   ],
 };
 
