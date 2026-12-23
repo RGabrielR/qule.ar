@@ -48,6 +48,20 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 - **Dar de baja** (botón en el reporte, con motivo obligatorio): el grupo desaparece para todo el mundo, incluidos sus miembros, y queda guardado **90 días** como prueba, sin que nadie de la app lo vea. Después se borra del todo, y los reportes conservan la copia del nombre y la descripción. Si fue un error, se reactiva desde la pestaña "Grupos de baja".
 - **Si el dueño borra un grupo con reportes**, o se va la última persona, no se borra: se da de baja igual que arriba, así no se pierde la prueba.
 
+### Ingreso directo a "Nadie brinda solo"
+
+El **24, 25 y 31 de diciembre de 2026 y el 1 de enero de 2027** (hora de Argentina) se entra a ese grupo sin que nadie acepte la solicitud. Los demás días, y en cualquier otro grupo, todo sigue igual. Está en `apps/api/src/openEntry.ts`.
+
+Siempre pasan por solicitud, también esos días:
+
+- quien fue **expulsado o rechazado** alguna vez en ese grupo, aunque ya hayan pasado los 7 días de espera;
+- quien está **bloqueado por el dueño o un moderador** del grupo (el bloqueo de otro miembro no cuenta);
+- quien está **oculto por precaución** (ver más arriba).
+
+Si el grupo queda oculto por precaución, no entra nadie hasta que moderación lo revise. **Esas noches tiene que haber alguien de guardia.** 
+
+**Para cortar el ingreso directo en el momento,** el dueño o un moderador del grupo abre el menú del chat y toca **Cerrar ingreso directo**. Desde ahí se entra con solicitud; quienes ya entraron se quedan, y el aviso y los colores siguen. Se vuelve a abrir desde el mismo menú. Queda cerrado hasta que alguien lo reabra: si se cerró en Nochebuena, el 31 sigue cerrado. El botón aparece solo esos cuatro días.
+
 ## Nombres de grupos que no se permiten
 
 Un grupo **no se puede crear ni editar** si el nombre o la descripción apuntan a:
