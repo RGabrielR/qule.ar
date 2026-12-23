@@ -87,6 +87,9 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(covered(0)).toHaveCount(0);
     await expect(covered(1)).toHaveCount(1);
     await page.getByRole("button", { name: "Cerrar fotos" }).click();
+    // Cerrarlas vuelve un paso en el historial: hasta que termina, cortaría el page.goto que sigue
+    await expect(page.locator(".photo-feed[open]")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => Boolean(window.history.state?.usr?.chatPhoto))).toBe(false);
 
     // En la información del grupo, también
     await page.goto(`/grupos/${id}/info`);
