@@ -1,4 +1,6 @@
 import { SuspensionTiming } from "../features/moderation/SuspensionTiming";
+import { isMinorReason } from "@mortero/shared/reports";
+import { SHORT_SUSPENSION_DAYS } from "@mortero/shared/suspension";
 import { EMPTY_DURATION, parseSuspensionDuration, SuspensionDurationField } from "../features/moderation/SuspensionDurationField";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -149,7 +151,8 @@ export function Admin() {
 
   const suspendReport = (r: Report) => {
     if (r.target?.id) setSuspending({
-      url: `/admin/users/${r.target.id}/suspend`, name: r.target.name, reason: `Reportes por ${r.reason}`, preventive: !has("sanctions"),
+      url: `/admin/users/${r.target.id}/suspend`, name: r.target.name, reason: `Reportes por ${r.reason}`,
+      preventive: !has("sanctions") && isMinorReason(r.reason), short: !has("sanctions") && !isMinorReason(r.reason),
     });
   };
 
@@ -415,14 +418,15 @@ export function Admin() {
 /**
  * A quién se suspende: la persona reportada, o quien satura el canal de reportes (ver ReportSpamAlerts). `url` es la
  * ruta que suspende: en la alerta va con su identificador, porque el equipo no ve de qué cuenta es.
+ * `short`: con el permiso Reportes, sin Suspensiones. Solo se puede elegir un plazo corto.
  */
-type SuspendTarget = { url: string; name: string; reason: string; preventive: boolean; done?: () => void };
+type SuspendTarget = { url: string; name: string; reason: string; preventive: boolean; short?: boolean; done?: () => void };
 
 function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onClose: () => void; onDone: () => void }) {
-  const { preventive } = target;
+  const { preventive, short = false } = target;
   const [reason, setReason] = useState(target.reason);
   const [durationInput, setDuration] = useState(EMPTY_DURATION);
-  const duration = preventive ? null : parseSuspensionDuration(durationInput);
+  const duration = preventive ? null : parseSuspensionDuration(durationInput, short);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit() {
@@ -443,7 +447,10 @@ function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onC
         <DialogFocus onClose={onClose} />
         <h2 id="suspend-title">Suspender a <UserName name={target.name} /></h2>
         <p className="muted small">Se cierran sus sesiones y sus reportes abiertos. Durante la suspensión, la cuenta no puede usar la app ni aparece en Gente.</p>
-        {!preventive && <SuspensionDurationField value={durationInput} onChange={setDuration} disabled={busy} />}
+        {!preventive && <SuspensionDurationField value={durationInput} onChange={setDuration} disabled={busy} short={short} />}
+        {short && (
+          <p className="muted small">Con el permiso Reportes podés suspender hasta {SHORT_SUSPENSION_DAYS} días. Si hace falta más, no la suspendas: dejá el reporte abierto y avisale a alguien con el permiso Suspensiones, porque al suspender se cierran sus reportes.</p>
+        )}
         {duration === null && (
           <p className="muted small">Se borran sus mensajes en grupos y lo que subió, incluidas las fotos que mandó por privado. Se conservan las pruebas de los reportes. Si reactivás la cuenta, lo borrado no vuelve.</p>
         )}

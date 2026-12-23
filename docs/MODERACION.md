@@ -230,10 +230,17 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 
 | Permiso | Qué permite |
 |---|---|
-| Reportes | Ver los reportes, descartarlos y borrar el mensaje reportado. Ante un reporte por menor de edad, suspender de forma preventiva (ver abajo) |
+| Reportes | Ver los reportes, descartarlos y borrar el mensaje reportado. Suspender hasta 3 días ante un reporte abierto y, si es por menor de edad, de forma preventiva (ver abajo) |
 | Suspensiones | Suspender y reactivar cuentas |
 | Revisiones | Responder los pedidos de revisión de suspensiones (mantener o levantar) |
 | Verificar fotos | Comparar capturas con fotos de los álbumes privados de las cuentas vinculadas a un reporte. También requiere Reportes |
+
+**Suspensiones cortas.** Quien tiene el permiso Reportes, sin Suspensiones, puede suspender una cuenta por horas o por hasta **3 días**. Sirve para frenar a alguien en el momento, por ejemplo ante insultos o acoso en un grupo. La cuenta vuelve sola al vencer el plazo y conserva su contenido.
+
+- Hace falta un **reporte abierto que haya mandado otra persona** y que cuente (ver "Reportes de mala fe"): nadie reporta y suspende por su cuenta. Como al suspender se cierran los reportes, para repetirla tiene que llegar uno nuevo.
+- **Si es grave o ya pasó antes, no uses la corta:** dejá el reporte abierto y avisale a alguien con el permiso Suspensiones.
+- No se puede suspender así a nadie del equipo, ni con un reporte abierto por menor de edad: ahí va la preventiva.
+- Queda en el Registro con el plazo, y la persona puede pedir una revisión como siempre.
 
 **Suspensión preventiva por menor de edad.** Con un reporte abierto por "menor de edad" y indicios suficientes, quien tiene solo el permiso Reportes puede suspender la cuenta en el momento, sin esperar a alguien con Suspensiones. Le llega un aviso a quienes tienen Suspensiones (a la administración general, siempre) y la cuenta aparece en Suspendidas como "Preventiva, falta revisarla": otra persona la **mantiene** o **reactiva la cuenta**. Quien la hizo no la puede confirmar. Alcanza cualquier reporte por menor de edad, aunque venga de una cuenta cuyos reportes no cuentan (ver "Reportes de mala fe"). Igual que cualquier suspensión, la persona puede pedir una revisión.
 
