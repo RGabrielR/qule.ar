@@ -3,7 +3,7 @@ import { DM_EVENTS, SOCKET_ERRORS } from "@mortero/shared/realtime";
 import type { Server as HttpServer } from "node:http";
 import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { createAdapter } from "@socket.io/cluster-adapter";
-import { Server } from "socket.io";
+import { Server, type Socket } from "socket.io";
 import { aiOut } from "./aiOrigin.js";
 import { auth } from "./auth.js";
 import { db, schema } from "./db/index.js";
@@ -48,7 +48,7 @@ export function attachRealtime(server: HttpServer, opts: { publishQueued: boolea
     ...(clustered ? { adapter: createAdapter(), transports: ["websocket"] } : {}),
   });
 
-  io.use(async (socket, next) => {
+  const admit = async (socket: Socket, next: (err?: Error) => void) => {
     const headers = new Headers();
     for (const [k, v] of Object.entries(socket.handshake.headers)) {
       if (typeof v === "string") headers.set(k, v);
@@ -79,6 +79,14 @@ export function attachRealtime(server: HttpServer, opts: { publishQueued: boolea
     socket.once("disconnect", onClose);
     socket.data.userId = s.user.id;
     next();
+  };
+  io.use((socket, next) => {
+    // Si falla la base, la app reintenta sola (ver SOCKET_RETRY_ERRORS). Sin esto, el error cerraba el proceso.
+    admit(socket, next).catch((e) => {
+      // Solo la causa: el mensaje de Drizzle trae la consulta con sus datos
+      console.error("No se pudo abrir una conexión en vivo:", e?.cause?.message ?? e?.name);
+      next(new Error(SOCKET_ERRORS.closed));
+    });
   });
 
   io.on("connection", async (socket) => {
@@ -93,7 +101,9 @@ export function attachRealtime(server: HttpServer, opts: { publishQueued: boolea
       if (typeof conversationId !== "string" || !conversationId || conversationId.length > 128 || Date.now() - lastTyping < 1000) return;
       lastTyping = Date.now();
       if (!convOther.has(conversationId)) {
-        const [conv] = await db.select().from(schema.conversation).where(eq(schema.conversation.id, conversationId));
+        const rows = await db.select().from(schema.conversation).where(eq(schema.conversation.id, conversationId)).catch(() => null);
+        if (!rows) return; // falló la base: este "escribiendo…" se pierde y el próximo vuelve a probar
+        const [conv] = rows;
         const other = conv && (conv.userA === userId ? conv.userB : conv.userB === userId ? conv.userA : null);
         if (convOther.size >= 100) {
           const oldest = convOther.keys().next().value;
@@ -107,7 +117,9 @@ export function attachRealtime(server: HttpServer, opts: { publishQueued: boolea
     socket.on("disconnect", () => {
       touchLastSeen(userId);
     });
-    const groups = await db.select().from(groupMember).where(eq(groupMember.userId, userId));
+    const groups = await db.select().from(groupMember).where(eq(groupMember.userId, userId)).catch(() => null);
+    // Sin sus grupos, no le llegarían los mensajes. Se corta la conexión de abajo para que la app se reconecte sola.
+    if (!groups) return socket.conn.close();
     for (const g of groups) socket.join(groupRoom(g.groupId));
   });
 
