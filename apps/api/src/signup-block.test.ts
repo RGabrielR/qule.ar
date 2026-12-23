@@ -7,8 +7,9 @@ import { Hono } from "hono";
 import type { AppEnv } from "./lib.js";
 
 /**
- * Bloqueo de registro (signupBlock.ts): una suspensión sin plazo bloquea el mail y, por 30 días, las IP de sus
- * sesiones. Una con plazo no bloquea. Al levantarse la suspensión deja de valer, y si la cuenta se borra el mail sigue.
+ * Bloqueo de registro (signupBlock.ts): una suspensión sin plazo bloquea el mail y, por 7 días, las IP de sus sesiones.
+ * En la automática, las IP esperan a que alguien del equipo la mantenga. Una con plazo no bloquea. Al levantarse la
+ * suspensión se borra en el momento, y si la cuenta se borra suspendida el mail sigue.
  */
 test("después de una suspensión grave no se puede crear otra cuenta con ese mail ni desde esa IP", async (t) => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "qule-bloqueo-registro-"));
@@ -33,7 +34,8 @@ test("después de una suspensión grave no se puede crear otra cuenta con ese ma
   const { auth } = await import("./auth.js");
   const { env } = await import("./env.js");
   const { adminRoutes } = await import("./routes/admin.js");
-  const { normalizeEmail, normalizeIp, sweepSignupBlocks } = await import("./signupBlock.js");
+  const { blockSignups, confirmSignupBlocks, normalizeEmail, normalizeIp, sweepSignupBlocks } = await import("./signupBlock.js");
+  const { deleteAccount } = await import("./deleteAccount.js");
 
   // Las IP y los mails se comparan normalizados
   assert.equal(normalizeIp("200.1.2.3"), "200.1.2.3");
@@ -81,6 +83,8 @@ test("después de una suspensión grave no se puede crear otra cuenta con ese ma
   const tito = await account("Tito", "200.1.1.1");
   const lola = await account("Lola", "200.3.3.3");
   const pepe = await account("Pepe", "2001:db8:5:5::1");
+  const rita = await account("Rita", "200.4.4.4");
+  const nico = await account("Nico", "200.5.5.5");
 
   // Una suspensión con plazo no bloquea nada
   assert.equal((await suspend(lola, { unit: "days", amount: 3 })).status, 200);
@@ -98,24 +102,45 @@ test("después de una suspensión grave no se puede crear otra cuenta con ese ma
   assert.ok(rows.every((r) => /^[0-9a-f]{64}$/.test(r.fingerprint)));
   assert.equal(rows.find((r) => r.kind === "email")!.expiresAt, null);
   const days = (rows.find((r) => r.kind === "ip")!.expiresAt!.getTime() - rows[0].suspendedAt.getTime()) / 86_400_000;
-  assert.equal(days, 30);
+  assert.equal(days, 7);
 
-  // La IP vence a los 30 días; el mail sigue
+  // La IP vence a los 7 días; el mail sigue
   await db.update(schema.signupBlock).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.signupBlock.kind, "ip"));
   assert.equal((await signUp("tito.tres@example.test", "200.1.1.1")).status, 200);
   assert.ok(await blocked(await signUp("tito+cuatro@example.test", "181.9.9.10")));
 
-  // Al reactivar la cuenta deja de valer, y el barrido lo borra
+  // Al reactivar la cuenta se borra en el momento, sin esperar al barrido
   assert.equal((await request(`/api/admin/users/${tito.id}/unsuspend`, { method: "POST", account: mod })).status, 200);
-  assert.equal((await signUp("tito+cinco@example.test", "181.9.9.11")).status, 200);
-  assert.ok(await sweepSignupBlocks() >= 2);
   assert.equal((await db.select().from(schema.signupBlock).where(eq(schema.signupBlock.userId, tito.id))).length, 0);
+  assert.equal((await signUp("tito+cinco@example.test", "181.9.9.11")).status, 200);
 
-  // IPv6: todo el bloque /64. Si la cuenta se borra, el bloqueo sigue
+  // Automática: el mail queda bloqueado ya, las IP recién cuando alguien del equipo la mantiene
+  const autoAt = new Date();
+  await db.update(schema.profile).set({ suspendedAt: autoAt, suspendedUntil: null }).where(eq(schema.profile.userId, rita.id));
+  await blockSignups(rita.id, autoAt, { ip: "pending" });
+  assert.ok(await blocked(await signUp("rita+otra@example.test", "181.9.9.13")));
+  assert.equal((await signUp("rita.vecina@example.test", "200.4.4.4")).status, 200);
+  await confirmSignupBlocks(rita.id);
+  assert.ok(await blocked(await signUp("rita.tres@example.test", "200.4.4.4")));
+
+  // Si la suspensión se levanta por otro camino y la cuenta se borra antes del barrido, no queda nada colgado
+  assert.equal((await suspend(nico)).status, 200);
+  await db.update(schema.profile).set({ suspendedAt: null }).where(eq(schema.profile.userId, nico.id));
+  await deleteAccount(nico.id);
+  assert.ok(!(await blocked(await signUp("nico@example.test", "200.5.5.5"))));
+
+  // Un error al guardar el bloqueo no frena la suspensión: se anota y sigue
+  const logged = t.mock.method(console, "error", () => {});
+  await blockSignups(rita.id, new Date(Number.NaN), { ip: "now" });
+  assert.equal(logged.mock.callCount(), 1);
+  // Y lo que ya tenía guardado sigue igual: la transacción no dejó nada a medias
+  assert.ok(await blocked(await signUp("rita.cuatro@example.test", "200.4.4.4")));
+
+  // IPv6: todo el bloque /64. Si la cuenta se borra suspendida, el bloqueo sigue
   assert.equal((await suspend(pepe)).status, 200);
   assert.ok(await blocked(await signUp("otro@example.test", "2001:db8:5:5:abcd::9")));
   assert.equal((await signUp("otra.red@example.test", "2001:db8:5:6::1")).status, 200);
-  await db.delete(schema.user).where(eq(schema.user.id, pepe.id));
+  await deleteAccount(pepe.id);
   assert.ok(await blocked(await signUp("pepe@example.test", "181.9.9.12")));
   assert.equal(await sweepSignupBlocks(), 0);
 });

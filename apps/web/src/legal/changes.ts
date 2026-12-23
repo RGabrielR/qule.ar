@@ -8,7 +8,7 @@ import { TERMS_VERSION } from "./version";
 const LAST_CHANGES = {
   version: "2026-12-23",
   items: [
-    "Si suspendemos una cuenta por algo grave, no se puede crear otra con el mismo mail ni, por 30 días, desde la misma conexión. Para eso guardamos una huella del mail y de la IP, no los datos en sí.",
+    "Si suspendemos una cuenta por algo grave, no se puede crear otra con el mismo mail ni, por 7 días, desde la misma conexión. Para eso guardamos una huella del mail y de la IP, no los datos en sí.",
   ],
 };
 

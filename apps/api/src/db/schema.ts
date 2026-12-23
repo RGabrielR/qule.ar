@@ -583,7 +583,8 @@ export const signupBlock = pgTable("signup_block", {
   // Al borrarse la cuenta queda en null y el bloqueo sigue
   userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   suspendedAt: timestamp("suspended_at", { withTimezone: true }).notNull(),
-  kind: text("kind").$type<"email" | "ip">().notNull(),
+  // "ip-pendiente": de una suspensión automática, todavía no cuenta (ver confirmSignupBlocks)
+  kind: text("kind").$type<"email" | "ip" | "ip-pendiente">().notNull(),
   fingerprint: text("fingerprint").notNull(),
   // null: el del mail, que dura lo que la suspensión
   expiresAt: timestamp("expires_at", { withTimezone: true }),
