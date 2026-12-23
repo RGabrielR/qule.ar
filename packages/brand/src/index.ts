@@ -309,6 +309,39 @@ function globalVars(): Record<string, string> {
 const block = (selector: string, vars: Record<string, string>) =>
   `${selector} {\n${Object.entries(vars).map(([k, v]) => `  --${k}: ${v};`).join("\n")}\n}`;
 
+/**
+ * Navidad: los colores del grupo de Nochebuena compartida y su aviso en Gente (clase navidad). Rojo del gorro de la
+ * "q" (apenas más oscuro, para que el blanco encima llegue a 4,5 de contraste) y un verde pino oscuro, para que siga
+ * siendo discreto como el resto de la app.
+ */
+const christmas = { red: "#e2263a", red2: "#f5505f", green: "#2f9e5b", gold: "#f5c451" };
+function christmasVars(): Record<string, string> {
+  return {
+    accent: christmas.red,
+    "accent-2": christmas.red2,
+    "accent-ink": "#ffffff",
+    "accent-ink-muted": alpha("#ffffff", 0.72),
+    "accent-soft": alpha(christmas.red, 0.16),
+    "accent-glow": alpha(christmas.red, 0.2),
+    "accent-line": alpha(christmas.red, 0.5),
+    bg: "#0a1410",
+    surface: "#0f1c16",
+    "surface-2": "#15271e",
+    "surface-3": "#1d3328",
+    line: "#24392e",
+    "xmas-red": christmas.red,
+    "xmas-green": christmas.green,
+    "xmas-gold": christmas.gold,
+    "xmas-wire": "#3d5a48",
+    "xmas-green-soft": alpha(christmas.green, 0.24),
+    "xmas-green-line": alpha(christmas.green, 0.45),
+    // El brillo de cada foquito de las lucecitas (ChristmasLights)
+    "shadow-xmas-red": `0 0 3px ${christmas.red}`,
+    "shadow-xmas-gold": `0 0 3px ${christmas.gold}`,
+    "shadow-xmas-green": `0 0 3px ${christmas.green}`,
+  };
+}
+
 /** Todas las variables CSS de la marca. Lo usa vite.config.ts; no hace falta llamarlo a mano. */
 export function tokensCss(): string {
   const others = (Object.keys(themes) as ThemeName[]).filter((n) => n !== DEFAULT_THEME);
@@ -316,6 +349,7 @@ export function tokensCss(): string {
     "/* Generado por @mortero/brand (packages/brand/src/index.ts). No editar a mano. */",
     block(":root", { ...globalVars(), ...themeVars(themes[DEFAULT_THEME]) }),
     ...others.map((n) => block(`:root[data-theme="${n}"]`, themeVars(themes[n]))),
+    block(".navidad", christmasVars()),
     "",
   ].join("\n\n");
 }
