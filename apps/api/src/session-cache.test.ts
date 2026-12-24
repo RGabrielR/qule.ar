@@ -186,6 +186,14 @@ test("cerrar sesión, cambiar la contraseña, suspender o borrar la cuenta corta
     assert.equal((await request("/api/me/photos", dani.cookie, "POST")).status, 403);
   });
 
+  await t.test("al reclamar con Google una cuenta sin confirmar, la sesión que había deja de valer al toque", async () => {
+    const { claimUnverifiedAccount } = await import("./googleLink.js");
+    const fede = await signUp("Fede");
+    assert.deepEqual(await status(fede.cookie), [200, 404]);
+    await claimUnverifiedAccount(fede.id);
+    assert.deepEqual(await status(fede.cookie), [401, 401]);
+  });
+
   await t.test("borrar la cuenta corta las sesiones", async () => {
     const eli = await signUp("Eli");
     assert.deepEqual(await status(eli.cookie), [200, 404]);

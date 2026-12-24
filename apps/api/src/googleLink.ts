@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
+import { forgetSessions } from "./sessionCache.js";
 
 /**
  * Alguien entra con Google y ya hay una cuenta con ese mail, creada con contraseña y sin confirmar. Google confirmó que
@@ -20,6 +21,9 @@ export async function claimUnverifiedAccount(userId: string) {
     await tx.delete(schema.pushSubscription).where(eq(schema.pushSubscription.userId, userId));
     return true;
   });
+  if (!claimed) return;
+  // Las sesiones se borraron directo en la base: que ningún proceso las siga recordando (ver sessionCache.ts)
+  forgetSessions(userId);
   // realtime.ts importa auth.ts: se carga acá para no armar un círculo al arrancar
-  if (claimed) (await import("./realtime.js")).disconnectUser(userId);
+  (await import("./realtime.js")).disconnectUser(userId);
 }
