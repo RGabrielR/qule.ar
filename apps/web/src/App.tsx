@@ -270,6 +270,8 @@ function ShellContent() {
   // En compu no: la barra va al costado y el chat comparte la pantalla con la lista.
   const desktop = useDesktop();
   const inThread = !desktop && (/^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname));
+  // En compu también hay un chat a la vista: el cartel para activar los avisos quedaba encima del botón de las fotos
+  const besideThread = desktop && /^\/(?:mensajes|grupos)\/.+/.test(loc.pathname);
   const chatShell = useChatViewport(inThread);
   const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
   const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
@@ -284,7 +286,7 @@ function ShellContent() {
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
       {!inThread && <TermsBanner />}
-      {!inThread && !inMyProfile && <NotifyBanner />}
+      {!inThread && !besideThread && !inMyProfile && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}

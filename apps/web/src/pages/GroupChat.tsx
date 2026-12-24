@@ -36,6 +36,9 @@ import { markBack, usePageTransition } from "../features/navigation/pageTransiti
 import { useNewArrivals } from "../features/messages/useNewArrivals";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 import { AiChip } from "../features/photos/AiChip";
+import { PhotoPreviewDialog } from "../features/photos/PhotoPreviewDialog";
+import { PASTE_KEYS, usePastedPhoto } from "../features/photos/usePastedPhoto";
+import { useDesktop } from "../features/desktop/useDesktop";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
 import { cachedGroup, forgetGroup, rememberGroup } from "../features/groups/groupCache";
@@ -215,6 +218,15 @@ function GroupChatThread({ id }: { id: string }) {
   }
   const groupPhotoInput = useRef<HTMLInputElement>(null);
   const [sendingPhoto, setSendingPhoto] = useState(false);
+  const desktop = useDesktop();
+  const canSendPhotos = Boolean(info?.role && info.photoPilot && !info.photoUploadsPaused);
+  // En la compu: la foto que se pegó o se arrastró al chat, hasta que se confirma
+  const [pastedPhoto, setPastedPhoto] = useState<{ file: File; chosen: number } | null>(null);
+  const draggingPhoto = usePastedPhoto({
+    enabled: canSendPhotos && !sendingPhoto,
+    onPhoto: (file, chosen) => { setNotice(null); setPastedPhoto({ file, chosen }); },
+    onError: (text) => setNotice({ kind: "error", text }),
+  });
   // El visor de fotos del grupo: la foto que se tocó, o "todas" si se abrió desde el menú
   const [viewingPhoto, setViewingPhoto] = useState<GroupMessage | "todas" | null>(null);
   const [reporting, setReporting] = useState<GroupMessage | null>(null);
@@ -1007,7 +1019,10 @@ function GroupChatThread({ id }: { id: string }) {
                 e.currentTarget.value = "";
                 void sendPhoto(file);
               }} />
-              <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={sendingPhoto} onClick={() => groupPhotoInput.current?.click()}><ImageIcon /></button>
+              <button type="button" className="iconbtn photo-button" aria-label="Mandar foto" disabled={sendingPhoto} onClick={() => groupPhotoInput.current?.click()}
+                title={desktop ? `También podés arrastrarla al chat o pegarla con ${PASTE_KEYS}` : undefined}>
+                <ImageIcon />{desktop && <span>Foto</span>}
+              </button>
             </div>
           )}
           <div className="composer__action">
@@ -1022,7 +1037,7 @@ function GroupChatThread({ id }: { id: string }) {
             aria-label={`Mensaje para #${info?.name ?? "el grupo"}`}
             rows={1}
             maxLength={1000}
-            placeholder={`Escribí en #${info?.name ?? ""}…`}
+            placeholder={desktop && canSendPhotos ? "Escribí un mensaje o pegá una foto…" : `Escribí en #${info?.name ?? ""}…`}
             value={text}
             aria-autocomplete="list"
             aria-controls={mentionPicker.controls}
@@ -1047,6 +1062,11 @@ function GroupChatThread({ id }: { id: string }) {
       </form>
       </div>
 
+      {draggingPhoto && <div className="photo-drop" aria-hidden="true"><p><ImageIcon /> Soltá la foto acá</p></div>}
+      {pastedPhoto && canSendPhotos && (
+        <PhotoPreviewDialog {...pastedPhoto} to={`#${info.name}`} onClose={() => setPastedPhoto(null)}
+          onSend={(file) => { void sendPhoto(file); inputRef.current?.focus(); }} />
+      )}
       {info.photoPilot && viewingPhoto && (
         <GroupPhotoFeed
           groupId={id}
