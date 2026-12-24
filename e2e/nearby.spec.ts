@@ -75,3 +75,27 @@ for (const [width, columns] of [[375, 3], [650, 4]]) {
     await expect(profiles.nth(124)).toHaveAccessibleName("Perfil 125");
   });
 }
+
+test("avisa que tu ubicación quedó vieja y la actualiza con un toque", async ({ page, context, baseURL }) => {
+  await signIn(page, await createAccount(baseURL!, "Andrea Ubicación"));
+  await expect(await page.request.put("/api/me/location", { headers: { Origin: baseURL! }, data: { lat: -34.6, lng: -58.4 } })).toBeOK();
+  await page.route("**/api/me", async (route) => {
+    const response = await route.fetch();
+    const me = await response.json();
+    if (me.profile) me.profile.locationUpdatedAt = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    await route.fulfill({ response, json: me });
+  });
+  await page.goto("/cerca");
+  const notice = page.getByText("Tu ubicación es de hace 3 días.");
+  await expect(notice).toBeVisible();
+
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: -34.61, longitude: -58.41 });
+  await page.getByRole("button", { name: "Actualizar", exact: true }).tap();
+  await expect(notice).toBeHidden();
+  // Y no vuelve a aparecer al cambiar de pestaña
+  await page.getByRole("link", { name: "Yo", exact: true }).tap();
+  await page.getByRole("link", { name: "Gente", exact: true }).tap();
+  await expect(page.getByRole("button", { name: /^Filtros/ })).toBeVisible();
+  await expect(notice).toBeHidden();
+});
