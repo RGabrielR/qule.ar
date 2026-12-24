@@ -4,6 +4,7 @@ import { api, getSocket, type JoinRequest, type JoinRequestPage } from "../../ap
 import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
 import { useExplicitBlur } from "../../features/explicit/useExplicitBlur";
+import { useReturning } from "../navigation/pageTransition";
 
 type Filters = { foto: "" | "con" | "sin"; nueva: boolean; edadMin: string; edadMax: string };
 const NO_FILTERS: Filters = { foto: "", nueva: false, edadMin: "", edadMax: "" };
@@ -34,6 +35,9 @@ function filterBody(f: Filters) {
   return Object.fromEntries(new URLSearchParams(query(f).slice(1)));
 }
 
+/** Los filtros y cuántas se veían en cada grupo, para volver del perfil de alguien a la misma lista. */
+const views = new Map<string, { filters: Filters; count: number }>();
+
 type State = { items: JoinRequest[]; cursor: string | null; total: number };
 type Decision = "accept" | "reject";
 /** Lo que hay que confirmar: las elegidas o todas las que coinciden con los filtros. */
@@ -48,7 +52,10 @@ const BULK_MAX = 200;
  */
 export function JoinRequests({ groupId, onChanged }: { groupId: string; onChanged: () => void }) {
   const blurOf = useExplicitBlur();
-  const [f, setF] = useState<Filters>(NO_FILTERS);
+  const returning = useReturning();
+  const [saved] = useState(() => (returning ? views.get(groupId) : undefined));
+  const [f, setF] = useState<Filters>(saved?.filters ?? NO_FILTERS);
+  const wanted = useRef(saved?.count ?? 0);
   const [ageOpen, setAgeOpen] = useState(false);
   const [data, setData] = useState<State | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -64,7 +71,13 @@ export function JoinRequests({ groupId, onChanged }: { groupId: string; onChange
     const n = ++asked.current;
     try {
       const first = await api<JoinRequestPage>(`/groups/${groupId}/requests${key}`);
+      while (n === asked.current && first.nextCursor && first.items.length < wanted.current) {
+        const next = await api<JoinRequestPage>(`/groups/${groupId}/requests${key}${key ? "&" : "?"}cursor=${encodeURIComponent(first.nextCursor)}`);
+        first.items.push(...next.items);
+        first.nextCursor = next.nextCursor;
+      }
       if (n !== asked.current) return;
+      wanted.current = 0;
       setData((prev) => {
         const total = first.total ?? 0;
         if (!merge || !prev || !first.nextCursor || prev.items.length <= first.items.length) {
@@ -80,6 +93,10 @@ export function JoinRequests({ groupId, onChanged }: { groupId: string; onChange
       if (n === asked.current) setError((e as Error).message);
     }
   }, [groupId, key]);
+
+  useEffect(() => {
+    if (data) views.set(groupId, { filters: f, count: data.items.length });
+  }, [data, f, groupId]);
 
   // Al cambiar los filtros, de cero (la edad espera a que termines de escribir)
   useEffect(() => {
