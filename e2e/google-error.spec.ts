@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-// Al volver de Google con un mail que ya tiene cuenta con contraseña sin confirmar, Better Auth trae a /entrar con
+// Al volver de Google con un mail que ya tiene cuenta y que Google no confirmó, Better Auth trae a /entrar con
 // ?error=account_not_linked (errorCallbackURL en pages/Login.tsx)
 test("explica qué hacer cuando Google no se puede unir a la cuenta", async ({ page }) => {
   await page.goto("/entrar?error=account_not_linked");
   const notice = page.getByRole("alert");
   await expect(notice).toContainText("Ya tenés una cuenta con ese mail");
-  await expect(notice).toContainText("confirmá el mail: si no te lo pedimos al entrar, tocá Yo");
+  await expect(notice).toContainText("Google todavía no confirmó que ese mail sea tuyo. Entrá con tu contraseña.");
   // El código sale de la dirección para que no vuelva a aparecer al recargar
   await expect(page).toHaveURL(/\/entrar$/);
   await expect(page.getByRole("tab", { name: "Entrar" })).toHaveAttribute("aria-selected", "true");
@@ -24,14 +24,6 @@ test("si el intento con Google ya se usó o venció, se avisa en Entrar", async 
   // Que el server mande acá se prueba en apps/api/src/google-login-log.test.ts
   await page.goto("/entrar?error=state_mismatch");
   await expect(page.getByRole("alert")).toContainText("Probá de nuevo y terminá en este mismo navegador");
-});
-
-test("si antes cerró el aviso para confirmar el mail, vuelve a aparecer", async ({ page }) => {
-  await page.goto("/entrar");
-  await page.evaluate(() => localStorage.setItem("qule:aviso-confirmar-mail", "1"));
-  await page.goto("/entrar?error=account_not_linked");
-  await expect(page.getByRole("alert")).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("qule:aviso-confirmar-mail"))).toBeNull();
 });
 
 for (const theme of ["oscuro", "penumbra"]) {
@@ -54,7 +46,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(instagram.getByRole("button", { name: "Seguir con Google" })).toHaveCount(0);
     const chrome = instagram.getByRole("link", { name: "Abrir en Chrome" });
     await expect(chrome).toHaveAttribute("href", /^intent:\/\/[^#]+\/entrar#Intent;scheme=https;package=com\.android\.chrome;/);
-    await expect(instagram.getByRole("button", { name: "Probar igual con Google" })).toBeVisible();
+    await expect(instagram.getByRole("button", { name: "Probar igual con Google" })).toHaveCount(0);
     expect(await instagram.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await instagram.screenshot({ path: test.info().outputPath(`instagram-android-${theme}.png`) });
     await instagram.close();
@@ -67,6 +59,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(iphone.getByRole("note")).toContainText("abrir en Safari");
     await expect(iphone.getByRole("button", { name: "Copiar el link" })).toBeVisible();
     await expect(iphone.getByRole("link", { name: "Abrir en Chrome" })).toHaveCount(0);
+    await expect(iphone.getByRole("button", { name: "Probar igual con Google" })).toBeVisible();
     await iphone.close();
     // En un navegador común, el botón de siempre
     const common = await open();

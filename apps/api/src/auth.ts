@@ -6,6 +6,7 @@ import { verifySolution } from "./botCheck.js";
 import { forgetUnlisted } from "./verification.js";
 import { db, schema } from "./db/index.js";
 import { env } from "./env.js";
+import { claimUnverifiedAccount } from "./googleLink.js";
 import { UNKNOWN_ATTEMPT } from "./googleLogin.js";
 import { resetMail, sendMail, verifyMail } from "./mail.js";
 import { stripBidiControls } from "./names.js";
@@ -62,9 +63,19 @@ export const auth = betterAuth({
       verification: schema.verification,
     },
   }),
+  // Entrar con Google a una cuenta creada con contraseña y sin confirmar: se unen, y antes se borra la contraseña y se
+  // cierran las sesiones (claimUnverifiedAccount). Sin ese borrado esto no es seguro: no prender uno sin el otro.
+  account: { accountLinking: { requireLocalEmailVerified: false } },
   // Se aplica al alta por correo y por Google. Las cuentas existentes siguen entrando.
   // Better Auth también escribe nombres al entrar con Google o cambiar los datos de la cuenta.
   databaseHooks: {
+    account: {
+      create: {
+        before: async ({ providerId, userId }) => {
+          if (providerId === "google") await claimUnverifiedAccount(userId);
+        },
+      },
+    },
     user: {
       create: {
         before: async ({ email, name }) => {
