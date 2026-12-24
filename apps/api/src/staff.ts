@@ -6,11 +6,13 @@
 // - Permisos chicos, que la administración general da desde el panel, de a uno:
 //   · reports: revisar reportes, descartarlos y borrar el mensaje reportado.
 //     Ante un reporte abierto por menor de edad, también suspender de forma preventiva (la revisa alguien con sanctions).
+//     Ante cualquier otro reporte abierto de otra persona, suspender por un plazo corto (hasta SHORT_SUSPENSION_DAYS días).
 //   · sanctions: suspender y reactivar cuentas.
 //   · appeals: revisar pedidos de revisión de suspensiones (mantener o levantar la medida).
 //   · photoVerification: verificar fotos de los reportes junto con el permiso reports.
 //   · ageVerification: ver el documento que manda alguien suspendido por parecer menor, y aprobarlo o rechazarlo.
-//   · suggestions: leer el buzón de sugerencias y publicarlas o descartarlas. No ve quién las mandó: no se guarda.
+//   · suggestions: publicar o descartar lo que llega al buzón de sugerencias. Leerlo, puede cualquiera del equipo.
+//     Nadie ve quién las mandó: no se guarda.
 // Nadie con permisos chicos ve mails, IPs ni datos de salud, ni puede tocar grupos o permisos.
 import { eq, inArray, sql } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";

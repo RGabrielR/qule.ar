@@ -80,7 +80,7 @@ export function AgeCheckCard({ onGone }: { onGone: () => Promise<void> | void })
         <>
           <p className="small">Si tenés 18 años o más, podés mandarnos una foto de tu DNI, pasaporte u otro documento.</p>
           <ul className="small agecheck__tips">
-            <li>Se tienen que ver <b>tu foto y tu fecha de nacimiento</b>.</li>
+            <li>Alcanza con <b>el frente</b>: se tienen que ver tu foto y tu fecha de nacimiento.</li>
             <li>Tapá el resto: nombre, número, número de trámite, domicilio y códigos. No importa si el nombre no es el que usás.</li>
           </ul>
           <p className="muted small">

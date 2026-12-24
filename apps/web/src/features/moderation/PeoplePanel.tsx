@@ -45,7 +45,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
   const [error, setError] = useState("");
   const [staffing, setStaffing] = useState<Person | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
-  const [ageDocument, setAgeDocument] = useState<{ document: KeptAgeDocument; name: string } | null>(null);
+  const [ageDocument, setAgeDocument] = useState<{ document: KeptAgeDocument; userId: string; name: string } | null>(null);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
 
@@ -119,7 +119,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
                 {!p.owner && !p.suspendedAt && <button className="btn btn--small btn--danger" onClick={() => onSuspend(p, reload)}>Suspender</button>}
                 {p.suspendedAt && <button className="btn btn--small" onClick={() => void unsuspend(p)}>Reactivar cuenta</button>}
                 {p.ageDocuments?.map((d) => (
-                  <button key={d.id} className="btn btn--small" onClick={() => setAgeDocument({ document: d, name: p.name })}>
+                  <button key={d.id} className="btn btn--small" onClick={() => setAgeDocument({ document: d, userId: p.id, name: p.name })}>
                     {d.approved ? "Documento de edad" : "Documento rechazado"}
                   </button>
                 ))}

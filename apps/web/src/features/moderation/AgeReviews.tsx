@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Author } from "../../api";
 import { Avatar } from "../../components/Avatar";
 import { UserName } from "../../components/UserName";
+import { AgeAccesses } from "./AgeAccesses";
 
 type Item = {
   id: string; person: Author; submittedAt: string; suspendedAt: string; suspendReason: string | null;
@@ -16,6 +17,7 @@ export function AgeReviews({ onDecided }: { onDecided: () => void }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
+  const [opened, setOpened] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -27,20 +29,21 @@ export function AgeReviews({ onDecided }: { onDecided: () => void }) {
     <section aria-label="Verificar edad">
       <p className="muted small explicit-reviews__help">
         Mirá que la persona de la foto tenga 18 años o más según la fecha de nacimiento. No hace falta que el nombre coincida. No hagas capturas ni copies los datos:
-        la foto lleva tu nombre y cada vez que la abrís queda en el Registro. Después de decidir, solo la ve la administración general.
+        la foto lleva tu nombre y cada vez que la abrís queda anotado abajo, en Últimos accesos. Después de decidir, solo la ve la administración general.
       </p>
       {error && <div className="notice notice--error" role="alert">{error}</div>}
       {items && items.length === 0 && <div className="empty"><p className="muted">No hay verificaciones pendientes.</p></div>}
       {items && items.length > 0 && (
         <ul className="reports">
-          {items.map((item) => <AgeItem key={item.id} item={item} onDecided={() => { setVersion((v) => v + 1); onDecided(); }} />)}
+          {items.map((item) => <AgeItem key={item.id} item={item} onOpened={() => setOpened((n) => n + 1)} onDecided={() => { setVersion((v) => v + 1); onDecided(); }} />)}
         </ul>
       )}
+      <AgeAccesses version={opened} />
     </section>
   );
 }
 
-function AgeItem({ item, onDecided }: { item: Item; onDecided: () => void }) {
+function AgeItem({ item, onOpened, onDecided }: { item: Item; onOpened: () => void; onDecided: () => void }) {
   const [shown, setShown] = useState(false);
   const [seen, setSeen] = useState(false);
   const [mode, setMode] = useState<"approve" | "reject" | null>(null);
@@ -80,7 +83,7 @@ function AgeItem({ item, onDecided }: { item: Item; onDecided: () => void }) {
         <>
           {shown ? (
             <img className="agecheck__document" src={`/api/admin/age/${item.id}/photo`} alt="Documento para verificar la edad" draggable={false}
-              onLoad={() => setSeen(true)} onError={() => { setShown(false); setError("No pudimos abrir la foto."); }} />
+              onLoad={() => { setSeen(true); onOpened(); }} onError={() => { setShown(false); setError("No pudimos abrir la foto."); }} />
           ) : (
             <div className="rcard__actions"><button type="button" className="btn btn--small" onClick={() => { setError(""); setShown(true); }}>Ver documento</button></div>
           )}

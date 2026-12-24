@@ -39,6 +39,8 @@ function addMessage(list: Dm[], message: Dm) {
   return list.some((m) => m.id === message.id) ? list : [...list, message].sort(compareDmOrder);
 }
 
+const LOAD_ERROR = "No se pudo cargar la charla.";
+
 /** Texto corto para la cita en el composer y en la burbuja. */
 function replyPreview(m: Dm) {
   const body = m.body?.trim() || null;
@@ -61,11 +63,15 @@ function ConversationThread({ id }: { id: string }) {
   const nav = useNavigate();
   const goBack = useSectionBack("/mensajes");
   const enter = usePageTransition();
-  const [details, setDetails] = useState<{ id: string; other?: ChatContact; muted: boolean }>();
+  const [details, setDetails] = useState<{ id: string; other?: ChatContact; muted: boolean; unavailable?: boolean }>();
   const other = details?.id === id ? details.other : undefined;
   const muted = details?.id === id && details.muted;
+  /** No se le puede escribir: la charla queda para leer (y para reportar). */
+  const unavailable = details?.id === id && Boolean(details.unavailable);
   const { act, dialog, errorNotice } = useConversationActions(() => nav("/mensajes", { replace: true }));
   const [confirmed, setMessages] = useState<Dm[]>([]);
+  const latestConfirmed = useRef(confirmed);
+  latestConfirmed.current = confirmed;
   /** Si hay mensajes más viejos que los cargados (se piden con "Ver mensajes anteriores"). */
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -104,32 +110,67 @@ function ConversationThread({ id }: { id: string }) {
     let alive = true;
     setReplyTo(null);
     setMessages([]);
-    let beforeHistory: Array<(messages: Dm[]) => Dm[]> | null = [];
+    // Mientras se pide el historial, los cambios que llegan se guardan para aplicarlos sobre la respuesta
+    let beforeHistory: Array<(messages: Dm[]) => Dm[]> | null = null;
     const receipts = batchReadReceipts(id);
     const applyMessageUpdate = (update: (messages: Dm[]) => Dm[]) => {
       beforeHistory?.push(update);
       setMessages(update);
     };
-    api<{ id: string; other?: ChatContact; muted: boolean }>(`/conversations/${id}`)
+    api<{ id: string; other?: ChatContact; muted: boolean; unavailable?: boolean }>(`/conversations/${id}`)
       .then((c) => alive && setDetails(c))
       .catch(() => nav("/mensajes", { replace: true }));
-    api<{ messages: Dm[]; hasMore: boolean }>(`/conversations/${id}/messages`).then((d) => {
-      if (!alive) return;
-      for (const m of d.messages) {
-        if (m.senderId === myId) privateOutbox.acknowledge(scope, m);
+    let request: AbortController | undefined;
+    /** Pide lo último de la charla. Al reconectar, conserva las páginas más viejas que ya se habían cargado. */
+    async function refreshHistory() {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      const updates: Array<(messages: Dm[]) => Dm[]> = [];
+      beforeHistory = updates;
+      try {
+        const d = await api<{ messages: Dm[]; hasMore: boolean }>(
+          `/conversations/${id}/messages`, { signal: controller.signal, cache: "no-store" },
+        );
+        if (controller.signal.aborted) return;
+        for (const m of d.messages) {
+          if (m.senderId === myId) privateOutbox.acknowledge(scope, m);
+        }
+        const oldest = d.messages[0];
+        const overlap = !!oldest && latestConfirmed.current.some((m) => m.id === oldest.id);
+        const keepOlder = d.hasMore && overlap;
+        setMessages((current) => {
+          const older = keepOlder ? current.filter((m) => compareDmOrder(m, oldest) < 0) : [];
+          const next = updates.reduce((list, update) => update(list), [...older, ...d.messages]).sort(compareDmOrder);
+          // Si no cambió nada, la lista queda como está: redibujarla podía mover la vista mientras alguien sube
+          return JSON.stringify(next) === JSON.stringify(current) ? current : next;
+        });
+        setHistoryReady(true);
+        // Si se conservan páginas más viejas, ya se sabe si hay algo antes de ellas
+        if (!keepOlder) setHasMore(d.hasMore);
+        setError((current) => (current === LOAD_ERROR ? "" : current));
+        // Al abrir el chat (o si llegó más de una página), marcá también los mensajes anteriores a esta página.
+        if (oldest && d.hasMore && !overlap) receipts.includeOlderMessages(oldest.id);
+        receipts.schedule(...d.messages.filter((m) => m.senderId !== myId && !m.readAt).map((m) => m.id));
+      } catch {
+        if (!controller.signal.aborted) setError(LOAD_ERROR);
+      } finally {
+        if (request === controller) {
+          request = undefined;
+          beforeHistory = null;
+        }
       }
-      const history = beforeHistory?.reduce((list, update) => update(list), d.messages) ?? d.messages;
-      const loaded = [...history].sort(compareDmOrder);
-      beforeHistory = null;
-      setMessages(loaded);
-      setHistoryReady(true);
-      setHasMore(d.hasMore);
-      // Al abrir el chat, marcá también los mensajes anteriores a la página de historial.
-      const oldestLoaded = d.messages[0];
-      if (oldestLoaded && d.hasMore) receipts.includeOlderMessages(oldestLoaded.id);
-      receipts.schedule(...loaded.filter((message) => message.senderId !== myId && !message.readAt).map(({ id }) => id));
-    }).catch(() => { beforeHistory = null; if (alive) setError("No se pudo cargar la charla."); });
+    }
+    void refreshHistory();
     const s = getSocket();
+    // Lo que pasa sin conexión en vivo no llega después: al volver (o si la primera conexión tardó más que el
+    // historial), se pide de nuevo.
+    let connectedBefore = s.connected;
+    const onConnect = () => {
+      if (connectedBefore || !request) void refreshHistory();
+      connectedBefore = true;
+    };
+    s.on("connect", onConnect);
     const onMsg = (m: Dm) => {
       if (m.conversationId !== id) return;
       if (m.senderId === myId) privateOutbox.acknowledge(scope, m);
@@ -195,6 +236,8 @@ function ConversationThread({ id }: { id: string }) {
     return () => {
       stopWatching();
       alive = false;
+      request?.abort();
+      s.off("connect", onConnect);
       receipts.close();
       s.off("reaction", onReaction);
       s.off(DM_EVENTS.message, onMsg);
@@ -227,6 +270,8 @@ function ConversationThread({ id }: { id: string }) {
     try {
       const query = new URLSearchParams({ before: oldest.createdAt, beforeId: oldest.id });
       const page = await api<{ messages: Dm[]; hasMore: boolean }>(`/conversations/${id}/messages?${query}`);
+      // Si mientras tanto se recargó la charla y ese mensaje ya no está, esta página dejaría un hueco
+      if (!latestConfirmed.current.some((m) => m.id === oldest.id)) return;
       const list = listRef.current;
       const anchor = document.getElementById(`dm-${oldest.id}`);
       const top = anchor?.getBoundingClientRect().top;
@@ -513,7 +558,7 @@ function ConversationThread({ id }: { id: string }) {
                   {msgMenu === m.id && (
                     <div className={`menu menu--bubble ${mine ? "" : "menu--bubble-theirs"}`} id={`message-options-${m.id}`} role="menu" ref={positionMessageMenu} onClick={(e) => e.stopPropagation()}>
                       <ReactionPicker current={myReaction(m.reactions ?? [], myId)} onPick={(k) => react(m, k)} />
-                      {!albumNotice && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
+                      {!albumNotice && !unavailable && <button role="menuitem" onClick={() => startReply(m)}>Responder</button>}
                       {!albumNotice && m.body && <button role="menuitem" onClick={() => void copyMessage(m.body!)}>Copiar</button>}
                       {mine && !albumNotice && <button role="menuitem" className="danger" onClick={() => unsend(m)}>Desenviar (se borra para los dos)</button>}
                     </div>
@@ -527,7 +572,7 @@ function ConversationThread({ id }: { id: string }) {
               {startsDay && <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(sentAt)}</time>}
               {gesture ? (
                 // Se desliza la fila entera para responder, no solo el globo
-                <div className="bubble-row message-swipe" {...swipeToReply(() => startReply(m))}>
+                <div className="bubble-row message-swipe" {...(!unavailable && swipeToReply(() => startReply(m)))}>
                   <span className="swipe-reply" aria-hidden="true"><ReplyIcon /></span>
                   {bubble}
                 </div>
@@ -543,6 +588,9 @@ function ConversationThread({ id }: { id: string }) {
       {copied && <div className="notice notice--info" role="status">{copied}</div>}
       {preparingPhoto && <p className="notice muted small" role="status">Preparando foto…</p>}
 
+      {unavailable ? (
+        <p className="composer composer--unavailable" role="status">Este perfil no está disponible.</p>
+      ) : (
       <form className="composer" onSubmit={send}>
         {photoMenu === "album" && other && (
           <ShareAlbumMenu userId={other.id} name={other.name} onBack={() => setPhotoMenu("options")} />
@@ -623,6 +671,7 @@ function ConversationThread({ id }: { id: string }) {
           </div>
         </div>
       </form>
+      )}
       </div>
 
       {openPhoto && <ChatPhotoViewer src={openPhoto} ai={openPhotoMessage?.photoAi} watermark={openPhotoMessage?.senderId !== myId} onClose={() => setPhotoMessageId(null)} />}

@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const port = process.env.PLAYWRIGHT_PORT ?? "49926";
+// Por debajo de 32768: de ahí para arriba, el sistema reparte puertos a cualquier conexión y a veces ya estaba tomado
+const port = process.env.PLAYWRIGHT_PORT ?? "24926";
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({

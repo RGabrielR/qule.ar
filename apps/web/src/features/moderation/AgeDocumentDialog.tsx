@@ -1,19 +1,42 @@
-import { useState } from "react";
-import { api } from "../../api";
+import { useEffect, useState } from "react";
+import { api, ApiError } from "../../api";
 import { UserName } from "../../components/UserName";
 import { DialogFocus } from "../../components/DialogFocus";
 import { useSheetExit } from "../../components/useSheetExit";
+import { AgeAccesses } from "./AgeAccesses";
 
 export type KeptAgeDocument = { id: string; approved: boolean; reviewedAt: string | null };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
 
 /** El documento con el que alguien verificó su edad, ya revisado. Solo la administración general. */
-export function AgeDocumentDialog({ document: doc, name, onClose }: { document: KeptAgeDocument; name: string; onClose: (deleted: boolean) => void }) {
-  const [shown, setShown] = useState(false);
+export function AgeDocumentDialog({ document: doc, userId, name, onClose }: { document: KeptAgeDocument; userId: string; name: string; onClose: (deleted: boolean) => void }) {
+  const [reason, setReason] = useState("");
+  const [opening, setOpening] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [opened, setOpened] = useState(0);
   const [state, setState] = useState<"idle" | "confirm" | "deleting" | "deleted">("idle");
   const [error, setError] = useState("");
   const { close, backdrop } = useSheetExit(() => onClose(state === "deleted"));
+
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo); }, [photo]);
+
+  async function open() {
+    setOpening(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/admin/age/kept/${doc.id}/photo`, {
+        method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: reason.trim() }),
+      });
+      if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).error ?? "No pudimos abrir la foto.");
+      setPhoto(URL.createObjectURL(await res.blob()));
+      setOpened((n) => n + 1);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "No pudimos abrir la foto.");
+    } finally {
+      setOpening(false);
+    }
+  }
 
   async function remove() {
     setState("deleting");
@@ -42,13 +65,21 @@ export function AgeDocumentDialog({ document: doc, name, onClose }: { document: 
             <p className="small">
               <b>{doc.approved ? "Edad verificada" : "Verificación rechazada"}</b>{doc.reviewedAt && ` el ${day(doc.reviewedAt)}`}.
             </p>
-            <p className="muted small">La foto lleva tu nombre y cada vez que la abrís queda en el Registro. No hagas capturas ni la reenvíes.</p>
-            {shown ? (
-              <img className="agecheck__document" src={`/api/admin/age/kept/${doc.id}/photo`} alt="Documento para verificar la edad" draggable={false}
-                onError={() => { setShown(false); setError("No pudimos abrir la foto."); }} />
+            <p className="muted small">La foto lleva tu nombre y cada vez que la abrís queda anotado, con el motivo. No hagas capturas ni la reenvíes.</p>
+            {photo ? (
+              <img className="agecheck__document" src={photo} alt="Documento para verificar la edad" draggable={false} />
             ) : (
-              <button type="button" className="btn" onClick={() => { setError(""); setShown(true); }}>Ver documento</button>
+              <>
+                <label className="field">
+                  <span>Para qué la abrís</span>
+                  <textarea className="input" rows={2} maxLength={300} value={reason} disabled={opening} onChange={(e) => setReason(e.target.value)} />
+                </label>
+                <button type="button" className="btn" disabled={opening || reason.trim().length < 10} onClick={() => void open()}>
+                  {opening ? "Abriendo…" : "Ver documento"}
+                </button>
+              </>
             )}
+            <AgeAccesses userId={userId} version={opened} />
             {error && <p className="error small" role="alert">{error}</p>}
             {state === "idle" ? (
               <div className="row">

@@ -177,18 +177,30 @@ test("verificar la edad con un documento", async (t) => {
     assert.equal(doc.approved, true);
     assert.ok(doc.reviewedAt);
     const url = `/api/admin/age/kept/${doc.id}`;
+    const why = "La persona pidió que la revisemos de nuevo";
+    const open = json({ reason: why });
     for (const who of [revisa, mod, otra]) {
-      assert.equal((await request(`${url}/photo`, who)).status, 403);
+      assert.equal((await request(`${url}/photo`, who, open)).status, 403);
       assert.equal((await request(url, who, { method: "DELETE" })).status, 403);
     }
-    assert.equal((await request(`${url}/photo`)).status, 401);
-    const photo = await request(`${url}/photo`, gabi);
+    assert.equal((await request(`${url}/photo`, undefined, open)).status, 401);
+    assert.equal((await request(`${url}/photo`, gabi, json({ reason: "sí" }))).status, 400, "hace falta un motivo");
+    const photo = await request(`${url}/photo`, gabi, open);
     assert.equal(photo.status, 200);
     assert.equal(photo.headers.get("cache-control"), "no-store");
+    // Quién la abrió, cuándo y por qué: lo ve también quien verifica edades, no solo la administración general
+    const accesses = `/api/admin/age/accesses?userId=${luz.userId}`;
+    assert.equal((await request(accesses, otra)).status, 403);
+    for (const who of [gabi, revisa]) {
+      const seen = await (await request(accesses, who)).json() as { by: string; at: string; reason: string }[];
+      assert.equal(seen[0]!.reason, why);
+      assert.ok(seen[0]!.by && !Number.isNaN(Date.parse(seen[0]!.at)));
+      assert.ok(seen.length > 1 && seen.slice(1).every((a) => a.reason === "Para revisar la verificación"));
+    }
     assert.equal((await request(url, gabi, { method: "DELETE" })).status, 200);
     assert.deepEqual(await files(), []);
     assert.deepEqual(await people(), []);
-    assert.equal((await request(`${url}/photo`, gabi)).status, 404);
+    assert.equal((await request(`${url}/photo`, gabi, open)).status, 404);
     const [row] = await db.select().from(schema.ageDocument).where(eq(schema.ageDocument.id, doc.id));
     assert.equal(row.status, "approved", "el resultado queda");
     const log = (await db.select().from(schema.modAction).where(eq(schema.modAction.actorId, gabi.id))).map((a) => a.action);
@@ -224,7 +236,7 @@ test("verificar la edad con un documento", async (t) => {
     // Una pendiente no se puede abrir por el camino de las revisadas
     const dina = await suspended("Dina");
     assert.equal((await send(dina)).status, 200);
-    assert.equal((await request(`/api/admin/age/kept/${(await rowOf(dina)).id}/photo`, gabi)).status, 404);
+    assert.equal((await request(`/api/admin/age/kept/${(await rowOf(dina)).id}/photo`, gabi, json({ reason: "Un motivo de prueba" }))).status, 404);
     await deleteAccount(cami.id);
     await deleteAccount(dina.id);
     assert.deepEqual(await files(), []);

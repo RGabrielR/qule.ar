@@ -355,8 +355,15 @@
     {
       "idx": 50,
       "version": "7",
-      "when": 1798022463857,
-      "tag": "0050_verificar_edad",
+      "when": 1797950313183,
+      "tag": "0050_ingreso_directo",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798115430917,
+      "tag": "0051_verificar_edad",
       "breakpoints": true
     }
   ]

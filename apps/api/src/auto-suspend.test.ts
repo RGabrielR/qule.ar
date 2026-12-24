@@ -173,6 +173,14 @@ test("suspensión automática por reportes de varias personas", async (t) => {
     assert.match(await refused.text(), bad.reason === "acoso" ? /al menos 100 caracteres/ : /Elegí un motivo/);
   }
 
+  // Los que pueden ser una emergencia piden menos texto, pero algo hay que contar
+  for (const reason of ["menor de edad", "amenazas o violencia"]) {
+    const short = await request("/api/reports", people[1], json("POST", { userId: vieja.id, reason, details: "Muy corto" }));
+    assert.equal(short.status, 400);
+    assert.match(await short.text(), /al menos 20 caracteres/);
+  }
+  assert.equal((await request("/api/reports", people[1], json("POST", { userId: vieja.id, reason: "amenazas o violencia", details: "Me amenazó por el chat" }))).status, 200);
+
   // Por la API: el reporte se guarda igual y avisa a moderación sin romper nada
   const res = await request("/api/reports", people[0], json("POST", { userId: vieja.id, reason: "perfil falso", details: REPORT_DETAILS }));
   assert.equal(res.status, 200);

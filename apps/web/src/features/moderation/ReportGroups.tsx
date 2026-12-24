@@ -1,4 +1,5 @@
 import { isMinorReason } from "@mortero/shared/reports";
+import { SHORT_SUSPENSION_DAYS } from "@mortero/shared/suspension";
 import { SuspensionTiming } from "./SuspensionTiming";
 import { useMemo, useState } from "react";
 import { ReportPhotos } from "./ReportPhotos";
@@ -266,8 +267,8 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
           {isOpen && has("owner") && r.group?.id && !r.group.removedAt && (
             <button type="button" className="btn btn--small btn--danger" onClick={() => onRemoveGroup(open[0])}>Dar de baja el grupo</button>
           )}
-          {generalSuspension && (has("sanctions") || (has("reports") && preventive)) && !r.group && r.target?.id && !r.targetSuspendedAt && (
-            <button type="button" className="btn btn--small btn--danger" onClick={() => onSuspend(generalSuspension)}>Suspender</button>
+          {generalSuspension && has("sanctions", "reports") && !r.group && r.target?.id && !r.targetSuspendedAt && (
+            <button type="button" className="btn btn--small btn--danger" onClick={() => onSuspend(generalSuspension)}>{preventive || has("sanctions") ? "Suspender" : `Suspender hasta ${SHORT_SUSPENSION_DAYS} días`}</button>
           )}
         </div>
       )}

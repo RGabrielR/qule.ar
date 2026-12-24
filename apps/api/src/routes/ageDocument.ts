@@ -1,6 +1,6 @@
 // Verificar la edad con un documento (ver ageDocument.ts). La persona suspendida usa /appeal/age, dentro de lo único a
 // lo que puede entrar (requireUser en lib.ts). El equipo la revisa desde el panel, en /admin/age.
-import { and, asc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -109,6 +109,25 @@ ageAdminRoutes.use("*", async (c, next) => {
 
 const verify = requireAccess("ageVerification");
 
+const SAW_PENDING = "Vio un documento para verificar la edad";
+const SAW_KEPT = "Vio un documento de edad ya revisado";
+
+/**
+ * Últimos accesos: quién abrió un documento, cuándo y por qué. Sale del Registro, que solo ve la administración general:
+ * esto lo ve también quien verifica edades, así alguien más controla.
+ */
+ageAdminRoutes.get("/accesses", requireAccess("owner", "ageVerification"), async (c) => {
+  const userId = c.req.query("userId");
+  const rows = await db.select().from(modAction)
+    .where(and(inArray(modAction.action, [SAW_PENDING, SAW_KEPT]), userId ? eq(modAction.targetId, userId) : undefined))
+    .orderBy(desc(modAction.createdAt)).limit(50);
+  const people = await authorsFor([...new Set(rows.flatMap((r) => [r.actorId, r.targetId]).filter((id) => id !== null))], { realAge: true });
+  const nameOf = (id: string | null) => (id && people.get(id)?.name) || "Cuenta borrada";
+  return c.json(rows.map((r) => ({
+    id: r.id, at: r.createdAt.toISOString(), by: nameOf(r.actorId), person: nameOf(r.targetId), reason: r.details ?? "Para revisar la verificación",
+  })));
+});
+
 ageAdminRoutes.get("/", verify, async (c) => {
   const me = c.get("user").id;
   const rows = await db.select({
@@ -151,7 +170,7 @@ ageAdminRoutes.get("/:id/photo", verify, async (c) => {
   const row = await reviewable(c.req.param("id"), me);
   const image = row.fileKey && await readAgeDocument(row.fileKey);
   if (!image) throw new HTTPException(404, { message: "La foto ya no está disponible" });
-  await logAction(me, "Vio un documento para verificar la edad", row.userId);
+  await logAction(me, SAW_PENDING, row.userId, "Para revisar la verificación");
   return c.body(new Uint8Array(await burnViewerMark(image, await viewerLabel(me))), 200, { "Content-Type": "image/webp" });
 });
 
@@ -201,12 +220,14 @@ async function kept(id: string) {
   return { ...row, fileKey: row.fileKey! };
 }
 
-ageAdminRoutes.get("/kept/:id/photo", requireAccess("owner"), async (c) => {
+/** Abrirla pide un motivo, que queda en el Registro y en Últimos accesos. Por POST: así no queda en la dirección. */
+ageAdminRoutes.post("/kept/:id/photo", requireAccess("owner"), async (c) => {
   const me = c.get("user").id;
+  const { reason } = z.object({ reason: z.string().trim().min(10, "Contá para qué la abrís").max(300) }).parse(await c.req.json());
   const row = await kept(c.req.param("id"));
   const image = await readAgeDocument(row.fileKey);
   if (!image) throw new HTTPException(404, { message: "Esa foto ya no está" });
-  await logAction(me, "Vio un documento de edad ya revisado", row.userId);
+  await logAction(me, SAW_KEPT, row.userId, reason);
   return c.body(new Uint8Array(await burnViewerMark(image, await viewerLabel(me))), 200, { "Content-Type": "image/webp" });
 });
 
