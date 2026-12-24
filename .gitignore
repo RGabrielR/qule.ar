@@ -15,3 +15,6 @@ apps/api/models/
 # Configuración propia del cartel del entorno de prueba
 deploy/staging/wrangler.toml
 .wrangler/
+
+# Placas para redes (npm run placas)
+/placas/

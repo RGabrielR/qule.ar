@@ -5,8 +5,8 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { limit } from "../ratelimit.js";
-import { logAction, requireAccess } from "../staff.js";
-import { addSuggestion, discardSuggestion, githubReady, listSuggestions, publishSuggestion } from "../suggestions.js";
+import { can, logAction, requireAccess, STAFF_PERMISSIONS } from "../staff.js";
+import { addSuggestion, discardSuggestion, githubReady, listSuggestions, MAX_LISTED, publishSuggestion } from "../suggestions.js";
 
 export const suggestionRoutes = new Hono<AppEnv>();
 
@@ -21,12 +21,16 @@ suggestionRoutes.post("/suggestions", requireUser, requireProfile, async (c) => 
 });
 
 // requireUser y que sea del equipo ya lo piden adminRoutes para todo /admin/*; acá se repite para no depender del orden
-suggestionRoutes.use("/admin/suggestions", requireUser, requireAccess("suggestions"));
-suggestionRoutes.use("/admin/suggestions/*", requireUser, requireAccess("suggestions"));
+// Leerlo, cualquiera del equipo; publicar y descartar, solo con el permiso Sugerencias
+suggestionRoutes.use("/admin/suggestions", requireUser, requireAccess(...STAFF_PERMISSIONS));
+suggestionRoutes.use("/admin/suggestions/:id/*", requireUser, requireAccess("suggestions"));
+suggestionRoutes.use("/admin/suggestions/:id", requireUser, requireAccess("suggestions"));
 
 suggestionRoutes.get("/admin/suggestions", async (c) => {
   c.header("Cache-Control", "no-store");
-  return c.json({ ...(await listSuggestions()), githubReady: githubReady() });
+  const limit = z.coerce.number().int().min(1).max(MAX_LISTED).optional().catch(undefined).parse(c.req.query("limit"));
+  const [list, canManage] = await Promise.all([listSuggestions(limit), can(c.get("user"), "suggestions")]);
+  return c.json({ ...list, canManage, githubReady: githubReady() });
 });
 
 /** Publica el texto tal como lo dejó quien lo revisó. */

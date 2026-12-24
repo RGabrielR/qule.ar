@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
-import { Admin } from "./pages/Admin";
 import { Suspended } from "./pages/Suspended";
 import { Login } from "./pages/Login";
 import { NotifyBanner } from "./components/NotifyBanner";
@@ -9,35 +8,22 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { TermsBanner } from "./components/TermsBanner";
 import { VerifyEmail } from "./pages/VerifyEmail";
 import { useHidePrivateMediaWhenAway } from "./features/photos/Watermark";
-import { Legal } from "./pages/Legal";
 import { Logo } from "./components/Logo";
 import { TAB_PATHS, useTabSwipe } from "./features/navigation/useTabSwipe";
 import { unreadGroups } from "./features/groups/useLiveGroups";
 import { useForgetPageIntent } from "./features/navigation/pageTransition";
 import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
-import { ForgotPassword, ResetPassword } from "./pages/Password";
-import { Onboarding } from "./pages/Onboarding";
-import { WelcomeSteps } from "./features/welcome/WelcomeSteps";
 import { useChatViewport } from "./features/messages/useChatViewport";
 import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
 import { Groups } from "./pages/Groups";
-import { GroupInfo } from "./pages/GroupInfo";
-import { GroupEdit } from "./pages/GroupEdit";
-import { GroupInvitations } from "./pages/GroupInvitations";
-import { GroupRequests } from "./pages/GroupRequests";
 import { groupAuthPath, groupIdFromPath, groupIdFromSearch, groupPath } from "./features/groups/groupLink";
 import { Inbox } from "./pages/Inbox";
 import { Conversation } from "./pages/Conversation";
 import { ProfilePage } from "./pages/Profile";
-import { EditProfile } from "./pages/MyProfile";
-import { MyReport, MyReports } from "./pages/MyReports";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
 import { ParaYa } from "./pages/ParaYa";
-import { SuggestionBox } from "./pages/SuggestionBox";
-import { Settings } from "./pages/Settings";
-import { BlockedPeople } from "./pages/BlockedPeople";
 import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
 import { Wordmark } from "./components/Wordmark";
 import { SplitView, ThreadWithAside } from "./features/desktop/SplitView";
@@ -47,6 +33,29 @@ import { Favorites, Toques, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
 import { useUnseenToques } from "./features/toques/useUnseenToques";
 import { useLocationSync } from "./location";
+import { lazyPage } from "./components/lazyPage";
+
+// Pantallas que bajan aparte: no hacen falta para entrar ni para Gente, Grupos, Mensajes y Yo.
+const Admin = lazyPage(() => import("./pages/Admin").then((m) => m.Admin));
+const Legal = lazyPage(() => import("./pages/Legal").then((m) => m.Legal));
+const Onboarding = lazyPage(() => import("./pages/Onboarding").then((m) => m.Onboarding));
+const WelcomeSteps = lazyPage(() => import("./features/welcome/WelcomeSteps").then((m) => m.WelcomeSteps));
+const ForgotPassword = lazyPage(() => import("./pages/Password").then((m) => m.ForgotPassword));
+const ResetPassword = lazyPage(() => import("./pages/Password").then((m) => m.ResetPassword));
+const GroupInfo = lazyPage(() => import("./pages/GroupInfo").then((m) => m.GroupInfo));
+const GroupEdit = lazyPage(() => import("./pages/GroupEdit").then((m) => m.GroupEdit));
+const GroupInvitations = lazyPage(() => import("./pages/GroupInvitations").then((m) => m.GroupInvitations));
+const GroupRequests = lazyPage(() => import("./pages/GroupRequests").then((m) => m.GroupRequests));
+const EditProfile = lazyPage(() => import("./pages/MyProfile").then((m) => m.EditProfile));
+const Settings = lazyPage(() => import("./pages/Settings").then((m) => m.Settings));
+const BlockedPeople = lazyPage(() => import("./pages/BlockedPeople").then((m) => m.BlockedPeople));
+const SuggestionBox = lazyPage(() => import("./pages/SuggestionBox").then((m) => m.SuggestionBox));
+const MyReports = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReports));
+const MyReport = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReport));
+
+/** Las de todos los días se bajan un rato después de entrar, así al tocarlas abren al instante. */
+const EVERYDAY = [GroupInfo, EditProfile, Settings, GroupRequests, GroupInvitations, GroupEdit];
+const PRELOAD_AFTER_MS = 4000;
 
 type MeState = { me: Me | null; loading: boolean; reload: () => Promise<void> };
 const MeContext = createContext<MeState>({ me: null, loading: true, reload: async () => {} });
@@ -214,6 +223,11 @@ function ShellContent() {
 
   // Si compartiste tu ubicación, se mantiene al día mientras usás la app (por si te moviste o te fuiste de viaje)
   useLocationSync(!!me?.profile?.hasLocation);
+
+  useEffect(() => {
+    const timer = setTimeout(() => EVERYDAY.forEach((page) => page.preload()), PRELOAD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Avisos en vivo de grupos. Los contadores y las listas comparten los mismos pedidos.
   useEffect(() => {
