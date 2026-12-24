@@ -230,6 +230,8 @@ export type GroupMessage = {
   audio?: { seconds: number | null; hidden: boolean };
   /** Si la foto está hecha con IA. */
   photoAi?: AiOrigin;
+  /** true: marcada como explícita. "pending": recién llega y el modelo todavía no la revisó. Ver features/explicit. */
+  photoExplicit?: boolean | "pending";
   // En los grupos solo se muestra nombre y foto, sin la edad
   author: Pick<Author, "id" | "name" | "photo" | "explicit">;
   replyTo: { id: string; authorName: string; body: string | null } | null;
@@ -280,6 +282,7 @@ export type MyGroup = {
   isGeneral: boolean;
   /** Foto del grupo (miniatura). null: sin foto. */
   photo: string | null;
+  photoExplicit?: boolean;
   role: Role;
   memberCount: number;
   pendingCount: number;
@@ -300,6 +303,8 @@ export type GroupListing = {
   tags: string[];
   photo: string | null;
   photoAi?: AiOrigin;
+  /** Su foto está marcada como explícita (ver features/explicit). */
+  photoExplicit?: boolean;
   memberCount: number;
   role: Role | null;
   pending: boolean;
@@ -335,14 +340,14 @@ export type InviteState = "member" | "invited" | "requested" | "declined" | null
 /** Alguien para invitar a un grupo, de la lista larga (como la grilla de Gente). */
 export type InviteCandidate = Author & { online: boolean; distance: string | null; state: InviteState };
 export type InviteCandidates = { people: InviteCandidate[]; total: number; hasMore: boolean; hasLocation: boolean };
-export type InvitableGroup = { id: string; name: string; photo: string | null; state: InviteState };
+export type InvitableGroup = { id: string; name: string; photo: string | null; photoExplicit?: boolean; state: InviteState };
 /** Invitación pendiente de un grupo (la ven dueño y moderadores). */
 export type SentInvite = { id: string; createdAt: string; user: Author };
 /** Invitación que me mandaron. */
 export type MyInvite = {
   id: string;
   createdAt: string;
-  group: { id: string; name: string; description: string | null; photo: string | null; memberCount: number };
+  group: { id: string; name: string; description: string | null; photo: string | null; photoExplicit?: boolean; memberCount: number };
   invitedBy: Author | null;
 };
 

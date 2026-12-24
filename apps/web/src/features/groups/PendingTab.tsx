@@ -32,7 +32,7 @@ export function PendingTab({ groups, invites, onChange }: { groups: MyGroup[]; i
             {withRequests.map((g) => (
               <li key={g.id}>
                 <NavLink to={`/grupos/${g.id}/solicitudes`} className="gcard">
-                  <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} />
+                  <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} general={g.isGeneral} />
                   <div className="gcard__text">
                     <div className="gcard__top"><b>{g.name}</b></div>
                     <p className="gcard__meta">{g.pendingCount === 1 ? "1 solicitud" : `${g.pendingCount} solicitudes`}</p>

@@ -154,6 +154,19 @@ export async function emitToGroup(groupId: string, authorId: string, event: stri
   io.to(groupRoom(groupId)).except(blocked).emit(event, payload);
 }
 
+/** Cuánto se espera al modelo antes de mostrar una foto sin revisar. Lo normal son segundos; si no está corriendo, no la tapa para siempre. */
+const EXPLICIT_WAIT_MS = 60_000;
+
+/**
+ * Si la foto va tapada para quien eligió no ver las explícitas (cada cliente lo aplica según su configuración):
+ * true = el modelo la marcó, "pending" = recién llega y todavía no la vio.
+ */
+function photoExplicit(m: typeof groupMessage.$inferSelect): { photoExplicit?: true | "pending" } {
+  if (!m.photoKey || m.photoHiddenAt) return {};
+  if (m.photoExplicit) return { photoExplicit: true };
+  return m.photoExplicit === null && Date.now() - m.createdAt.getTime() < EXPLICIT_WAIT_MS ? { photoExplicit: "pending" } : {};
+}
+
 /** viewerId: para quién es (suma su voto en las encuestas). Sin viewerId, como en los eventos en vivo, no va ningún voto. */
 export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSelect)[], viewerId?: string) {
   // Mensajes citados (respuestas)
@@ -195,6 +208,7 @@ export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSe
       status: r.status,
       photo: r.photoKey ? (r.photoHiddenAt ? "hidden" : "available") : null,
       photoAi: r.photoKey ? aiOut(r.photoAi) : null,
+      ...photoExplicit(r),
       ...(r.audioKey && { audio: { seconds: r.audioSeconds, hidden: Boolean(r.audioHiddenAt) } }),
       scheduledAt: r.scheduledAt.toISOString(),
       author: author(r.userId),

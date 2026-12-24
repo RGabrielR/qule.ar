@@ -1,14 +1,15 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { readImage } from "../storage.js";
 import type { Detector } from "./nudenet.js";
 
-const { photo } = schema;
+const { group, groupMessage, photo } = schema;
 
 /**
- * Cola de revisión de fotos explícitas. Revisa las fotos del perfil (las públicas) que el modelo todavía no vio,
- * de la más nueva a la más vieja: las que se suben ahora pasan primero y las que ya estaban se revisan de a poco,
- * con lo que sobra. Las fotos de los álbumes privados y de los mensajes no se revisan.
+ * Cola de revisión de fotos explícitas. Revisa las fotos que el modelo todavía no vio: las del perfil (las públicas),
+ * las de los grupos y las que se mandan en los grupos. Van de la más nueva a la más vieja: las que se suben ahora pasan
+ * primero y las que ya estaban se revisan de a poco, con lo que sobra. Las fotos de los álbumes privados y de los
+ * mensajes privados no se revisan.
  *
  * Límite de trabajo: como mucho `perMinute` fotos por minuto, de a una, con un hilo. La primera pasada sobre las
  * fotos que ya existen tarda, pero no carga el servidor (lo pidió la discusión #255).
@@ -23,10 +24,42 @@ export const pendingPhotos = and(
 /** Puntaje mínimo para marcar una foto. Más alto: menos fotos marcadas de más, pero se escapan más. */
 export const DEFAULT_MIN_SCORE = 0.5;
 
+const pendingGroups = and(isNotNull(group.photoKey), isNull(group.photoExplicit));
+const pendingMessages = and(isNotNull(groupMessage.photoKey), isNull(groupMessage.photoExplicit));
+
+type Found = { score: number | null; labels: Record<string, number> | null; explicit: boolean };
+type Pending = { key: string; save: (found: Found) => Promise<unknown> };
+
+/**
+ * La próxima foto por revisar. Las de los grupos van antes: son pocas, y quedan a la vista de todo el mundo en las
+ * listas. Entre las de perfil y las mandadas en grupos, la más nueva.
+ */
+async function nextPending(): Promise<Pending | null> {
+  const [[g], [m], [p]] = await Promise.all([
+    db.select({ id: group.id, key: group.photoKey }).from(group).where(pendingGroups).orderBy(desc(group.createdAt)).limit(1),
+    db.select({ id: groupMessage.id, key: groupMessage.photoKey, at: groupMessage.createdAt }).from(groupMessage)
+      .where(pendingMessages).orderBy(desc(groupMessage.createdAt)).limit(1),
+    db.select({ id: photo.id, key: photo.key, at: photo.createdAt }).from(photo).where(pendingPhotos).orderBy(desc(photo.createdAt)).limit(1),
+  ]);
+  // Se compara también el archivo: si mientras tanto cambiaron la foto del grupo, la marca no es para la nueva
+  if (g?.key) {
+    const key = g.key;
+    return { key, save: ({ explicit }) => db.update(group).set({ photoExplicit: explicit })
+      .where(and(eq(group.id, g.id), eq(group.photoKey, key), isNull(group.photoExplicit))) };
+  }
+  if (m?.key && (!p || m.at >= p.at)) {
+    return { key: m.key, save: ({ explicit }) => db.update(groupMessage).set({ photoExplicit: explicit })
+      .where(and(eq(groupMessage.id, m.id), isNull(groupMessage.photoExplicit))) };
+  }
+  // Si moderación la revisó mientras tanto, su decisión no se pisa
+  return p ? { key: p.key, save: ({ score, labels, explicit }) => db.update(photo)
+    .set({ explicitCheckedAt: new Date(), explicitScore: score, explicitLabels: labels, explicit })
+    .where(and(eq(photo.id, p.id), isNull(photo.explicitCheckedAt), isNull(photo.explicitReviewedAt))) } : null;
+}
+
 /** Revisa la próxima foto pendiente. false si no había ninguna. */
 export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE): Promise<boolean> {
-  const [next] = await db.select({ id: photo.id, key: photo.key }).from(photo)
-    .where(pendingPhotos).orderBy(desc(photo.createdAt)).limit(1);
+  const next = await nextPending();
   if (!next) return false;
   let score: number | null = null;
   let labels: Record<string, number> | null = null;
@@ -41,24 +74,27 @@ export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE):
     console.error("Fotos explícitas: no se pudo revisar una foto", e);
   }
   // Si no se pudo leer o revisar, queda revisada sin marca (score null): mejor una foto sin tapar que reintentar
-  // para siempre la misma. Si moderación la revisó mientras tanto, su decisión no se pisa.
-  await db.update(photo)
-    .set({ explicitCheckedAt: new Date(), explicitScore: score, explicitLabels: labels, explicit: score != null && score >= minScore })
-    .where(and(eq(photo.id, next.id), isNull(photo.explicitCheckedAt), isNull(photo.explicitReviewedAt)));
+  // para siempre la misma.
+  await next.save({ score, labels, explicit: score != null && score >= minScore });
   return true;
 }
 
 /** Cuántas fotos faltan revisar (para el log). */
 export async function pendingCount(): Promise<number> {
-  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(photo).where(pendingPhotos);
-  return row?.n ?? 0;
+  const n = sql<number>`count(*)::int`;
+  const rows = await Promise.all([
+    db.select({ n }).from(photo).where(pendingPhotos),
+    db.select({ n }).from(groupMessage).where(pendingMessages),
+    db.select({ n }).from(group).where(pendingGroups),
+  ]);
+  return rows.reduce((total, [row]) => total + (row?.n ?? 0), 0);
 }
 
 export type QueueOptions = { detect: Detector; perMinute: number; minScore?: number; signal?: AbortSignal };
 
 /**
  * Revisa fotos hasta que `signal` se corte. Entre foto y foto espera lo necesario para no pasar de `perMinute`;
- * sin nada pendiente, vuelve a mirar cada tanto (una consulta chica, con su índice).
+ * sin nada pendiente, vuelve a mirar cada tanto (tres consultas chicas, cada una con su índice).
  */
 export async function runQueue({ detect, perMinute, minScore, signal }: QueueOptions) {
   const gap = 60_000 / Math.max(1, perMinute);
