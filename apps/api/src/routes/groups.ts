@@ -1500,7 +1500,7 @@ groupRoutes.get("/groups/:id/messages/:mid/audio/video", async (c) => {
     .where(and(eq(schema.groupMessage.id, messageId), eq(schema.groupMessage.userId, viewer)));
   if (!own) throw new HTTPException(403, { message: "Solo podés guardar tus propios audios." });
   await limit(viewer, "audioSave");
-  const video = await groupAudioVideo(key, await viewerLabel(viewer)).catch((error) => {
+  const video = await groupAudioVideo(key, await viewerLabel(viewer, { time: true })).catch((error) => {
     if (error instanceof AudioBusyError) throw new HTTPException(503, { message: error.message });
     throw error;
   });
