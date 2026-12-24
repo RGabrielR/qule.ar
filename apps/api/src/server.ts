@@ -55,9 +55,9 @@ if (leader) {
   if (!env.DATABASE_URL || env.MIGRATE_ON_STARTUP) await runMigrations();
   const encryptedProfiles = await encryptLegacyHealth(db);
   if (encryptedProfiles) console.log(`Datos de salud cifrados: ${encryptedProfiles} perfiles`);
-  // Mensajes privados y copias de reportes de antes del cifrado: de a tandas y en segundo plano
+  // Textos de antes del cifrado (mensajes privados, reportes, revisiones, Registro): de a tandas y en segundo plano
   void encryptLegacyMessages(db)
-    .then((n) => n && console.log(`Mensajes cifrados: ${n}`))
+    .then((n) => n && console.log(`Textos cifrados: ${n}`))
     .catch((e) => console.error("encryptLegacyMessages", e));
 
   // Fotos temporales ya vistas: se borran al arrancar (por si el API se reinició justo después de abrir una) y cada minuto
