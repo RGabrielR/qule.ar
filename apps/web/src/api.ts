@@ -141,6 +141,8 @@ export type Me = {
     showAge: boolean;
     /** Tapar las fotos explícitas de los demás en la grilla y en los perfiles (ver features/explicit). */
     hideExplicit: boolean;
+    /** Si recibe invitaciones a grupos. */
+    groupInvites: boolean;
     /** Avisos que apagó (false). Lo que no está cuenta como prendido. */
     notifyPrefs: Partial<Record<NotifyKind, boolean>>;
     suspendedAt: string | null;

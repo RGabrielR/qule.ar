@@ -23,7 +23,7 @@
 - **Cualquiera puede crear un grupo.** Quien lo crea es su dueño.
 - **Nadie puede meter a otra persona en un grupo.** Siempre entra quien eligió entrar, de una de estas dos formas:
   1. **Pidiendo ingreso:** desde la lista de todos los grupos, alguien que no es miembro manda una **solicitud** (con un mensaje opcional), y el dueño o los moderadores la **aceptan o rechazan**.
-  2. **Con una invitación:** el dueño o los moderadores invitan a alguien (desde la info del grupo o desde su perfil), y esa persona **acepta o no**. Si la rechaza, no se le puede volver a invitar por 7 días. Un grupo puede tener hasta 50 invitaciones sin responder.
+  2. **Con una invitación:** el dueño o los moderadores invitan a alguien (desde la info del grupo o desde su perfil), y esa persona **acepta o no**. Si la rechaza, no se le puede volver a invitar por 7 días. Un grupo puede tener hasta 50 invitaciones sin responder. Quien no quiere que lo inviten lo apaga en **Configuración**: no aparece en la lista para invitar.
   3. Cualquier miembro puede **salirse** cuando quiera.
 - Roles por grupo:
   | Rol | Puede |
