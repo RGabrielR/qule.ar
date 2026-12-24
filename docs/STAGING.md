@@ -74,7 +74,7 @@ El horario está en `deploy/staging/horario.mjs` (cartel y pedidos) y en `deploy
 
 ## Desplegar un PR abierto
 
-Comentá `/deploy-staging` en el PR. Lo pueden pedir las cuentas de la lista, también si el PR es un borrador o viene de un fork. GitHub Actions construye el commit que lee al procesar el comentario, prende la máquina si hace falta y lo publica. El entorno es compartido: queda lo último que se publicó.
+Comentá `/deploy-staging` en el PR. Lo pueden pedir las cuentas de la lista, también si el PR es un borrador. Tiene que ser de este mismo repo: por ahora no se publican los que vienen de un fork, porque el código se construye antes de que alguien apruebe. GitHub Actions construye el commit que lee al procesar el comentario, prende la máquina si hace falta y lo publica. El entorno es compartido: queda lo último que se publicó.
 
 - El PR tiene que estar al día con `main`: los datos de prueba se cargan con lo que trae ese commit.
 - `/deploy-staging` conserva la base. `/deploy-staging reiniciar` la borra y carga de nuevo los datos de prueba.

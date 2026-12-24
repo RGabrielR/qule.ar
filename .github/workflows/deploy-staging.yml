@@ -43,9 +43,14 @@ jobs:
           fi
 
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
-          jq -e --arg repo "$GITHUB_REPOSITORY" \
-            '.state == "open" and .base.repo.full_name == $repo and .head.repo != null' \
-            <<< "$pr" >/dev/null
+          # Solo PR de este mismo repo: el código se construye antes de que alguien apruebe la publicación, y el de un
+          # fork no tiene que correr sin que una persona lo haya mirado
+          if ! jq -e --arg repo "$GITHUB_REPOSITORY" \
+            '.state == "open" and .base.repo.full_name == $repo and .head.repo.full_name == $repo' \
+            <<< "$pr" >/dev/null; then
+            echo 'Solo se publican PR abiertos de este mismo repo, no de un fork.' >&2
+            exit 1
+          fi
           sha=$(jq -er '.head.sha | select(test("^[a-f0-9]{40}$"))' <<< "$pr")
           repository=$(jq -er '.head.repo.full_name | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))' <<< "$pr")
           printf 'sha=%s\nrepository=%s\ndatos=%s\n' "$sha" "$repository" "$datos" >> "$GITHUB_OUTPUT"
