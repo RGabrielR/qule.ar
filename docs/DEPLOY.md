@@ -60,6 +60,8 @@ Protegelo: `chmod 600 /opt/mortero/app.env`.
 
 **Reportes, revisiones y Registro:** desde la versión que los cifra, también usan `DATA_KEY` lo que cuenta quien reporta y la resolución de cada reporte, los pedidos de revisión de una suspensión y su respuesta, el detalle del Registro de moderación y el mensaje al pedir entrar a un grupo. Se cifran igual que los mensajes, al arrancar y en segundo plano (`Textos cifrados: N` en el log). Para volver atrás, lo mismo: restaurar la base del backup previo.
 
+**Mensajes de los grupos:** desde la versión que los cifra, su texto también usa `DATA_KEY`. Tampoco hace falta migración: los viejos se cifran al arrancar, de a 500 y con un descanso entre tandas (`Textos cifrados: N` en el log). Hacé un backup justo antes: una versión anterior mostraría los mensajes como texto raro. Las opciones de las encuestas no se cifran.
+
 Si necesitás volver a una versión anterior al cifrado, restaurá también la base del backup previo a la actualización. La imagen anterior espera una fecha sin cifrar en `last_tested`. Conservá la clave para las copias tomadas después de cifrar.
 
 ### Fotos y videos cifrados

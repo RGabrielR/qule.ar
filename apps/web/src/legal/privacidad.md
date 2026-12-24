@@ -76,7 +76,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 - **Otras personas de la app:** ven tu perfil, tus fotos públicas y tu distancia aproximada, si no la ocultaste. Tus álbumes privados los ve solo quien vos elijas. **Los audios** los puede escuchar quien está en el grupo. Desde la app, **solo vos podés guardar o compartir los tuyos**. Igual, alguien podría grabarlos con otro dispositivo, y eso no lo podemos controlar.
 - **Moderación:** para revisar un reporte, quien modera puede ver o escuchar el mensaje o el perfil reportado, y la copia que se guarda al reportarlo (mirá el punto 6).
-- **Quienes mantienen el servidor:** técnicamente pueden acceder a la base de datos y a los archivos. Hoy los mensajes **no están cifrados de punta a punta**: los privados, las fotos, los videos y los datos de salud se guardan cifrados, pero la clave está en el mismo servidor y la app los descifra ahí para mostrártelos. Solo acceden cuando hace falta para arreglar un problema o por una orden judicial.
+- **Quienes mantienen el servidor:** técnicamente pueden acceder a la base de datos y a los archivos. Hoy los mensajes **no están cifrados de punta a punta**: el texto de los mensajes, las fotos, los videos y los datos de salud se guardan cifrados, pero la clave está en el mismo servidor y la app los descifra ahí para mostrártelos. Solo acceden cuando hace falta para arreglar un problema o por una orden judicial.
 - **Proveedores que usamos para que la app funcione:**
   - **Cloudflare** (Estados Unidos): por ahí pasa el tráfico entre tu celu y el servidor, para que la conexión sea segura y para proteger la app de ataques. Técnicamente, el contenido pasa por sus equipos.
   - **Cloudflare R2:** guarda los backups, cifrados antes de salir del servidor. Sin la contraseña, que no tiene Cloudflare, no se pueden leer.
@@ -105,7 +105,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - La conexión siempre va cifrada (HTTPS).
 - Las contraseñas se guardan cifradas.
 - El estado serológico y la fecha del último test se guardan cifrados.
-- El texto de los mensajes privados, y la copia que se guarda si alguien los reporta, se guardan cifrados.
+- El texto de los mensajes privados y de los grupos, y la copia que se guarda si alguien los reporta, se guardan cifrados. En las encuestas de los grupos se cifra la pregunta, pero no las opciones.
 - Las fotos y los videos se guardan cifrados: quien copie la carpeta de fotos o un backup sin la clave no los puede ver.
 - Los backups se cifran en el servidor antes de salir y se guardan afuera, así que si el servidor se pierde o lo vulneran, los backups siguen a salvo.
 - Las cuentas nuevas con mail tienen que confirmarlo antes de usar la app, y al crearlas hay un chequeo contra bots que no usa servicios de terceros.
@@ -115,7 +115,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - No podemos impedir capturas de pantalla. Por eso, las fotos privadas (álbumes, chats, temporales y grupos) llevan escrito el nombre de quien las mira, también si se guardan. Las de los álbumes llevan además una marca invisible, para saber de qué cuenta salió una copia filtrada.
 - Las notificaciones no dicen quién te escribió ni qué.
 
-Lo que todavía no hacemos: cifrar el resto de los datos guardados en el servidor (por ejemplo, los mensajes de los grupos) ni los mensajes de punta a punta. La clave que cifra los mensajes privados, las fotos y los videos está en el mismo servidor: protege las copias y los backups, pero no a alguien que tome el control del servidor entero. Ningún sistema es 100 % seguro, y menos uno en beta. Si pasa algo que afecte tus datos, te vamos a avisar.
+Lo que todavía no hacemos: cifrar el resto de los datos guardados en el servidor (por ejemplo, los nombres y las descripciones de los perfiles y los grupos) ni los mensajes de punta a punta. La clave que cifra los mensajes, las fotos y los videos está en el mismo servidor: protege las copias y los backups, pero no a alguien que tome el control del servidor entero. Ningún sistema es 100 % seguro, y menos uno en beta. Si pasa algo que afecte tus datos, te vamos a avisar.
 
 ## 8. Tus derechos
 
