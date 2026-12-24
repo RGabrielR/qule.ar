@@ -4,7 +4,7 @@ import { zodiacLabel } from "../features/profile/zodiac";
 import { useState, type ReactNode } from "react";
 import { SocialUsernames } from "../features/profile/SocialUsernames";
 import { UserName } from "./UserName";
-import type { AiOrigin, PublicProfile } from "../api";
+import type { AiOrigin, Media, PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
 import { ProfileCoverImage } from "../features/profile/ProfileCoverImage";
 import { ExplicitFlagButton, ExplicitVeil } from "../features/explicit/ExplicitVeil";
@@ -32,9 +32,11 @@ type CoverProps = {
    * ajenos). Devuelve si se pudo; si sí, la foto queda tapada para quien avisó.
    */
   onFlag?: (index: number) => Promise<boolean>;
+  /** Abrir las fotos enteras, a pantalla completa. Llegan solo las que se ven destapadas, y en cuál empezar. */
+  onOpen?: (photos: Media[], start: number) => void;
 };
 
-export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur, coverBlur, displayName, age, status, back, aside, onFlag }: CoverProps) {
+export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur, coverBlur, displayName, age, status, back, aside, onFlag, onOpen }: CoverProps) {
   const [selected, setSelected] = useState(0);
   // Fotos tapadas que se destaparon con "Ver foto" (cada una por separado, hasta salir del perfil)
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(new Set());
@@ -43,8 +45,14 @@ export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur
   const count = photos?.length ?? 0;
   const index = Math.min(selected, count - 1);
   const source = photos ? photos[index] : coverPhoto;
-  const blurred = photos ? (Boolean(photosBlur?.[index]) || flagged.has(index)) && !revealed.has(index) : Boolean(coverBlur);
+  const covered = (i: number) => (Boolean(photosBlur?.[i]) || flagged.has(i)) && !revealed.has(i);
+  const blurred = photos ? covered(index) : Boolean(coverBlur);
   const canFlag = Boolean(onFlag && photos && source && !photosBlur?.[index] && !flagged.has(index));
+  function open() {
+    // Las tapadas no se abren: pasando de foto aparecerían destapadas
+    const shown = photos!.flatMap((url, i) => (covered(i) ? [] : [{ i, url }]));
+    onOpen!(shown.map(({ i, url }) => ({ url, kind: "photo", thumb: null, seconds: null, ai: photosAi?.[i] ?? null })), shown.findIndex(({ i }) => i === index));
+  }
   const preview = source && source === coverPhoto ? `${source}?s=cover` : undefined;
   const fallback = displayName && <div className="profile__nophoto">{displayName.charAt(0).toUpperCase()}</div>;
   // Las demás fotos se bajan por detrás cuando ya se ve la primera
@@ -79,6 +87,9 @@ export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur
             <button key={i} aria-label={`Foto ${i + 1}`} aria-current={i === index ? "true" : undefined} className={i === index ? "on" : ""} onClick={() => setSelected(i)} />
           ))}
         </div>
+      )}
+      {onOpen && photos && source && !blurred && (
+        <button className={`profile__tap profile__tap--open${count > 1 ? "" : " profile__tap--whole"}`} aria-label="Ver la foto entera" onClick={open} />
       )}
       {count > 1 && (
         <>
