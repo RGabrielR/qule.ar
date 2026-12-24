@@ -129,7 +129,7 @@ test("el registro pide el chequeo anti-bots y bloquea la app hasta confirmar el 
   assert.equal((await fixBirthdate("1980-01-01")).status, 409);
   assert.equal(await stored(), "1990-01-01");
   await db.update(schema.profile).set({ birthdate: "0199-01-01" }).where(eq(schema.profile.userId, row.id));
-  for (const [birthdate, status] of [[undefined, 400], ["1782-01-01", 400], [`${new Date().getFullYear() - 10}-01-01`, 403]] as const) {
+  for (const [birthdate, status] of [[undefined, 400], ["1782-01-01", 400], [`${new Date().getFullYear() + 2}-01-01`, 400]] as const) {
     assert.equal((await fixBirthdate(birthdate)).status, status);
     assert.equal(await stored(), "0199-01-01");
   }
@@ -139,6 +139,19 @@ test("el registro pide el chequeo anti-bots y bloquea la app hasta confirmar el 
   assert.deepEqual((await Promise.all([fixBirthdate("1998-01-01"), fixBirthdate("1997-01-01")])).map((r) => r.status).sort(), [200, 409]);
   assert.equal((await fixBirthdate("1985-01-01")).status, 409);
   assert.match(await stored(), /^199[78]-01-01$/);
+
+  // Si la fecha nueva da menos de 18, se cierra la corrección para esa cuenta y le llega un solo reporte a Moderación
+  await db.update(schema.profile).set({ birthdate: "0199-01-01" }).where(eq(schema.profile.userId, row.id));
+  const underage = `${new Date().getFullYear() - 16}-01-01`;
+  assert.deepEqual((await Promise.all([fixBirthdate(underage), fixBirthdate(underage)])).map((r) => r.status).sort(), [403, 409]);
+  assert.equal((await fixBirthdate("1990-01-01")).status, 409);
+  assert.equal(await stored(), "0199-01-01");
+  const alerts = await db.select().from(schema.report).where(eq(schema.report.targetUserId, row.id));
+  assert.deepEqual(alerts.map((r) => [r.reason, r.status, r.reporterId]), [["menor de edad", "open", null]]);
+  assert.match(alerts[0]!.details!, /^Alerta automática: al corregir una edad imposible, puso una fecha que da 1[56] años\.$/);
+  // Aunque Moderación la descarte, la corrección sigue cerrada
+  await db.update(schema.report).set({ status: "dismissed" }).where(eq(schema.report.id, alerts[0]!.id));
+  assert.equal((await fixBirthdate("1990-01-01")).status, 409);
   assert.equal((await request("/api/nearby")).status, 200);
   assert.equal((await request("/api/files/foto.jpg")).status, 404);
 });

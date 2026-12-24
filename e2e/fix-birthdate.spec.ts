@@ -29,3 +29,23 @@ test("con una edad imposible se corrige la fecha una vez; con una posible, queda
   await expect(page.getByRole("heading", { name: "Sobre vos 36 años" })).toBeVisible();
   expect(birthdate).toBe("1990-01-01");
 });
+
+test("una fecha de menos de 18 llega al servidor, que es quien avisa a Moderación", async ({ page, baseURL }) => {
+  await signIn(page, await createAccount(baseURL!, "Nico Edad"));
+  await page.route((url) => url.pathname === "/api/me", async (route) => {
+    const me = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...me, profile: { ...me.profile, birthdate: "0199-01-01", age: 1827 } } });
+  });
+  const sent: string[] = [];
+  const message = "qule.ar es solo para mayores de 18. Si te equivocaste, escribinos a privacidad@qule.ar";
+  await page.route("**/api/me/birthdate", async (route) => {
+    sent.push(route.request().postDataJSON().birthdate);
+    await route.fulfill({ status: 403, json: { error: message } });
+  });
+  await page.goto("/yo/editar");
+  const birthdate = `${new Date().getFullYear() - 15}-01-01`;
+  await page.getByLabel("Fecha de nacimiento").fill(birthdate);
+  await page.getByRole("button", { name: "Guardar la fecha" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+  expect(sent).toEqual([birthdate]);
+});

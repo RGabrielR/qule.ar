@@ -1,4 +1,4 @@
-import { MAX_AGE, MIN_AGE } from "@mortero/shared/age";
+import { MAX_AGE } from "@mortero/shared/age";
 import { useState } from "react";
 import { api } from "../../api";
 import { yearsAgo } from "./birthdate";
@@ -30,7 +30,8 @@ export function FixBirthdate({ onDone }: { onDone: () => Promise<unknown> }) {
         <p className="muted small">El año de nacimiento con el que te registraste no puede ser. Poné tu fecha verdadera: se corrige una sola vez.</p>
         <label className="field">
           <span>Fecha de nacimiento</span>
-          <input className="input" type="date" required min={yearsAgo(MAX_AGE + 1)} max={yearsAgo(MIN_AGE)} value={birthdate} onChange={(e) => setBirthdate(e.target.value)} />
+          {/* Sin tope de 18: si alguien pone que es menor, lo tiene que saber Moderación (ver /me/birthdate en el API) */}
+          <input className="input" type="date" required min={yearsAgo(MAX_AGE + 1)} max={yearsAgo(0)} value={birthdate} onChange={(e) => setBirthdate(e.target.value)} />
           <small className="muted">Solo mostramos tu edad.</small>
         </label>
         {error && <p className="error" role="alert">{error}</p>}

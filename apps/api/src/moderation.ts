@@ -237,6 +237,30 @@ export async function checkMinorSignals(
   await notifyModeratorsUrgent("menor de edad");
 }
 
+/** Lo que dice la alerta de underageCorrection. También es lo que cierra la corrección (ver underageCorrectionTried). */
+const AGE_FIX_DETAILS = `${AUTO_DETAILS_PREFIX}: al corregir una edad imposible`;
+
+/**
+ * ¿Ya intentó corregir una edad imposible con una fecha de menos de 18? Se compara después de leer, sin buscar en la
+ * base, para que sirva también si `details` se guarda cifrado. Son pocas alertas por persona.
+ */
+export async function underageCorrectionTried(userId: string, reader: Pick<typeof db, "select"> = db) {
+  const rows = await reader.select({ details: report.details }).from(report)
+    .where(and(eq(report.targetUserId, userId), eq(report.reason, "menor de edad"), sql`${report.reporterId} is null`));
+  return rows.some((r) => r.details?.startsWith(AGE_FIX_DETAILS));
+}
+
+/**
+ * Alguien con una edad imposible (por ejemplo, 1910) puso al corregirla una fecha de menos de 18: puede ser menor de
+ * verdad. Deja un reporte urgente para que lo mire una persona. No dice la fecha, alcanza con la edad.
+ */
+export async function reportUnderageCorrection(target: { userId: string; name: string }, age: number, writer: Pick<typeof db, "insert"> = db) {
+  await writer.insert(report).values({
+    id: crypto.randomUUID(), reporterId: null, targetUserId: target.userId, reason: "menor de edad",
+    details: `${AGE_FIX_DETAILS}, puso una fecha que da ${age} años.`, targetName: target.name,
+  });
+}
+
 // ---------- Nombres y descripciones de grupos que no se permiten ----------
 // Un grupo no se puede crear ni editar con un nombre o una descripción que apunte a menores o a vender cosas o
 // servicios (incluidos masajes y servicios sexuales). Ver los Términos (punto 4) y docs/MODERACION.md.

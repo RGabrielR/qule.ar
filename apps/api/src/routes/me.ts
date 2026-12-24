@@ -25,7 +25,7 @@ import { defaultAlbum, MAX_ALBUM_ITEMS, myAlbums, renumberPhotos } from "../albu
 import { accessFor } from "../staff.js";
 import { APP_NAME } from "../brand.js";
 import { expiringIsOver } from "../expiring.js";
-import { checkMinorSignals, deleteImageUnlessEvidence, isEvidence } from "../moderation.js";
+import { checkMinorSignals, deleteImageUnlessEvidence, isEvidence, notifyModeratorsUrgent, reportUnderageCorrection, underageCorrectionTried } from "../moderation.js";
 import { limit } from "../ratelimit.js";
 import { paraYaPhotoAccess } from "../paraYa.js";
 import { deleteAccount } from "../deleteAccount.js";
@@ -226,22 +226,37 @@ meRoutes.put("/me/profile", requireUser, async (c) => {
 /**
  * Corregir una fecha de nacimiento imposible (más de MAX_AGE años), de cuentas creadas antes de que hubiera un tope.
  * Es la única forma de cambiarla, y sirve una sola vez: con una edad posible, la fecha vuelve a quedar fija.
+ * Si la fecha nueva da menos de 18, la corrección se cierra para esa cuenta y le llega un reporte a Moderación.
  */
 meRoutes.put("/me/birthdate", requireUser, requireProfile, async (c) => {
   const u = c.get("user");
-  const current = c.get("profile")!.birthdate;
   const fixed = "Tu fecha de nacimiento no se puede cambiar";
-  if (!isImpossibleAge(ageFrom(current))) throw new HTTPException(409, { message: fixed });
+  if (!isImpossibleAge(ageFrom(c.get("profile")!.birthdate))) throw new HTTPException(409, { message: fixed });
   const parsed = z.object({ birthdate: z.iso.date() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) throw new HTTPException(400, { message: "Falta la fecha de nacimiento" });
   const { birthdate } = parsed.data;
   const age = ageFrom(birthdate);
-  if (age < MIN_AGE) throw new HTTPException(403, { message: `${APP_NAME} es solo para mayores de 18` });
-  if (age > MAX_AGE) throw new HTTPException(400, { message: "Revisá el año de tu fecha de nacimiento" });
-  // Se compara con la fecha que se leyó: si llegan dos pedidos juntos, vale uno solo
-  const saved = await db.update(profile).set({ birthdate, updatedAt: new Date() })
-    .where(and(eq(profile.userId, u.id), eq(profile.birthdate, current))).returning({ id: profile.userId });
-  if (!saved.length) throw new HTTPException(409, { message: fixed });
+  if (age < 0 || age > MAX_AGE) throw new HTTPException(400, { message: "Revisá el año de tu fecha de nacimiento" });
+  // Con el perfil trabado: si llegan dos pedidos juntos, el segundo ve lo que hizo el primero
+  const result = await db.transaction(async (tx) => {
+    const [current] = await tx.select({ birthdate: profile.birthdate, name: profile.displayName }).from(profile)
+      .where(eq(profile.userId, u.id)).for("update");
+    if (!current || !isImpossibleAge(ageFrom(current.birthdate))) return "fixed";
+    if (await underageCorrectionTried(u.id, tx)) return "closed";
+    if (age < MIN_AGE) {
+      await reportUnderageCorrection({ userId: u.id, name: current.name }, age, tx);
+      return "underage";
+    }
+    await tx.update(profile).set({ birthdate, updatedAt: new Date() }).where(eq(profile.userId, u.id));
+    return "saved";
+  });
+  const help = "Si te equivocaste, escribinos a privacidad@qule.ar";
+  if (result === "fixed") throw new HTTPException(409, { message: fixed });
+  if (result === "closed") throw new HTTPException(409, { message: `Ya no podés corregir la fecha desde acá. ${help}` });
+  if (result === "underage") {
+    notifyModeratorsUrgent("menor de edad").catch((e) => console.error("notifyModeratorsUrgent", e));
+    throw new HTTPException(403, { message: `${APP_NAME} es solo para mayores de 18. ${help}` });
+  }
   return c.json({ age });
 });
 
