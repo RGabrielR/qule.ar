@@ -83,8 +83,10 @@ export const encryptedMessageText = customType<{ data: string; driverData: strin
 /**
  * Como encryptedMessageText, para los mensajes de los grupos. Si un texto con forma de cifrado no se puede descifrar, se
  * lee tal cual en vez de fallar: alguien pudo escribirlo así antes del cifrado, y un solo mensaje dejaría a todo el
- * grupo sin poder abrir el chat.
+ * grupo sin poder abrir el chat. Queda avisado en el registro del servidor, una sola vez: si son muchos, lo más probable
+ * es que DATA_KEY esté mal cargada.
  */
+let warned = false;
 export const encryptedGroupText = customType<{ data: string; driverData: string }>({
   dataType: () => "text",
   toDriver: (v) => encrypt(v),
@@ -93,6 +95,10 @@ export const encryptedGroupText = customType<{ data: string; driverData: string 
     try {
       return decrypt(v);
     } catch {
+      if (!warned) {
+        warned = true;
+        console.error("Un mensaje de grupo no se pudo descifrar y se muestra tal cual. Si pasa con muchos, revisá DATA_KEY.");
+      }
       return v;
     }
   },

@@ -125,7 +125,13 @@ test("mensajes de grupos: se guardan cifrados y los viejos se cifran en tandas",
 
   const raw = async () => Object.fromEntries((await client.query<{ id: string; body: string }>(`SELECT "id", "body" FROM "group_message"`)).rows.map((r) => [r.id, r.body]));
   const read = async () => Object.fromEntries((await db.select({ id: groupMessage.id, body: groupMessage.body }).from(groupMessage)).map((r) => [r.id, r.body]));
+  const errors = t.mock.method(console, "error", () => {});
   const before = await read();
+  await read();
+  // El que no se puede descifrar queda avisado una sola vez en el registro del servidor, sin su texto
+  assert.equal(errors.mock.callCount(), 1);
+  assert.match(String(errors.mock.calls[0]!.arguments[0]), /DATA_KEY/);
+  errors.mock.restore();
   assert.equal((await raw())["viejo-0001"], "mensaje 1");
   assert.match((await raw()).nuevo, ENCRYPTED_SHAPE);
   assert.equal(before.nuevo, "¿quién va hoy?");
