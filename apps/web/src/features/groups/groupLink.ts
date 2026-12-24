@@ -15,7 +15,3 @@ export function groupIdFromSearch(search: string) {
 export function groupPath(id: string) {
   return `/grupos/${id}`;
 }
-
-export function groupAuthPath(path: "/entrar" | "/bienvenida", id: string | null) {
-  return id ? `${path}?${new URLSearchParams({ grupo: id })}` : path;
-}
