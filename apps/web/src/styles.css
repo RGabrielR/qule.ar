@@ -1267,6 +1267,8 @@ button.quote:hover { background: var(--surface-3); }
   animation: rise-in var(--dur-base) var(--ease-out) backwards;
 }
 .shell:has(.invite-sheet) > .notify-banner { visibility: hidden; }
+/* De a un cartel: el de avisos espera a que aceptes los términos, si no tapa "Leí y acepto" */
+.shell > .notify-banner ~ .notify-banner { display: none; }
 /* Con el cartel a la vista, la página deja lugar abajo: si no, tapa sus últimos botones (Borrar grupo) */
 .shell:has(> .notify-banner) .page:not(.admin--desk) { padding-bottom: 220px; }
 .notify-banner__text { flex: 1; display: grid; gap: 2px; min-width: 0; }

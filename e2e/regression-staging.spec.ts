@@ -71,3 +71,28 @@ test("si la respuesta de Quién me vio llega cortada, la pantalla no se rompe", 
   await expect(page.getByText("Nadie visitó tu perfil en los últimos 30 días.")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("el cartel de avisos espera a que aceptes los términos", async ({ page, baseURL }) => {
+  await logIn(page, await createAccount(baseURL!, "Tomi Términos"));
+  let accepted = false;
+  await page.route("**/api/me", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    if (body.profile && !accepted) body.profile.termsVersion = "2026-12-01";
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.route("**/api/me/terms", async (route) => {
+    accepted = true;
+    await route.continue();
+  });
+  await page.goto("/grupos");
+  const terms = page.getByRole("region", { name: "Términos y privacidad" });
+  const notify = page.getByRole("region", { name: "Activar avisos" });
+  await expect(terms).toBeVisible();
+  // Está en la página, pero escondido
+  await expect(page.locator('[aria-label="Activar avisos"]')).toBeAttached();
+  await expect(notify).toBeHidden();
+  await terms.getByRole("button", { name: "Leí y acepto" }).tap();
+  await expect(terms).toHaveCount(0);
+  await expect(notify).toBeVisible();
+});
