@@ -1,6 +1,8 @@
 import { SuspensionTiming } from "../features/moderation/SuspensionTiming";
 import { isMinorReason } from "@mortero/shared/reports";
 import { SHORT_SUSPENSION_DAYS } from "@mortero/shared/suspension";
+import { ReasonTemplateField } from "../features/moderation/ReasonTemplateField";
+import { LIFT_TEMPLATES, MINOR_SUSPEND_TEMPLATES, REASON_MAX, REMOVE_GROUP_TEMPLATES, SHORT_SUSPEND_TEMPLATES, SUSPEND_TEMPLATES, UPHOLD_TEMPLATES } from "@mortero/shared/reasonTemplates";
 import { EMPTY_DURATION, parseSuspensionDuration, SuspensionDurationField } from "../features/moderation/SuspensionDurationField";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReturning } from "../features/navigation/pageTransition";
@@ -160,7 +162,7 @@ export function Admin() {
 
   const suspendReport = (r: Report) => {
     if (r.target?.id) setSuspending({
-      url: `/admin/users/${r.target.id}/suspend`, name: r.target.name, reason: `Reportes por ${r.reason}`,
+      url: `/admin/users/${r.target.id}/suspend`, name: r.target.name, reason: `Reportes por ${r.reason}`, reportReason: r.reason,
       preventive: !has("sanctions") && isMinorReason(r.reason), short: !has("sanctions") && !isMinorReason(r.reason),
     });
   };
@@ -428,8 +430,11 @@ export function Admin() {
  * A quién se suspende: la persona reportada, o quien satura el canal de reportes (ver ReportSpamAlerts). `url` es la
  * ruta que suspende: en la alerta va con su identificador, porque el equipo no ve de qué cuenta es.
  * `short`: con el permiso Reportes, sin Suspensiones. Solo se puede elegir un plazo corto.
+ * `reportReason`: el motivo del reporte, para ofrecer primero las plantillas que le corresponden.
  */
-type SuspendTarget = { url: string; name: string; reason: string; preventive: boolean; short?: boolean; done?: () => void };
+type SuspendTarget = { url: string; name: string; reason: string; reportReason?: string; preventive: boolean; short?: boolean; done?: () => void };
+
+const ALL_SUSPEND_TEMPLATES = [...SUSPEND_TEMPLATES, ...MINOR_SUSPEND_TEMPLATES];
 
 function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onClose: () => void; onDone: () => void }) {
   const { preventive, short = false } = target;
@@ -467,14 +472,11 @@ function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onC
         {preventive && (
           <p className="small">Es una <b>suspensión preventiva</b>: hacela si hay indicios de que es menor de edad o de que abusa de menores. Después alguien con el permiso Suspensiones la revisa y decide si se mantiene.</p>
         )}
-        {!preventive && (
-          <button type="button" className="btn btn--small" disabled={busy} onClick={() => setReason("Filtración de fotos de álbum")}>
-            Usar motivo «Filtración de fotos de álbum»
-          </button>
-        )}
+        <ReasonTemplateField templates={preventive ? MINOR_SUSPEND_TEMPLATES : short ? SHORT_SUSPEND_TEMPLATES : ALL_SUSPEND_TEMPLATES}
+          reason={target.reportReason} onPick={setReason} disabled={busy} />
         <label className="field">
           <span>Motivo (la persona lo va a ver)</span>
-          <textarea className="input" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea className="input" rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
@@ -510,9 +512,10 @@ function RemoveGroupDialog({ report, onClose, onDone }: { report: Report; onClos
           El grupo desaparece para todo el mundo y nadie de la app lo puede ver. Queda guardado 90 días como prueba y después se borra del todo. Se
           cierran sus reportes abiertos. Si fue un error, se puede volver a activar desde «Grupos de baja».
         </p>
+        <ReasonTemplateField templates={REMOVE_GROUP_TEMPLATES} reason={report.reason} onPick={setReason} disabled={busy} />
         <label className="field">
           <span>Motivo (queda registrado)</span>
-          <textarea className="input" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea className="input" rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
@@ -556,6 +559,7 @@ function ResolveAppealDialog({ appeal, decision, onClose, onDone }: {
             : "La decisión respeta el plazo de la suspensión. Le avisamos por mail que hay una respuesta."}{" "}
           Queda registrado quién la resolvió.
         </p>
+        <ReasonTemplateField templates={lift ? LIFT_TEMPLATES : UPHOLD_TEMPLATES} onPick={setResponse} disabled={busy} />
         <label className="field">
           <span>{lift ? "Respuesta (queda registrada)" : "Respuesta (la persona la va a leer)"}</span>
           <textarea className="input" rows={4} maxLength={1000} value={response} onChange={(e) => setResponse(e.target.value)} />

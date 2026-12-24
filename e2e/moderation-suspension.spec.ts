@@ -50,6 +50,11 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     const duration = dialog.getByRole("combobox", { name: "Duración" });
     await expect(duration.getByRole("option")).toHaveText(["Elegí la duración", "Horas", "Días", "Meses", "Permanente"]);
     await dialog.getByRole("textbox", { name: "Motivo (la persona lo va a ver)" }).fill("Incumplió las reglas del grupo");
+    // Una plantilla reemplaza el motivo, y se puede editar
+    const reason = dialog.getByRole("textbox", { name: "Motivo (la persona lo va a ver)" });
+    await dialog.getByRole("combobox", { name: /^Plantilla/ }).selectOption("Insultos o maltrato");
+    await expect(reason).toHaveValue(/Insultaste o maltrataste/);
+    await reason.fill("Incumplió las reglas del grupo");
     await expect(submit).toBeDisabled();
     await duration.selectOption("permanent");
     await expect(dialog.getByText(/lo borrado no vuelve/)).toBeVisible();
@@ -110,11 +115,22 @@ test("con el permiso Reportes se ofrecen solo plazos cortos", async ({ page, bas
   const dialog = page.getByRole("dialog", { name: "Suspender a Luz" });
   const submit = dialog.getByRole("button", { name: "Suspender", exact: true });
   await expect(dialog.getByRole("combobox", { name: "Duración" }).getByRole("option")).toHaveText(["Elegí la duración", "Horas", "Días"]);
+  // Primero las plantillas del motivo reportado; las de menores no van con un plazo corto
+  const template = dialog.getByRole("combobox", { name: /^Plantilla/ });
+  await expect(template.locator("optgroup").first().locator("option")).toHaveText([
+    "Insultos o maltrato", "Insistir después de un no", "Discriminación", "Datos personales de otra persona",
+  ]);
+  await expect(template.locator("option", { hasText: "menor" })).toHaveCount(0);
+  // Las graves tampoco: las decide alguien con Suspensiones
+  for (const label of ["Amenazas", "Contenido íntimo de otra persona", "Imágenes falsas de una persona real"]) {
+    await expect(template.getByRole("option", { name: label, exact: true })).toHaveCount(0);
+  }
+  await template.selectOption("Insistir después de un no");
   await dialog.getByRole("combobox", { name: "Duración" }).selectOption("days");
   await dialog.getByRole("spinbutton", { name: "Cantidad de días" }).fill("4");
   await expect(submit).toBeDisabled();
   await dialog.getByRole("spinbutton", { name: "Cantidad de días" }).fill("3");
   await submit.click();
   await expect(dialog).toBeHidden();
-  expect(sent).toMatchObject({ duration: { unit: "days", amount: 3 } });
+  expect(sent).toMatchObject({ duration: { unit: "days", amount: 3 }, reason: expect.stringMatching(/Un no alcanza/) });
 });
