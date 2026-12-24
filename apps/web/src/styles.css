@@ -899,6 +899,7 @@ a.gcard:active { background: var(--surface); }
 .locate__icon { width: 64px; height: 64px; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
 .locate .muted { max-width: 38ch; }
 .center { display: flex; justify-content: center; padding: 16px; }
+.center:has(> .error) { flex-direction: column; align-items: center; gap: 8px; }
 .range { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
 /* Barrita de distancia de los filtros (features/distance). La pista con lo recorrido en brasa va por detrás del
    input, que es transparente salvo la perilla. La pista arranca y termina en el centro de la perilla (12 px). */
