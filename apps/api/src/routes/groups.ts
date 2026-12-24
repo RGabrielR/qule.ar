@@ -1,7 +1,7 @@
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
 import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
-import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { aiOriginOf, aiOut } from "../aiOrigin.js";
 import { stripBidiControls } from "../names.js";
 import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
+import { profileNameMatches } from "../profileNameSearch.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
 import { env } from "../env.js";
 import { ageFrom, authorsFor, blockedWith, messageKey, newId, requireProfile, requireUser, thumbUrl, type AppEnv } from "../lib.js";
@@ -923,15 +924,25 @@ groupRoutes.post("/invites/:iid/:decision{accept|decline}", requireUser, require
 /** De a 25, como la grilla de Gente: la información del grupo no trae cientos de integrantes de una. */
 const MEMBER_PAGE = 25;
 
+/** Con `q` busca por nombre entre todos los integrantes, no solo en la página que se ve. */
 groupRoutes.get("/groups/:id/members", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
   if (!member) throw new HTTPException(403, { message: "No sos parte de este grupo" });
   const offset = parse(z.coerce.number().int().min(0), c.req.query("offset") ?? 0);
+  const q = parse(z.string().trim().max(60), c.req.query("q") ?? "");
+  if (q) {
+    // En General está toda la app: ahí no se busca gente así
+    if (g.isGeneral) throw new HTTPException(400, { message: "En este grupo no se puede buscar" });
+    await limit(u.id, "groupMemberSearch");
+  }
+  const named = q
+    ? exists(db.select({ one: sql`1` }).from(profile).where(and(eq(profile.userId, groupMember.userId), profileNameMatches(q, "%"))))
+    : undefined;
   const rows = await db
     .select()
     .from(groupMember)
-    .where(eq(groupMember.groupId, g.id))
+    .where(and(eq(groupMember.groupId, g.id), named))
     .orderBy(
       sql`case ${groupMember.role} when 'owner' then 0 when 'moderator' then 1 else 2 end`,
       asc(groupMember.joinedAt),
