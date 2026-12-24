@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
 import { Suspended } from "./pages/Suspended";
@@ -273,6 +273,13 @@ function ShellContent() {
   // En compu también hay un chat a la vista: el cartel para activar los avisos quedaba encima del botón de las fotos
   const besideThread = desktop && /^\/(?:mensajes|grupos)\/.+/.test(loc.pathname);
   const chatShell = useChatViewport(inThread);
+  // Tocar Gente estando en Gente sube al principio, como en las apps nativas
+  function onNearbyTab(event: MouseEvent) {
+    if (loc.pathname !== TAB_PATHS[0] || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelector(".nearby-page")?.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+  }
   const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
   const inProfile = loc.pathname.startsWith("/perfil/");
   const nearbyEntry = inProfile ? loc.state?.nearbyEntry : undefined;
@@ -297,7 +304,7 @@ function ShellContent() {
       {!inThread && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
-          <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item">
+          <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item" onClick={onNearbyTab}>
             <GridIcon /> <span>Gente</span>
             {toques > 0 && <b className="badge" aria-label={toques === 1 ? "1 toque nuevo" : `${toques > 99 ? "99+" : toques} toques nuevos`}>{toques > 99 ? "99+" : toques}</b>}
           </NavLink>
