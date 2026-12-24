@@ -11,6 +11,7 @@ import { useRememberScroll } from "../features/navigation/viewMemory";
 import { disablePush, enablePush, pushHelp, pushState, testPush, type PushState } from "../push";
 import { getTheme, setTheme } from "../theme";
 import { staffNotices } from "../features/moderation/notices";
+import { resetGrid } from "./Nearby";
 
 const NOTICES: { kind: NotifyKind; label: string; hint?: string }[] = [
   { kind: "reportes", label: "Respuestas de Moderación" },
@@ -172,6 +173,7 @@ export function Settings() {
   function updatePrivacy(json: { incognito?: boolean; showDistance?: boolean; showAge?: boolean; hideExplicit?: boolean }) {
     return change(async () => {
       await api("/me/privacy", { method: "PUT", json });
+      resetGrid();
       await reload();
     });
   }
@@ -179,6 +181,7 @@ export function Settings() {
   function clearLocation() {
     return change(async () => {
       await api("/me/location", { method: "DELETE" });
+      resetGrid();
       await reload();
     });
   }
