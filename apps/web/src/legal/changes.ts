@@ -6,8 +6,9 @@ import { TERMS_VERSION } from "./version";
  * Al subir TERMS_VERSION, actualizá también este resumen: si la versión no coincide, el cartel no lo muestra.
  */
 const LAST_CHANGES = {
-  version: "2026-12-22",
+  version: "2026-12-23",
   items: [
+    "Si suspendemos una cuenta por algo grave, no se puede crear otra con el mismo mail ni, por 7 días, desde la misma conexión. Para eso guardamos una huella del mail y de la IP, no los datos en sí.",
     "Tapar fotos explícitas ahora también sirve en los grupos. Para eso, el mismo modelo que revisa las fotos de perfil, en nuestro servidor, revisa las de los grupos y las que se mandan ahí. Las de los mensajes privados y los álbumes no se revisan.",
   ],
 };

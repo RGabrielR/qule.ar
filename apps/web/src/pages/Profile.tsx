@@ -230,7 +230,7 @@ function ProfileView({ id }: { id: string }) {
               {p.commonGroups!.map((g) => (
                 <li key={g.id}>
                   <Link to={`/grupos/${g.id}`} className="common-groups__item">
-                    <GroupAvatar name={g.name} photo={g.photo} size="sm" />
+                    <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} size="sm" />
                     <UserName name={g.name} className="common-groups__name" />
                   </Link>
                 </li>

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { deleteImageUnlessEvidence } from "./moderation.js";
 import { paraYaKeys } from "./paraYa.js";
+import { sweepSignupBlocks } from "./signupBlock.js";
 
 const { directMessage, photo, profile, user } = schema;
 
@@ -11,6 +12,8 @@ const { directMessage, photo, profile, user } = schema;
  * Lo que sea prueba de un reporte queda guardado para moderación (Ley 25.326, art. 16 inc. 5).
  */
 export async function deleteAccount(userId: string) {
+  // Si quedó algún bloqueo de registro de una suspensión que ya se levantó, que no quede para siempre sin dueño
+  await sweepSignupBlocks(userId).catch((e) => console.error("sweepSignupBlocks", e));
   const photos = await db.select().from(photo).where(eq(photo.userId, userId));
   const dmPhotos = await db.select().from(directMessage).where(eq(directMessage.senderId, userId));
   const readyPhotos = await paraYaKeys(userId);

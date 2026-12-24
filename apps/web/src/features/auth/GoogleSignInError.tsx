@@ -19,6 +19,10 @@ export function GoogleSignInError({ code, canReset }: { code: string; canReset: 
   if (code === "DISPOSABLE_EMAIL") {
     return <p className="notice notice--error auth__notice" role="alert">Ese correo es temporal. Usá tu correo habitual.</p>;
   }
+  // Después de una suspensión grave (ver apps/api/src/signupBlock.ts). Mismo texto que al registrarse con mail.
+  if (code === "SIGNUP_BLOCKED") {
+    return <p className="notice notice--error auth__notice" role="alert">No pudimos crear la cuenta. Si creés que es un error, escribinos a privacidad@qule.ar.</p>;
+  }
   // La cookie no llegó, o el intento ya se usó o venció
   if (code === "state_mismatch") {
     return (
