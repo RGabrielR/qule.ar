@@ -121,7 +121,7 @@ const filtersSchema = z.object({
   ageMin: age, ageMax: age,
   heightMin: height, heightMax: height,
   weightMin: weight, weightMax: weight,
-  bodyType: list, position: list, tribes: list, lookingFor: list, relationship: list,
+  bodyType: list, position: list, tribes: list, lookingFor: list, kinks: list, relationship: list,
   zodiacSign: list.transform((values) => values.filter((value) => zodiacSign.safeParse(value).success)),
   // "si", "no" o los dos; quien no lo dijo solo aparece sin este filtro
   hasPlace: list.transform((xs) => xs.filter((x): x is (typeof HAS_PLACE)[number] => (HAS_PLACE as readonly string[]).includes(x))),
@@ -172,6 +172,7 @@ export function profileFilterConds(meId: string, f: NearbyFilters) {
   if (f.hasPlace.length) conds.push(sql`p.has_place = any(${textArray(f.hasPlace)})`);
   if (f.tribes.length) conds.push(sql`jsonb_exists_any(p.tribes, ${textArray(f.tribes)})`);
   if (f.lookingFor.length) conds.push(sql`jsonb_exists_any(p.looking_for, ${textArray(f.lookingFor)})`);
+  if (f.kinks.length) conds.push(sql`jsonb_exists_any(p.kinks, ${textArray(f.kinks)})`);
   if (f.favorites) conds.push(sql`exists (select 1 from favorite fv where fv.user_id = ${meId} and fv.favorite_id = p.user_id)`);
   if (f.withPhoto) conds.push(sql`exists (select 1 from photo ph where ph.user_id = p.user_id and ph.is_private = false)`);
   return conds;

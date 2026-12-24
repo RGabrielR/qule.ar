@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 24 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -24,7 +24,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 
 **Tu perfil (todo opcional, lo completás si querés):**
 
-- Descripción, altura, peso, tipo de cuerpo, posición, tribus, qué buscás, situación sentimental y pronombres.
+- Descripción, altura, peso, tipo de cuerpo, posición, tribus, qué buscás, morbos, situación sentimental y pronombres.
 - Tus usuarios de Instagram y X, si los agregás. Quienes puedan ver tu perfil también pueden ver esos usuarios. Podés cambiarlos o quitarlos desde **Yo → Editar perfil**.
 - **Estado serológico y fecha del último test.** Es un dato de salud: mirá el punto 3.
 - Fotos y videos. Al subirlos les borramos los metadatos, incluida la ubicación GPS. Antes de borrarlos nos fijamos si el archivo dice que fue creado con inteligencia artificial (como hacen ChatGPT, Gemini o Firefly) y, si es así, guardamos solo eso para mostrar el aviso "Hecha con IA". No se analiza el contenido de la imagen ni se manda a nadie.
@@ -49,9 +49,9 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 
 ## 3. Datos sensibles
 
-Usar qule.ar (y avisar que estás para ya) puede decir algo sobre tu vida u orientación sexual o tu identidad de género, y el estado serológico es un dato de salud. La ley los llama **datos sensibles** y les da protección especial:
+Usar qule.ar (y avisar que estás para ya o elegir morbos) puede decir algo sobre tu vida u orientación sexual o tu identidad de género, y el estado serológico es un dato de salud. La ley los llama **datos sensibles** y les da protección especial:
 
-- **Nadie está obligado a darlos.** El estado serológico es opcional y lo podés borrar cuando quieras.
+- **Nadie está obligado a darlos.** El estado serológico y los morbos son opcionales y los podés borrar cuando quieras.
 - Si los cargás, nos das tu consentimiento expreso para mostrarlos en tu perfil a las demás personas de la app. Solo los usamos para eso.
 - **El estado serológico y la fecha del último test se guardan cifrados** en la base de datos, con una clave que está aparte. Quien acceda a la base o a un backup sin esa clave no los puede leer.
 - Nunca los vendemos ni los cedemos, y no los usamos para publicidad.

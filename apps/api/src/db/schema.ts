@@ -73,6 +73,8 @@ export const profile = pgTable("profile", {
   position: text("position"),
   tribes: jsonb("tribes").$type<string[]>().notNull().default([]),
   lookingFor: jsonb("looking_for").$type<string[]>().notNull().default([]),
+  // Morbos (KINKS). Opcional, lo elige cada persona; nunca se deduce de otra cosa.
+  kinks: jsonb("kinks").$type<string[]>().notNull().default([]),
   relationship: text("relationship"),
   pronouns: text("pronouns"),
   zodiacSign: text("zodiac_sign", { enum: ZODIAC_SIGNS }),

@@ -11,7 +11,7 @@ import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
 import { LOCATION_EVENT, shareLocation } from "../location";
-import { BODY_TYPES, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../options";
+import { BODY_TYPES, KINKS, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../options";
 import { DialogFocus } from "../components/DialogFocus";
 import { useSheetExit } from "../components/useSheetExit";
 import { getGridList, saveGridList, toGridPerson } from "../features/profileSwipe/gridList";
@@ -35,7 +35,7 @@ export function toQuery(f: Filters) {
   for (const k of ["ageMin", "ageMax", "heightMin", "heightMax", "weightMin", "weightMax"] as const) {
     if (f[k] != null) q.set(k, String(f[k]));
   }
-  for (const k of ["bodyType", "position", "tribes", "lookingFor", "relationship", "hasPlace", "zodiacSign"] as const) {
+  for (const k of ["bodyType", "position", "tribes", "lookingFor", "kinks", "relationship", "hasPlace", "zodiacSign"] as const) {
     if (f[k].length) q.set(k, f[k].join(","));
   }
   if (f.online) q.set("online", "1");
@@ -60,7 +60,7 @@ export function countFilters(f: Filters) {
   if (f.ageMin != null || f.ageMax != null) n++;
   if (f.heightMin != null || f.heightMax != null) n++;
   if (f.weightMin != null || f.weightMax != null) n++;
-  n += [f.bodyType, f.position, f.tribes, f.lookingFor, f.relationship, f.hasPlace, f.zodiacSign].filter((x) => x.length).length;
+  n += [f.bodyType, f.position, f.tribes, f.lookingFor, f.kinks, f.relationship, f.hasPlace, f.zodiacSign].filter((x) => x.length).length;
   if (f.online) n++;
   if (f.withPhoto) n++;
   if (f.favorites) n++;
@@ -551,6 +551,7 @@ export function FilterSheet({ initial, onApply, onClose, distance }: {
           <Chips label="Rol" options={POSITIONS} value={f.position} onChange={(v) => set("position", v)} />
           <Chips label="Tribus" options={TRIBES} value={f.tribes} onChange={(v) => set("tribes", v)} />
           <Chips label="Busca" options={LOOKING_FOR} value={f.lookingFor} onChange={(v) => set("lookingFor", v)} />
+          <Chips label="Morbos" options={KINKS} value={f.kinks} onChange={(v) => set("kinks", v)} />
           <Chips label="Relación" options={RELATIONSHIP} value={f.relationship} onChange={(v) => set("relationship", v)} />
           <HasPlaceChips value={f.hasPlace} onChange={(v) => set("hasPlace", v)} />
           <Chips label="Signo" options={ZODIAC_SIGNS} getLabel={zodiacLabel} value={f.zodiacSign} onChange={(v) => set("zodiacSign", v)} />

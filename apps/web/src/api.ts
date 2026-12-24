@@ -106,6 +106,7 @@ export type Profile = {
   position: string | null;
   tribes: string[];
   lookingFor: string[];
+  kinks: string[];
   relationship: string | null;
   pronouns: string | null;
   zodiacSign: ZodiacSign | null;
