@@ -9,6 +9,8 @@ export type ReasonTemplate = {
   text: string;
   /** Motivos de reporte para los que se ofrece primero (ver REPORT_REASONS en reports.ts). */
   for?: readonly string[];
+  /** Es grave: no se ofrece en la suspensión corta del permiso Reportes, lo decide alguien con Suspensiones (docs/MODERACION.md). */
+  serious?: boolean;
 };
 
 const MINORS = ["menor de edad", "abuso o explotación de menores"] as const;
@@ -26,20 +28,23 @@ export const SUSPEND_TEMPLATES: readonly ReasonTemplate[] = [
   { label: "Insultos o maltrato", for: ["acoso", "amenazas o violencia"], text: "Insultaste o maltrataste a otras personas. Podemos no estar de acuerdo, pero acá nos tratamos bien." },
   { label: "Insistir después de un no", for: ["acoso"], text: "Seguiste escribiendo después de que te dijeran que no o te dejaran de responder. Un no alcanza." },
   { label: "Discriminación", for: ["acoso"], text: "Publicaste o mandaste mensajes que discriminan, por ejemplo por identidad de género, orientación, estado serológico, cuerpo, origen o clase." },
-  { label: "Amenazas", for: ["amenazas o violencia"], text: "Mandaste mensajes que amenazan a otra persona." },
+  { label: "Amenazas", serious: true, for: ["amenazas o violencia"], text: "Mandaste mensajes que amenazan a otra persona." },
   { label: "Filtración de fotos de álbum", for: ["contenido íntimo sin consentimiento"], text: "Filtración de fotos de álbum" },
-  { label: "Contenido íntimo de otra persona", for: ["contenido íntimo sin consentimiento"], text: "Compartiste fotos, videos o mensajes íntimos de otra persona sin su permiso." },
+  { label: "Contenido íntimo de otra persona", serious: true, for: ["contenido íntimo sin consentimiento"], text: "Compartiste fotos, videos o mensajes íntimos de otra persona sin su permiso." },
   { label: "Datos personales de otra persona", for: ["contenido íntimo sin consentimiento", "acoso"], text: "Compartiste datos personales de otra persona sin su permiso, como su nombre completo, su teléfono, su dirección o sus redes." },
   { label: "Venta de cosas o servicios", for: ["venta o drogas"], text: "Usaste la app para vender, comprar u ofrecer cosas o servicios. Acá no se puede, tampoco masajes ni servicios sexuales." },
   { label: "Venta u ofrecimiento de drogas", for: ["venta o drogas"], text: "Vendiste u ofreciste drogas. Hablar de consumo cuidado se puede; vender u ofrecer, no." },
   { label: "Spam o publicidad", for: ["venta o drogas"], text: "Mandaste el mismo mensaje, links o publicidad a muchas personas o grupos." },
   { label: "Pedidos de plata o estafa", for: ["venta o drogas", "perfil falso"], text: "Pediste plata o datos de pago a otras personas, o intentaste sacarles algo con un engaño." },
   { label: "Se hace pasar por otra persona", for: ["perfil falso"], text: "Tu perfil usa fotos o datos de otra persona como si fueran tuyos." },
-  { label: "Imágenes falsas de una persona real", for: ["perfil falso", "contenido íntimo sin consentimiento"], text: "Compartiste imágenes falsas o hechas con IA de una persona real, sin su permiso." },
+  { label: "Imágenes falsas de una persona real", serious: true, for: ["perfil falso", "contenido íntimo sin consentimiento"], text: "Compartiste imágenes falsas o hechas con IA de una persona real, sin su permiso." },
   { label: "Encuentros sexuales a la vista de otras personas", for: ["otro"], text: "Organizaste encuentros sexuales en lugares donde otras personas los pueden ver sin querer, como plazas o baños públicos. En lugares privados o habilitados, sí se puede." },
   { label: "Reportes falsos", text: "Usaste los reportes para perjudicar a otras personas. Los reportes son para cuidar a la comunidad." },
   { label: "Volver con otra cuenta", for: ["otro"], text: "Creaste otra cuenta mientras tenías una suspendida. Si querés que la revisemos, pedilo desde la cuenta suspendida." },
 ];
+
+/** Las de la suspensión corta (permiso Reportes, sin Suspensiones): sin las graves. */
+export const SHORT_SUSPEND_TEMPLATES: readonly ReasonTemplate[] = SUSPEND_TEMPLATES.filter((t) => !t.serious);
 
 /** Lo ve solo el equipo, en el Registro. */
 export const REMOVE_GROUP_TEMPLATES: readonly ReasonTemplate[] = [

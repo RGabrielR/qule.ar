@@ -121,6 +121,10 @@ test("con el permiso Reportes se ofrecen solo plazos cortos", async ({ page, bas
     "Insultos o maltrato", "Insistir después de un no", "Discriminación", "Datos personales de otra persona",
   ]);
   await expect(template.locator("option", { hasText: "menor" })).toHaveCount(0);
+  // Las graves tampoco: las decide alguien con Suspensiones
+  for (const label of ["Amenazas", "Contenido íntimo de otra persona", "Imágenes falsas de una persona real"]) {
+    await expect(template.getByRole("option", { name: label, exact: true })).toHaveCount(0);
+  }
   await template.selectOption("Insistir después de un no");
   await dialog.getByRole("combobox", { name: "Duración" }).selectOption("days");
   await dialog.getByRole("spinbutton", { name: "Cantidad de días" }).fill("4");

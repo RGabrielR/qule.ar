@@ -2,7 +2,7 @@ import { SuspensionTiming } from "../features/moderation/SuspensionTiming";
 import { isMinorReason } from "@mortero/shared/reports";
 import { SHORT_SUSPENSION_DAYS } from "@mortero/shared/suspension";
 import { ReasonTemplateField } from "../features/moderation/ReasonTemplateField";
-import { LIFT_TEMPLATES, MINOR_SUSPEND_TEMPLATES, REASON_MAX, REMOVE_GROUP_TEMPLATES, SUSPEND_TEMPLATES, UPHOLD_TEMPLATES } from "@mortero/shared/reasonTemplates";
+import { LIFT_TEMPLATES, MINOR_SUSPEND_TEMPLATES, REASON_MAX, REMOVE_GROUP_TEMPLATES, SHORT_SUSPEND_TEMPLATES, SUSPEND_TEMPLATES, UPHOLD_TEMPLATES } from "@mortero/shared/reasonTemplates";
 import { EMPTY_DURATION, parseSuspensionDuration, SuspensionDurationField } from "../features/moderation/SuspensionDurationField";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -463,7 +463,7 @@ function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onC
         {preventive && (
           <p className="small">Es una <b>suspensión preventiva</b>: hacela si hay indicios de que es menor de edad o de que abusa de menores. Después alguien con el permiso Suspensiones la revisa y decide si se mantiene.</p>
         )}
-        <ReasonTemplateField templates={preventive ? MINOR_SUSPEND_TEMPLATES : short ? SUSPEND_TEMPLATES : ALL_SUSPEND_TEMPLATES}
+        <ReasonTemplateField templates={preventive ? MINOR_SUSPEND_TEMPLATES : short ? SHORT_SUSPEND_TEMPLATES : ALL_SUSPEND_TEMPLATES}
           reason={target.reportReason} onPick={setReason} disabled={busy} />
         <label className="field">
           <span>Motivo (la persona lo va a ver)</span>
