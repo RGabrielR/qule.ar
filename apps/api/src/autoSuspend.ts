@@ -4,6 +4,7 @@ import { db, schema } from "./db/index.js";
 import { sendMail, suspendedMail } from "./mail.js";
 import { disconnectUser } from "./realtime.js";
 import { reportCounts } from "./reportSpam.js";
+import { holdOnSuspension } from "./legalHold.js";
 import { keepEvidence } from "./suspension.js";
 import { accessFor, isOwner, notifyStaff } from "./staff.js";
 import { threshold } from "./moderationConfig.js";
@@ -153,6 +154,7 @@ export async function runAutoSuspensions(now = new Date()): Promise<number> {
     const [p] = await db.update(profile).set({ suspendedAt: now, suspendedUntil: null, suspendReason: reason, suspendedBy: null })
       .where(and(eq(profile.userId, t.id), sql`not ${activeSuspension()}`)).returning({ id: profile.userId });
     if (!p) continue;
+    await holdOnSuspension(t.id); // antes de cerrar las sesiones: con ellas se pierde la IP
     await db.delete(session).where(eq(session.userId, t.id));
     disconnectUser(t.id);
     // La prueba se guarda ya. Lo público (mensajes en grupos, fotos, álbumes) no se borra todavía: podría ser un

@@ -55,7 +55,7 @@ export function LegalHolds() {
               <p className="rcard__details">{h.reason}</p>
               <p className="muted small">
                 Desde el {day(h.createdAt)}. Se borra el {day(h.expiresAt)}.{" "}
-                {h.accountDeletedAt ? `La cuenta se borró el ${day(h.accountDeletedAt)}.` : "La cuenta sigue abierta."}
+                {h.accountDeletedAt ? `La cuenta se borró el ${day(h.accountDeletedAt)}.` : h.source === "report" ? "La cuenta está suspendida: si vuelve, la copia se borra." : "La cuenta sigue abierta."}
               </p>
               <p className="muted small">Caso <code>{h.id}</code></p>
               {releasing === h.id ? (

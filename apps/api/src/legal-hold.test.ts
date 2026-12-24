@@ -38,7 +38,8 @@ test("conservar datos por un posible delito", async (t) => {
   const { adminRoutes } = await import("./routes/admin.js");
   const { meRoutes } = await import("./routes/me.js");
   const { saveImage, readImage } = await import("./storage.js");
-  const { heldData, purgeExpiredHolds } = await import("./legalHold.js");
+  const { dropLiftedHolds, heldData, purgeExpiredHolds } = await import("./legalHold.js");
+  const { deleteAccount } = await import("./deleteAccount.js");
   const { releaseEvidence } = await import("./moderation.js");
   const { default: sharp } = await import("sharp");
   const app = new Hono<AppEnv>();
@@ -143,6 +144,40 @@ test("conservar datos por un posible delito", async (t) => {
     assert.deepEqual(hold!.reportIds, ["r-dos"]);
     assert.doesNotMatch(hold!.data, /para ana/);
     assert.match(hold!.data, /para otra/);
+  });
+
+  await t.test("al suspender por algo urgente se guarda la IP antes de cerrar las sesiones, y se borra si la cuenta vuelve", async () => {
+    const suspend = (who: Account) => request(`/api/admin/users/${who.id}/suspend`, juan, "POST", { reason: "motivo de prueba" });
+    const [nico, rama, spam] = [await account("Nico"), await account("Rama"), await account("Spam")];
+    for (const who of [nico, rama, spam]) await db.update(schema.session).set({ ipAddress: "192.0.2.7", userAgent: "Navegador de prueba" }).where(eq(schema.session.userId, who.id));
+    await talk(nico, ana, [[nico, "te voy a buscar"]]);
+    await report("r-nico", ana, nico, "amenazas o violencia");
+    await report("r-rama", ana, rama, "amenazas o violencia");
+    await report("r-spam2", ana, spam, "spam o estafa");
+    for (const who of [nico, rama, spam]) assert.equal((await suspend(who)).status, 200);
+    assert.equal((await holdsOf(spam.id)).length, 0, "sin un reporte urgente, nada");
+
+    const [held] = await holdsOf(nico.id);
+    assert.equal(held!.accountDeletedAt, null);
+    const [copy] = heldData(held!.data).copies;
+    assert.deepEqual(copy!.sessions.map((s) => [s.ip, s.userAgent]), [["192.0.2.7", "Navegador de prueba"]]);
+    assert.deepEqual(copy!.conversations, []);
+
+    // Rama vuelve: su copia se borra. La de Nico, que sigue suspendida, queda
+    assert.equal((await request(`/api/admin/users/${rama.id}/unsuspend`, juan, "POST")).status, 200);
+    assert.equal(await dropLiftedHolds(), 1);
+    assert.equal((await holdsOf(rama.id)).length, 0);
+
+    // Al borrarse la cuenta, el mismo caso suma la charla y no pierde la IP
+    await deleteAccount(nico.id);
+    const after = await holdsOf(nico.id);
+    assert.equal(after.length, 1);
+    assert.ok(after[0]!.accountDeletedAt);
+    const { copies } = heldData(after[0]!.data);
+    assert.deepEqual(copies.map((c) => [c.sessions.length, c.conversations.length]), [[1, 0], [0, 1]]);
+    assert.equal(await dropLiftedHolds(), 0, "la cuenta borrada no cuenta como reactivada");
+    await releaseEvidence(["r-nico"]);
+    assert.equal((await holdsOf(nico.id)).length, 0);
   });
 
   await t.test("a mano: solo la administración general, sin mostrar los datos, y sigue al borrarse la cuenta", async () => {

@@ -10,6 +10,7 @@ import { stripBidiControls } from "../names.js";
 import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
 import { DEFAULT_SPAM_RULES } from "../db/schema.js";
+import { env } from "../env.js";
 import { ageFrom, authorsFor, blockedWith, messageKey, newId, requireProfile, requireUser, thumbUrl, type AppEnv } from "../lib.js";
 import { inviteCandidates, parseInviteFilters } from "../inviteCandidates.js";
 import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
@@ -28,6 +29,7 @@ import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../gro
 import { burnViewerMark } from "../viewerMark.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
+import { canEnterDirectly, hasOpenEntry, nochebuenaGroupId } from "../openEntry.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
 
 const { group, groupMember, groupMessage, groupJoinRequest, groupInvite, groupPoll, groupPollVote, profile, user } = schema;
@@ -329,6 +331,8 @@ groupRoutes.get("/groups/all", async (c) => {
     : [];
   const roles = new Map(mine.map((m) => [m.groupId, m.role]));
   const states = await requestStateFor(u.id, ids);
+  const festive = ids.find((id) => id === nochebuenaGroupId() && !roles.has(id));
+  const openEntry = festive !== undefined && await canEnterDirectly(festive, u.id);
   const list = rows.map((g) => ({
     id: g.id,
     name: g.name,
@@ -340,6 +344,7 @@ groupRoutes.get("/groups/all", async (c) => {
     role: roles.get(g.id) ?? null,
     pending: states.get(g.id)?.pending ?? false,
     cooldownUntil: states.get(g.id)?.cooldownUntil ?? null,
+    openEntry: openEntry && g.id === festive,
   }));
   return c.json({ groups: list, nextOffset: more ? offset + pageSize : null });
 });
@@ -367,11 +372,12 @@ groupRoutes.post("/groups", async (c) => {
 groupRoutes.get("/groups/:id", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
-  // Las tres consultas no dependen entre sí: van juntas para que el grupo abra antes
-  const [counts, states, pendings] = await Promise.all([
+  // Las consultas no dependen entre sí: van juntas para que el grupo abra antes
+  const [counts, states, pendings, openEntry] = await Promise.all([
     memberCounts([g.id]),
     requestStateFor(u.id, [g.id]),
     canModerate(member?.role) ? pendingCounts([g.id]) : Promise.resolve(new Map<string, number>()),
+    member ? false : canEnterDirectly(g.id, u.id),
   ]);
   const state = states.get(g.id);
   const pending = pendings.get(g.id) ?? 0;
@@ -389,8 +395,12 @@ groupRoutes.get("/groups/:id", async (c) => {
     pending: state?.pending ?? false,
     pendingMessage: state?.pendingMessage ?? null,
     cooldownUntil: state?.cooldownUntil ?? null,
+    openEntry,
+    directEntry: canModerate(member?.role) && hasOpenEntry(g.id) ? (g.directEntryPaused ? "paused" : "open") : null,
     pendingCount: pending,
     photoPilot: Boolean(member && groupPhotoPilot(g)),
+    // Las fotos se habilitan solas al cumplir el criterio (ver groupPhotoRollout.ts)
+    photoAuto: env.GROUP_PHOTO_AUTO,
     photoUploadsPaused: g.photoUploadsPaused,
     audioPilot: Boolean(member && groupAudioPilot(g)),
     audioUploadsPaused: g.audioUploadsPaused,
@@ -491,6 +501,21 @@ groupRoutes.post("/groups/:id/requests", async (c) => {
     return c.json({ joined: true });
   }
   const state = (await requestStateFor(u.id, [g.id])).get(g.id);
+  // Las noches fuertes de las fiestas, a "Nadie brinda solo" se entra sin esperar (ver openEntry.ts)
+  const entered = await canEnterDirectly(g.id, u.id) && await db.transaction(async (tx) => {
+    // Con el grupo bloqueado se vuelve a mirar: si lo acaban de cortar, este pedido sigue como solicitud
+    const { directEntryPaused } = await lockActiveGroup(tx, g.id);
+    if (directEntryPaused) return false;
+    await addMember(tx, g.id, u.id, null, new Date());
+    return true;
+  });
+  if (entered) {
+    forgetMemberCount(g.id);
+    syncGroupRoom(u.id, g.id, true);
+    // A quien modera se le avisa solo si se resolvió una solicitud: esa noche puede entrar mucha gente
+    if (state?.pending) await notifyAdmissionMods(g.id);
+    return c.json({ joined: true });
+  }
   if (state?.pending) throw new HTTPException(409, { message: "Ya mandaste una solicitud" });
   if (state?.cooldownUntil) {
     const d = new Date(state.cooldownUntil).toLocaleDateString("es-AR", { day: "numeric", month: "long" });
@@ -648,9 +673,10 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Bloquea primero el grupo: aceptar una solicitud y aceptar una invitación pueden modificar las mismas filas en distinto orden. */
 async function lockActiveGroup(tx: Transaction, groupId: string) {
-  const [active] = await tx.select({ id: group.id }).from(group)
+  const [active] = await tx.select({ id: group.id, directEntryPaused: group.directEntryPaused }).from(group)
     .where(and(eq(group.id, groupId), isNull(group.removedAt))).for("no key update");
   if (!active) throw new HTTPException(404, { message: "Ese grupo ya no existe" });
+  return active;
 }
 
 /** Evita que cambie el rol mientras el moderador resuelve el ingreso. */
@@ -1186,6 +1212,16 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
   }
   else emitToUser(u.id, "group:queued", msg);
   return c.json({ message: msg, reasons: slot.reasons, intervalSeconds: slot.intervalSeconds });
+});
+
+// Cortar o reabrir el ingreso directo a "Nadie brinda solo" en el momento, sin reiniciar el API (ver openEntry.ts)
+groupRoutes.put("/groups/:id/direct-entry", async (c) => {
+  const { group: g } = await requireMod(c.req.param("id"), c.get("user").id);
+  if (!hasOpenEntry(g.id)) throw new HTTPException(404, { message: "Hoy este grupo no tiene ingreso directo" });
+  const { paused } = parse(z.object({ paused: z.boolean() }), await c.req.json());
+  await db.update(group).set({ directEntryPaused: paused }).where(eq(group.id, g.id));
+  await notifyMods(g.id, "group:direct-entry", { groupId: g.id, paused });
+  return c.json({ paused });
 });
 
 groupRoutes.put("/groups/:id/photo-pilot", async (c) => {

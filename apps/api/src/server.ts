@@ -34,7 +34,7 @@ import { canonicalRedirect, securityHeaders } from "./security.js";
 import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
-import { purgeExpiredHolds } from "./legalHold.js";
+import { dropLiftedHolds, purgeExpiredHolds } from "./legalHold.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { enableGroupPhotos } from "./groupPhotoRollout.js";
 import { sweepGroups } from "./groupCleanup.js";
@@ -74,7 +74,8 @@ if (leader) {
   // Grupos que ya existían con nombres que ahora no se permiten: van a moderación (no se repite si ya se revisó)
   await scanExistingGroups().catch((e) => console.error("scanExistingGroups", e));
   // Datos conservados por un posible delito a los que se les venció el plazo (ver legalHold.ts)
-  const expiredHolds = () => purgeExpiredHolds().catch((e) => console.error("purgeExpiredHolds", e));
+  // y las copias hechas al suspender, si la cuenta volvió
+  const expiredHolds = () => dropLiftedHolds().then(purgeExpiredHolds).catch((e) => console.error("purgeExpiredHolds", e));
   await expiredHolds();
   setInterval(expiredHolds, 6 * 3_600_000).unref();
   setInterval(() => purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e)), 6 * 3_600_000).unref();

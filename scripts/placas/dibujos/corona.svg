@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>Corona</title>
+<defs>
+<linearGradient id="g" x1="0" y1="20" x2="0" y2="240" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#ffb000"/>
+<stop offset=".55" stop-color="#ff6a1a"/>
+<stop offset="1" stop-color="#ff1a55"/>
+</linearGradient>
+</defs>
+<path fill="url(#g)" stroke="url(#g)" stroke-width="12" stroke-linejoin="round" d="M44 190L28 92L84 130L128 56L172 130L228 92L212 190Z"/>
+<circle cx="28" cy="82" r="15" fill="url(#g)"/>
+<circle cx="228" cy="82" r="15" fill="url(#g)"/>
+<circle cx="128" cy="42" r="18" fill="url(#g)"/>
+<rect x="38" y="200" width="180" height="26" rx="10" fill="#f7ead9"/>
+<path d="M128 178C104 162 96 152 96 140C96 130 104 124 112 124C119 124 125 128 128 134C131 128 137 124 144 124C152 124 160 130 160 140C160 152 152 162 128 178Z" fill="#1a0d08"/>
+<circle cx="66" cy="164" r="8" fill="#f7ead9"/>
+<circle cx="190" cy="164" r="8" fill="#f7ead9"/>
+<path fill="#f7ead9" d="M200 16Q202.8 33.2 220 36Q202.8 38.8 200 56Q197.2 38.8 180 36Q197.2 33.2 200 16Z"/>
+<path fill="#f7ead9" d="M58 26Q59.96 38.04 72 40Q59.96 41.96 58 54Q56.04 41.96 44 40Q56.04 38.04 58 26Z"/>
+</svg>

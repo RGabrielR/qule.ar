@@ -302,6 +302,8 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Mientras se crea no se puede cerrar: el grupo se crearía igual aunque se haya tocado Cancelar
+  const close = () => { if (!busy) onClose(); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -313,6 +315,8 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
       // El grupo ya está creado: si la foto falla, se puede volver a poner desde la info del grupo
       if (photo) await upload(`/groups/${id}/photo`, photo.file, photo.aiFields).catch(() => {});
       refreshGroups("refresh");
+      // En compu la lista sigue montada al lado del chat: si no se cierra acá, la hoja queda abierta
+      onClose();
       nav(`/grupos/${id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -321,9 +325,9 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" onClick={close}>
       <form className="sheet sheet--tall" role="dialog" aria-modal aria-labelledby="create-title" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <DialogFocus onClose={onClose} />
+        <DialogFocus onClose={close} />
         <div className="sheet__head">
           <h2 id="create-title">Crear un grupo</h2>
         </div>
@@ -342,7 +346,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
           {error && <p className="error" role="alert">{error}</p>}
         </div>
         <div className="row sheet__foot">
-          <button type="button" className="btn" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn" disabled={busy} onClick={close}>Cancelar</button>
           <button className="btn btn--primary" disabled={busy || preparingPhoto || name.trim().length < 3}>{busy ? "Creando…" : "Crear grupo"}</button>
         </div>
       </form>

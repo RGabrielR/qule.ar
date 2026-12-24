@@ -15,6 +15,14 @@ export function JoinButton({ g, onChange }: { g: GroupListing; onChange: () => v
   const sheet = useSheetExit(() => setAsking(false));
 
   if (g.role) return <Link className="btn btn--small" to={`/grupos/${g.id}`}>Abrir</Link>;
+  if (g.openEntry) {
+    return (
+      <>
+        <button className="btn btn--small btn--primary" disabled={busy} onClick={enter}>{busy ? "Entrando…" : "Entrar"}</button>
+        {error && <p className="error small" role="alert">{error}</p>}
+      </>
+    );
+  }
   if (g.cooldownUntil) return <span className="pill">Podés volver a pedir el {fmtDate(g.cooldownUntil)}</span>;
   if (g.pending) {
     return (
@@ -34,6 +42,20 @@ export function JoinButton({ g, onChange }: { g: GroupListing; onChange: () => v
         </button>
       </div>
     );
+  }
+
+  // Ingreso directo. Si justo dejó de estarlo, el servidor lo toma como solicitud y el botón lo muestra al actualizarse
+  async function enter() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/groups/${g.id}/requests`, { method: "POST", json: {} });
+      onChange();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function send() {

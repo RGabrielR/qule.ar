@@ -6,12 +6,15 @@
 //
 // - Indicio: un reporte urgente (URGENT_REASONS) abierto o que terminó en una medida, o una decisión de la administración
 //   general, con su motivo. Si moderación descarta el reporte, lo conservado se borra.
+// - Cuándo: al borrarse la cuenta y, si se la suspende por un reporte urgente, también en ese momento: la suspensión cierra
+//   sus sesiones y con ellas se pierden la IP y el dispositivo. Si la cuenta vuelve, esa copia se borra.
 // - Qué: los datos para identificar a la persona y su charla con quien reportó. Nunca la ubicación ni los datos de salud.
 // - Quién: nadie lo ve en el panel. Se saca desde el servidor, con legal-hold-export.ts, si lo pide la justicia.
-import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { deleteImageIfUnused, releaseEvidence, URGENT_REASONS } from "./moderation.js";
 import { logAction } from "./staff.js";
+import { activeSuspension } from "./suspensionStatus.js";
 
 const { conversation, directMessage, legalHold, photo, profile, report, session, user } = schema;
 
@@ -21,6 +24,7 @@ const { conversation, directMessage, legalHold, photo, profile, report, session,
  */
 export const HOLD_YEARS = 3;
 export const HELD_ON_DELETION = "Conservó datos de una cuenta borrada, por un reporte urgente";
+export const HELD_ON_SUSPENSION = "Conservó los datos de acceso de una cuenta suspendida, por un reporte urgente";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Reader = Pick<Tx, "select">;
@@ -84,10 +88,44 @@ async function copyOf(reader: Reader, userId: string, others: string[]): Promise
 const nameIn = (copy: HeldCopy) => String(copy.account.displayName ?? copy.account.name ?? "Cuenta sin perfil");
 export const heldData = (json: string) => JSON.parse(json) as HeldData;
 
+const urgentReports = (reader: Reader, userId: string) =>
+  reader.select({ id: report.id, reporterId: report.reporterId, reason: report.reason }).from(report)
+    .where(and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]), inArray(report.reason, [...URGENT_REASONS])));
+
+/** El caso de una cuenta por sus reportes urgentes. Si ya había uno (el de la suspensión), le suma la copia nueva. */
+async function saveReportHold(tx: Tx, userId: string, reports: Awaited<ReturnType<typeof urgentReports>>, copy: HeldCopy, deletedAt: Date | null) {
+  const [before] = await tx.select().from(legalHold)
+    .where(and(eq(legalHold.userId, userId), eq(legalHold.source, "report"), isNull(legalHold.accountDeletedAt))).for("update");
+  const data: HeldData = { copies: [...(before ? heldData(before.data).copies : []), copy], reports: reports.map(({ id, reporterId }) => ({ id, reporterId })) };
+  const values = {
+    name: nameIn(copy), reason: `Reportes por ${[...new Set(reports.map((r) => r.reason))].join(", ")}`,
+    reportIds: reports.map((r) => r.id), data: JSON.stringify(data), accountDeletedAt: deletedAt, expiresAt: inYears(HOLD_YEARS),
+  };
+  if (before) await tx.update(legalHold).set(values).where(eq(legalHold.id, before.id));
+  else await tx.insert(legalHold).values({ id: crypto.randomUUID(), userId, source: "report", ...values });
+}
+
+/**
+ * Al suspender, antes de cerrar las sesiones: si hay un reporte urgente, guarda los datos de la cuenta y la IP y el
+ * dispositivo de sus sesiones. Sin las charlas: siguen estando mientras exista la cuenta. Si falla, la suspensión sigue.
+ */
+export async function holdOnSuspension(userId: string) {
+  try {
+    await db.transaction(async (tx) => {
+      const reports = await urgentReports(tx, userId);
+      const copy = reports.length ? await copyOf(tx, userId, []) : null;
+      if (!copy) return;
+      await saveReportHold(tx, userId, reports, copy, null);
+      await logAction(null, HELD_ON_SUSPENSION, userId, null, tx);
+    });
+  } catch (e) {
+    console.error("No se pudieron conservar los datos de acceso de una cuenta suspendida", userId, e);
+  }
+}
+
 /** Al borrarse una cuenta: conserva lo que corresponda y completa lo que ya se conservaba. Va en la misma transacción. */
 export async function holdOnDeletion(tx: Tx, userId: string) {
-  const reports = await tx.select({ id: report.id, reporterId: report.reporterId, reason: report.reason }).from(report)
-    .where(and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]), inArray(report.reason, [...URGENT_REASONS])));
+  const reports = await urgentReports(tx, userId);
   const open = await tx.select().from(legalHold)
     .where(and(eq(legalHold.userId, userId), eq(legalHold.source, "manual"), isNull(legalHold.accountDeletedAt)));
 
@@ -102,13 +140,17 @@ export async function holdOnDeletion(tx: Tx, userId: string) {
   if (!reports.length) return;
   const copy = await copyOf(tx, userId, reports.flatMap((r) => (r.reporterId ? [r.reporterId] : [])));
   if (!copy) return;
-  const data: HeldData = { copies: [copy], reports: reports.map(({ id, reporterId }) => ({ id, reporterId })) };
-  await tx.insert(legalHold).values({
-    id: crypto.randomUUID(), userId, source: "report", name: nameIn(copy),
-    reason: `Reportes por ${[...new Set(reports.map((r) => r.reason))].join(", ")}`,
-    reportIds: reports.map((r) => r.id), data: JSON.stringify(data), accountDeletedAt: new Date(), expiresAt: inYears(HOLD_YEARS),
-  });
+  await saveReportHold(tx, userId, reports, copy, new Date());
   await logAction(null, HELD_ON_DELETION, userId, null, tx);
+}
+
+/** Las copias que se hicieron al suspender, de cuentas que ya volvieron (se reactivaron o venció el plazo): se borran. */
+export async function dropLiftedHolds() {
+  const gone = await db.delete(legalHold).where(and(
+    eq(legalHold.source, "report"), isNull(legalHold.accountDeletedAt),
+    notExists(db.select({ id: profile.userId }).from(profile).where(and(eq(profile.userId, legalHold.userId), activeSuspension()))),
+  )).returning({ id: legalHold.id });
+  return gone.length;
 }
 
 /**
