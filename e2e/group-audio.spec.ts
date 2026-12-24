@@ -97,7 +97,7 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     await expect(sentText).toBeVisible();
     const log = await page.getByRole("log", { name: "Mensajes del grupo" }).boundingBox();
     const message = await sentText.boundingBox();
-    expect(message!.x + message!.width).toBeGreaterThan(log!.x + log!.width * 0.88);
+    expect(message!.x + message!.width).toBeGreaterThan(log!.x + log!.width * 0.75); // a la derecha queda lugar para tu foto
     await expect(action).toHaveAccessibleName("Grabar nota de voz");
     await action.click();
     // La primera vez avisa que el audio puede circular. Si se cancela, no graba y vuelve a avisar.
@@ -122,7 +122,7 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     const voice = page.getByRole("group", { name: `Nota de voz de ${account.name}` });
     await expect(voice).toBeVisible();
     const bubble = await voice.boundingBox();
-    expect(bubble!.x + bubble!.width).toBeGreaterThan(log!.x + log!.width * 0.88);
+    expect(bubble!.x + bubble!.width).toBeGreaterThan(log!.x + log!.width * 0.75); // a la derecha queda lugar para tu foto
     await expect(action).toHaveAccessibleName("Grabar nota de voz");
     await expect(input).toBeVisible();
     expect(keys).toHaveLength(2);
