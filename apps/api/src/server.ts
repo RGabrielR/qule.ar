@@ -55,7 +55,7 @@ if (leader) {
   if (!env.DATABASE_URL || env.MIGRATE_ON_STARTUP) await runMigrations();
   const encryptedProfiles = await encryptLegacyHealth(db);
   if (encryptedProfiles) console.log(`Datos de salud cifrados: ${encryptedProfiles} perfiles`);
-  // Textos de antes del cifrado (mensajes privados, reportes, revisiones, Registro): de a tandas y en segundo plano
+  // Textos de antes del cifrado (mensajes privados y de grupos, reportes, revisiones, Registro): de a tandas y en segundo plano
   void encryptLegacyMessages(db)
     .then((n) => n && console.log(`Textos cifrados: ${n}`))
     .catch((e) => console.error("encryptLegacyMessages", e));

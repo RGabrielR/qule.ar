@@ -4,7 +4,7 @@ import {
 import type { GroupMention } from "@mortero/shared/groupMentions";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
-import { encryptedMessageText, encryptedText } from "../crypt.js";
+import { encryptedGroupText, encryptedMessageText, encryptedText } from "../crypt.js";
 
 // ---------- Better Auth (no cambiar nombres de campos) ----------
 
@@ -387,7 +387,8 @@ export const groupMessage = pgTable("group_message", {
   idempotencyKey: text("idempotency_key"),
   groupId: text("group_id").notNull().references(() => group.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  body: text("body").notNull(),
+  // Cifrado, como el de los privados (ver crypt.ts): no se puede buscar ni comparar en la base
+  body: encryptedGroupText("body").notNull(),
   mentions: jsonb("mentions").$type<GroupMention[]>().notNull().default([]),
   photoKey: text("photo_key"),
   // Si la foto está hecha con IA (como photo.ai)
