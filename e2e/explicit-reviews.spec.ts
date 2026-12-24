@@ -53,11 +53,18 @@ for (const theme of ["oscuro", "penumbra"]) {
     const bar = page.getByRole("region", { name: "Tanda sin mandar" });
     await expect(bar).toHaveCount(0);
 
-    // Tapadas hasta que se elige verlas
+    // Tapadas hasta que se elige verlas. En tanda solo se responde por las que ya se vieron
+    const rest = page.getByRole("group", { name: "Marcar las que ya viste" });
+    await expect(rest).toHaveCount(0);
     const blurred = page.locator(".explicit-reviews__grid .profile__cover-media--blur");
     await expect(blurred).toHaveCount(8);
     await page.getByRole("button", { name: "Ver foto de Persona 1", exact: true }).click();
     await expect(blurred).toHaveCount(7);
+    await expect(rest).toContainText("La que ya viste:");
+    await rest.getByRole("button", { name: "No" }).click();
+    await expect(bar).toContainText("1 marcada");
+    await expect(rest).toHaveCount(0);
+    await answer(page, 1, "No").click();
     await page.getByRole("button", { name: "Ver todas las fotos" }).click();
     await expect(blurred).toHaveCount(0);
 
@@ -86,8 +93,9 @@ for (const theme of ["oscuro", "penumbra"]) {
     await page.getByRole("button", { name: "Revisión pedida" }).click();
     await expect(answer(page, 1, "Sí")).toHaveAttribute("aria-pressed", "true");
 
-    // Las que faltan, de una; las ya marcadas no cambian
-    await page.getByRole("group", { name: "Marcar las que faltan" }).getByRole("button", { name: "No" }).click();
+    // Las que ya se vieron, de una; las ya marcadas no cambian
+    await expect(rest).toContainText("Las 6 que ya viste:");
+    await rest.getByRole("button", { name: "No" }).click();
     await expect(bar).toContainText("8 marcadas");
     await expect(bar).toContainText("1 sí · 7 no");
 

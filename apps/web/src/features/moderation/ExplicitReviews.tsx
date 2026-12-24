@@ -49,6 +49,8 @@ export function ExplicitReviews() {
   const [calibration, setCalibration] = useState<Calibration | null>(null);
   const [drafts, setDrafts] = useExplicitDrafts(me!.user.id);
   const [showAll, setShowAll] = useState(false);
+  // Las fotos que ya se destaparon: "Las que faltan" no decide sobre una que nadie miró
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [done, setDone] = useState("");
@@ -67,6 +69,11 @@ export function ExplicitReviews() {
     return () => ctrl.abort();
   }, [status, version]);
 
+  // También las que llegan con "Ver todas las fotos" prendido, por ejemplo al cambiar de filtro
+  useEffect(() => {
+    if (showAll && items) setSeen((s) => new Set([...s, ...items.map((i) => i.id)]));
+  }, [showAll, items]);
+
   function filter(next: Status) {
     if (next === status) return;
     setItems(null);
@@ -82,7 +89,7 @@ export function ExplicitReviews() {
 
   function markRest(explicit: boolean) {
     setDone("");
-    setDrafts((d) => ({ ...Object.fromEntries((items ?? []).map((i) => [i.id, explicit])), ...d }));
+    setDrafts((d) => ({ ...Object.fromEntries((items ?? []).filter((i) => seen.has(i.id)).map((i) => [i.id, explicit])), ...d }));
   }
 
   async function send() {
@@ -115,7 +122,7 @@ export function ExplicitReviews() {
 
   const verdicts = Object.values(drafts);
   const yes = verdicts.filter(Boolean).length;
-  const missing = (items ?? []).filter((i) => !(i.id in drafts)).length;
+  const missing = (items ?? []).filter((i) => seen.has(i.id) && !(i.id in drafts)).length;
 
   return (
     <section aria-label="Fotos tapadas">
@@ -136,8 +143,8 @@ export function ExplicitReviews() {
             <h2>¿Es explícita?</h2>
             <button className="btn btn--small" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>{showAll ? "Tapar las fotos" : "Ver todas las fotos"}</button>
             {missing > 0 && (
-              <div className="explicit-reviews__rest" role="group" aria-label="Marcar las que faltan">
-                <span className="muted small">{missing === 1 ? "Falta 1:" : `Las ${missing} que faltan:`}</span>
+              <div className="explicit-reviews__rest" role="group" aria-label="Marcar las que ya viste">
+                <span className="muted small">{missing === 1 ? "La que ya viste:" : `Las ${missing} que ya viste:`}</span>
                 <button className="btn btn--small" disabled={sending} onClick={() => markRest(false)}>No</button>
                 <button className="btn btn--small" disabled={sending} onClick={() => markRest(true)}>Sí</button>
               </div>
@@ -145,7 +152,8 @@ export function ExplicitReviews() {
           </div>
           <ul className="explicit-reviews__grid">
             {items.map((item) => (
-              <ExplicitItem key={item.id} item={item} verdict={drafts[item.id]} showAll={showAll} disabled={sending} onMark={(explicit) => mark(item.id, explicit)} />
+              <ExplicitItem key={item.id} item={item} verdict={drafts[item.id]} showAll={showAll} disabled={sending}
+                onReveal={() => setSeen((s) => new Set(s).add(item.id))} onMark={(explicit) => mark(item.id, explicit)} />
             ))}
           </ul>
         </>
@@ -163,8 +171,8 @@ export function ExplicitReviews() {
   );
 }
 
-function ExplicitItem({ item, verdict, showAll, disabled, onMark }: {
-  item: Item; verdict: boolean | undefined; showAll: boolean; disabled: boolean; onMark: (explicit: boolean) => void;
+function ExplicitItem({ item, verdict, showAll, disabled, onReveal, onMark }: {
+  item: Item; verdict: boolean | undefined; showAll: boolean; disabled: boolean; onReveal: () => void; onMark: (explicit: boolean) => void;
 }) {
   const [revealed, setRevealed] = useState(false);
   // Cuando taparla no alcanza (menor, sin consentimiento, deepfake): un reporte, que va a la cola urgente
@@ -179,7 +187,7 @@ function ExplicitItem({ item, verdict, showAll, disabled, onMark }: {
         <div className={shown ? "profile__cover-media" : "profile__cover-media profile__cover-media--blur"}>
           <img src={`${item.url}?s=cover`} alt={`Foto de ${name}`} loading="lazy" decoding="async" />
         </div>
-        {!shown && <button type="button" className="btn btn--small explicit-reviews__reveal" aria-label={`Ver foto de ${name}`} onClick={() => setRevealed(true)}><EyeIcon /> Ver</button>}
+        {!shown && <button type="button" className="btn btn--small explicit-reviews__reveal" aria-label={`Ver foto de ${name}`} onClick={() => { setRevealed(true); onReveal(); }}><EyeIcon /> Ver</button>}
       </div>
       <div className="explicit-reviews__answer" role="group" aria-label={`¿Es explícita la foto de ${name}?`}>
         <button className={`btn${verdict === false ? " btn--primary" : ""}`} aria-pressed={verdict === false} disabled={disabled} onClick={() => onMark(false)}>No</button>
