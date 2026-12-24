@@ -5,6 +5,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 import { UserName } from "../components/UserName";
+import { isLoadFailure, LoadError, useRetryOnReconnect } from "../components/LoadError";
 import { api, ApiError, getSocket, upload, type GroupInfo, type GroupMessage, type PollEvent, type ReactionEvent } from "../api";
 import { myReaction, ReactionBar, ReactionPicker } from "../components/Reactions";
 import { useMe } from "../App";
@@ -274,7 +275,13 @@ function GroupChatThread({ id }: { id: string }) {
     let alive = true;
     api<GroupInfo>(`/groups/${id}`)
       .then((g) => alive && setInfo(g))
-      .catch(() => {
+      .catch((error) => {
+        if (!alive) return;
+        // Sin señal no se cierra el grupo: se puede reintentar, y lo que ya estaba cargado sigue a la vista
+        if (isLoadFailure(error)) {
+          setLoadFailed(true);
+          return;
+        }
         forgetGroup(scope);
         nav("/grupos", { replace: true });
       });
@@ -316,6 +323,14 @@ function GroupChatThread({ id }: { id: string }) {
   // El historial se pide junto con la info del grupo, sin esperarla: si no sos parte, el servidor dice que no
   // y no se muestra nada. Al entrar al grupo (isMember pasa a true), se vuelve a pedir.
   const refreshHistoryRef = useRef<() => Promise<void>>(async () => {});
+  const [loadFailed, setLoadFailed] = useState(false);
+  function retryLoad() {
+    setLoadFailed(false);
+    setNotice(null);
+    setInfoTick((t) => t + 1);
+    void refreshHistoryRef.current();
+  }
+  useRetryOnReconnect(loadFailed, retryLoad);
   const wasMember = useRef<boolean | null>(null);
   useEffect(() => {
     if (!info) return;
@@ -380,7 +395,10 @@ function GroupChatThread({ id }: { id: string }) {
           forgetGroup(scope);
           return;
         }
-        setNotice({ kind: "error", text: (error as Error).message });
+        if (isLoadFailure(error)) {
+          setLoadFailed(true);
+          setNotice({ kind: "error", text: "No se pudieron cargar los mensajes. Revisá tu conexión." });
+        } else setNotice({ kind: "error", text: (error as Error).message });
       } finally {
         if (request === controller) {
           publishedChanges = null;
@@ -784,7 +802,17 @@ function GroupChatThread({ id }: { id: string }) {
     }
   }
 
-  if (!info) return <div className="chat" />;
+  if (!info) {
+    if (!loadFailed) return <div className="chat" />;
+    return (
+      <div className="page">
+        <header className="topbar topbar--thread">
+          <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Grupos"><BackIcon /></button>
+        </header>
+        <div className={`page__body ${enter}`}><LoadError title="No se pudo cargar el grupo" onRetry={retryLoad} /></div>
+      </div>
+    );
+  }
   // El grupo de Nochebuena compartida, en sus fechas, con colores y lucecitas de Navidad
   const christmas = info.id === nochebuenaGroup && isChristmasSeason();
   const rulesText = slowModeText(info.rules);
