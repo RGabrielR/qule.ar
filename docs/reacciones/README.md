@@ -18,6 +18,19 @@ Los que usa la app están en `apps/web/public/reacciones/` (estilo 1, Degradé).
 | `enamorado` | Enamorado | Me encantaste |
 | `risa` | Jaja | Me hiciste reír. Solo para mensajes: no se manda como toque |
 
+## Las de Año Nuevo
+
+Se ofrecen solo el 31 de diciembre y el 1 de enero (hora de Argentina), en una fila aparte, y solo para mensajes. Después se siguen viendo donde quedaron y se pueden sacar.
+
+| Clave | Nombre | Qué hace |
+|---|---|---|
+| `brindis` | Brindis | Las copas se separan, chocan y saltan chispas |
+| `destape` | Destape | La botella tiembla y salta el corcho |
+| `fuegos` | Fuegos artificiales | Se abre uno grande y después uno chico |
+| `doce` | Las doce | La aguja llega a las 12 y el reloj suena |
+
+Son animadas. Cada archivo tiene el dibujo entero, separado en piezas (`<g id="…">`), y `brindis.svg#izquierda` muestra solo esa: así se mueven por separado desde `styles.css` con un solo archivo. En un mensaje se mueven dos veces al aparecer; en el selector, mientras está abierto. Con movimiento reducido quedan quietas.
+
 `chispa` y `gotas` se retiraron el 16/12/2026 (votación #346): no se pueden elegir, pero se siguen viendo donde ya estaban.
 
 ## Estilos explorados

@@ -18,6 +18,12 @@ export function isNochebuena() {
   return month === 12 && (day === 24 || day === 25);
 }
 
+/** Fin de año: el 31 de diciembre y el 1 de enero. El aviso de nuevo, la lluvia de estrellitas y sus reacciones. */
+export function isNewYear() {
+  const [, month, day] = todayInArgentina().split("-").map(Number);
+  return (month === 12 && day === 31) || (month === 1 && day === 1);
+}
+
 // Se pide una sola vez por carga de la app: el id no cambia mientras está abierta
 let groupRequest: Promise<string | null> | null = null;
 
