@@ -6,7 +6,7 @@ import { z } from "zod";
 import { DISTANCE_STEPS, NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { db, schema } from "../db/index.js";
 import { HAS_PLACE } from "../db/schema.js";
-import { boundingBox, distanceFilterKm, distanceLabel, snapToCell, visibleKm } from "../geo.js";
+import { boundingBox, CURRENT_LOCATION, distanceFilterKm, distanceLabel, snapToCell, STALE_LOCATION_HOURS, visibleKm } from "../geo.js";
 import { ageFrom, blurFor, firstPublicPhotos, imageUrl, thumbUrl, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { autoHiddenUsers } from "../moderation.js";
 import { isOnline } from "../realtime.js";
@@ -207,7 +207,7 @@ nearbyRoutes.get("/nearby", async (c) => {
   return c.json(await nearbyPage(c.get("profile")!, filtersSchema.parse(c.req.query())));
 });
 
-type Me = { userId: string; cellLat: number | null; cellLng: number | null; showDistance: boolean; hideExplicit?: boolean };
+type Me = { userId: string; cellLat: number | null; cellLng: number | null; showDistance: boolean; hideExplicit?: boolean; locationUpdatedAt?: Date | null };
 
 /** Una página de la grilla para `me`. Separada de la ruta para poder probarla sin sesión (ver nearby.test.ts). */
 export async function nearbyPage(me: Me, f: NearbyFilters) {
@@ -254,17 +254,20 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     const box = boundingBox(me.cellLat!, me.cellLng!, limitKm);
     conds.push(
       sql`p.show_distance = true`,
+      CURRENT_LOCATION,
       sql`p.cell_lat between ${box.minLat} and ${box.maxLat}`,
       sql`p.cell_lng between ${box.minLng} and ${box.maxLng}`,
     );
   }
 
+  // Quien tiene la ubicación vieja (ver hasStaleLocation en geo.ts) cuenta como sin ubicación: en la caja del filtro,
+  // en este orden y en las celdas que se traen.
   // Con ubicación, Postgres trae las más cercanas y no las que entraron más recientemente: si no, con muchas cuentas,
   // alguien a 2 km que no entra hace unos días quedaba afuera, y aparecía recién al achicar la lista con un filtro
   // (issue #404). Es una cuenta aproximada (plana, por celda) que solo elige quiénes entran; el orden exacto se hace
   // en memoria. Quien no muestra su distancia va al final, igual que abajo.
   const proximity = meHasLoc && me.showDistance
-    ? sql`(case when p.show_distance and p.cell_lat is not null and p.cell_lng is not null
+    ? sql`(case when p.show_distance and p.cell_lat is not null and p.cell_lng is not null and ${CURRENT_LOCATION}
         then power(p.cell_lat - ${me.cellLat}, 2) + power((p.cell_lng - ${me.cellLng}) * ${Math.cos((me.cellLat! * Math.PI) / 180)}, 2)
         end) asc nulls last,`
     : sql``;
@@ -277,7 +280,8 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     unlistedUsers(),
     db.select({ id: schema.favorite.favoriteId }).from(schema.favorite).where(eq(schema.favorite.userId, u.id)),
     db.execute(sql`
-      select p.user_id, p.cell_lat, p.cell_lng, p.show_distance, (extract(epoch from p.last_seen_at) * 1000)::float8 as seen
+      select p.user_id, case when ${CURRENT_LOCATION} then p.cell_lat end as cell_lat,
+        case when ${CURRENT_LOCATION} then p.cell_lng end as cell_lng, p.show_distance, (extract(epoch from p.last_seen_at) * 1000)::float8 as seen
         ${byNewest ? sql`, (select (extract(epoch from py.started_at) * 1000)::float8 from para_ya py where py.user_id = p.user_id) as posted` : sql``}
       from profile p
       where ${sql.join(conds, sql` and `)}
@@ -326,6 +330,8 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
   return {
     needLocation: false,
     hasLocation: meHasLoc,
+    // Mi ubicación no se actualiza hace rato: la pantalla me pide actualizarla (ver hasStaleLocation en geo.ts)
+    staleLocation: meHasLoc && me.locationUpdatedAt != null && now - me.locationUpdatedAt.getTime() > STALE_LOCATION_HOURS * 3_600_000,
     hasMore: nextOffset !== null,
     nextOffset,
     total: candidates.length,
