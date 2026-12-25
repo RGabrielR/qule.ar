@@ -15,7 +15,7 @@ import { env } from "../env.js";
 import { authorsFor, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { pushEnabled, pushTo, vapidPublicKey } from "../push.js";
 import { disconnectUser, emitToGroup, emitToGroupRoom, emitToUser } from "../realtime.js";
-import { deleteImage, groupAudioFile, isGroupAudioKey, readImage } from "../storage.js";
+import { deleteImage, groupAudioFile, isGroupAudioKey, readImage, readReportCapture } from "../storage.js";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { AUTO_DETAILS_PREFIX, autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, isUrgent, releaseEvidence, REMOVED_GROUP_DAYS } from "../moderation.js";
 import { canVerifyReportPhoto, reportPhotoRoutes, requireVerifiedPhotoAction } from "./reportPhotos.js";
@@ -230,6 +230,8 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
       photos: reportPhotoKeys(r, r.messageKind === "group" ? groupMsgs.get(r.messageId ?? "")?.photoKey : r.messageKind === "dm" ? directMsgs.get(r.messageId ?? "")?.photoKey : null).length,
       photoVerification: canVerifyPhotos && canVerifyReportPhoto(r, actor),
       photoEvidence: Boolean(r.captureKey || r.photoMatch),
+      // La captura que adjuntó quien reportó: "ver" si esta persona la puede abrir, "sin permiso" si solo sabe que está
+      capture: !r.captureKey ? null : canVerifyPhotos && canViewCapture(r, actor) ? "ver" : "sin permiso",
       urgent: isUrgent(r.reason) || Boolean(message?.hidden && r.status === "open"),
       targetAutoHidden: hidden.has(tid),
       // Varias personas la reportaron por lo mismo: si nadie lo revisa, se suspende sola en esta fecha
@@ -294,6 +296,35 @@ function reportPhotoKeys(r: typeof report.$inferSelect, messagePhoto?: string | 
   return keys.slice(0, MAX_REPORT_PHOTOS);
 }
 
+/** La foto pixelada según el nivel pedido, o nítida después del último. `clear` dice si se vio nítida. */
+async function pixelated(original: Buffer, requested: string | undefined, size: number) {
+  const level = Math.min(Math.max(Math.trunc(Number(requested) || 0), 0), PIXEL_LEVELS.length);
+  if (level < PIXEL_LEVELS.length) {
+    const blocks = PIXEL_LEVELS[level];
+    const small = await sharp(original).rotate().resize(blocks, blocks, { fit: "inside" }).toBuffer();
+    return { clear: false, bytes: await sharp(small).resize(480, 480, { fit: "inside", kernel: "nearest" }).webp({ quality: 70 }).toBuffer() };
+  }
+  return { clear: true, bytes: await sharp(original).rotate().resize(size, size, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer() };
+}
+
+/** Quien modera no abre la captura de un reporte que hizo, ni de uno sobre su propia cuenta. */
+function canViewCapture(r: typeof report.$inferSelect, actorId: string) {
+  return Boolean(r.captureKey) && !isMinorReason(r.reason) && r.reporterId !== actorId && r.targetUserId !== actorId;
+}
+
+// La captura que adjuntó quien reportó. Puede mostrar quién es, y eso el resto del equipo no lo ve: por eso pide también
+// el permiso Verificar fotos.
+adminRoutes.get("/admin/reports/:id/capture", requireAccess("reports"), requireAccess("photoVerification"), async (c) => {
+  c.header("Cache-Control", "no-store");
+  const actor = c.get("user").id;
+  const [r] = await db.select().from(report).where(eq(report.id, c.req.param("id")));
+  const original = r?.captureKey && canViewCapture(r, actor) ? await readReportCapture(r.captureKey) : null;
+  if (!r || !original) throw new HTTPException(404, { message: "Esa captura no está disponible" });
+  const { clear, bytes } = await pixelated(Buffer.from(original), c.req.query("nivel"), 2000);
+  if (clear) await logAction(actor, "Vio la captura adjunta a un reporte", r.id);
+  return c.body(new Uint8Array(bytes), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
+});
+
 adminRoutes.get("/admin/reports/:id/photos/:n", requireAccess("reports"), async (c) => {
   c.header("Cache-Control", "no-store");
   const [r] = await db.select().from(report).where(eq(report.id, c.req.param("id")));
@@ -307,17 +338,9 @@ adminRoutes.get("/admin/reports/:id/photos/:n", requireAccess("reports"), async 
   const key = reportPhotoKeys(r, m?.key)[Number(c.req.param("n"))];
   const original = key ? await readImage(key) : null;
   if (!original) throw new HTTPException(404, { message: "Esa foto ya no está" });
-  const level = Math.min(Math.max(Math.trunc(Number(c.req.query("nivel")) || 0), 0), PIXEL_LEVELS.length);
-  let out: Buffer;
-  if (level < PIXEL_LEVELS.length) {
-    const blocks = PIXEL_LEVELS[level];
-    const small = await sharp(original).rotate().resize(blocks, blocks, { fit: "inside" }).toBuffer();
-    out = await sharp(small).resize(480, 480, { fit: "inside", kernel: "nearest" }).webp({ quality: 70 }).toBuffer();
-  } else {
-    out = await sharp(original).rotate().resize(1080, 1080, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
-    await logAction(c.get("user").id, VIEWED_CLEAR, r.id);
-  }
-  return c.body(new Uint8Array(out), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
+  const { clear, bytes } = await pixelated(original, c.req.query("nivel"), 1080);
+  if (clear) await logAction(c.get("user").id, VIEWED_CLEAR, r.id);
+  return c.body(new Uint8Array(bytes), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
 });
 
 // Lo que el Registro anota cuando alguien de moderación mira las fotos de un reporte: es sobre moderación, no sobre la cuenta

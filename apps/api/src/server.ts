@@ -35,6 +35,7 @@ import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
+import { tagExistingGroups } from "./groupAutoTags.js";
 import { enableGroupPhotos } from "./groupPhotoRollout.js";
 import { sweepGroups } from "./groupCleanup.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
@@ -73,6 +74,10 @@ if (leader) {
   // Grupos que ya existían con nombres que ahora no se permiten: van a moderación (no se repite si ya se revisó)
   await scanExistingGroups().catch((e) => console.error("scanExistingGroups", e));
   setInterval(() => purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e)), 6 * 3_600_000).unref();
+  // Temas y zona de los grupos de antes: una sola vez y en segundo plano (ver groupAutoTags.ts)
+  void tagExistingGroups().then((n) => n && console.log(`Grupos con tema o zona nuevos: ${n}`))
+    .catch((e) => console.error("tagExistingGroups", e));
+
   // Grupos que quedaron sin nadie o sin mensajes hace 90 días: se cierran solos (avisando antes; ver groupCleanup.ts)
   const groupSweep = () => sweepGroups().then((n) => n && console.log(`Grupos cerrados por falta de uso: ${n}`))
     .catch((e) => console.error("sweepGroups", e));

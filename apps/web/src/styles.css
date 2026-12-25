@@ -784,6 +784,7 @@ button.photos__add:hover:not(:disabled) { border-color: var(--accent); color: va
 .inbox-filters__more { padding: 0 9px; }
 .inbox__more { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 16px 20px; text-align: center; }
 .glist { list-style: none; margin: 0; padding: 6px 0; }
+.glist__near { padding: 12px 16px 4px; }
 .glist__more { display: flex; justify-content: center; padding: 12px 16px 20px; }
 .gcard { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
 /* Mantener apretado un grupo de Mis grupos lo selecciona, como en Mensajes; el clic derecho abre el menú debajo de la fila */
@@ -1127,6 +1128,9 @@ a.gcard:active { background: var(--surface); }
 .rphoto { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); display: grid; place-items: center; cursor: zoom-in; }
 .rphoto:disabled { cursor: default; }
 .rphoto img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; user-select: none; -webkit-touch-callout: none; }
+/* Una captura hay que poder leerla: nítida ocupa todo el ancho, con su alto real */
+.rphoto--capture.rphoto--clear { grid-column: 1 / -1; aspect-ratio: auto; }
+.rphoto--capture.rphoto--clear img { height: auto; image-rendering: auto; }
 .rphoto__step { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); }
 .rcard__details { font-style: italic; color: var(--muted); }
 /* Pedido de revisión de una suspensión (pantalla de la cuenta suspendida y panel) */

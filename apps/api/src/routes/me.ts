@@ -12,7 +12,7 @@ import { db, schema } from "../db/index.js";
 import { aiOriginOf } from "../aiOrigin.js";
 import { ageFrom, mediaOut, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { syncGroupRoom } from "../realtime.js";
-import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, saveImage, saveVideo, videoEnabled, videoFile } from "../storage.js";
+import { deleteImage, MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, readImage, reportCapturesEnabled, saveImage, saveVideo, videoEnabled, videoFile } from "../storage.js";
 import { googleEnabled } from "../auth.js";
 import { env } from "../env.js";
 import { issueChallenge } from "../botCheck.js";
@@ -79,7 +79,7 @@ export const meRoutes = new Hono<AppEnv>();
 // passwordReset: sin mails configurados no ofrecemos recuperar la contraseña (en desarrollo sí: el mail sale por consola)
 meRoutes.get("/config", (c) => c.json({
   google: googleEnabled,
-  reportCapture: Boolean(albumWatermarkKey),
+  reportCapture: reportCapturesEnabled(),
   passwordReset: mailEnabled || process.env.NODE_ENV !== "production",
   // El grupo de Nochebuena compartida (ver features/awareness en la web). Sin él no sale el aviso ni los colores.
   nochebuenaGroup: nochebuenaGroupId(),

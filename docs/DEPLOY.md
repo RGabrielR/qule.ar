@@ -79,6 +79,10 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 `NOCHEBUENA_GROUP_ID` es el id del grupo de Nochebuena compartida (el que sale en la dirección, `/grupos/<id>`). Con él, el 24 y el 25 de diciembre (hora de Argentina) aparece el aviso "Nadie brinda solo" arriba de Gente, y ese grupo se ve con colores de Navidad del 20/12 al 6/1. El 24, 25, 31 y 1 además se entra sin que nadie acepte la solicitud (ver "Ingreso directo" en [MODERACION.md](MODERACION.md)). Fuera de esas fechas no cambia nada, así que se puede dejar puesta o borrarla después de Reyes.
 
+### Capturas en los reportes
+
+Al reportar a una persona se puede adjuntar una captura. Se guarda cifrada con `DATA_KEY`, en `report-captures/`. `REPORT_CAPTURES=off` lo apaga: las que ya estaban se siguen viendo.
+
 ### Links peligrosos en los chats
 
 En producción, el API baja cada 6 horas dos listas públicas de sitios de phishing ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)) y las guarda en `DATA_DIR/link-lists`. Al tocar un link de un chat, la web le pregunta al API si figura: si figura, no se abre. El link no sale del servidor ni se guarda. Ocupa unos 20 MB de memoria por proceso. `LINK_LISTS=off` lo apaga; `LINK_LISTS=on` lo prende fuera de producción. El servidor necesita salida a internet hacia esos dos sitios.

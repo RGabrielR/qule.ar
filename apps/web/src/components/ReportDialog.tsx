@@ -107,7 +107,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, in
                 <span>Adjuntá una captura (opcional)</span>
                 <input className="input" type="file" accept="image/jpeg,image/png,image/webp" disabled={state === "sending"}
                   onChange={(e) => setCapture(e.target.files?.[0] ?? null)} />
-                <span>Solo la ve el equipo autorizado de Moderación.</span>
+                <span>Solo la ve el equipo autorizado de Moderación. Si no querés que se sepa quién reporta, tapá tu nombre antes.</span>
               </label>
             )}
             {state === "error" && <p className="error" role="alert">{error || "No se pudo mandar el reporte. Probá de nuevo."}</p>}
