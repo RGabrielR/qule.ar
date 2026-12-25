@@ -3,7 +3,7 @@ import { inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db, schema } from "./db/index.js";
-import { boundingBox, distanceFilterKm, distanceLabel, visibleKm } from "./geo.js";
+import { boundingBox, CURRENT_LOCATION, distanceFilterKm, distanceLabel, visibleKm } from "./geo.js";
 import { ageFrom, firstPublicPhotos, thumbUrl } from "./lib.js";
 import { autoHiddenUsers } from "./moderation.js";
 import { parseNearbyFilters, profileFilterConds } from "./routes/nearby.js";
@@ -67,9 +67,10 @@ export async function inviteCandidates(me: Me, groupId: string, f: ReturnType<ty
   }
 
   // La misma cuenta que distanceKm (ver geo.ts), entre celdas. Es null si alguna de las dos personas escondió la
-  // distancia o no tiene ubicación: tampoco se usa para ordenar ni para filtrar.
+  // distancia, no tiene ubicación o la tiene vieja (ver hasStaleLocation en geo.ts): tampoco se usa para ordenar ni
+  // para filtrar.
   const km = hasLocation && me.showDistance
-    ? sql`case when p.show_distance then 2 * 6371 * asin(least(1, sqrt(
+    ? sql`case when p.show_distance and ${CURRENT_LOCATION} then 2 * 6371 * asin(least(1, sqrt(
         power(sin(radians(p.cell_lat - ${me.cellLat}::float8) / 2), 2)
         + cos(radians(${me.cellLat}::float8)) * cos(radians(p.cell_lat)) * power(sin(radians(p.cell_lng - ${me.cellLng}::float8) / 2), 2)))) end`
     : sql`null::float8`;
@@ -83,7 +84,8 @@ export async function inviteCandidates(me: Me, groupId: string, f: ReturnType<ty
   }
 
   const result = await db.execute(sql`
-    select p.user_id, p.cell_lat, p.cell_lng, p.show_distance, count(*) over ()::int as total
+    select p.user_id, case when ${CURRENT_LOCATION} then p.cell_lat end as cell_lat,
+      case when ${CURRENT_LOCATION} then p.cell_lng end as cell_lng, p.show_distance, count(*) over ()::int as total
     from profile p
     where ${sql.join(conds, sql` and `)}
     order by ${km} asc nulls last, p.last_seen_at desc, p.user_id
