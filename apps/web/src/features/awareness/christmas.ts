@@ -6,7 +6,7 @@ export function todayInArgentina() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
 }
 
-/** Del 20 de diciembre al 6 de enero (Reyes), en hora de Argentina: el gorro en la "q" y los colores del grupo. */
+/** Del 20 de diciembre al 6 de enero (Reyes), en hora de Argentina: el gorro en la "q" (el 31 y el 1, una galera) y los colores del grupo. */
 export function isChristmasSeason() {
   const [, month, day] = todayInArgentina().split("-").map(Number);
   return (month === 12 && day >= 20) || (month === 1 && day <= 6);
@@ -16,6 +16,12 @@ export function isChristmasSeason() {
 export function isNochebuena() {
   const [, month, day] = todayInArgentina().split("-").map(Number);
   return month === 12 && (day === 24 || day === 25);
+}
+
+/** Fin de año: el 31 de diciembre y el 1 de enero. El aviso de nuevo, la lluvia de estrellitas y sus reacciones. */
+export function isNewYear() {
+  const [, month, day] = todayInArgentina().split("-").map(Number);
+  return (month === 12 && day === 31) || (month === 1 && day === 1);
 }
 
 // Se pide una sola vez por carga de la app: el id no cambia mientras está abierta

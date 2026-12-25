@@ -68,6 +68,16 @@ test("El nombre lleva gorro de Papá Noel del 20/12 al 6/1", async ({ page }) =>
   await page.clock.setFixedTime(new Date("2026-12-20T03:00:00Z"));
   await page.goto("/");
   await expect(page.locator(".wordmark__hat")).toBeVisible();
+  const christmasHat = await page.locator(".wordmark__hat").getAttribute("src");
+  // El 31 y el 1, una galera
+  await page.clock.setFixedTime(new Date("2026-12-31T03:00:00Z"));
+  await page.reload();
+  await expect(page.locator(".wordmark__hat")).toBeVisible();
+  expect(await page.locator(".wordmark__hat").getAttribute("src")).not.toBe(christmasHat);
+  await page.screenshot({ path: test.info().outputPath("galera.png") });
+  await page.clock.setFixedTime(new Date("2027-01-02T03:00:00Z"));
+  await page.reload();
+  await expect(page.locator(".wordmark__hat")).toHaveAttribute("src", christmasHat!);
   await page.clock.setFixedTime(new Date("2027-01-07T03:00:00Z"));
   await page.reload();
   await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();

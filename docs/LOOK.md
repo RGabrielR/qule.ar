@@ -80,6 +80,10 @@ No hay modo claro "blanco": rompería lo discreto de la app. Hay dos oscuros:
 
 Se elige en **Yo → Configuración → Apariencia** y se guarda en el dispositivo. Solo cambian los colores de la tabla de arriba: el acento y los colores de estado son los mismos. Para sumar un tema se agrega en `themes` (`packages/brand`) con los mismos siete colores.
 
+### Las fiestas
+
+El grupo "Nadie brinda solo" y su aviso cambian de colores con una clase, igual en los dos temas: `.navidad` (rojo y verde pino) y `.anio-nuevo` (noche violeta y dorado champán, el 31/12 y el 1/1). Pisan el fondo, el acento y los bordes de siempre, y suman `--festive-soft` y `--festive-line` para lo secundario. `--star` es el color de las estrellitas y `--firework-*` los de los fuegos artificiales de las 12. Están en `packages/brand`.
+
 ## Tipografía
 
 - **Bricolage Grotesque** (`var(--display)`, 800) para el logo en texto y los títulos grandes.
@@ -104,7 +108,7 @@ Tamaños (`font-size: var(--…)`):
 - **Sombras**: `--shadow-pop` (menús, toasts, carteles flotantes), `--shadow-icon` (íconos sobre fotos, con `filter: drop-shadow()`), `--shadow-ring-ok` (el puntito de en línea).
 - **Logo en texto** (`Wordmark`): `--logo-cream` (`#f9eee2`) para el nombre y `--logo-gradient` (el degradé del mate) para ".ar", igual que en [`docs/marca`](marca/README.md). Solo para el logo: no se usan en botones ni en textos.
 - **Desenfoque de fotos explícitas** (`filter: blur(var(--…))`): `--explicit-blur-tile` 16 px en la grilla, `--explicit-blur-cover` 28 px en la portada del perfil, `--explicit-blur-avatar` 6 px en las fotitos redondas (chat general, mensajes, grupos). Es el único `blur` permitido en `filter`; la foto se agranda un poco (`scale(1.2)`) para que no se vean los bordes.
-- **Capas** (`z-index: var(--z-…)`), de abajo hacia arriba: `raised` · `sticky` · `menu` · `sheet` · `toast` · `viewer` · `lightbox`.
+- **Capas** (`z-index: var(--z-…)`), de abajo hacia arriba: `behind` (adornos detrás del contenido, dentro de un contenedor con `isolation: isolate`) · `raised` · `sticky` · `menu` · `sheet` · `toast` · `viewer` · `lightbox`.
 - La grilla de gente es de fotos cuadradas, sin espacio entre ellas, con el nombre y el estado encima.
 
 ## Movimiento
@@ -122,6 +126,7 @@ Las animaciones hacen que la app se sienta fluida, como una app instalada y no c
 - **Avisos:** suben (`rise-in`) o bajan desde arriba (`drop-in`). **Contadores:** `pop-in` al aparecer o cambiar.
 - **Listas:** `useArrival` (`components/useArrival.ts`) y la clase `.arrive`; fotos con `photoAppear` (`components/photoAppear.ts`) o `<Avatar appear>`; esperas con `components/Skeleton.tsx`.
 - Para esperar a que termine una animación desde TS: `motionMs("--dur-base")` (`src/motion.ts`), nunca milisegundos escritos a mano.
+- **Reacciones animadas y adornos de las fiestas:** una vuelta dura `--dur-reaction` y tiene un descanso. En un mensaje se mueven dos veces y paran; solo el selector sigue. Las estrellitas de Año Nuevo tardan `--dur-star-fall` en cruzar la pantalla: son fondo, no tienen que llamar la atención. La lluvia corta por delante (`--dur-star-shower`) es solo para dos momentos: las 12 (`--dur-midnight` dura el saludo, con fuegos artificiales de `--dur-firework` sin destellos de pantalla completa) y un Brindis, y por los ajenos cae como mucho una cada 30 segundos.
 - Solo `transform`, `scale` y `opacity`. Nada de `scale(0)`: lo que aparece arranca de 0,85 o más.
 - Con movimiento reducido (`prefers-reduced-motion`), todo pasa a fundidos simples.
 - Lo que se repite muchas veces por minuto (escribir, pasar fotos rápido) no se anima o se anima casi nada.
