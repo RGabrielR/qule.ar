@@ -34,6 +34,7 @@ import { ConversationHeaderMenu } from "../features/messages/ConversationHeaderM
 import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
+import { ToastShower } from "../features/awareness/ToastShower";
 
 function addMessage(list: Dm[], message: Dm) {
   return list.some((m) => m.id === message.id) ? list : [...list, message].sort(compareDmOrder);
@@ -430,6 +431,7 @@ function ConversationThread({ id }: { id: string }) {
 
   return (
     <div className="chat">
+      <ToastShower key={id} messages={messages} myId={myId} />
       <header className="topbar topbar--thread topbar--linked">
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         {other && (

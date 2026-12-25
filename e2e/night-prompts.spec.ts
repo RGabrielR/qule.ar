@@ -173,7 +173,7 @@ test("El 24 hay consigna desde que abre el ingreso, también de día", () => {
 
 test("El 31 y el 1 hay consigna todo el día, y a las 12 brinda por el año nuevo", () => {
   for (const [at, id] of [
-    ["2026-12-31T00:00", "cabala"], ["2026-12-31T11:59", "cabala"], ["2026-12-31T12:00", "cancion-2026"], ["2026-12-31T23:59", "copa"],
+    ["2026-12-31T00:00", "cabala"], ["2026-12-31T11:59", "cabala"], ["2026-12-31T12:00", "cancion-2026"], ["2026-12-31T19:00", "mascotas"], ["2026-12-31T23:59", "copa"],
     ["2027-01-01T00:00", "anio-nuevo"], ["2027-01-01T01:00", "deseo"], ["2027-01-01T23:59", "primer-dia"],
   ]) {
     expect(nightPromptAt(Date.parse(`${at}:00-03:00`)).prompt?.id).toBe(id);

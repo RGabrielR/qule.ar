@@ -113,3 +113,108 @@ test("Las de Año Nuevo no se mandan como toque", async ({ page, baseURL }) => {
   expect((await send("brindis")).status()).toBe(400);
   await expect(await send("fuego")).toBeOK();
 });
+
+const care = (page: Page) => page.getByRole("region", { name: "Si salís esta noche" });
+
+for (const theme of ["oscuro", "penumbra"]) {
+  test(`Las 12: cuenta regresiva, saludo, y se va solo (${theme}, 375 px)`, async ({ page, baseURL }) => {
+    await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
+    await page.clock.install({ time: new Date("2027-01-01T02:49:00Z") }); // 23:49 del 31 en Buenos Aires
+    await logIn(page, await createAccount(baseURL!, "Andrea Año Nuevo"));
+    const id = await createGroup(page, baseURL!);
+    await withGroup(page, id);
+    await openGroup(page, id);
+    const count = page.getByRole("timer");
+    await expect(page.locator(".chat.anio-nuevo")).toBeVisible();
+    await expect(count).toHaveCount(0);
+
+    await page.clock.pauseAt(new Date("2027-01-01T02:58:55Z"));
+    await expect(count).toContainText("Faltan 1:05 para las 12");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.screenshot({ path: test.info().outputPath(`cuenta-${theme}.png`) });
+    // Sigue a la vista mientras se escribe, y lo escrito no se pierde a las 12
+    const field = page.getByRole("textbox", { name: /^Mensaje para #/ });
+    await field.fill("¡Feliz");
+    await expect(count).toBeInViewport({ ratio: 1 });
+
+    await page.clock.runFor(65_000);
+    await expect(page.getByRole("status").filter({ hasText: "¡Feliz 2027!" })).toBeVisible();
+    await expect(page.locator(".star-shower")).toBeAttached();
+    await expect(page.locator(".midnight-party .fireworks")).toBeAttached();
+    await expect(count).toHaveCount(0);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("¡Feliz");
+    await page.screenshot({ path: test.info().outputPath(`las-doce-${theme}.png`) });
+
+    await page.clock.runFor(61_000);
+    await expect(page.locator(".midnight-party")).toHaveCount(0);
+    await expect(page.locator(".star-shower")).toHaveCount(0);
+    await expect(page.locator(".falling-stars")).toBeAttached();
+  });
+
+  test(`Cuidados para la noche del 31: de 22 a 8 (${theme}, 375 px)`, async ({ page, baseURL }) => {
+    await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
+    const at = async (time: string) => {
+      await page.clock.setFixedTime(new Date(time));
+      await page.reload();
+      await expect(page.getByRole("button", { name: /^Filtros/ })).toBeVisible();
+    };
+    await page.clock.setFixedTime(new Date("2027-01-01T00:59:00Z")); // 21:59 del 31 en Buenos Aires
+    await logIn(page, await createAccount(baseURL!, "Andrea Año Nuevo"));
+    await expect(page.getByRole("button", { name: /^Filtros/ })).toBeVisible();
+    await expect(care(page)).toHaveCount(0);
+
+    await at("2027-01-01T01:00:00Z");
+    await expect(care(page).getByText("hasta 72 horas después")).toBeHidden();
+    await care(page).getByText("Si salís esta noche, cuidate").click();
+    await expect(care(page).getByText("hasta 72 horas después")).toBeVisible();
+    await expect(care(page).getByRole("link", { name: "Más información" })).toHaveAttribute("href", /^https:\/\/www\.argentina\.gob\.ar\//);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.screenshot({ path: test.info().outputPath(`cuidados-${theme}.png`) });
+
+    await at("2027-01-01T11:00:00Z"); // 8:00 del 1
+    await expect(care(page)).toHaveCount(0);
+
+    await at("2027-01-01T05:00:00Z");
+    await care(page).getByText("Si salís esta noche, cuidate").click();
+    await care(page).getByRole("button", { name: "Cerrar" }).click();
+    await at("2027-01-01T05:01:00Z");
+    await expect(care(page)).toHaveCount(0);
+  });
+}
+
+test("Brindis contagia: caen estrellitas con el de otra persona, no con los que ya estaban", async ({ page, browser, baseURL }) => {
+  await page.clock.setFixedTime(new Date("2027-01-01T03:30:00Z"));
+  await logIn(page, await createAccount(baseURL!, "Andrea Año Nuevo"));
+  const id = await createGroup(page, baseURL!);
+  const sent = await page.request.post(`/api/groups/${id}/messages`, { data: { body: "Salud" }, headers: { Origin: baseURL! } });
+  await expect(sent).toBeOK();
+  const messageId = (await sent.json()).message.id as string;
+
+  const other = await browser.newContext({ baseURL });
+  try {
+    const guest = await other.newPage();
+    await logIn(guest, await createAccount(baseURL!, "Beto Año Nuevo"));
+    const headers = { Origin: baseURL! };
+    await expect(await guest.request.post(`/api/groups/${id}/requests`, { data: {}, headers })).toBeOK();
+    const { items } = await (await page.request.get(`/api/groups/${id}/requests`)).json() as { items: { id: string }[] };
+    await expect(await page.request.post(`/api/groups/${id}/requests/${items[0].id}/accept`, { headers })).toBeOK();
+    const react = async (kind: string) => expect(await guest.request.put(`/api/reactions/group/${messageId}`, { data: { kind }, headers })).toBeOK();
+    const message = page.locator(".gmsg", { hasText: "Salud" });
+
+    await openGroup(page, id);
+    await page.waitForTimeout(500); // que el socket termine de conectarse
+    await react("fuego");
+    await expect(message.getByRole("button", { name: /^Fuego: 1/ })).toBeVisible();
+    await expect(page.locator(".star-shower")).toHaveCount(0);
+    await react("brindis");
+    await expect(message.getByRole("button", { name: /^Brindis: 1/ })).toBeVisible();
+    await expect(page.locator(".star-shower")).toBeAttached();
+
+    await page.reload();
+    await expect(message.getByRole("button", { name: /^Brindis: 1/ })).toBeVisible();
+    await expect(page.locator(".star-shower")).toHaveCount(0);
+  } finally {
+    await other.close();
+  }
+});

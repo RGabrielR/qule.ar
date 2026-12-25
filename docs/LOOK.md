@@ -82,7 +82,7 @@ Se elige en **Yo → Configuración → Apariencia** y se guarda en el dispositi
 
 ### Las fiestas
 
-El grupo "Nadie brinda solo" y su aviso cambian de colores con una clase, igual en los dos temas: `.navidad` (rojo y verde pino) y `.anio-nuevo` (noche violeta y dorado champán, el 31/12 y el 1/1). Pisan el fondo, el acento y los bordes de siempre, y suman `--festive-soft` y `--festive-line` para lo secundario. `--star` es el color de las estrellitas. Están en `packages/brand`.
+El grupo "Nadie brinda solo" y su aviso cambian de colores con una clase, igual en los dos temas: `.navidad` (rojo y verde pino) y `.anio-nuevo` (noche violeta y dorado champán, el 31/12 y el 1/1). Pisan el fondo, el acento y los bordes de siempre, y suman `--festive-soft` y `--festive-line` para lo secundario. `--star` es el color de las estrellitas y `--firework-*` los de los fuegos artificiales de las 12. Están en `packages/brand`.
 
 ## Tipografía
 
@@ -126,7 +126,7 @@ Las animaciones hacen que la app se sienta fluida, como una app instalada y no c
 - **Avisos:** suben (`rise-in`) o bajan desde arriba (`drop-in`). **Contadores:** `pop-in` al aparecer o cambiar.
 - **Listas:** `useArrival` (`components/useArrival.ts`) y la clase `.arrive`; fotos con `photoAppear` (`components/photoAppear.ts`) o `<Avatar appear>`; esperas con `components/Skeleton.tsx`.
 - Para esperar a que termine una animación desde TS: `motionMs("--dur-base")` (`src/motion.ts`), nunca milisegundos escritos a mano.
-- **Reacciones animadas y adornos de las fiestas:** una vuelta dura `--dur-reaction` y tiene un descanso. En un mensaje se mueven dos veces y paran; solo el selector sigue. Las estrellitas de Año Nuevo tardan `--dur-star-fall` en cruzar la pantalla: son fondo, no tienen que llamar la atención.
+- **Reacciones animadas y adornos de las fiestas:** una vuelta dura `--dur-reaction` y tiene un descanso. En un mensaje se mueven dos veces y paran; solo el selector sigue. Las estrellitas de Año Nuevo tardan `--dur-star-fall` en cruzar la pantalla: son fondo, no tienen que llamar la atención. La lluvia corta por delante (`--dur-star-shower`) es solo para dos momentos: las 12 (`--dur-midnight` dura el saludo, con fuegos artificiales de `--dur-firework` sin destellos de pantalla completa) y un Brindis, y por los ajenos cae como mucho una cada 30 segundos.
 - Solo `transform`, `scale` y `opacity`. Nada de `scale(0)`: lo que aparece arranca de 0,85 o más.
 - Con movimiento reducido (`prefers-reduced-motion`), todo pasa a fundidos simples.
 - Lo que se repite muchas veces por minuto (escribir, pasar fotos rápido) no se anima o se anima casi nada.

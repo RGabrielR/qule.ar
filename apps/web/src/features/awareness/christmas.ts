@@ -6,7 +6,7 @@ export function todayInArgentina() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
 }
 
-/** Del 20 de diciembre al 6 de enero (Reyes), en hora de Argentina: el gorro en la "q" y los colores del grupo. */
+/** Del 20 de diciembre al 6 de enero (Reyes), en hora de Argentina: el gorro en la "q" (el 31 y el 1, una galera) y los colores del grupo. */
 export function isChristmasSeason() {
   const [, month, day] = todayInArgentina().split("-").map(Number);
   return (month === 12 && day >= 20) || (month === 1 && day <= 6);

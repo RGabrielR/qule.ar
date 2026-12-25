@@ -219,6 +219,12 @@ export const motion = {
   "dur-reaction": "2s",
   /** Lo que tarda una estrellita en cruzar la pantalla (Año Nuevo). Es fondo: tiene que ser lento. */
   "dur-star-fall": "16s",
+  /** La lluvia corta: a las 12 y cuando alguien reacciona con Brindis. */
+  "dur-star-shower": "3s",
+  /** El "¡Feliz 2027!" de las 12: aparece, se queda y se va. */
+  "dur-midnight": "8s",
+  /** Cada fuego artificial de las 12: sube, se abre y se apaga. */
+  "dur-firework": "2.2s",
   /** Separación entre elementos que entran escalonados. */
   stagger: "35ms",
   /** Pulso de los esqueletos mientras se espera (una ida; vuelve con `alternate`). */
@@ -368,6 +374,13 @@ function newYearVars(): Record<string, string> {
     "surface-3": "#2b2249",
     line: "#362c57",
     star: newYear.gold2,
+    // Los fuegos artificiales de las 12: de colores, y claros para que se vean sobre la noche
+    "firework-red": "#ff5a6e",
+    "firework-orange": "#ff9d47",
+    "firework-green": "#5fe3a1",
+    "firework-blue": "#5cc8ff",
+    "firework-violet": "#b79bff",
+    "firework-pink": "#ff7fd0",
     "festive-soft": alpha(newYear.violet, 0.24),
     "festive-line": alpha(newYear.violet, 0.45),
   };

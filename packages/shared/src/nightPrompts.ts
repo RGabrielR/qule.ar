@@ -108,6 +108,11 @@ export const NIGHT_PROMPTS: NightPrompt[] = [
     hint: "Grande o chiquito, vale igual.",
   },
   {
+    id: "mascotas", startsAt: "2026-12-31T19:00:00-03:00", title: "Consigna de las 19 h",
+    question: "¿Cómo la pasa tu mascota con los petardos?",
+    hint: "Si tenés un truco para que esté más tranquila, contalo.",
+  },
+  {
     id: "con-quien-31", startsAt: "2026-12-31T20:00:00-03:00", title: "Consigna de las 20 h",
     question: "¿Con quién brindás hoy?",
     hint: "Si no tenés con quién, brindamos acá.",

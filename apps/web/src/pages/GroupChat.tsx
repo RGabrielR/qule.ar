@@ -45,6 +45,8 @@ import { WrappedPoll } from "../features/wrapped/WrappedPoll";
 import { isChristmasSeason, isNewYear, useNochebuenaGroup } from "../features/awareness/christmas";
 import { ChristmasLights } from "../features/awareness/ChristmasLights";
 import { FallingStars } from "../features/awareness/FallingStars";
+import { MidnightMoment } from "../features/awareness/MidnightMoment";
+import { ToastShower } from "../features/awareness/ToastShower";
 import { HelpLine } from "../features/awareness/HelpLine";
 import { isPromptQuote, promptQuoteId } from "@mortero/shared/nightPrompts";
 import { NightPromptCard } from "../features/awareness/NightPromptCard";
@@ -826,6 +828,8 @@ function GroupChatThread({ id }: { id: string }) {
         />
       </header>
       {christmas && !newYear && <ChristmasLights />}
+      {newYear && <MidnightMoment />}
+      <ToastShower key={id} messages={messages} myId={me?.user.id} />
 
       <div className={`page__body ${enter}`}>
       {info.isGeneral && <WrappedPoll />}
