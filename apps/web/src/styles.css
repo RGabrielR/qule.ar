@@ -1267,6 +1267,8 @@ button.quote:hover { background: var(--surface-3); }
   animation: rise-in var(--dur-base) var(--ease-out) backwards;
 }
 .shell:has(.invite-sheet) > .notify-banner { visibility: hidden; }
+/* Con una tanda de fotos sin mandar, abajo va la barra para mandarla */
+.shell:has(.explicit-reviews__bar) > .notify-banner { visibility: hidden; }
 .notify-banner__text { flex: 1; display: grid; gap: 2px; min-width: 0; }
 /* Los textos legales se tienen que poder abrir antes de aceptar: que se note que son links */
 .notify-banner__text a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
@@ -1591,7 +1593,26 @@ html:has(.legal) { overscroll-behavior: none; }
 .explicit-note__label svg { width: 13px; height: 13px; }
 .explicit-note__ask { font-size: var(--text-2xs); padding: 2px; }
 .explicit-reviews__help { padding: 12px 16px 0; }
-.explicit-reviews__photo { position: relative; aspect-ratio: 4 / 5; max-width: 240px; width: 100%; border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-2); }
+.explicit-reviews__done { padding: 12px 16px 0; color: var(--ok); }
+.explicit-reviews__done:empty { padding: 0; }
+.explicit-reviews__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 16px 0; }
+.explicit-reviews__tools h2 { margin: 0; font-size: var(--text-lg); }
+.explicit-reviews__rest { display: flex; align-items: center; gap: 8px; width: 100%; }
+.explicit-reviews__rest span { margin-right: auto; }
+.explicit-reviews__grid { list-style: none; margin: 0; padding: 12px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.explicit-reviews__item { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); }
+.explicit-reviews__item--marked { border-color: var(--accent); }
+.explicit-reviews__reveal { position: absolute; inset: auto 8px 8px; gap: 6px; background: var(--scrim); border-color: var(--on-media-dim); color: var(--on-media); }
+.explicit-reviews__reveal:hover:not(:disabled) { background: var(--scrim-strong); }
+.explicit-reviews__answer { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.explicit-reviews__answer .btn { min-width: 0; padding: 0; }
+.explicit-reviews__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explicit-reviews__report { align-self: flex-start; margin-top: auto; }
+/* Pegada al borde: compensa el aire que .page deja abajo */
+.explicit-reviews__bar { position: sticky; bottom: -24px; margin: 12px 0 -24px; z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--line); }
+.explicit-reviews__bar p:not(.explicit-reviews__error) { margin-right: auto; display: flex; flex-direction: column; }
+.explicit-reviews__error { width: 100%; color: var(--danger); }
+.explicit-reviews__photo { position: relative; aspect-ratio: 4 / 5; width: 100%; border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-2); }
 .explicit-reviews__photo img { width: 100%; height: 100%; object-fit: cover; }
 /* Cuánto falta para calibrar el modelo con las decisiones de moderación */
 .explicit-reviews__calibration { margin: 12px 16px 0; display: flex; flex-direction: column; gap: 6px; }
