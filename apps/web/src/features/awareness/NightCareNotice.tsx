@@ -43,7 +43,7 @@ export function NightCareNotice() {
         <div className="hiv-day__text">
           <ul className="hiv-day__list muted small">
             <li>Contale a alguien de confianza <b>dónde vas a estar</b>.</li>
-            <li>Si tomaste, volvé con alguien que no haya tomado.</li>
+            <li>Si tomaste, <b>no manejes</b>: volvé con alguien que no haya tomado.</li>
             <li>Llevá forros. Si no usaste o se rompió, existe la <b>PEP</b>: es gratis y se pide en la guardia de un hospital público, cuanto antes y hasta 72 horas después.</li>
           </ul>
           <div className="hiv-day__actions">

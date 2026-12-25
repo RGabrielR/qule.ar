@@ -168,6 +168,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(care(page).getByText("hasta 72 horas después")).toBeHidden();
     await care(page).getByText("Si salís esta noche, cuidate").click();
     await expect(care(page).getByText("hasta 72 horas después")).toBeVisible();
+    await expect(care(page)).toContainText("Si tomaste, no manejes: volvé con alguien que no haya tomado.");
     await expect(care(page).getByRole("link", { name: "Más información" })).toHaveAttribute("href", /^https:\/\/www\.argentina\.gob\.ar\//);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     await page.screenshot({ path: test.info().outputPath(`cuidados-${theme}.png`) });
