@@ -1,5 +1,5 @@
 {
-  "id": "1aec19ad-9cde-44e3-a6ff-d1271d2ea07b",
+  "id": "56bea69b-607a-4e0f-9040-1418631d09ef",
   "prevId": "baf89150-4d8c-4993-8815-a26e2fa0624a",
   "version": "7",
   "dialect": "postgresql",
@@ -1194,12 +1194,6 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
-        "topics_set_at": {
-          "name": "topics_set_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "owner_id": {
           "name": "owner_id",
           "type": "text",
@@ -1234,6 +1228,13 @@
         },
         "audio_uploads_paused": {
           "name": "audio_uploads_paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "direct_entry_paused": {
+          "name": "direct_entry_paused",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -1274,12 +1275,6 @@
         "removed_reason": {
           "name": "removed_reason",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "alone_warned_at": {
-          "name": "alone_warned_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

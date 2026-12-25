@@ -1,4 +1,4 @@
-import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, isMinorReason } from "@mortero/shared/reports";
+import { REPORT_DETAILS_MAX, reportDetailsMin, isMinorReason } from "@mortero/shared/reports";
 import { isSuspended } from "../suspensionStatus.js";
 import { DM_EVENTS, INBOX_LIMIT, READ_RECEIPT_LIMIT, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notExists, or, sql, type SQLWrapper } from "drizzle-orm";
@@ -9,7 +9,7 @@ import { z } from "zod";
 import { aiOriginOf, aiOut, type AiOrigin } from "../aiOrigin.js";
 import { db, schema } from "../db/index.js";
 import {
-  ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv, type ReactionSummary,
+  ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, isUnavailable, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv, type ReactionSummary,
 } from "../lib.js";
 import { emitToGroupRoom, emitToUser, isOnline } from "../realtime.js";
 import { distanceLabel, visibleKm } from "../geo.js";
@@ -357,6 +357,8 @@ socialRoutes.post("/conversations", async (c) => {
   const [existing] = await db.select({ id: conversation.id }).from(conversation)
     .where(and(eq(conversation.userA, key.userA), eq(conversation.userB, key.userB)));
   if (existing) return c.json({ id: existing.id });
+  // Con una cuenta suspendida la charla que ya había se puede seguir leyendo, pero no se abre una nueva
+  if (isSuspended(p)) throw new HTTPException(404, { message: "Perfil no disponible" });
   await limit(me.id, "newChat");
   await db.insert(conversation).values({ id: newId(), ...key }).onConflictDoNothing();
   const [conv] = await db
@@ -370,11 +372,12 @@ socialRoutes.get("/conversations/:id", async (c) => {
   const me = c.get("user");
   const { conv, otherId } = await myConversation(c.req.param("id"), me.id);
   if (await isBlocked(me.id, otherId)) return c.notFound();
-  const [authors, [settings]] = await Promise.all([
+  const [authors, [settings], unavailable] = await Promise.all([
     authorsFor([otherId], { presence: true }),
     db.select({ muted: conversationSettings.muted }).from(conversationSettings).where(settingsFor(me.id, conv.id)),
+    isUnavailable(otherId),
   ]);
-  return c.json({ id: conv.id, other: authors.get(otherId), muted: settings?.muted ?? false });
+  return c.json({ id: conv.id, other: authors.get(otherId), muted: settings?.muted ?? false, ...(unavailable && { unavailable }) });
 });
 
 socialRoutes.put("/conversations/:id/notifications", async (c) => {
@@ -485,6 +488,8 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
     const [message] = await serializeDms([existing]);
     return c.json({ ...message, ...senderKey(existing, me.id), canOpenLinks: canOpenLinks(existing.createdAt, me.createdAt) });
   }
+  // Va después de buscar el mensaje repetido: si ya se había guardado, el reintento recibe esa confirmación
+  if (await isUnavailable(otherId)) throw new HTTPException(404, { message: "Este perfil no está disponible." });
   const multipart = (c.req.header("content-type") ?? "").includes("multipart/form-data");
   let body: string | null = null;
   let photoKey: string | null = null;
@@ -725,15 +730,17 @@ socialRoutes.post("/reports", async (c) => {
       userId: z.string().optional(),
       groupId: z.string().optional(),
       reason: z.enum(REPORT_REASONS),
-      details: z.string().trim().min(REPORT_DETAILS_MIN).max(REPORT_DETAILS_MAX),
+      details: z.string().trim().max(REPORT_DETAILS_MAX),
       messageId: z.string().optional(),
       messageKind: z.enum(["group", "dm"]).optional(),
     })
     .safeParse(body);
+  const tooShort = (reason: string) => new HTTPException(400, { message: `Contanos qué pasó, con al menos ${reportDetailsMin(reason)} caracteres` });
   if (!r.success) {
     const badReason = r.error.issues.some((issue) => issue.path[0] === "reason");
-    throw new HTTPException(400, { message: badReason ? "Elegí un motivo" : `Contanos qué pasó, con al menos ${REPORT_DETAILS_MIN} caracteres` });
+    throw badReason ? new HTTPException(400, { message: "Elegí un motivo" }) : tooShort(String(body?.reason));
   }
+  if (r.data.details.length < reportDetailsMin(r.data.reason)) throw tooShort(r.data.reason);
   const { userId: maybeUser, groupId, ...rest } = r.data;
 
   if (file !== undefined) {

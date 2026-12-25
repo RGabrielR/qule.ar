@@ -1,6 +1,6 @@
 import { MINOR_REASONS, URGENT_REASONS, isMinorReason } from "@mortero/shared/reports";
 import { GENERAL_PACE_SECONDS, GENERAL_PACES } from "@mortero/shared/generalPace";
-import { formatSuspensionHours, MAX_SUSPENSION_AMOUNT, SUSPENSION_UNITS, type SuspensionDuration } from "@mortero/shared/suspension";
+import { formatSuspensionHours, isShortSuspension, MAX_SUSPENSION_AMOUNT, SHORT_SUSPENSION_DAYS, SUSPENSION_UNITS, type SuspensionDuration } from "@mortero/shared/suspension";
 import { DM_EVENTS } from "@mortero/shared/realtime";
 // Notificaciones push y panel de moderación.
 import { and, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
@@ -20,7 +20,7 @@ import { serveRangedMedia } from "../rangedMedia.js";
 import { AUTO_DETAILS_PREFIX, autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, isUrgent, releaseEvidence, REMOVED_GROUP_DAYS } from "../moderation.js";
 import { canVerifyReportPhoto, reportPhotoRoutes, requireVerifiedPhotoAction } from "./reportPhotos.js";
 import { removeGroup } from "./groups.js";
-import { alertKey, dismissableReportsBy, mutedReporterList, mutedReporters, REPORT_SPAM_IGNORED, REPORTS_MUTED, REPORTS_UNMUTED, reportSpamAlerts, resolveAlert, resolveMuted } from "../reportSpam.js";
+import { alertKey, dismissableReportsBy, mutedReporterList, mutedReporters, REPORT_SPAM_IGNORED, reportCounts, REPORTS_MUTED, REPORTS_UNMUTED, reportSpamAlerts, resolveAlert, resolveMuted } from "../reportSpam.js";
 import { AUTO_SUSPENDED, pendingAutoSuspensions } from "../autoSuspend.js";
 import { keepEvidence, purgeSuspendedContent } from "../suspension.js";
 import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatus.js";
@@ -635,6 +635,7 @@ adminRoutes.get("/admin/reports/:id/audio-evidence", requireAccess("reports"), a
 
 // Suspensión preventiva: quien tiene solo el permiso Reportes puede suspender ante un reporte abierto por menor de edad,
 // para no dejar la cuenta activa hasta que aparezca alguien con Suspensiones. Después otra persona la confirma o la levanta.
+// Ante cualquier otro reporte abierto, puede hacer una suspensión corta: vence sola y no borra contenido (ver suspendAccount).
 // Se marca en el registro (sin migración): está pendiente si la última de estas acciones sobre la cuenta es la preventiva.
 type StaffUser = Parameters<typeof accessFor>[0] & { id: string };
 const SUSPENDED = "Suspendió una cuenta";
@@ -676,12 +677,16 @@ adminRoutes.post("/admin/users/:id/suspend", requireAccess("sanctions", "reports
 async function suspendAccount(admin: StaffUser, target: string, reason: string, duration?: SuspensionDuration | null, photoReportId?: string) {
   if (target === admin.id) throw new HTTPException(400, { message: "No podés suspenderte a vos" });
   const mine = await accessFor(admin);
-  const preventive = !mine.includes("sanctions");
+  // Con el permiso Reportes: sin plazo es la preventiva; con plazo, una suspensión corta
+  const full = mine.includes("sanctions");
+  const preventive = !full && !duration;
+  if (!full && duration && !isShortSuspension(duration)) {
+    throw new HTTPException(403, { message: `Con el permiso Reportes podés suspender hasta ${SHORT_SUSPENSION_DAYS} días. Si hace falta más, dejá el reporte abierto para alguien con el permiso Suspensiones` });
+  }
   if (preventive) {
-    if (duration) throw new HTTPException(403, { message: "La suspensión preventiva queda pendiente de revisión" });
     const [minor] = await db.select({ id: report.id }).from(report)
       .where(and(eq(report.targetUserId, target), eq(report.status, "open"), inArray(report.reason, [...MINOR_REASONS]))).limit(1);
-    if (!minor) throw new HTTPException(403, { message: "Con el permiso Reportes solo podés suspender ante un reporte abierto que involucre a menores" });
+    if (!minor) throw new HTTPException(403, { message: "Con el permiso Reportes, sin plazo solo podés suspender ante un reporte abierto que involucre a menores" });
     // Los reportes por menor de edad cuentan siempre, aunque vengan de cuentas cuyos reportes no cuentan (reportSpam.ts)
   }
   // Con un plazo, la cuenta volvería sola y su reporte quedaría cerrado: ante un posible menor, no.
@@ -692,6 +697,14 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
       throw new HTTPException(400, { message: "Tiene un reporte abierto que involucra a menores: suspendela sin plazo o, si no corresponde, descartá antes ese reporte" });
     }
   }
+  // La corta necesita un reporte abierto que cuente (ver reportSpam.ts) y que no haya mandado la misma persona que modera:
+  // nadie reporta y suspende por su cuenta. Como al suspender se cierran los reportes, para repetirla hace falta uno nuevo.
+  if (!full && duration) {
+    const [other] = await db.select({ id: report.id }).from(report)
+      .where(and(eq(report.targetUserId, target), eq(report.status, "open"), reportCounts,
+        or(isNull(report.reporterId), ne(report.reporterId, admin.id)))).limit(1);
+    if (!other) throw new HTTPException(403, { message: "Con el permiso Reportes solo podés suspender ante un reporte abierto que haya mandado otra persona" });
+  }
   // Que una cuenta de moderación (o una robada) no pueda dejar afuera del panel a quien administra.
   const [t] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, target));
   if (!t) throw new HTTPException(404, { message: "Esa cuenta no existe" });
@@ -700,7 +713,7 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
     throw new HTTPException(403, { message: "Solo la administración general puede suspender a alguien del equipo" });
   }
   if (photoReportId) {
-    if (preventive || !mine.includes("reports") || !mine.includes("photoVerification")) {
+    if (!full || !mine.includes("reports") || !mine.includes("photoVerification")) {
       throw new HTTPException(403, { message: "No tenés permiso para aplicar esta medida" });
     }
     const r = await requireVerifiedPhotoAction(photoReportId, admin.id, target);

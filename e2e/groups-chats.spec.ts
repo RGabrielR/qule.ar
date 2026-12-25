@@ -17,7 +17,7 @@ test("Mis grupos se ordena por el último mensaje y la barra cuenta grupos sin l
   await signIn(page, owner);
   const ids: Record<string, string> = {};
   for (const name of ["Alfa Chats", "Zulu Chats"]) {
-    const created = await page.request.post("/api/groups", { data: { name }, headers });
+    const created = await page.request.post("/api/groups", { data: { name: uniqueName(name) }, headers });
     await expect(created).toBeOK();
     ids[name] = (await created.json()).id;
   }
@@ -58,8 +58,12 @@ test("Mis grupos se ordena por el último mensaje y la barra cuenta grupos sin l
     await expect(groups.nth(2).getByRole("img", { name: "Mensajes nuevos" })).toHaveCount(0);
 
     // Mis propios mensajes no me dejan el grupo sin leer
-    await expect(await memberPage.request.post(`/api/groups/${ids["Zulu Chats"]}/messages`, { data: { body: "Llego" }, headers })).toBeOK();
-    await expect(groups.nth(1)).toContainText("Zulu Chats");
+    // La pantalla se acaba de recargar: si el mensaje sale antes de que la conexión en vivo entre al grupo, no se ve.
+    // Por eso se manda de nuevo si hace falta.
+    await expect(async () => {
+      await expect(await memberPage.request.post(`/api/groups/${ids["Zulu Chats"]}/messages`, { data: { body: "Llego" }, headers })).toBeOK();
+      await expect(groups.nth(1)).toContainText("Zulu Chats", { timeout: 2000 });
+    }).toPass({ timeout: 10_000 });
     await expect(groups.nth(1).getByRole("img", { name: "Mensajes nuevos" })).toHaveCount(0);
     await expect(badge).toHaveText("1");
   } finally {
@@ -105,7 +109,7 @@ test("silenciar un grupo lo saca del número de la barra en el momento, y sin av
   await signIn(page, owner);
   const ids: string[] = [];
   for (const name of ["Grupo ruidoso", "Grupo tranqui"]) {
-    const created = await page.request.post("/api/groups", { data: { name }, headers });
+    const created = await page.request.post("/api/groups", { data: { name: uniqueName(name) }, headers });
     await expect(created).toBeOK();
     ids.push((await created.json()).id);
   }

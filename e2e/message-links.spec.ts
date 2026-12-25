@@ -136,6 +136,8 @@ test("los enlaces privados de una cuenta nueva se muestran como texto al llegar 
     await expect(recipientPage.locator("html")).toHaveAttribute("data-theme", "penumbra");
     await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
     await expect(dialog).toBeHidden();
+    // Al conectarse, el chat puede pedir el historial otra vez: que no quede un pedido a medias al terminar
+    await recipientPage.unrouteAll({ behavior: "ignoreErrors" });
   } finally {
     await recipientContext.close();
   }
