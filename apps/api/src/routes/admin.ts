@@ -23,6 +23,7 @@ import { removeGroup } from "./groups.js";
 import { alertKey, dismissableReportsBy, mutedReporterList, mutedReporters, REPORT_SPAM_IGNORED, reportCounts, REPORTS_MUTED, REPORTS_UNMUTED, reportSpamAlerts, resolveAlert, resolveMuted } from "../reportSpam.js";
 import { AUTO_SUSPENDED, pendingAutoSuspensions } from "../autoSuspend.js";
 import { keepEvidence, purgeSuspendedContent } from "../suspension.js";
+import { blockSignups, confirmSignupBlocks, releaseSignupBlocks } from "../signupBlock.js";
 import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatus.js";
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
 import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
@@ -705,6 +706,9 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
     if (!existing) throw new HTTPException(404, { message: "Esa cuenta no existe" });
     throw new HTTPException(409, { message: "Esa cuenta ya está suspendida" });
   }
+  // Sin plazo (permanente o preventiva): que no se pueda registrar de nuevo con ese mail ni, por unos días, desde sus IP.
+  // Antes de cerrar las sesiones, que tienen las IP. Nunca frena la suspensión (ver signupBlock.ts).
+  if (!suspendedUntil) await blockSignups(target, suspendedAt, { ip: "now" });
   await db.delete(session).where(eq(session.userId, target));
   disconnectUser(target);
   // Primero la prueba: los reportes guardan los archivos que necesitan antes de que se borren (ver suspension.ts)
@@ -739,6 +743,7 @@ adminRoutes.post("/admin/users/:id/unsuspend", requireAccess("sanctions"), async
   const admin = c.get("user");
   const target = c.req.param("id");
   await db.update(profile).set({ suspendedAt: null, suspendedUntil: null, suspendReason: null, suspendedBy: null }).where(eq(profile.userId, target));
+  await releaseSignupBlocks(target);
   await db.update(appeal)
     .set({ status: "lifted", response: "Reactivamos tu cuenta.", reviewedBy: admin.id, reviewedAt: new Date() })
     .where(and(eq(appeal.userId, target), eq(appeal.status, "open")));
@@ -777,6 +782,8 @@ adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions
   if (p.by === me.id) throw new HTTPException(403, { message: "Esta suspensión la hiciste vos: la tiene que revisar otra persona del equipo" });
   // La automática no borró lo público (podía ser un ataque): se borra ahora que una persona la mantiene
   const purged = kind === "automatic" ? await purgeSuspendedContent(target) : null;
+  // Y sus IP empiezan a contar para el bloqueo de registro (ver signupBlock.ts)
+  if (kind === "automatic") await confirmSignupBlocks(target);
   await logAction(me.id, CONFIRMED, target,
     purged ? `Se borraron ${purged.groupMessages} mensajes en grupos y ${purged.files} archivos` : null);
   return c.json({ ok: true });
@@ -870,12 +877,16 @@ adminRoutes.post("/admin/appeals/:id/resolve", requireAccess("appeals"), async (
   if (decision === "uphold") {
     const [same] = await db.select({ id: profile.userId }).from(profile)
       .where(and(eq(profile.userId, a.userId), eq(profile.suspendedAt, a.suspendedAt), activeSuspension()));
-    if (same && (await pendingReview([a.userId])).get(a.userId) === "automatic") await purgeSuspendedContent(a.userId);
+    if (same && (await pendingReview([a.userId])).get(a.userId) === "automatic") {
+      await purgeSuspendedContent(a.userId);
+      await confirmSignupBlocks(a.userId);
+    }
   }
   if (decision === "lift") {
     // Solo si sigue siendo la misma suspensión
-    await db.update(profile).set({ suspendedAt: null, suspendedUntil: null, suspendReason: null, suspendedBy: null })
-      .where(and(eq(profile.userId, a.userId), eq(profile.suspendedAt, a.suspendedAt)));
+    const [lifted] = await db.update(profile).set({ suspendedAt: null, suspendedUntil: null, suspendReason: null, suspendedBy: null })
+      .where(and(eq(profile.userId, a.userId), eq(profile.suspendedAt, a.suspendedAt))).returning({ id: profile.userId });
+    if (lifted) await releaseSignupBlocks(a.userId);
   }
   const same = a.suspendedBy === me.id ? " (la revisó la misma persona que suspendió)" : "";
   await logAction(me.id, decision === "lift" ? "Levantó una suspensión al revisarla" : "Mantuvo una suspensión al revisarla", a.userId, response + same);
