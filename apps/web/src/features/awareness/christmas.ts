@@ -18,17 +18,6 @@ export function isNochebuena() {
   return month === 12 && (day === 24 || day === 25);
 }
 
-/**
- * El día después de cada noche de "Nadie brinda solo" (26/12 y 2/1): el grupo ya se vació y en Gente se agradece.
- * `back`: si vuelve, la fecha en que vuelve.
- */
-export function festiveThanksDay(): { back: string | null } | null {
-  const today = todayInArgentina();
-  if (today === "2026-12-26") return { back: "el 31 de diciembre" };
-  if (today === "2027-01-02") return { back: null };
-  return null;
-}
-
 // Se pide una sola vez por carga de la app: el id no cambia mientras está abierta
 let groupRequest: Promise<string | null> | null = null;
 

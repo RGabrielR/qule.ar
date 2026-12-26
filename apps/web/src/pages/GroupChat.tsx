@@ -293,11 +293,13 @@ function GroupChatThread({ id }: { id: string }) {
     };
     for (const ev of ["group:request", "group:role", "group:accepted", "group:rejected"]) s.on(ev, bump);
     s.on("group:removed", kicked);
-    s.on("group:gone", kicked);
+    // El grupo se borró o se vació (Nadie brinda solo entre noche y noche): se vuelve a pedir. Si ya no existe, el
+    // pedido falla y lleva a Grupos; si descansa, queda abierto con el agradecimiento.
+    s.on("group:gone", bump);
     return () => {
       for (const ev of ["group:request", "group:role", "group:accepted", "group:rejected"]) s.off(ev, bump);
       s.off("group:removed", kicked);
-      s.off("group:gone", kicked);
+      s.off("group:gone", bump);
     };
   }, [id, nav]);
 

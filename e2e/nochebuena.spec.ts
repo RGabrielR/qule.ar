@@ -40,19 +40,6 @@ for (const [when, time, group] of [
   });
 }
 
-test("El 26/12 se agradece en Gente, y al cerrarlo no vuelve", async ({ page, baseURL }) => {
-  await page.clock.setFixedTime(new Date("2026-12-26T15:00:00Z"));
-  await withGroup(page, "grupo-de-nochebuena");
-  await logIn(page, await createAccount(baseURL!, "Andrea Nochebuena"));
-  const thanks = page.getByRole("region", { name: "Gracias por no dejar a nadie brindando solo" });
-  await expect(thanks).toContainText("vuelve el 31 de diciembre");
-  await thanks.getByRole("button", { name: "Cerrar" }).click();
-  await expect(thanks).toBeHidden();
-  await page.reload();
-  await expect(page.getByRole("button", { name: /^Filtros/ })).toBeVisible();
-  await expect(thanks).toBeHidden();
-});
-
 test("Mientras descansa, el grupo agradece en vez de dejar entrar", async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date("2026-12-26T15:00:00Z"));
   await logIn(page, await createAccount(baseURL!, "Andrea Nochebuena"));

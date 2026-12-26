@@ -68,7 +68,7 @@ Si el grupo queda oculto por precaución, no entra nadie hasta que moderación l
 - salen todas las personas, salvo el dueño y los moderadores del grupo;
 - se cancelan las solicitudes y las invitaciones sin responder. Las rechazadas y las expulsiones quedan, porque deciden quién entra directo la noche siguiente.
 
-Mientras descansa no aparece en Explorar y no se puede pedir entrar ni invitar. Quien abre el link ve un agradecimiento y cuándo vuelve. El 26/12 y el 2/1, Gente agradece a quienes participaron.
+Mientras descansa no aparece en Explorar y no se puede pedir entrar ni invitar. Quien abre el link, o tenía el chat abierto cuando se vació, ve un agradecimiento y cuándo vuelve.
 
 ## Nombres de grupos que no se permiten
 
