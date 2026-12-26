@@ -68,7 +68,7 @@ Si el grupo queda oculto por precaución, no entra nadie hasta que moderación l
 - la gente queda adentro: quien estuvo en Navidad lo encuentra solo el 31, sin volver a pedir;
 - se cancelan las solicitudes y las invitaciones sin responder. Las rechazadas y las expulsiones quedan, porque deciden quién entra directo la noche siguiente.
 
-Mientras descansa está oculto para todo el mundo, también para quien lo administra: no aparece en Grupos ni en Explorar, y no se puede leer, escribir, pedir entrar ni invitar. Quien abre el link, o tenía el chat abierto cuando se vació, ve un agradecimiento y cuándo vuelve.
+Mientras descansa está oculto para todo el mundo, también para quien lo administra: no aparece en Grupos ni en Explorar, y no se puede leer, escribir, pedir entrar ni invitar. Quien abre el link, o tenía el chat abierto cuando se vació, ve un agradecimiento y cuándo vuelve. Si es parte, desde ahí puede silenciarlo o irse. No se puede reportar mientras descansa, porque está vacío.
 
 ## Nombres de grupos que no se permiten
 
