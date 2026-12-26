@@ -169,7 +169,7 @@ export function Settings() {
     }
   }
 
-  function updatePrivacy(json: { incognito?: boolean; showDistance?: boolean; showAge?: boolean; hideExplicit?: boolean }) {
+  function updatePrivacy(json: { incognito?: boolean; showDistance?: boolean; showAge?: boolean; hideExplicit?: boolean; showGroups?: boolean }) {
     return change(async () => {
       await api("/me/privacy", { method: "PUT", json });
       await reload();
@@ -261,6 +261,15 @@ export function Settings() {
               onChange={(e) => updatePrivacy({ showAge: e.currentTarget.checked })}
             />
             <span><b>Mostrar mi edad.</b> Si lo apagás, tu edad queda oculta y tu perfil aparece solo en búsquedas sin filtro de edad.</span>
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={me.profile.showGroups}
+              disabled={busy}
+              onChange={(e) => updatePrivacy({ showGroups: e.currentTarget.checked })}
+            />
+            <span><b>Mostrar mis grupos en mi perfil.</b> Quien vea tu perfil va a saber de qué grupos sos el dueño. Los grupos en los que solo participás no se muestran.</span>
           </label>
           {me.profile.hasLocation && (
             <button

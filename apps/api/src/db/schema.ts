@@ -91,6 +91,9 @@ export const profile = pgTable("profile", {
   // Tapar las fotos explícitas de otras personas en la grilla y en los perfiles (ver src/explicit/). Prendido para
   // las cuentas nuevas; la migración 0031 lo deja apagado para las que ya existían.
   hideExplicit: boolean("hide_explicit").notNull().default(true),
+  // Mostrar en el perfil los grupos de los que es dueño (ver ownedGroups.ts). Apagado: quien no es parte de un grupo no
+  // ve quién lo administra, así que mostrarlo lo decide cada persona.
+  showGroups: boolean("show_groups").notNull().default(false),
   // Qué avisos quiere recibir. Lo que no está guardado cuenta como "sí" (ver NOTIFY_KINDS en push.ts).
   notifyPrefs: jsonb("notify_prefs").$type<Partial<Record<string, boolean>>>().notNull().default({}),
   // Moderación: una cuenta suspendida no puede usar la app y no aparece en ningún lado

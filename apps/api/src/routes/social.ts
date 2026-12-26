@@ -28,6 +28,7 @@ import { isMutedReporter, REPORT_SPAM_TARGETS, reportSpamStatus } from "../repor
 import { notifyStaff } from "../staff.js";
 import { warnIfReachingAutoSuspend } from "../autoSuspend.js";
 import { pollReportText } from "../polls.js";
+import { ownedGroups } from "../ownedGroups.js";
 import { activeParaYa, paraYaKeys } from "../paraYa.js";
 
 const { profile, photo, block, report, conversation, conversationSettings, directMessage } = schema;
@@ -147,6 +148,8 @@ socialRoutes.get("/users/:id", async (c) => {
     myToque: id === me.id ? null : await myRecentToque(me.id, id),
     sharedUntil: [...myGrants.values()].find((x) => x)?.toISOString() ?? null,
     distance: km != null ? distanceLabel(km) : null,
+    // Los grupos de los que es dueño, solo si eligió mostrarlos
+    groups: p.showGroups ? await ownedGroups(id) : [],
     // Si ahora está en "para ya": hasta cuándo, el texto y las fotos
     paraYa: (await activeParaYa([id], { own: id === me.id })).get(id) ?? null,
   });
