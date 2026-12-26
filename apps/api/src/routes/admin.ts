@@ -30,6 +30,8 @@ import { dropPolls } from "../polls.js";
 import { deleteAccount } from "../deleteAccount.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
+import { legalHoldRoutes } from "./legalHold.js";
+import { HELD_ON_DELETION, HELD_ON_SUSPENSION, holdOnSuspension } from "../legalHold.js";
 
 const { report, profile, session, groupMessage, directMessage, conversation, pushSubscription, user, group, appeal, staffPermission, modAction, reportMute } = schema;
 
@@ -85,6 +87,7 @@ adminRoutes.use("/admin/*", requireUser, requireAccess("owner", ...STAFF_PERMISS
 adminRoutes.route("/admin/reports/:id/photo-verification", reportPhotoRoutes);
 // Corregir la marca de fotos explícitas (no es un reporte ni una medida)
 adminRoutes.route("/admin/explicit", explicitAdminRoutes);
+adminRoutes.route("/admin/holds", legalHoldRoutes);
 
 adminRoutes.get("/admin/stats", async (c) => {
   const count = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
@@ -705,6 +708,7 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
     if (!existing) throw new HTTPException(404, { message: "Esa cuenta no existe" });
     throw new HTTPException(409, { message: "Esa cuenta ya está suspendida" });
   }
+  await holdOnSuspension(target); // antes de cerrar las sesiones: con ellas se pierde la IP
   await db.delete(session).where(eq(session.userId, target));
   disconnectUser(target);
   // Primero la prueba: los reportes guardan los archivos que necesitan antes de que se borren (ver suspension.ts)
@@ -1085,7 +1089,7 @@ adminRoutes.get("/admin/log", requireAccess("owner"), async (c) => {
   const people = await authorsFor(rows.flatMap((r) => (r.actorId ? [r.actorId] : [])), { realAge: true });
   return c.json(rows.map((r) => ({
     id: r.id,
-    actor: r.actorId ? people.get(r.actorId)?.name ?? "Cuenta sin perfil" : r.action.startsWith(AUTO_SUSPENDED) ? "La app" : "Cuenta borrada",
+    actor: r.actorId ? people.get(r.actorId)?.name ?? "Cuenta sin perfil" : r.action.startsWith(AUTO_SUSPENDED) || [HELD_ON_DELETION, HELD_ON_SUSPENSION].includes(r.action) ? "La app" : "Cuenta borrada",
     action: r.action,
     targetId: r.targetId,
     details: r.details,

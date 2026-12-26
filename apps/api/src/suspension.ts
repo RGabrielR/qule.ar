@@ -27,8 +27,9 @@ async function addEvidence(where: SQL | undefined, keys: string[]) {
  *   (ver docs/MODERACION.md, "Contenido sexual de menores").
  * - Los demás reportes sobre su perfil (sin mensaje ni grupo) suman sus fotos públicas: es lo que vio quien reportó.
  * Los reportes de un mensaje ya tienen su copia (el texto y la foto) desde que se hicieron.
+ * urgentOnly: al borrar la cuenta, solo lo de los reportes urgentes.
  */
-export async function keepEvidence(userId: string) {
+export async function keepEvidence(userId: string, { urgentOnly = false } = {}) {
   const pics = await db.select({ key: photo.key, posterKey: photo.posterKey, isPrivate: photo.isPrivate }).from(photo)
     .where(eq(photo.userId, userId));
   const sent = await db.select({ key: directMessage.photoKey }).from(directMessage)
@@ -39,7 +40,7 @@ export async function keepEvidence(userId: string) {
   const all = [...ready, ...groupFiles.flatMap(({ photo, audio }) => [photo, audio].filter((key) => key !== null)), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
   const kept = and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]));
   await addEvidence(and(kept, inArray(report.reason, [...URGENT_REASONS])), all);
-  await addEvidence(and(kept, isNull(report.messageId), isNull(report.groupId)), [...ready, ...pics.filter((p) => !p.isPrivate).map((p) => p.key)]);
+  if (!urgentOnly) await addEvidence(and(kept, isNull(report.messageId), isNull(report.groupId)), [...ready, ...pics.filter((p) => !p.isPrivate).map((p) => p.key)]);
 }
 
 /**

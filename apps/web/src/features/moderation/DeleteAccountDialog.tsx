@@ -40,7 +40,7 @@ export function DeleteAccountDialog({ userId, name, onClose }: { userId: string;
           </>
         ) : (
           <div className="confirm confirm--danger">
-            <p>Usalo solo para un pedido de supresión que llegó desde el mail de la cuenta. Se borra todo, como con "Borrar mi cuenta", y <b>no se puede deshacer</b>. Lo que sea prueba de un reporte queda guardado.</p>
+            <p>Usalo solo para un pedido de supresión que llegó desde el mail de la cuenta. Se borra todo, como con "Borrar mi cuenta", y <b>no se puede deshacer</b>. Lo que sea prueba de un reporte queda guardado y, si hay un reporte urgente, también los datos para identificar a la persona.</p>
             <p>Escribí <b>borrar</b> para confirmar.</p>
             <input className="input" value={text} disabled={state === "deleting"} onChange={(e) => setText(e.target.value)} aria-label="Escribí borrar para confirmar" autoCapitalize="off" autoCorrect="off" />
             {error && <p className="error small" role="alert">{error}</p>}

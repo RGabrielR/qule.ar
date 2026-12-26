@@ -7,6 +7,7 @@ import { Avatar } from "../../components/Avatar";
 import { StaffDialog } from "../../components/StaffDialog";
 import { PERMISSION_LABELS } from "../../staff";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
+import { HoldDialog } from "./HoldDialog";
 
 export type Person = Author & {
   joinedAt: string;
@@ -42,6 +43,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
   const [error, setError] = useState("");
   const [staffing, setStaffing] = useState<Person | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
+  const [holding, setHolding] = useState<Person | null>(null);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
 
@@ -114,6 +116,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
                 {!p.owner && !p.suspendedAt && <button className="btn btn--small" onClick={() => setStaffing(p)}>Permisos</button>}
                 {!p.owner && !p.suspendedAt && <button className="btn btn--small btn--danger" onClick={() => onSuspend(p, reload)}>Suspender</button>}
                 {p.suspendedAt && <button className="btn btn--small" onClick={() => void unsuspend(p)}>Reactivar cuenta</button>}
+                <button className="btn btn--small" onClick={() => setHolding(p)}>Conservar datos</button>
                 {!p.owner && <button className="btn btn--small btn--ghost btn--dangertext" onClick={() => setDeleting(p)}>Borrar cuenta</button>}
               </div>
             </li>
@@ -121,6 +124,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
         </ul>
       ))}
       {result?.more && <p className="muted small">Hay más resultados: afiná la búsqueda.</p>}
+      {holding && <HoldDialog userId={holding.id} name={holding.name} onClose={() => setHolding(null)} />}
       {deleting && <DeleteAccountDialog userId={deleting.id} name={deleting.name} onClose={(deleted) => { setDeleting(null); if (deleted) reload(); }} />}
       {staffing && <StaffDialog userId={staffing.id} name={staffing.name} onClose={() => { setStaffing(null); reload(); }} />}
     </div>

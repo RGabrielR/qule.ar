@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 23 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -83,14 +83,14 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
   - **Notificaciones:** las entrega el servicio de tu navegador o teléfono (Google, Apple o Mozilla). Solo reciben un texto genérico como "Tenés un mensaje nuevo", sin nombres ni contenido.
   - **Amazon SES** (Amazon Web Services, Estados Unidos): envía los mails de la cuenta (confirmar tu mail, cambiar la contraseña y avisos como una suspensión). Recibe tu dirección y el texto de cada mail.
   - **Google**, solo si elegís entrar con Google.
-- **Autoridades:** solo si una orden judicial nos obliga.
+- **Autoridades:** solo si una orden judicial nos obliga, o al denunciar lo que dicen los [Términos](/terminos): lo que involucra a menores, el contenido sexual sin consentimiento y la violencia.
 
 **Transferencia internacional:** el servidor está en Europa (Contabo) y algunos proveedores, en Estados Unidos. Al usar qule.ar aceptás que tus datos se guarden y pasen por esos países, que pueden tener leyes de protección distintas a las nuestras (Ley 25.326, art. 12).
 
 ## 6. Cuánto tiempo los guardamos
 
 - Mientras tengas la cuenta.
-- **Si borrás tu cuenta**, se borran en el momento tu perfil, fotos, videos, audios, mensajes, favoritos y todo lo asociado, salvo lo que forme parte de un reporte de moderación (mirá abajo). Puede quedar una copia en los backups hasta **14 días**, y después se borra sola.
+- **Si borrás tu cuenta**, se borran en el momento tu perfil, fotos, videos, audios, mensajes, favoritos y todo lo asociado, salvo lo que forme parte de un reporte de moderación o de un posible delito (mirá abajo). Puede quedar una copia en los backups hasta **14 días**, y después se borra sola.
 - **Si desenviás un mensaje privado**, se borra para las dos personas.
 - **Si borrás un mensaje en un grupo**, se borra: deja de verse para todas las personas, y se eliminan el texto, la foto o el audio. No podemos borrar las copias que alguien ya haya guardado.
 - **Las fotos temporales** se borran del servidor después de verse.
@@ -99,6 +99,13 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - **Si alguien reporta un mensaje o un perfil**, guardamos una copia de lo reportado (el texto, las fotos y los audios) para que moderación lo pueda revisar aunque después se borre.
   - Si moderación **descarta** el reporte, la copia se borra.
   - Si el reporte **terminó en una medida** (borrar el mensaje o suspender la cuenta), la copia se conserva como registro y como prueba, aunque después se borre la cuenta. Solo la ve moderación, y se entrega a una autoridad únicamente si una orden judicial lo pide. La ley permite no borrar datos cuando hacerlo perjudicaría derechos de otras personas o cuando hay obligación de conservarlos (Ley 25.326, art. 16, inc. 5).
+- **Si hay indicios concretos de un posible delito**, conservamos los datos necesarios aunque borres tu cuenta o lo pidas. No lo hacemos por las dudas ni con todas las cuentas.
+  - **Cuándo:** si tu cuenta tiene un reporte por amenazas, contenido íntimo sin consentimiento o menores de edad que está sin resolver o terminó en una medida, o si la administración general lo decide por un hecho concreto y deja escrito el motivo (por ejemplo, si nos avisan que un encuentro terminó en un delito).
+  - **Si suspendemos tu cuenta por uno de esos reportes**, guardamos en ese momento los datos de tu cuenta y la IP y el dispositivo de tus sesiones, porque al suspenderla se cierran. Si la cuenta vuelve, esa copia se borra.
+  - **Qué:** tu nombre, tu mail, tu fecha de nacimiento, tus redes si las cargaste, cuándo creaste y usaste la cuenta, la IP y el dispositivo de tus sesiones abiertas, tu charla con la persona afectada, y tus fotos, videos y audios (si hay un reporte, todos los que subiste o mandaste; si no, los públicos de tu perfil y los de esa charla). Nunca tu ubicación ni tus datos de salud.
+  - **Cuánto:** hasta **3 años**, que es el plazo general para reclamar un daño (Código Civil y Comercial, art. 2561). Solo se extiende si hay una causa o un pedido de una autoridad en curso. Después se borran. Si descartamos el reporte, se borran antes.
+  - **Quién:** se guardan cifrados y nadie los puede leer desde la app. Solo se sacan del servidor para entregarlos a una autoridad.
+  - Si creés que no corresponde, escribinos a privacidad@qule.ar y una persona lo revisa.
 
 ## 7. Cómo los cuidamos
 

@@ -294,7 +294,7 @@ export function Settings() {
           <button className="btn" onClick={logout} disabled={busy}>Cerrar sesión</button>
           {deleting ? (
             <div className="confirm confirm--danger">
-              <p>Se borran tu perfil, tus fotos y tus mensajes. <b>No se puede deshacer.</b> Escribí <b>borrar</b> para confirmar.</p>
+              <p>Se borran tu perfil, tus fotos y tus mensajes. <b>No se puede deshacer.</b> Solo queda lo que haga falta por un reporte o un posible delito (<Link to="/privacidad">Privacidad</Link>). Escribí <b>borrar</b> para confirmar.</p>
               <input className="input" value={deleteText} onChange={(e) => setDeleteText(e.target.value)} aria-label="Escribí borrar para confirmar" />
               <div className="row">
                 <button className="btn" onClick={() => { setDeleting(false); setDeleteText(""); }}>Cancelar</button>
