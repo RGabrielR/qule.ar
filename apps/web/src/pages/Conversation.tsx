@@ -26,6 +26,9 @@ import { batchReadReceipts } from "../features/messages/readReceipts";
 import { albumExpiryLabel, albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
 import { ShareAlbumMenu } from "../features/chat/ShareAlbumMenu";
 import { AiChip } from "../features/photos/AiChip";
+import { PhotoPreviewDialog } from "../features/photos/PhotoPreviewDialog";
+import { PASTE_KEYS, usePastedPhoto } from "../features/photos/usePastedPhoto";
+import { useDesktop } from "../features/desktop/useDesktop";
 import { ChatPhotoViewer } from "../features/messages/ChatPhotoViewer";
 import { useNewArrivals } from "../features/messages/useNewArrivals";
 import { useBottomAnchor } from "../features/messages/useBottomAnchor";
@@ -98,6 +101,14 @@ function ConversationThread({ id }: { id: string }) {
   const keyboard = useKeyboardAfterSend(inputRef);
   const expiringNext = useRef(false);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const desktop = useDesktop();
+  // En la compu: la foto que se pegó o se arrastró al chat, hasta que se confirma
+  const [pastedPhoto, setPastedPhoto] = useState<{ file: File; chosen: number } | null>(null);
+  const draggingPhoto = usePastedPhoto({
+    enabled: Boolean(other) && !preparingPhoto,
+    onPhoto: (file, chosen) => { setError(""); setPhotoMenu(false); setPastedPhoto({ file, chosen }); },
+    onError: setError,
+  });
   const myId = me?.user.id;
   const albumNoticeTime = useAlbumNoticeTime(messages);
   // Los mensajes que llegan después de abrir el chat entran animados (el historial no)
@@ -604,6 +615,7 @@ function ConversationThread({ id }: { id: string }) {
             <button type="button" role="menuitem" onClick={() => setPhotoMenu("album")}>
               <LockIcon /> Álbum privado <span className="muted small">compartilo</span>
             </button>
+            {desktop && <p className="photo-menu__hint muted small">También podés arrastrar una foto al chat o pegarla con {PASTE_KEYS}.</p>}
           </div>
         )}
         {phrasesOpen && (
@@ -628,8 +640,8 @@ function ConversationThread({ id }: { id: string }) {
         )}
         <div className="composer__row">
           <div className="composer__action">
-            <button type="button" className="iconbtn" aria-label="Mandar foto" disabled={preparingPhoto} aria-expanded={Boolean(photoMenu)} onClick={() => { setPhotoMenu((v) => (v ? false : "options")); setPhrasesOpen(false); }}>
-              <ImageIcon />
+            <button type="button" className="iconbtn photo-button" aria-label="Mandar foto" disabled={preparingPhoto} aria-expanded={Boolean(photoMenu)} onClick={() => { setPhotoMenu((v) => (v ? false : "options")); setPhrasesOpen(false); }}>
+              <ImageIcon />{desktop && <span>Foto</span>}
             </button>
           </div>
           <div className="composer__action">
@@ -652,7 +664,7 @@ function ConversationThread({ id }: { id: string }) {
             aria-label="Mensaje"
             rows={1}
             maxLength={2000}
-            placeholder="Escribí un mensaje…"
+            placeholder={desktop ? "Escribí un mensaje o pegá una foto…" : "Escribí un mensaje…"}
             value={text}
             onChange={(e) => onType(e.target.value)}
             onKeyDown={(e) => {
@@ -676,6 +688,11 @@ function ConversationThread({ id }: { id: string }) {
 
       {openPhoto && <ChatPhotoViewer src={openPhoto} ai={openPhotoMessage?.photoAi} watermark={openPhotoMessage?.senderId !== myId} onClose={() => setPhotoMessageId(null)} />}
       {dialog}
+      {draggingPhoto && <div className="photo-drop" aria-hidden="true"><p><ImageIcon /> Soltá la foto acá</p></div>}
+      {pastedPhoto && other && (
+        <PhotoPreviewDialog {...pastedPhoto} to={<UserName name={other.name} />} canExpire onClose={() => setPastedPhoto(null)}
+          onSend={(file, expiring) => { expiringNext.current = expiring; void sendPhoto(file); inputRef.current?.focus(); }} />
+      )}
       {viewer && <ExpiringViewer src={viewer.src} seconds={viewer.seconds} ai={viewer.ai} onClose={() => setViewer(null)} />}
     </div>
   );
