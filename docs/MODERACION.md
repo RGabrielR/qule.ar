@@ -62,6 +62,14 @@ Si el grupo queda oculto por precaución, no entra nadie hasta que moderación l
 
 **Para cortar el ingreso directo en el momento,** el dueño o un moderador del grupo abre el menú del chat y toca **Cerrar ingreso directo**. Desde ahí se entra con solicitud; quienes ya entraron se quedan, y el aviso y los colores siguen. Se vuelve a abrir desde el mismo menú. Queda cerrado hasta que alguien lo reabra: si se cerró en Nochebuena, el 31 sigue cerrado. El botón aparece solo esos cuatro días.
 
+**Entre noche y noche, el grupo descansa** (`apps/api/src/nochebuenaRest.ts`). Es para esas noches: si quedara abierto con todo lo que se habló, sería un grupo más. Pasado el 25, y otra vez pasado el 1, en la primera hora:
+
+- se borran los mensajes, con sus fotos y audios. Los que son prueba de un reporte abierto o que terminó en una medida no se borran: se ocultan del chat y quedan para moderación;
+- salen todas las personas, salvo el dueño y los moderadores del grupo;
+- se cancelan las solicitudes y las invitaciones sin responder. Las rechazadas y las expulsiones quedan, porque deciden quién entra directo la noche siguiente.
+
+Mientras descansa no aparece en Explorar y no se puede pedir entrar ni invitar. Quien abre el link ve un agradecimiento y cuándo vuelve. El 26/12 y el 2/1, Gente agradece a quienes participaron.
+
 ## Nombres de grupos que no se permiten
 
 Un grupo **no se puede crear ni editar** si el nombre o la descripción apuntan a:

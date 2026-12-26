@@ -58,6 +58,10 @@ function fmtCountdown(ms: number) {
 type HistoryPage = { messages: GroupMessage[]; hasMore: boolean };
 type QuoteWindow = HistoryPage & { hasNewer: boolean };
 
+/** "31 de diciembre", de una fecha AAAA-MM-DD en hora de Argentina. */
+const restingDay = (day: string) =>
+  new Date(`${day}T12:00:00-03:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" });
+
 const groupQuoteBody = (message: GroupMessage) => message.audio ? "Nota de voz" : message.photo ? "Foto" : message.body;
 
 export function GroupChat() {
@@ -766,6 +770,16 @@ function GroupChatThread({ id }: { id: string }) {
           {info.description && <p className="muted group-description">{info.description}</p>}
           <GroupTagList tags={info.tags} />
           <p className="muted small">{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · {rulesText}</p>
+          {info.resting ? (
+            <div className="preview__request">
+              <p><b>¡Gracias por participar!</b></p>
+              <p className="muted small">
+                {info.resting.back
+                  ? `El grupo se vació para arrancar de cero. Vuelve el ${restingDay(info.resting.back)}: ese día entrás sin esperar.`
+                  : "El grupo terminó. Nos vemos en las próximas fiestas."}
+              </p>
+            </div>
+          ) : (
           <div className="preview__request">
             {info.openEntry && <p className="muted small">Hoy la puerta está abierta: entrás sin esperar.</p>}
             {!info.openEntry && info.pending && info.pendingMessage && (
@@ -776,6 +790,7 @@ function GroupChatThread({ id }: { id: string }) {
             )}
             <JoinButton g={info} onChange={() => { setInfoTick((t) => t + 1); refreshGroups("refresh"); }} />
           </div>
+          )}
           <p className="small">Los mensajes de este grupo solo los ven sus miembros.</p>
           {!info.isGeneral && (
             <button type="button" className="btn btn--small btn--ghost btn--dangertext" onClick={() => setReportingGroupId(info.id)}>

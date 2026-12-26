@@ -313,6 +313,8 @@ export type GroupInfo = GroupListing & {
   audioUploadsPaused?: boolean;
   /** Solo para quien administra, y solo los días de ingreso directo: si está abierto o lo cortaron. */
   directEntry?: "open" | "paused" | null;
+  /** "Nadie brinda solo" entre noche y noche, para quien no es parte: cuándo vuelve (AAAA-MM-DD) o null si terminó. */
+  resting?: { back: string | null } | null;
   isGeneral: boolean;
   pendingMessage: string | null;
   muted: boolean;

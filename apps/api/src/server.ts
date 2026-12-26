@@ -37,6 +37,7 @@ import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { enableGroupPhotos } from "./groupPhotoRollout.js";
 import { sweepGroups } from "./groupCleanup.js";
+import { restNochebuenaGroup } from "./nochebuenaRest.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
 import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
@@ -77,6 +78,12 @@ if (leader) {
   const groupSweep = () => sweepGroups().then((n) => n && console.log(`Grupos cerrados por falta de uso: ${n}`))
     .catch((e) => console.error("sweepGroups", e));
   setInterval(groupSweep, 6 * 3_600_000).unref();
+  // "Nadie brinda solo", pasada cada noche de las fiestas: se vacía y descansa hasta la próxima (ver nochebuenaRest.ts)
+  const festiveRest = () => restNochebuenaGroup()
+    .then((r) => r && console.log(`Nadie brinda solo se vació: ${r.messages} mensajes, ${r.members} personas (${r.kept} quedan como prueba)`))
+    .catch((e) => console.error("restNochebuenaGroup", e));
+  await festiveRest();
+  setInterval(festiveRest, 3_600_000).unref();
 
   // Grupos que ya tienen el tamaño y la antigüedad para mandar fotos (ver groupPhotoRollout.ts)
   if (env.GROUP_PHOTO_AUTO) {

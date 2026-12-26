@@ -19,6 +19,23 @@ export function isOpenEntryDay(now = new Date()) {
   return OPEN_DAYS.includes(argentinaDay.format(now));
 }
 
+/** ¿Hoy el grupo descansa? Todos los días que no son de ingreso directo (ver nochebuenaRest.ts). */
+export const isResting = (groupId: string, now = new Date()) => groupId === nochebuenaGroupId() && !isOpenEntryDay(now);
+
+/** El próximo día de ingreso directo (AAAA-MM-DD), o null si ya pasaron todos. */
+export function nextOpenDay(now = new Date()): string | null {
+  const today = argentinaDay.format(now);
+  return OPEN_DAYS.find((day) => day > today) ?? null;
+}
+
+/** Lo que se le dice a quien quiere entrar o invitar mientras el grupo descansa. */
+export function restingMessage(now = new Date()) {
+  const next = nextOpenDay(now);
+  if (!next) return "Nadie brinda solo terminó. ¡Gracias por participar!";
+  const day = new Date(`${next}T12:00:00-03:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" });
+  return `Nadie brinda solo descansa hasta el ${day}.`;
+}
+
 /** ¿Hoy este grupo tiene ingreso directo? Solo esos días quien lo administra ve el botón para cortarlo. */
 export const hasOpenEntry = (groupId: string, now = new Date()) => groupId === nochebuenaGroupId() && isOpenEntryDay(now);
 
