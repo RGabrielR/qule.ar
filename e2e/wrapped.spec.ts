@@ -40,7 +40,8 @@ for (const theme of ["oscuro", "penumbra"]) {
 
     // Un toque vota y pasa a la siguiente categoría
     await card.getByRole("button", { name: "Opción B" }).click();
-    expect(votes).toEqual([{ categoryId: "mama-del-pop", optionId: "b" }]);
+    // El voto sale en un pedido: se espera a que llegue, sin dar por hecho que ya llegó al soltar el clic
+    await expect.poll(() => votes).toEqual([{ categoryId: "mama-del-pop", optionId: "b" }]);
     await expect(card.getByRole("group", { name: "Temazo del año" })).toBeVisible();
 
     // Saltear no vota
