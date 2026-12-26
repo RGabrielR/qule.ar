@@ -57,6 +57,9 @@ groupRoutes.use("/groups/:id/*", async (c, next) => {
 
 // ---------- Helpers ----------
 
+/** ¿Contesta una consigna? Solo se puede en "Nadie brinda solo", que es donde salen. */
+const isNightPromptQuote = (groupId: string, replyToId: string) => groupId === nochebuenaGroupId() && promptQuote(replyToId) !== null;
+
 async function membership(groupId: string, userId: string) {
   const [g] = await db.select().from(group).where(eq(group.id, groupId));
   // Dado de baja: no existe para nadie de la app (queda guardado solo como prueba para moderación)
@@ -1187,7 +1190,7 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
     }
     // Respuesta a otro mensaje: tiene que ser del mismo grupo y estar publicado
     let replyToId: string | null = null;
-    if (typeof raw?.replyToId === "string" && promptQuote(raw.replyToId)) {
+    if (typeof raw?.replyToId === "string" && isNightPromptQuote(groupId, raw.replyToId)) {
       replyToId = raw.replyToId; // Contesta una consigna de "Nadie brinda solo"
     } else if (typeof raw?.replyToId === "string" && raw.replyToId) {
       const [orig] = await tx.select({ id: groupMessage.id }).from(groupMessage)
@@ -1449,7 +1452,7 @@ groupRoutes.post("/groups/:id/messages/audio", async (c) => {
       return { row: retry, fresh: false };
     }
     if (current.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
-    if (replyToId && !promptQuote(replyToId)) {
+    if (replyToId && !isNightPromptQuote(groupId, replyToId)) {
       const [quoted] = await tx.select({ id: groupMessage.id }).from(groupMessage).where(and(
         eq(groupMessage.id, replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"),
       ));

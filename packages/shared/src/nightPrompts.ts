@@ -91,16 +91,16 @@ export const NIGHT_PROMPTS: NightPrompt[] = [
     question: "¿Cómo vas a pasar el 31?",
     hint: "Si todavía no tenés plan, contalo: capaz alguien está igual.",
   },
-  // Fin de año, otra vez una por momento
-  {
-    id: "cabala", startsAt: "2026-12-31T00:00:00-03:00", title: "Consigna del 31",
-    question: "¿Qué cábala hacés para Año Nuevo?",
-    hint: "Las doce uvas, la ropa interior rosa, la valija por la cuadra: contá la tuya.",
-  },
+  // Fin de año, otra vez una por momento. El grupo vuelve el 31 a las 12: antes no lo ve nadie
   {
     id: "cancion-2026", startsAt: "2026-12-31T12:00:00-03:00", title: "Consigna del mediodía",
     question: "¿Cuál fue tu canción del 2026?",
     hint: "Decí el tema y quién lo canta, y armamos la lista en el chat.",
+  },
+  {
+    id: "cabala", startsAt: "2026-12-31T14:00:00-03:00", title: "Consigna de las 14 h",
+    question: "¿Qué cábala hacés para Año Nuevo?",
+    hint: "Las doce uvas, la ropa interior rosa, la valija por la cuadra: contá la tuya.",
   },
   {
     id: "animarse", startsAt: "2026-12-31T17:00:00-03:00", title: "Consigna de las 17 h",

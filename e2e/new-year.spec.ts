@@ -28,9 +28,16 @@ for (const theme of ["oscuro", "penumbra"]) {
       localStorage.setItem("mortero:tema", value);
       localStorage.setItem("qule:aviso-nochebuena-2026", "1");
     }, theme);
-    await page.clock.setFixedTime(new Date("2026-12-31T03:00:00Z")); // 00:00 del 31 en Buenos Aires
+    await page.clock.setFixedTime(new Date("2026-12-31T14:59:00Z")); // 11:59 del 31 en Buenos Aires
     await withGroup(page, "grupo-de-las-fiestas");
+    const config = page.waitForResponse("**/api/config");
     await logIn(page, await createAccount(baseURL!, "Andrea Año Nuevo"));
+    // A la mañana el grupo todavía no se ve: el aviso sale cuando abre, a las 12
+    await expect(page.getByRole("button", { name: /^Filtros/ })).toBeVisible();
+    await (await config).finished();
+    await expect(notice(page)).toBeHidden();
+    await page.clock.setFixedTime(new Date("2026-12-31T15:00:00Z"));
+    await page.reload();
 
     await expect(notice(page)).toContainText("brindar a las 12");
     await expect(notice(page).locator(".falling-stars")).toBeAttached();
@@ -59,6 +66,7 @@ for (const theme of ["oscuro", "penumbra"]) {
 
     await expect(page.locator(".chat.anio-nuevo .falling-stars")).toBeAttached();
     await expect(page.locator(".xmas-lights")).toHaveCount(0);
+    await expect(page.locator(".topbar .gcard__hat")).toBeInViewport({ ratio: 1 });
     await expect(page.getByText("¡Feliz 2027! ¿Qué le pedís al año?")).toBeVisible();
 
     const message = page.locator(".gmsg", { hasText: "¡Feliz año para todo el grupo!" });
@@ -77,6 +85,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await openGroup(page, id);
     await expect(page.locator(".chat.navidad")).toBeVisible();
     await expect(page.locator(".falling-stars")).toHaveCount(0);
+    await expect(page.locator(".gcard__hat")).toHaveCount(0);
     await message.press("Enter");
     await expect(message.getByRole("button", { name: "Jaja", exact: true })).toBeVisible();
     for (const name of NEW_YEAR) await expect(message.getByRole("button", { name, exact: true })).toHaveCount(0);
@@ -137,10 +146,22 @@ for (const theme of ["oscuro", "penumbra"]) {
     await field.fill("¡Feliz");
     await expect(count).toBeInViewport({ ratio: 1 });
 
-    await page.clock.runFor(65_000);
+    // Los últimos 10 segundos, en grande y sin tapar lo que se escribe
+    const last = page.locator(".midnight-last");
+    await page.clock.runFor(54_000); // faltan 11
+    await expect(last).toHaveCount(0);
+    await page.clock.runFor(1_000);
+    await expect(last).toHaveText("10");
+    await page.clock.runFor(7_000);
+    await expect(last).toHaveText("3");
+    await expect(field).toBeFocused();
+    await page.screenshot({ path: test.info().outputPath(`ultimos-${theme}.png`) });
+    await page.clock.runFor(3_000);
+    await expect(last).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "¡Feliz 2027!" })).toBeVisible();
     await expect(page.locator(".star-shower")).toBeAttached();
     await expect(page.locator(".midnight-party .fireworks")).toBeAttached();
+    await expect(page.locator(".midnight-party .mates-toast img")).toHaveCount(2);
     await expect(count).toHaveCount(0);
     await expect(field).toBeFocused();
     await expect(field).toHaveValue("¡Feliz");
@@ -218,4 +239,20 @@ test("Brindis contagia: caen estrellitas con el de otra persona, no con los que 
   } finally {
     await other.close();
   }
+});
+
+test('La galera va en la foto de "Nadie brinda solo", y en ningún otro grupo', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T15:00:00Z"));
+  await logIn(page, await createAccount(baseURL!, "Andrea Año Nuevo"));
+  const party = await createGroup(page, baseURL!);
+  await createGroup(page, baseURL!, "Otro grupo");
+  await withGroup(page, party);
+  await page.goto("/grupos");
+  await expect(page.locator(".gcard", { hasText: "Nadie brinda solo" }).locator(".gcard__hat")).toBeVisible();
+  await expect(page.locator(".gcard", { hasText: "Otro grupo" })).toBeVisible();
+  await expect(page.locator(".gcard__hat")).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath("grupos.png") });
+  await page.goto(`/grupos/${party}/info`);
+  await expect(page.locator(".group-head .gcard__hat")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("info.png") });
 });

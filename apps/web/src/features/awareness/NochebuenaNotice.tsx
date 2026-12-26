@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ChristmasLights } from "./ChristmasLights";
 import { FallingStars } from "./FallingStars";
-import { isNewYear, isNochebuena, useNochebuenaGroup } from "./christmas";
+import { isNewYearNotice, isNochebuena, useNochebuenaGroup } from "./christmas";
 
 /**
  * Aviso de Nochebuena compartida: el grupo "Nadie brinda solo", para pasar las fiestas charlando a la distancia.
- * Sale el 24 y el 25 de diciembre, y de nuevo el 31 y el 1 con los colores de Año Nuevo, en hora de Argentina. Solo si
+ * Sale el 24 y el 25 de diciembre, y de nuevo el 31 desde las 12 y el 1 con los colores de Año Nuevo, en hora de Argentina. Solo si
  * el servidor tiene el grupo (NOCHEBUENA_GROUP_ID), y desaparece solo, sin otro deploy. No guarda ni manda nada: lo
  * único que queda es, en este dispositivo, que ya lo cerraste. Cerrar el de Navidad no cierra el de Año Nuevo.
  */
@@ -30,7 +30,7 @@ function wasClosed(key: string) {
 }
 
 export function NochebuenaNotice() {
-  const notice = isNochebuena() ? NOCHEBUENA : isNewYear() ? NEW_YEAR : null;
+  const notice = isNochebuena() ? NOCHEBUENA : isNewYearNotice() ? NEW_YEAR : null;
   const [closed, setClosed] = useState<string | null>(null);
   const group = useNochebuenaGroup();
 

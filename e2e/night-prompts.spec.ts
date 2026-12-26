@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { NIGHT_PROMPTS, NIGHT_PROMPTS_END, nightPromptAt } from "../packages/shared/src/nightPrompts";
+import { NIGHT_PROMPTS, NIGHT_PROMPTS_END, nightPromptAt, promptQuote } from "../packages/shared/src/nightPrompts";
 import { createAccount, logIn, uniqueName } from "./fixtures";
 
 // Las consignas de "Nadie brinda solo" (packages/shared/src/nightPrompts.ts), en hora de Argentina (UTC-3).
@@ -17,6 +17,33 @@ async function openGroup(page: Page, baseURL: string, { christmas = true } = {})
   await page.route("**/api/config", (route) => route.fulfill({ json: { ...config, nochebuenaGroup: christmas ? id : "otro-grupo" } }));
   await page.goto(`/grupos/${id}`);
   await expect(page.getByRole("textbox", { name: /^Mensaje para #/ })).toBeVisible();
+}
+
+/**
+ * El servidor de verdad solo acepta citar una consigna en "Nadie brinda solo" (lo prueba night-prompt-quote.test.ts en
+ * el API), y el de pruebas no tiene ese grupo: la cita se completa en el navegador. Devuelve las que se pidieron.
+ */
+async function citePrompts(page: Page) {
+  const cited: string[] = [];
+  const quotes = new Map<string, ReturnType<typeof promptQuote>>();
+  type Message = { id: string; replyTo: unknown };
+  const complete = (m: Message) => ({ ...m, replyTo: quotes.get(m.id) ?? m.replyTo });
+  await page.route(/\/api\/groups\/[^/]+\/messages(\?.*)?$/, async (route) => {
+    if (route.request().method() !== "POST") {
+      const response = await route.fetch();
+      const json = await response.json();
+      return route.fulfill({ response, json: { ...json, messages: json.messages.map(complete) } });
+    }
+    const { replyToId, ...data } = route.request().postDataJSON();
+    const response = await route.fetch({ postData: data });
+    const json = await response.json();
+    if (replyToId) {
+      quotes.set(json.message.id, promptQuote(replyToId));
+      cited.push(replyToId);
+    }
+    return route.fulfill({ response, json: { ...json, message: complete(json.message) } });
+  });
+  return cited;
 }
 
 for (const theme of ["oscuro", "penumbra"]) {
@@ -97,6 +124,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await openGroup(page, baseURL!);
     const question = "¡Feliz 2027! ¿Qué le pedís al año?";
     const field = page.getByRole("textbox", { name: /^Mensaje para #/ });
+    const cited = await citePrompts(page);
 
     await card(page).getByRole("button", { name: "Escribir" }).click();
     await expect(field).toBeFocused();
@@ -106,9 +134,9 @@ for (const theme of ["oscuro", "penumbra"]) {
     await field.press("Enter");
     await expect(quoting(page)).toHaveCount(0);
 
-    // Lo que guardó el servidor, no solo lo que se vio al mandar
     const message = page.locator(".gmsg", { hasText: "Que sea más liviano" });
     await expect(message.locator(".quote")).toContainText(question);
+    await expect.poll(() => cited).toEqual(["consigna:anio-nuevo"]);
     await page.reload();
     await expect(message.locator(".quote")).toContainText("Consigna de las 12");
     await expect(message.locator(".quote")).toContainText(question);
@@ -123,19 +151,9 @@ for (const theme of ["oscuro", "penumbra"]) {
     const plain = page.locator(".gmsg", { hasText: "Hola a todo el mundo" });
     await expect(plain).toBeVisible();
     await expect(plain.locator(".quote")).toHaveCount(0);
+    await page.unrouteAll({ behavior: "wait" }); // que no quede un envío a medias al cerrar la página
   });
 }
-
-test("El servidor no acepta citar una consigna que no existe", async ({ page, baseURL }) => {
-  await logIn(page, await createAccount(baseURL!, "Andrea Consignas"));
-  const headers = { Origin: baseURL! };
-  const group = await (await page.request.post("/api/groups", { data: { name: uniqueName("Consignas") }, headers })).json();
-  const send = (replyToId: string) => page.request.post(`/api/groups/${group.id}/messages`, { data: { body: "Hola", replyToId }, headers });
-  expect((await send("consigna:inventada")).status()).toBe(400);
-  const sent = await send("consigna:mesa");
-  await expect(sent).toBeOK();
-  expect((await sent.json()).message.replyTo).toEqual({ id: "consigna:mesa", authorName: "Consigna de las 21 h", body: "¿Vitel toné o ensalada rusa?" });
-});
 
 test("A las 12 la consigna cambia sola, sin recargar", async ({ page, baseURL }) => {
   await page.clock.install({ time: new Date("2026-12-25T02:59:00Z") }); // 23:59 del 24 en Buenos Aires
@@ -171,9 +189,9 @@ test("El 24 hay consigna desde que abre el ingreso, también de día", () => {
   }
 });
 
-test("El 31 y el 1 hay consigna todo el día, y a las 12 brinda por el año nuevo", () => {
+test("El 31 desde que abre el grupo y el 1 hay consigna siempre, y a las 12 brinda por el año nuevo", () => {
   for (const [at, id] of [
-    ["2026-12-31T00:00", "cabala"], ["2026-12-31T11:59", "cabala"], ["2026-12-31T12:00", "cancion-2026"], ["2026-12-31T19:00", "mascotas"], ["2026-12-31T23:59", "copa"],
+    ["2026-12-31T12:00", "cancion-2026"], ["2026-12-31T13:59", "cancion-2026"], ["2026-12-31T14:00", "cabala"], ["2026-12-31T16:59", "cabala"], ["2026-12-31T19:00", "mascotas"], ["2026-12-31T23:59", "copa"],
     ["2027-01-01T00:00", "anio-nuevo"], ["2027-01-01T01:00", "deseo"], ["2027-01-01T23:59", "primer-dia"],
   ]) {
     expect(nightPromptAt(Date.parse(`${at}:00-03:00`)).prompt?.id).toBe(id);

@@ -18,10 +18,18 @@ export function isNochebuena() {
   return month === 12 && (day === 24 || day === 25);
 }
 
-/** Fin de año: el 31 de diciembre y el 1 de enero. El aviso de nuevo, la lluvia de estrellitas y sus reacciones. */
+/** Fin de año: el 31 de diciembre y el 1 de enero. La galera, la lluvia de estrellitas y sus reacciones. */
 export function isNewYear() {
   const [, month, day] = todayInArgentina().split("-").map(Number);
   return (month === 12 && day === 31) || (month === 1 && day === 1);
+}
+
+/** Cuándo vuelve a abrir el grupo: la misma hora que OPENINGS en el API (openEntry.ts). Antes no lo ve nadie. */
+const NEW_YEAR_OPENS = Date.parse("2026-12-31T12:00:00-03:00");
+
+/** El aviso de Año Nuevo en Gente: desde que el grupo abre, el 31 a las 12, hasta que termina el 1. */
+export function isNewYearNotice() {
+  return isNewYear() && Date.now() >= NEW_YEAR_OPENS;
 }
 
 // Se pide una sola vez por carga de la app: el id no cambia mientras está abierta
