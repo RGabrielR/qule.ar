@@ -19,7 +19,7 @@ import { GroupActions } from "../features/groups/GroupActions";
 import { GroupAudioComposer } from "../features/groups/GroupAudioComposer";
 import { SaveAudioDialog } from "../features/groups/SaveAudioDialog";
 import { GroupVoiceMessage } from "../features/groups/GroupVoiceMessage";
-import { slowModeText } from "../features/groups/groupRules";
+import { slowModeRate, slowModeText } from "../features/groups/groupRules";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useMemoryDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
@@ -765,7 +765,11 @@ function GroupChatThread({ id }: { id: string }) {
           <h2>{info.name}</h2>
           {info.description && <p className="muted group-description">{info.description}</p>}
           <GroupTagList tags={info.tags} />
-          <p className="muted small">{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · {rulesText}</p>
+          {/* Cada dato entero en su renglón: si no entraba, "min" quedaba solo abajo */}
+          <p className="muted small preview__meta">
+            <span>{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"}</span>
+            <span>{rulesText}</span>
+          </p>
           <div className="preview__request">
             {info.openEntry && <p className="muted small">Hoy la puerta está abierta: entrás sin esperar.</p>}
             {!info.openEntry && info.pending && info.pendingMessage && (
@@ -797,7 +801,8 @@ function GroupChatThread({ id }: { id: string }) {
         <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="sm" />
         <div className="topbar__grow">
           <h1 className="topbar__title topbar__title--sm"><Link className="topbar__link" to={`/grupos/${id}/info`} state={{ fromGroupChat: true }}>{info.isGeneral ? "# " : ""}<UserName name={info.name} /></Link></h1>
-          <p className="topbar__sub"><ClockIcon /> {rulesText}</p>
+          {/* El relojito ya dice "modo lento": sin repetirlo, el ritmo entra entero en el celular */}
+          <p className="topbar__sub" title={rulesText}><ClockIcon /><span className="sr-only">Modo lento: </span>{slowModeRate(info.rules)}</p>
         </div>
         <GroupActions
           key={id}

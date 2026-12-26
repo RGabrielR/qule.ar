@@ -105,6 +105,8 @@ p { margin: 0; }
    los transform que ya tienen algunos botones (el ojito de la contraseña). Deshabilitado no reacciona. */
 .btn:active:not(:disabled) { scale: 0.97; }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+/* Deshabilitado, gris: con el naranja a media opacidad parecía que se podía tocar */
+.btn--primary:disabled { background: var(--surface-2); border-color: var(--line); color: var(--muted); opacity: 1; }
 .btn--danger { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
 .btn--ghost { background: transparent; }
 .btn--dangertext { color: var(--danger); }
@@ -852,6 +854,9 @@ a.gcard:active { background: var(--surface); }
 .preview__request { display: grid; align-self: stretch; justify-items: center; gap: 10px; }
 .preview__request-message { text-align: start; width: 100%; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .preview__request-message h3 { margin-bottom: 4px; }
+.preview__meta { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 6px; }
+.preview__meta > span { white-space: nowrap; }
+.preview__meta > span:not(:last-child)::after { content: " ·"; }
 .topbar__grow { min-width: 0; flex: 1; }
 .topbar__title--sm { font-size: var(--text-xl); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iconbtn--badge { position: relative; }
@@ -1658,6 +1663,8 @@ html:has(.legal) { overscroll-behavior: none; }
   .split { flex: 1; min-height: 0; display: flex; }
   .split__list { flex: none; width: var(--split-list-w); display: flex; flex-direction: column; border-right: 1px solid var(--line); }
   .split__detail { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  /* Con la lista a la vista, la flecha para volver a ella sobra */
+  .split__detail .topbar--linked > .iconbtn:first-child { display: none; }
   .split__empty { flex: 1; justify-content: center; }
   .split__thread { flex: 1; min-height: 0; display: flex; }
   .split__chat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
