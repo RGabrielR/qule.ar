@@ -4,7 +4,7 @@ import { ModalSheet } from "../../components/ModalSheet";
 import { UserName } from "../../components/UserName";
 import { useExplicitBlur } from "../explicit/useExplicitBlur";
 import { StoryAvatar } from "./StoryAvatar";
-import { agoLabel } from "./storyTime";
+import { storiesLabel } from "./storyTime";
 
 /** Hoja "Personas" compartida por el índice y el visor de Historias. */
 export function StoryPeopleSheet({
@@ -31,8 +31,6 @@ export function StoryPeopleSheet({
           </div>
           <div className="story-people__list">
             {people.map((person) => {
-              const latest = person.stories[person.stories.length - 1];
-              const count = person.stories.length;
               return (
                 <button
                   type="button"
@@ -45,7 +43,7 @@ export function StoryPeopleSheet({
                   <span className="story-person__who">
                     <span className="story-person__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
                     <span className="story-person__meta">
-                      {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
+                      {storiesLabel(person)}
                     </span>
                   </span>
                   <ChevronRightIcon />

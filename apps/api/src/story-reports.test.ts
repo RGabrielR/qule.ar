@@ -51,7 +51,9 @@ test("reportar una historia: evidencia, panel y borrado", async (t) => {
     body.set("file", new File([new Uint8Array(png)], "historia.png", { type: "image/png" }));
     const res = await app.request("/stories", { method: "POST", headers: { cookie: who.cookie }, body });
     assert.equal(res.status, 200);
-    return (await res.json() as { story: { id: string } }).story;
+    const { story } = await res.json() as { story: { id: string } };
+    await db.update(schema.story).set({ explicitCheckedAt: new Date() }).where(eq(schema.story.id, story.id)); // ya revisada
+    return story;
   }
   function report(who: { cookie: string }, storyId: string, authorId: string) {
     return app.request("/reports", {

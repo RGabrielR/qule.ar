@@ -2,7 +2,7 @@ import { isMinorReason, reasonLabel } from "@mortero/shared/reports";
 import { useEffect, useState } from "react";
 import { api, upload } from "../api";
 import { UserName } from "./UserName";
-import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, REPORT_REASONS, URGENT_REASONS } from "../options";
+import { REPORT_DETAILS_MAX, reportDetailsMin, REPORT_REASONS, URGENT_REASONS } from "../options";
 import { ModalSheet } from "./ModalSheet";
 
 type Props = {
@@ -26,7 +26,8 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, in
   const [capture, setCapture] = useState<File | null>(null);
   const [error, setError] = useState("");
   const text = details.trim();
-  const missing = REPORT_DETAILS_MIN - text.length;
+  const min = reportDetailsMin(reason);
+  const missing = min - text.length;
   const story = messageKind === "story";
   const showCapture = capturesEnabled && Boolean(userId) && !groupId && Boolean(reason) && !isMinorReason(reason);
 
@@ -106,7 +107,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, in
             />
             <span id="report-details-hint">
               {missing > 0
-                ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${REPORT_DETAILS_MIN} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
+                ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${min} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
                 : "Gracias, con esto lo podemos revisar mejor."}
             </span>
           </label>

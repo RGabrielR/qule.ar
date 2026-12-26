@@ -1,0 +1,1 @@
+ALTER TABLE "group" ADD COLUMN "direct_entry_paused" boolean DEFAULT false NOT NULL;

@@ -3,6 +3,7 @@ import { serveRangedMedia } from "../rangedMedia.js";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { mailEnabled } from "../mail.js";
+import { nochebuenaGroupId } from "../openEntry.js";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -76,7 +77,13 @@ export const meRoutes = new Hono<AppEnv>();
 
 // Config pública: qué métodos de login hay
 // passwordReset: sin mails configurados no ofrecemos recuperar la contraseña (en desarrollo sí: el mail sale por consola)
-meRoutes.get("/config", (c) => c.json({ google: googleEnabled, reportCapture: Boolean(albumWatermarkKey), passwordReset: mailEnabled || process.env.NODE_ENV !== "production" }));
+meRoutes.get("/config", (c) => c.json({
+  google: googleEnabled,
+  reportCapture: Boolean(albumWatermarkKey),
+  passwordReset: mailEnabled || process.env.NODE_ENV !== "production",
+  // El grupo de Nochebuena compartida (ver features/awareness en la web). Sin él no sale el aviso ni los colores.
+  nochebuenaGroup: nochebuenaGroupId(),
+}));
 
 // Desafío anti-bots para crear una cuenta con mail (ver botCheck.ts). bits 0: no hace falta.
 meRoutes.get("/signup-challenge", (c) => {

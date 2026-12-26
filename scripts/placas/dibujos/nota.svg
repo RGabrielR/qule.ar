@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>Nota musical</title>
+<defs>
+<linearGradient id="g" x1="0" y1="20" x2="0" y2="240" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#ffb000"/>
+<stop offset=".55" stop-color="#ff6a1a"/>
+<stop offset="1" stop-color="#ff1a55"/>
+</linearGradient>
+</defs>
+<path fill="url(#g)" d="M92 58L214 30Q222 28 222 36V176A34 28 -16 1 1 198 150V88L116 107V200A34 28 -16 1 1 92 174Z"/>
+<path d="M116 78L198 59V72L116 91Z" fill="#1a0d08"/>
+<ellipse cx="70" cy="192" rx="13" ry="7" transform="rotate(-20 70 192)" fill="#f7ead9"/>
+<ellipse cx="176" cy="168" rx="13" ry="7" transform="rotate(-20 176 168)" fill="#f7ead9"/>
+<path fill="#f7ead9" d="M46 46Q49.36 66.64 70 70Q49.36 73.36 46 94Q42.64 73.36 22 70Q42.64 66.64 46 46Z"/>
+<path fill="#f7ead9" d="M152 210Q154.24 223.76 168 226Q154.24 228.24 152 242Q149.76 228.24 136 226Q149.76 223.76 152 210Z"/>
+<path fill="#f7ead9" d="M156 125Q157.82 136.18 169 138Q157.82 139.82 156 151Q154.18 139.82 143 138Q154.18 136.18 156 125Z"/>
+</svg>

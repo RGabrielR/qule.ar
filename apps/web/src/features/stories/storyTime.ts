@@ -1,3 +1,5 @@
+import type { StoryPerson } from "../../api";
+
 export function agoLabel(iso: string) {
   const ms = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ms)) return "";
@@ -7,4 +9,12 @@ export function agoLabel(iso: string) {
   const h = Math.floor(min / 60);
   if (h < 24) return `hace ${h} h`;
   return `hace ${Math.floor(h / 24)} d`;
+}
+
+/** El renglón debajo del nombre: cuántas historias tiene y de cuándo es la última, o que se están revisando. */
+export function storiesLabel({ stories }: StoryPerson) {
+  const latest = stories.at(-1);
+  if (!latest) return "Todavía no subiste ninguna";
+  const count = `${stories.length} ${stories.length === 1 ? "historia" : "historias"}`;
+  return `${count} · ${stories.some((story) => story.checking) ? "Revisando la foto" : agoLabel(latest.createdAt)}`;
 }

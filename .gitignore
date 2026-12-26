@@ -11,3 +11,6 @@ data/
 
 # Modelo de NudeNet (se baja con npm run model --workspace api)
 apps/api/models/
+
+# Placas para redes (npm run placas)
+/placas/

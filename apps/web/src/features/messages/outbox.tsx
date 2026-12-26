@@ -21,6 +21,15 @@ type Entry<M> = {
   failure?: { retryable: boolean; message?: string };
 };
 
+/**
+ * Por qué el servidor no aceptó el mensaje (por ejemplo, un link desde una cuenta nueva o ir muy rápido), para mostrarlo.
+ * Un corte o una falla del servidor no tienen un motivo que ayude: ahí va el texto de siempre.
+ */
+function failureReason(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.status < 400 || error.status >= 500 || error.status === 408) return undefined;
+  return error.message || undefined;
+}
+
 class Outbox<M extends { id: string; idempotencyKey?: string | null }> {
   private entries: Entry<M>[] = [];
   private listeners = new Set<() => void>();
@@ -90,7 +99,7 @@ class Outbox<M extends { id: string; idempotencyKey?: string | null }> {
       const retryable = !(error instanceof ApiError) || error.status >= 500 || error.status === 408 || error.status === 429;
       if (!retryable) entry.release?.();
       const failed = retryable ? entry : { scope: entry.scope, message: entry.message };
-      this.update(this.entries.map((e) => e === entry ? { ...failed, failure: { retryable, message: error instanceof ApiError && error.status === 429 ? error.message : undefined } } : e));
+      this.update(this.entries.map((e) => e === entry ? { ...failed, failure: { retryable, message: failureReason(error) } } : e));
     }
   }
 }

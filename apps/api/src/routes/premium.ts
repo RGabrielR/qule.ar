@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
+import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { authorsFor, blockedWith, isBlocked, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv } from "../lib.js";
 import { emitToUser } from "../realtime.js";
 import { pushDm } from "../push.js";
@@ -56,7 +57,10 @@ premiumRoutes.get("/me/views", async (c) => {
 
 premiumRoutes.get("/favorites", async (c) => {
   const u = c.get("user");
-  const rows = await db.select().from(favorite).where(eq(favorite.userId, u.id)).orderBy(desc(favorite.createdAt));
+  // Las cuentas suspendidas no se muestran (su perfil tampoco abre); si vuelven, siguen en favoritos
+  const rows = await db.select({ favoriteId: favorite.favoriteId }).from(favorite)
+    .innerJoin(profile, and(eq(profile.userId, favorite.favoriteId), sql`not ${activeSuspension()}`))
+    .where(eq(favorite.userId, u.id)).orderBy(desc(favorite.createdAt));
   const blocked = await blockedWith(u.id);
   const ids = rows.map((r) => r.favoriteId).filter((id) => !blocked.has(id));
   const authors = await authorsFor(ids);
@@ -302,7 +306,7 @@ async function shareAlbum(ownerId: string, albumId: string, target: string, hour
   if (target === ownerId) throw new HTTPException(400, { message: "Ya ves tus propios álbumes" });
   if (await isBlocked(ownerId, target)) throw new HTTPException(404, { message: "Perfil no disponible" });
   const [p] = await db.select().from(profile).where(eq(profile.userId, target));
-  if (!p) throw new HTTPException(404, { message: "Perfil no disponible" });
+  if (!p || isSuspended(p)) throw new HTTPException(404, { message: "Perfil no disponible" });
 
   const result = await db.transaction(async (tx) => {
     const [owned] = await tx.select({ id: album.id }).from(album)

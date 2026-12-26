@@ -186,6 +186,7 @@ test("se puede reportar la historia de otra persona desde el visor", async ({ pa
       multipart: { file: { name: "historia.png", mimeType: "image/png", buffer: png } },
     });
     expect(published).toBeOK();
+    await waitUntilChecked(authorApi);
   } finally {
     await authorApi.dispose();
   }
@@ -216,6 +217,7 @@ test("cada foto tiene su barra y avanza sola a los 10 segundos", async ({ page, 
       });
       expect(published).toBeOK();
     }
+    await waitUntilChecked(authorApi);
   } finally {
     await authorApi.dispose();
   }
@@ -280,6 +282,7 @@ test("el swipe horizontal cambia de pestaña y el vertical de persona", async ({
       expect(await api.post("/api/stories", {
         multipart: { file: { name: `${name}.png`, mimeType: "image/png", buffer: BLUE_STORY_PNG } },
       })).toBeOK();
+      await waitUntilChecked(api);
     } finally {
       await api.dispose();
     }
@@ -404,7 +407,16 @@ async function publishStory(
   if (options.ai) multipart.ai = options.ai;
   const res = await api.post("/api/stories", { multipart });
   expect(res).toBeOK();
+  await waitUntilChecked(api);
   return res.json();
+}
+
+/** Las demás personas ven una historia recién cuando la revisó el detector (en las pruebas, uno de mentira). */
+async function waitUntilChecked(api: Awaited<ReturnType<typeof request.newContext>>) {
+  await expect.poll(async () => {
+    const { people } = await (await api.get("/api/stories")).json() as { people: { mine?: true; stories: { checking?: true }[] }[] };
+    return people.find((person) => person.mine)?.stories.some((story) => story.checking);
+  }, { intervals: [100, 250], timeout: 15_000 }).toBe(false);
 }
 
 /** Borra las historias propias de una cuenta para no acumular autoras entre pruebas. */
@@ -1061,11 +1073,11 @@ test("al terminar con más páginas pide la siguiente, muestra el error, reinten
   const [first, second] = people;
 
   let attempts = 0;
-  await page.route((url) => url.pathname === "/api/stories" && !url.searchParams.has("before"), (route) => {
+  await page.route((url) => url.pathname === "/api/stories" && !url.searchParams.has("after"), (route) => {
     if (route.request().method() !== "GET") return route.continue();
     return route.fulfill({ json: { people: [first], nextCursor: "cursor-prueba" } });
   });
-  await page.route((url) => url.pathname === "/api/stories" && url.searchParams.has("before"), async (route) => {
+  await page.route((url) => url.pathname === "/api/stories" && url.searchParams.has("after"), async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     attempts += 1;
     if (attempts === 1) return route.fulfill({ status: 503, json: { error: "No pudimos cargar más historias. Probá de nuevo." } });
@@ -1185,7 +1197,7 @@ test("si el índice no puede cargar al entrar muestra Reintentar y se recupera",
   const viewer = await createAccount(baseURL!, "Quien Reintenta Índice");
   await signIn(page, viewer);
   let loads = 0;
-  await page.route((url) => url.pathname === "/api/stories" && !url.searchParams.has("before"), (route) => {
+  await page.route((url) => url.pathname === "/api/stories" && !url.searchParams.has("after"), (route) => {
     if (route.request().method() !== "GET") return route.continue();
     loads += 1;
     if (loads === 1) return route.fulfill({ status: 503, json: { error: "No pudimos cargar las historias. Probá de nuevo." } });
@@ -1212,6 +1224,7 @@ async function publish(baseURL: string, page: Page, account: Account, colors: st
       const res = await api.post("/api/stories", { multipart: { file: { name: "historia.png", mimeType: "image/png", buffer } } });
       expect(res.ok(), await res.text()).toBe(true);
     }
+    await waitUntilChecked(api);
   } finally {
     await api.dispose();
   }
@@ -1331,3 +1344,28 @@ test("el visor solo pide las fotos cercanas y el pie entra a 375 px en los dos t
     }
   }
 });
+
+for (const theme of ["oscuro", "penumbra"]) {
+  test(`mientras se revisa, quien publicó ve el aviso y se va solo (${theme}, 375 px)`, async ({ page, baseURL }) => {
+    await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
+    const account = await createAccount(baseURL!, "Historia en Revisión");
+    await publish(baseURL!, page, account, ["#4f7cac"]);
+    let checking = true;
+    await page.route((url) => url.pathname === "/api/stories", async (route) => {
+      const response = await route.fetch();
+      const { people } = await response.json() as { people: { mine?: true; stories: object[] }[] };
+      const own = people.filter((person) => person.mine)
+        .map((person) => ({ ...person, stories: person.stories.map((story) => ({ ...story, ...(checking && { checking }) })) }));
+      await route.fulfill({ json: { people: own, nextCursor: null } });
+    });
+    await page.goto("/historias");
+    const meta = page.locator(".story-pager__meta");
+    await expect(meta).toHaveText("Revisando la foto · 1 de 1");
+    expect((await meta.boundingBox())!.height).toBeLessThan(24); // en un solo renglón
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.screenshot({ path: test.info().outputPath(`revisando-${theme}.png`) });
+    checking = false;
+    await expect(meta).toHaveText("hace un momento · 1 de 1", { timeout: 10_000 });
+    await deleteAllStories(baseURL!, account);
+  });
+}

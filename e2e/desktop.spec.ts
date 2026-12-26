@@ -39,6 +39,56 @@ test("en compu, las pestañas van al costado y la charla se abre al lado de la b
   await expect(nav).toBeVisible();
 });
 
+test("en compu, al crear un grupo se cierra la hoja y el chat queda abierto al lado de la lista", async ({ page, baseURL }) => {
+  const owner = await createAccount(baseURL!, "Crea Compu");
+  await signIn(page, owner);
+  const name = uniqueName("Mates en la plaza");
+
+  await page.goto("/grupos");
+  await page.getByRole("button", { name: "Crear", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "Crear un grupo" });
+  await create.getByRole("textbox", { name: "Nombre" }).fill(name);
+  await create.getByRole("button", { name: "Crear grupo", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/grupos\/[^/?]+$/);
+  await expect(create).toHaveCount(0);
+  await expect(page.locator(".split__list").getByText(name)).toBeVisible();
+  await expect(page.locator(".split__chat").getByRole("textbox", { name: /Mensaje|Escribí/ })).toBeVisible();
+});
+
+test("mientras se crea un grupo, la hoja no se puede cerrar; si falla, sí", async ({ page, baseURL }) => {
+  const owner = await createAccount(baseURL!, "Espera Compu");
+  await signIn(page, owner);
+
+  // La creación queda esperando hasta que la prueba la suelta, y ahí falla
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route((url) => url.pathname === "/api/groups", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await held;
+    await route.fulfill({ status: 500, json: { error: "No se pudo crear" } });
+  });
+
+  await page.goto("/grupos");
+  await page.getByRole("button", { name: "Crear", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "Crear un grupo" });
+  await create.getByRole("textbox", { name: "Nombre" }).fill(uniqueName("Truco los jueves"));
+  await create.getByRole("button", { name: "Crear grupo", exact: true }).click();
+  await expect(create.getByRole("button", { name: "Creando…" })).toBeDisabled();
+
+  const cancel = create.getByRole("button", { name: "Cancelar" });
+  await expect(cancel).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.locator(".sheet-backdrop").click({ position: { x: 5, y: 5 } });
+  await expect(create).toBeVisible();
+
+  release();
+  await expect(create.getByRole("alert")).toBeVisible();
+  await cancel.click();
+  await expect(create).toHaveCount(0);
+  await expect(page).toHaveURL(/\/grupos$/);
+});
+
 test("en compu, los detalles de un grupo se abren a la derecha del chat", async ({ page, baseURL }) => {
   const owner = await createAccount(baseURL!, "Ana Compu");
   await signIn(page, owner);

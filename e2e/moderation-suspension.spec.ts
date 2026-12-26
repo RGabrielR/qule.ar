@@ -80,3 +80,41 @@ test("la cuenta suspendida ve las horas totales y el tiempo restante se actualiz
   await page.clock.fastForward(120_000);
   await expect(timing).toContainText("58 minutos");
 });
+
+test("con el permiso Reportes se ofrecen solo plazos cortos", async ({ page, baseURL }) => {
+  await page.addInitScript(() => localStorage.setItem("mortero:avisos-oculto", String(Date.now())));
+  await signIn(page, await createAccount(baseURL!, "Modera poco"));
+  await page.route("**/api/me", async (route) => {
+    const me = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...me, user: { ...me.user, isAdmin: true, access: ["reports"] } } });
+  });
+  await page.route("**/api/admin/stats", (route) => route.fulfill({
+    json: { users: 2, groups: 0, openReports: 1, suspended: 0, openAppeals: 0 },
+  }));
+  const report = {
+    id: "r1", subject: "u:luz", subjectReporters: 1, reporterMuted: false, reason: "acoso", details: "Insiste después de un no",
+    profileText: null, status: "open", urgent: false, automatic: false, targetAutoHidden: false, targetAutoSuspendAt: null,
+    resolution: null, createdAt: new Date().toISOString(), messageId: null, messageKind: null, message: null, reporter: null,
+    reporterHidden: true, target: { id: "luz", name: "Luz", age: 30, photo: null }, group: null, evidenceFiles: 0,
+    photoVerification: false, photoEvidence: false, photos: 0, targetSuspendedAt: null, targetReportCount: 1,
+  };
+  let sent: unknown;
+  await page.route((url) => url.pathname === "/api/admin/reports", (route) => route.fulfill({ json: sent ? [] : [report] }));
+  await page.route("**/api/admin/users/luz/suspend", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true } });
+  });
+
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Suspender hasta 3 días" }).click();
+  const dialog = page.getByRole("dialog", { name: "Suspender a Luz" });
+  const submit = dialog.getByRole("button", { name: "Suspender", exact: true });
+  await expect(dialog.getByRole("combobox", { name: "Duración" }).getByRole("option")).toHaveText(["Elegí la duración", "Horas", "Días"]);
+  await dialog.getByRole("combobox", { name: "Duración" }).selectOption("days");
+  await dialog.getByRole("spinbutton", { name: "Cantidad de días" }).fill("4");
+  await expect(submit).toBeDisabled();
+  await dialog.getByRole("spinbutton", { name: "Cantidad de días" }).fill("3");
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  expect(sent).toMatchObject({ duration: { unit: "days", amount: 3 } });
+});

@@ -20,6 +20,8 @@ test("historias: feed, permisos, vencimiento, cupo y borrado", async (t) => {
   const { readImage } = await import("./storage.js");
   const app = new Hono().route("/api", storyRoutes);
   const { eq } = await import("drizzle-orm");
+  const { checkNext, pendingCount } = await import("./explicit/queue.js");
+  const clean = async () => ({ score: 0, label: null });
 
   const DAY = 24 * 3_600_000;
   async function account(name: string) {
@@ -51,16 +53,40 @@ test("historias: feed, permisos, vencimiento, cupo y borrado", async (t) => {
     const res = await post(who);
     assert.equal(res.status, 200);
     const { story } = await res.json();
+    while (await checkNext(clean)) { /* la revisa el modelo */ }
     return story as { id: string; url: string; thumb: string; createdAt: string; expiresAt: string };
   }
   async function feed(who: string) {
     const res = await app.request("/api/stories", { headers: { cookie: who } });
     assert.equal(res.status, 200);
-    return res.json() as Promise<{ people: { id: string; mine?: boolean; stories: { id: string; explicit?: true }[] }[]; nextCursor: string | null }>;
+    return res.json() as Promise<{ people: { id: string; mine?: boolean; stories: { id: string; explicit?: true; checking?: true }[] }[]; nextCursor: string | null }>;
   }
 
   // ---- Sin sesión no se ve nada ----
   assert.equal((await app.request("/api/stories")).status, 401);
+
+  // ---- Hasta que el modelo la revisa, la ve solo quien la publicó ----
+  const waiting = (await (await post(ana.cookie)).json()).story as { id: string; url: string; thumb: string };
+  assert.equal((await feed(ana.cookie)).people[0]?.stories[0]?.checking, true);
+  assert.equal((await app.request(waiting.url, { headers: { cookie: ana.cookie } })).status, 200);
+  assert.deepEqual((await feed(beto.cookie)).people, []);
+  assert.equal((await app.request(waiting.url, { headers: { cookie: beto.cookie } })).status, 404);
+  assert.equal((await app.request(waiting.thumb, { headers: { cookie: beto.cookie } })).status, 404);
+  const reacting = await app.request(`/api/stories/${waiting.id}/reaction`, {
+    method: "PUT", headers: { cookie: beto.cookie, "content-type": "application/json" }, body: JSON.stringify({ kind: "fuego" }),
+  });
+  assert.equal(reacting.status, 404);
+  // Con una ya publicada, la que está en revisión tampoco se cuela en el grupo de su autora
+  assert.equal(await checkNext(clean), true);
+  const other = (await (await post(ana.cookie)).json()).story as { id: string };
+  assert.deepEqual((await feed(beto.cookie)).people[0]?.stories.map((s) => s.id), [waiting.id]);
+  // Si el modelo falla con una foto, sale tapada para quien eligió taparlas
+  const quiet = t.mock.method(console, "error", () => {});
+  assert.equal(await checkNext(async () => { throw new Error("prueba"); }), true);
+  quiet.mock.restore();
+  assert.deepEqual((await feed(beto.cookie)).people[0]?.stories.map((s) => [s.id, s.explicit]), [[waiting.id, undefined], [other.id, true]]);
+  assert.equal((await feed(ana.cookie)).people[0]?.stories.some((s) => s.checking), false);
+  for (const { id } of [waiting, other]) await app.request(`/api/stories/${id}`, { method: "DELETE", headers: { cookie: ana.cookie } });
 
   // ---- Publicar, ver lo propio primero y agrupar por persona ----
   const betoOne = await publish(beto.cookie);
@@ -161,8 +187,7 @@ test("historias: feed, permisos, vencimiento, cupo y borrado", async (t) => {
   assert.equal((await db.select().from(schema.story).where(eq(schema.story.authorId, cira.id))).length, 1);
 
   // ---- La cola de explícitas también revisa historias ----
-  const { checkNext, pendingCount } = await import("./explicit/queue.js");
-  assert.equal(await pendingCount(), 2);
+  assert.equal(await pendingCount(), 1);
   while (await checkNext(async () => ({ score: 0.9, label: "prueba" }))) { /* revisa las historias vigentes */ }
   assert.equal(await pendingCount(), 0);
   const [ciraStory] = await db.select().from(schema.story).where(eq(schema.story.authorId, cira.id));

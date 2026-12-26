@@ -7,6 +7,7 @@
     "./generalPace": "./src/generalPace.ts",
     "./groupMentions": "./src/groupMentions.ts",
     "./groupAudio": "./src/groupAudio.ts",
+    "./groupPhotos": "./src/groupPhotos.ts",
     "./groupTags": "./src/groupTags.ts",
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",

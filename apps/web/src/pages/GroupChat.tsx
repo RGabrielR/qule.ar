@@ -42,6 +42,11 @@ import { cachedGroup, forgetGroup, rememberGroup } from "../features/groups/grou
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
 import { useTabData } from "../features/navigation/tabData";
 import { WrappedPoll } from "../features/wrapped/WrappedPoll";
+import { isChristmasSeason, useNochebuenaGroup } from "../features/awareness/christmas";
+import { ChristmasLights } from "../features/awareness/ChristmasLights";
+import { HelpLine } from "../features/awareness/HelpLine";
+import { NightPromptCard } from "../features/awareness/NightPromptCard";
+import { festiveTime, RestNotice, useRestNotice } from "../features/awareness/RestNotice";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -64,7 +69,7 @@ export function GroupChat() {
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
   const blurOf = useExplicitBlur();
-  const { markGroupMuted, groups } = useTabData();
+  const { markGroupMuted, groups, refreshGroups } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
@@ -74,6 +79,8 @@ function GroupChatThread({ id }: { id: string }) {
   const [cached] = useState(() => cachedGroup(scope));
   const [info, setInfo] = useState<GroupInfo | null>(cached?.info ?? null);
   const [infoTick, setInfoTick] = useState(0);
+  const nochebuenaGroup = useNochebuenaGroup();
+  const closing = useRestNotice(info?.closing);
   const [confirmed, setMessages] = useState<GroupMessage[]>(cached?.history?.messages ?? []);
   const { messages, pendingByMessage, remember, forget } = useTimeline(confirmed, pending, me?.user.id);
   const [quoteWindow, setQuoteWindow] = useState<QuoteWindow | null>(null);
@@ -284,11 +291,13 @@ function GroupChatThread({ id }: { id: string }) {
     };
     for (const ev of ["group:request", "group:role", "group:accepted", "group:rejected"]) s.on(ev, bump);
     s.on("group:removed", kicked);
-    s.on("group:gone", kicked);
+    // El grupo se borró o se vació (Nadie brinda solo entre noche y noche): se vuelve a pedir. Si ya no existe, el
+    // pedido falla y lleva a Grupos; si descansa, queda abierto con el agradecimiento.
+    s.on("group:gone", bump);
     return () => {
       for (const ev of ["group:request", "group:role", "group:accepted", "group:rejected"]) s.off(ev, bump);
       s.off("group:removed", kicked);
-      s.off("group:gone", kicked);
+      s.off("group:gone", bump);
     };
   }, [id, nav]);
 
@@ -420,6 +429,10 @@ function GroupChatThread({ id }: { id: string }) {
     };
     s.on("group:photo-visibility", onPhotoVisibility);
     s.on("group:photo-pilot", onPhotoPilot);
+    const onDirectEntry = (p: { groupId: string; paused: boolean }) => {
+      if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, directEntry: p.paused ? "paused" : "open" } : current);
+    };
+    s.on("group:direct-entry", onDirectEntry);
     const onRules = (p: { groupId: string; rules: GroupInfo["rules"] }) => {
       if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, rules: p.rules } : current);
     };
@@ -456,6 +469,7 @@ function GroupChatThread({ id }: { id: string }) {
       s.off("group:deleted", onDeleted);
       s.off("group:photo-visibility", onPhotoVisibility);
       s.off("group:photo-pilot", onPhotoPilot);
+      s.off("group:direct-entry", onDirectEntry);
       s.off("group:rules", onRules);
       s.off("group:audio-visibility", onAudioVisibility);
       s.off("group:audio-pilot", onAudioPilot);
@@ -669,6 +683,17 @@ function GroupChatThread({ id }: { id: string }) {
     }
   }
 
+  /** Cortar o reabrir el ingreso directo a "Nadie brinda solo". Quien ya entró, se queda. */
+  async function setDirectEntryPause(paused: boolean) {
+    try {
+      await api(`/groups/${id}/direct-entry`, { method: "PUT", json: { paused } });
+      setInfo((current) => current?.id === id ? { ...current, directEntry: paused ? "paused" : "open" } : current);
+      setNotice({ kind: "info", text: paused ? "Ingreso directo cerrado. Ahora se entra con solicitud." : "Ingreso directo abierto. Se entra sin esperar." });
+    } catch (error) {
+      setNotice({ kind: "error", text: (error as Error).message });
+    }
+  }
+
   async function cancel(m: GroupMessage) {
     setNotice(null);
     try {
@@ -726,10 +751,12 @@ function GroupChatThread({ id }: { id: string }) {
   }
 
   if (!info) return <div className="chat" />;
+  // El grupo de Nochebuena compartida, en sus fechas, con colores y lucecitas de Navidad
+  const christmas = info.id === nochebuenaGroup && isChristmasSeason();
   const rulesText = slowModeText(info.rules);
 
-  // Vista previa para quien todavía no es miembro del grupo
-  if (!isMember) {
+  // Vista previa para quien todavía no es miembro del grupo, y para todo el mundo mientras el grupo descansa
+  if (!isMember || info.resting) {
     return (
       <div className="page">
         <header className="topbar topbar--thread">
@@ -743,15 +770,27 @@ function GroupChatThread({ id }: { id: string }) {
           {info.description && <p className="muted group-description">{info.description}</p>}
           <GroupTagList tags={info.tags} />
           <p className="muted small">{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · {rulesText}</p>
+          {info.resting ? (
+            <div className="preview__request">
+              <p><b>¡Gracias por participar!</b></p>
+              <p className="muted small">
+                {info.resting.back
+                  ? `El grupo se vació para arrancar de cero. Vuelve el ${festiveTime(info.resting.back)}${isMember ? ", y ya sos parte: no hace falta que vuelvas a entrar." : ": desde ahí entrás sin esperar."}`
+                  : "El grupo terminó. Nos vemos en las próximas fiestas."}
+              </p>
+            </div>
+          ) : (
           <div className="preview__request">
-            {info.pending && info.pendingMessage && (
+            {info.openEntry && <p className="muted small">Hoy la puerta está abierta: entrás sin esperar.</p>}
+            {!info.openEntry && info.pending && info.pendingMessage && (
               <div className="preview__request-message">
                 <h3 className="small muted">Tu mensaje</h3>
                 <p className="group-description">{info.pendingMessage}</p>
               </div>
             )}
-            <JoinButton g={info} onChange={() => setInfoTick((t) => t + 1)} />
+            <JoinButton g={info} onChange={() => { setInfoTick((t) => t + 1); refreshGroups("refresh"); }} />
           </div>
+          )}
           <p className="small">Los mensajes de este grupo solo los ven sus miembros.</p>
           {!info.isGeneral && (
             <button type="button" className="btn btn--small btn--ghost btn--dangertext" onClick={() => setReportingGroupId(info.id)}>
@@ -767,7 +806,7 @@ function GroupChatThread({ id }: { id: string }) {
   }
 
   return (
-    <div className="chat">
+    <div className={`chat${christmas ? " navidad" : ""}`}>
       <header className="topbar topbar--thread topbar--linked">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Grupos"><BackIcon /></button>
         <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="sm" />
@@ -786,13 +825,18 @@ function GroupChatThread({ id }: { id: string }) {
           onViewPhotos={info.photoPilot ? () => setViewingPhoto("todas") : undefined}
           onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
           onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
+          onDirectEntryPause={info.directEntry && isMod ? setDirectEntryPause : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
           onError={(message) => setNotice({ kind: "error", text: message })}
         />
       </header>
+      {christmas && <ChristmasLights />}
 
       <div className={`page__body ${enter}`}>
       {info.isGeneral && <WrappedPoll />}
+      {christmas && <HelpLine />}
+      {closing && <RestNotice closing={closing} />}
+      {christmas && !closing && <NightPromptCard onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />}
 
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (
@@ -860,6 +904,7 @@ function GroupChatThread({ id }: { id: string }) {
                     {!mine && <button type="button" className="btn btn--small btn--ghost" onClick={() => setReporting(m)}>Reportar foto</button>}
                   </div>
                 )}
+                {!info.photoPilot && m.photo === "available" && <p className="muted small">Foto no disponible.</p>}
                 {m.photo === "hidden" && <p className="muted small">Foto oculta. Moderación la va a revisar.</p>}
                 {m.audio && (m.audio.hidden ? <p className="muted small">Nota de voz oculta. Moderación la va a revisar.</p>
                   : info.audioPilot ? (

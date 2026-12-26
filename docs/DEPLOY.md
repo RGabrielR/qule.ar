@@ -77,13 +77,15 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 `ALBUM_WATERMARK_KEY` activa el piloto de fotos de álbumes privados compartidos. Consultá la [guía para configurarlo y verificar una copia](ALBUM-WATERMARK.md).
 
+`NOCHEBUENA_GROUP_ID` es el id del grupo de Nochebuena compartida (el que sale en la dirección, `/grupos/<id>`). Con él, el 24 y el 25 de diciembre (hora de Argentina) aparece el aviso "Nadie brinda solo" arriba de Gente, y ese grupo se ve con colores de Navidad del 20/12 al 6/1. El 24, el 25, el 31 desde las 12 y el 1 además se entra sin que nadie acepte la solicitud (ver "Ingreso directo" en [MODERACION.md](MODERACION.md)). El 26/12 a las 17 y el 2/1 a las 2, el grupo se vacía y se oculta solo hasta la próxima fecha: se borran los mensajes y la gente queda adentro (ver "Entre noche y noche" en [MODERACION.md](MODERACION.md)). Si se despliega después de esa hora, se vacía al arrancar, sin el aviso previo. Fuera de esas fechas no cambia nada más, así que se puede dejar puesta o borrarla después de Reyes.
+
 ### Links peligrosos en los chats
 
 En producción, el API baja cada 6 horas dos listas públicas de sitios de phishing ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)) y las guarda en `DATA_DIR/link-lists`. Al tocar un link de un chat, la web le pregunta al API si figura: si figura, no se abre. El link no sale del servidor ni se guarda. Ocupa unos 20 MB de memoria por proceso. `LINK_LISTS=off` lo apaga; `LINK_LISTS=on` lo prende fuera de producción. El servidor necesita salida a internet hacia esos dos sitios.
 
 ### Buzón de sugerencias
 
-Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias (permiso Sugerencias). Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
+Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias: lo ve todo el equipo, y publicar o descartar pide el permiso Sugerencias. Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
 
 ### Confirmar el mail y chequeo anti-bots
 
@@ -162,9 +164,9 @@ docker logs -f mortero-fotos   # tiene que decir "Fotos explícitas: revisando (
 
 - **Qué pesa:** el modelo (`320n.onnx`) son 12 MB y onnxruntime para Linux suma unos 47 MB a la imagen. El modelo se baja al construir la imagen (del paquete de NudeNet en PyPI) y se verifica por hash: ver `apps/api/scripts/nudenet-model.mjs`.
 - **Qué usa:** el proceso entero ronda los 200 MB de RAM (el modelo cargado, unos 55 MB). Cada foto lleva unos 40 ms de CPU en una Mac M1; en un VPS calculá entre 100 y 150 ms. Con el tope de 30 por minuto son unos segundos de CPU por minuto, y `--cpus=0.5` es el techo aunque algo salga mal.
-- **Límite de trabajo:** `EXPLICIT_PER_MINUTE` (por defecto 30) es cuántas fotos revisa por minuto, como mucho, de a una y con un hilo (`EXPLICIT_THREADS=1`). Las fotos nuevas van primero; las que ya estaban se revisan con lo que sobra. La primera pasada tarda: con 20.000 fotos de perfil y 30 por minuto, unas 11 horas.
+- **Límite de trabajo:** `EXPLICIT_PER_MINUTE` (por defecto 30) es cuántas fotos revisa por minuto, como mucho, de a una y con un hilo (`EXPLICIT_THREADS=1`). Las historias van primero y después las fotos nuevas; las que ya estaban se revisan con lo que sobra. La primera pasada tarda: con 20.000 fotos de perfil y 30 por minuto, unas 11 horas.
 - **Cuándo marca:** `EXPLICIT_MIN_SCORE` (por defecto 0.5) es qué tan seguro tiene que estar el modelo. El puntaje queda guardado en `photo.explicit_score`, para poder ajustar el umbral.
-- `EXPLICIT_CHECK` en el API queda sin poner (en producción el API no corre el modelo). En desarrollo corre adentro del API si bajaste el modelo con `npm run model --workspace api`; sin el modelo, no revisa nada.
+- `EXPLICIT_CHECK` en el API queda sin poner (en producción el API no corre el modelo). En desarrollo corre adentro del API si bajaste el modelo con `npm run model --workspace api`; sin el modelo, no revisa nada. **Las historias no se le muestran a nadie más hasta que el modelo las revisa:** si `mortero-fotos` no está corriendo, quedan esperando.
 - Moderación corrige al modelo en el panel, pestaña **Fotos tapadas** (permiso Reportes): ve los pedidos de revisión y las últimas fotos marcadas. Lo que decide moderación, el modelo no lo pisa.
 
 ### Configuración privada de moderación (opcional)

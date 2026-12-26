@@ -24,7 +24,7 @@ import { StoryAvatar } from "./StoryAvatar";
 import { StoryDeleteDialog } from "./StoryDeleteDialog";
 import { StoryFrame } from "./StoryFrame";
 import { StoryPeopleSheet } from "./StoryPeopleSheet";
-import { agoLabel } from "./storyTime";
+import { agoLabel, storiesLabel } from "./storyTime";
 import { useMinuteTick } from "./useMinuteTick";
 
 /** Cada foto se ve 10 segundos; la barra de arriba se llena en ese tiempo y pasa sola a la siguiente. */
@@ -668,8 +668,6 @@ export function StoryPager({
           <h2 className="story-pager__rail-title">Personas</h2>
           <div className="story-pager__rail-list">
             {peopleList.map((person) => {
-              const latest = person.stories[person.stories.length - 1];
-              const count = person.stories.length;
               return (
                 <button
                   type="button"
@@ -682,7 +680,7 @@ export function StoryPager({
                   <span className="story-person__who">
                     <span className="story-person__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
                     <span className="story-person__meta">
-                      {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
+                      {storiesLabel(person)}
                     </span>
                   </span>
                 </button>
@@ -819,7 +817,7 @@ export function StoryPager({
                 ) : null}
                 {activePerson && activeStory && (
                   <span className="story-pager__meta">
-                    {agoLabel(activeStory.createdAt)} · {position + 1} de {activePerson.stories.length}
+                    {activeStory.checking ? "Revisando la foto" : agoLabel(activeStory.createdAt)} · {position + 1} de {activePerson.stories.length}
                   </span>
                 )}
               </div>

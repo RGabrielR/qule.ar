@@ -38,6 +38,8 @@ Repetí esta checklist cuando cambie la cámara, la pantalla de publicación, el
 - [ ] Si una historia venció o la foto no carga, dice **Esta historia ya no está** (se anuncia con `role="status"`), esconde reportar/borrar, avanza rápido y ofrece **Siguiente**.
 - [ ] En **compu** (1024×768 y 1440×900): la barra lateral de la app sigue visible, el visor muestra un **riel de personas** a la izquierda (avatar, nombre, cantidad, persona activa con `aria-current`, click y teclado) y un **marco 9:16 centrado** con el chrome adentro; la cámara usa el mismo marco con los controles agrupados. No hay scroll horizontal (`scrollWidth === innerWidth`).
 - [ ] Mientras la cámara está prendida, cambiá de app o bloqueá el teléfono. Al volver, la cámara está apagada y se puede volver a prender; no queda el indicador de cámara encendido.
+- [ ] Recién publicada, tu historia dice **Revisando la foto** y a los pocos segundos pasa sola a "hace un momento". Desde otra cuenta no se ve hasta ese momento. Parando `mortero-fotos`, queda esperando y nadie más la ve.
+- [ ] Con dos cuentas en zonas distintas, primero aparece la más cercana. Si esa persona oculta su distancia, pasa al final.
 - [ ] Publicá, recargá la app y abrí la historia desde la lista. La foto se ve, se puede borrar desde el visor propio con **Borrar esta historia** y deja de aparecer.
 - [ ] Si podés, adelantá el reloj del servidor de prueba o esperá el vencimiento: la historia deja de mostrarse y su archivo se borra. No alcanza con que desaparezca de la pantalla.
 - [ ] Probá con otra cuenta que no sea la dueña: la historia se ve, no aparece el botón de borrar y las bloqueadas o suspendidas no aparecen. Se pide **una sola foto completa por historia** (sin fondo duplicado ni `?s=thumb` en el visor).

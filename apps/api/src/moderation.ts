@@ -50,7 +50,7 @@ export async function autoHiddenUsers(): Promise<Set<string>> {
 // la foto o la cuenta. Ley 25.326, art. 16 inc. 5: la supresión no procede si perjudica derechos de terceros
 // o hay obligación legal de conservar. Si moderación descarta el reporte, la copia se libera y se borra.
 
-const KEPT = ["open", "actioned"];
+export const KEPT = ["open", "actioned"];
 
 /** ¿Este archivo es prueba de algún reporte abierto o que terminó en una medida? */
 export async function isEvidence(key: string): Promise<boolean> {

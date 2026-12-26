@@ -1,6 +1,7 @@
-import { and, eq, inArray, lt } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, or } from "drizzle-orm";
 import { aiOut, type AiOrigin } from "./aiOrigin.js";
 import { db, schema } from "./db/index.js";
+import { visibleKm } from "./geo.js";
 import { blockedWith, type Author } from "./lib.js";
 import { autoHiddenUsers, deleteImageUnlessEvidence } from "./moderation.js";
 import { isSuspended } from "./suspensionStatus.js";
@@ -14,8 +15,8 @@ export const STORY_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_ACTIVE_STORIES = 10;
 /** Cuántas personas con historias entran en una página del feed. */
 export const STORY_AUTHOR_PAGE_SIZE = 20;
-/** Cuántas personas se miran antes de filtrar bloqueos, incógnito y cuentas nuevas. */
-export const STORY_AUTHOR_SCAN = 50;
+/** Cuántas personas con historias se traen, como mucho, para ordenarlas en memoria. Como en Gente (ver routes/nearby.ts). */
+export const STORY_AUTHOR_CANDIDATES = 3000;
 
 export type Story = typeof story.$inferSelect;
 
@@ -26,6 +27,8 @@ export type StoryOut = {
   thumb: string;
   ai: AiOrigin | null;
   explicit?: true;
+  /** En las propias: el modelo todavía no la revisó, así que no la ve nadie más. */
+  checking?: true;
   createdAt: string;
   expiresAt: string;
   /** En las propias: cuántas personas reaccionaron. */
@@ -58,6 +61,32 @@ export const storyIsGone = (s: Pick<Story, "expiresAt" | "hiddenAt">, now = Date
   Boolean(s.hiddenAt) || s.expiresAt.getTime() <= now;
 
 /**
+ * Una historia se le muestra a otra persona recién cuando la revisó el modelo de fotos explícitas (o moderación): si no,
+ * quien eligió taparlas podría verla destapada. Si el modelo está caído, espera: nunca sale sin revisar.
+ */
+export const storyIsChecked = (s: Pick<Story, "explicitCheckedAt" | "explicitReviewedAt">) =>
+  Boolean(s.explicitCheckedAt || s.explicitReviewedAt);
+/** Lo mismo que `storyIsChecked`, para las consultas. */
+export const checkedStories = or(isNotNull(story.explicitCheckedAt), isNotNull(story.explicitReviewedAt));
+
+type Located = Parameters<typeof visibleKm>[0];
+export type StoryAuthor = Located & { authorId: string; latest: string };
+
+/**
+ * El orden del feed: primero las personas más cercanas y, a igual distancia, la historia más nueva. La distancia sale de
+ * `visibleKm`, como en Gente: si alguna de las dos la escondió o no tiene ubicación, no se usa y va al final. El número
+ * no sale del servidor, tampoco en el cursor: con él se podría ubicar a alguien moviéndose y comparando.
+ */
+export function nearestFirst(me: Located, authors: StoryAuthor[]): string[] {
+  const far = Number.POSITIVE_INFINITY;
+  const down = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
+  return authors
+    .map((a) => ({ id: a.authorId, latest: a.latest, km: visibleKm(me, a) ?? far }))
+    .sort((a, b) => (a.km === b.km ? 0 : a.km - b.km) || down(a.latest, b.latest) || down(a.id, b.id))
+    .map((a) => a.id);
+}
+
+/**
  * Personas que no se le muestran a quien mira: bloqueos en cualquier dirección, cuentas nuevas sin confirmar el
  * mail y perfiles que moderación ocultó por precaución (ver moderation.ts y verification.ts).
  */
@@ -72,11 +101,12 @@ export async function hiddenStoryAuthors(viewerId: string): Promise<Set<string>>
 
 /**
  * ¿Esta persona puede ver esta historia? La propia siempre (mientras esté vigente y no oculta). La de otra,
- * solo si su perfil es visible para quien mira: no está en incógnito, no está suspendida y no hay bloqueo.
+ * solo si el modelo ya la revisó y su perfil es visible para quien mira: no está en incógnito, no está suspendida y no hay bloqueo.
  */
 export async function canViewStory(viewerId: string, s: Story): Promise<boolean> {
   if (storyIsGone(s)) return false;
   if (s.authorId === viewerId) return true;
+  if (!storyIsChecked(s)) return false;
   const [author] = await db.select({
     incognito: profile.incognito,
     suspendedAt: profile.suspendedAt,

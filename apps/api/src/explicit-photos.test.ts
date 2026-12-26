@@ -211,6 +211,33 @@ test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", 
   assert.equal(cal.decisions, 2);
   assert.deepEqual(cal.current, { threshold: 0.5, tappedWrongly: 1, missed: 1 });
 
+  // Tanda: varias decisiones distintas en un solo pedido, solo para quien modera
+  const [t1, t2, t3] = [await upload(tapa.cookie, "red"), await upload(tapa.cookie, "red"), await upload(tapa.cookie, "orange")];
+  while (await checkNext(testDetector)) { /* revisa todo lo pendiente */ }
+  assert.equal((await flag(tapa.cookie, tapa.id, t3)).status, 400);
+  await db.insert(schema.explicitFlag).values({ photoId: t3, userId: mira.id });
+  await db.update(schema.photo).set({ explicitFlaggedAt: new Date() }).where(eq(schema.photo.id, t3));
+  const send = (cookie: string, decisions: unknown) => json(cookie, "/admin/explicit", { method: "POST", body: { decisions } });
+  assert.equal((await send(tapa.cookie, [{ id: t1, explicit: false }])).status, 403);
+  assert.equal((await send(mod.cookie, [])).status, 400);
+  assert.equal((await send(mod.cookie, Array.from({ length: 101 }, (_, i) => ({ id: `f${i}`, explicit: true })))).status, 400);
+  // La roja ya estaba decidida (no se pisa) y "no-existe" ya no está: se saltean y el resto se guarda igual
+  const sent = await send(mod.cookie, [
+    { id: t1, explicit: false }, { id: t2, explicit: true }, { id: t3, explicit: true }, { id: roja, explicit: true }, { id: "no-existe", explicit: true },
+  ]);
+  assert.equal(sent.status, 200);
+  assert.deepEqual(await sent.json(), { saved: 3, skipped: 2 });
+  const after = new Map((await db.select().from(schema.photo)).map((p) => [p.id, p]));
+  assert.deepEqual([t1, t2, t3, roja].map((id) => after.get(id)!.explicit), [false, true, true, false]);
+  for (const id of [t1, t2, t3]) {
+    assert.ok(after.get(id)!.explicitReviewedAt);
+    assert.equal(after.get(id)!.explicitReviewedBy, mod.id);
+    assert.equal((await db.select().from(schema.modAction).where(eq(schema.modAction.targetId, id))).length, 1);
+  }
+  assert.equal((await db.select().from(schema.modAction).where(eq(schema.modAction.targetId, roja))).length, 1);
+  assert.equal((await db.select().from(schema.explicitFlag)).length, 0);
+  assert.deepEqual(await (await json(mod.cookie, "/admin/explicit?status=marked")).json(), []);
+
   // La decisión de moderación no la pisa el modelo
   await db.update(schema.photo).set({ explicitCheckedAt: null }).where(eq(schema.photo.id, roja));
   assert.equal(await checkNext(testDetector), false);

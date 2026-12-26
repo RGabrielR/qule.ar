@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -6,7 +6,7 @@ import { db, schema } from "../db/index.js";
 import { explicitConfig } from "../explicit/index.js";
 import { summarize, type Decision } from "../explicit/calibration.js";
 import { authorsFor, imageUrl, type AppEnv } from "../lib.js";
-import { logAction, requireAccess } from "../staff.js";
+import { logActions, requireAccess } from "../staff.js";
 
 const { photo } = schema;
 
@@ -18,7 +18,8 @@ const { photo } = schema;
 export const explicitAdminRoutes = new Hono<AppEnv>();
 explicitAdminRoutes.use("*", requireAccess("reports"));
 
-const PAGE = 50;
+/** Fotos por pedido: lo que se ve en la grilla de moderación y el máximo de una tanda. */
+const PAGE = 100;
 
 /**
  * `status=requested`: fotos que quien las subió pidió revisar (las más viejas primero).
@@ -69,19 +70,53 @@ explicitAdminRoutes.get("/calibration", async (c) => {
   return c.json(summarize(decisions, explicitConfig.minScore));
 });
 
-/** Decidir: `explicit: false` la destapa ("esto no es explícito"); `true` la deja tapada. El modelo no la vuelve a tocar. */
+type Verdict = { id: string; explicit: boolean };
+
+/**
+ * Guarda lo que decidió moderación: `explicit: false` la destapa ("esto no es explícito"); `true` la deja tapada. El
+ * modelo no la vuelve a tocar. Son las mismas consultas para una foto que para una tanda. Con `pendingOnly` no pisa lo
+ * que otra persona del equipo decidió mientras se armaba la tanda. Devuelve cuántas se guardaron.
+ */
+async function decide(adminId: string, verdicts: Verdict[], pendingOnly: boolean) {
+  return db.transaction(async (tx) => {
+    const saved: Verdict[] = [];
+    for (const explicit of [true, false]) {
+      const ids = verdicts.filter((v) => v.explicit === explicit).map((v) => v.id);
+      if (!ids.length) continue;
+      const rows = await tx.update(photo)
+        .set({ explicit, explicitReviewedAt: new Date(), explicitReviewedBy: adminId, explicitReviewRequestedAt: null, explicitFlaggedAt: null })
+        .where(and(inArray(photo.id, ids), pendingOnly ? isNull(photo.explicitReviewedAt) : undefined))
+        .returning({ id: photo.id });
+      saved.push(...rows.map((r) => ({ id: r.id, explicit })));
+    }
+    if (!saved.length) return 0;
+    // Ya decidió una persona: los avisos de quién la marcó no hacen falta más (datos mínimos). La calibración usa la foto
+    await tx.delete(schema.explicitFlag).where(inArray(schema.explicitFlag.photoId, saved.map((v) => v.id)));
+    // Va al registro con la foto como destino (no la cuenta): corregir la marca no es una medida sobre nadie
+    await logActions(adminId, saved.map((v) => ({
+      action: v.explicit ? "Foto explícita: confirmó la marca" : "Foto explícita: sacó la marca", targetId: v.id,
+    })), tx);
+    return saved.length;
+  });
+}
+
+const batch = z.object({ decisions: z.array(z.object({ id: z.string().min(1).max(100), explicit: z.boolean() })).min(1).max(PAGE) });
+
+/** Una tanda de decisiones en un solo pedido. `skipped`: las que ya no están o ya decidió otra persona del equipo. */
+explicitAdminRoutes.post("/", async (c) => {
+  const parsed = batch.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) throw new HTTPException(400, { message: `Mandá entre 1 y ${PAGE} fotos por tanda` });
+  // Si una foto viene dos veces, vale la última
+  const verdicts = [...new Map(parsed.data.decisions.map((d) => [d.id, d])).values()];
+  const saved = await decide(c.get("user").id, verdicts, true);
+  return c.json({ saved, skipped: verdicts.length - saved });
+});
+
+/** Una sola foto. La pantalla manda tandas; esto queda para quien todavía tiene abierta la versión anterior. */
 explicitAdminRoutes.post("/:id", async (c) => {
   const parsed = z.object({ explicit: z.boolean() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) throw new HTTPException(400, { message: "Falta si es explícita o no" });
-  const admin = c.get("user");
-  const [row] = await db.update(photo)
-    .set({ explicit: parsed.data.explicit, explicitReviewedAt: new Date(), explicitReviewedBy: admin.id, explicitReviewRequestedAt: null, explicitFlaggedAt: null })
-    .where(eq(photo.id, c.req.param("id")))
-    .returning({ id: photo.id });
-  if (!row) throw new HTTPException(404, { message: "Esa foto ya no está" });
-  // Ya decidió una persona: los avisos de quién la marcó no hacen falta más (datos mínimos). La calibración usa la foto
-  await db.delete(schema.explicitFlag).where(eq(schema.explicitFlag.photoId, row.id));
-  // Va al registro con la foto como destino (no la cuenta): corregir la marca no es una medida sobre nadie
-  await logAction(admin.id, parsed.data.explicit ? "Foto explícita: confirmó la marca" : "Foto explícita: sacó la marca", row.id);
+  const saved = await decide(c.get("user").id, [{ id: c.req.param("id"), explicit: parsed.data.explicit }], false);
+  if (!saved) throw new HTTPException(404, { message: "Esa foto ya no está" });
   return c.json({ ok: true });
 });

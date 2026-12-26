@@ -13,8 +13,9 @@ import { StoriesAppBar } from "./StoriesAppBar";
 import { StoryAvatar } from "./StoryAvatar";
 import { StoryPeopleSheet } from "./StoryPeopleSheet";
 import { StoryPager } from "./StoryPager";
-import { agoLabel } from "./storyTime";
+import { storiesLabel } from "./storyTime";
 import { useMinuteTick } from "./useMinuteTick";
+import { useOwnStoryCheck } from "./useOwnStoryCheck";
 
 type Pager = { personId: string };
 type Reporting = { person: StoryPerson; story: Story };
@@ -84,13 +85,14 @@ export function StoriesFeed() {
   }, [load]);
 
   const pull = usePullToRefresh(pageRef, load);
+  useOwnStoryCheck(people, setPeople);
 
   async function loadMore(): Promise<boolean> {
     if (!nextCursor || loadingMore) return false;
     setLoadingMore(true);
     setMoreError("");
     try {
-      const data = await api<StoriesFeed>(`/stories?before=${encodeURIComponent(nextCursor)}`);
+      const data = await api<StoriesFeed>(`/stories?after=${encodeURIComponent(nextCursor)}`);
       setPeople((current) => mergePeople(current, data.people));
       setNextCursor(data.nextCursor);
       return true;
@@ -247,8 +249,6 @@ export function StoriesFeed() {
         {status === "ready" && hasStories && (
           <div className="stories-list">
             {indexPeople.map((person) => {
-              const latest = person.stories[person.stories.length - 1];
-              const count = person.stories.length;
               return (
                 <button
                   type="button"
@@ -261,7 +261,7 @@ export function StoriesFeed() {
                   <span className="story-row__who">
                     <span className="story-row__name">{person.mine ? "Tu historia" : <UserName name={person.name} />}</span>
                     <span className="story-row__meta">
-                      {count ? `${count} ${count === 1 ? "historia" : "historias"} · ${latest ? agoLabel(latest.createdAt) : ""}` : "Todavía no subiste ninguna"}
+                      {storiesLabel(person)}
                     </span>
                   </span>
                   {person.mine ? <CameraIcon /> : <ChevronRightIcon />}

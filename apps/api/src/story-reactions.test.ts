@@ -45,7 +45,7 @@ test("historias: reacciones privadas y respuestas por mensaje", async (t) => {
     return people.flatMap((p) => p.stories).find((s) => s.id === id);
   };
   const addStory = (id: string, authorId: string) => db.insert(schema.story)
-    .values({ id, authorId, key: `${id}.webp`, expiresAt: new Date(Date.now() + 3_600_000) });
+    .values({ id, authorId, key: `${id}.webp`, expiresAt: new Date(Date.now() + 3_600_000), explicitCheckedAt: new Date() });
 
   const ana = await account("ana");
   const beto = await account("beto");

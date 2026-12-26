@@ -34,12 +34,13 @@ test("historias: el feed pagina a todas las personas, sin saltear ni repetir", a
   await db.insert(schema.story).values(ids.map((id, i) => ({
     id: `historia-${id}`, authorId: id, key: `${id}.webp`,
     createdAt: new Date(base - Math.floor((i + 1) / 2) * 1000), expiresAt: new Date(Date.now() + 3_600_000),
+    explicitCheckedAt: new Date(),
   })));
 
   const seen: string[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < 10; page += 1) {
-    const res: Response = await app.request(`/api/stories${cursor ? `?before=${encodeURIComponent(cursor)}` : ""}`, { headers: { cookie } });
+    const res: Response = await app.request(`/api/stories${cursor ? `?after=${encodeURIComponent(cursor)}` : ""}`, { headers: { cookie } });
     assert.equal(res.status, 200, `página ${page + 1}`);
     const data = await res.json() as { people: { id: string }[]; nextCursor: string | null };
     seen.push(...data.people.map((p) => p.id));
@@ -48,4 +49,34 @@ test("historias: el feed pagina a todas las personas, sin saltear ni repetir", a
   }
   assert.equal(new Set(seen).size, seen.length, "no se repite nadie");
   assert.deepEqual([...seen].sort(), ids, "están todas");
+
+  // ---- Primero las cercanas. Quien escondió la distancia o no tiene ubicación, al final ----
+  type Feed = { people: { id: string }[]; nextCursor: string | null };
+  const feed = async (query = "") => {
+    const res = await app.request(`/api/stories${query}`, { headers: { cookie } });
+    assert.equal(res.status, 200);
+    return await res.json() as Feed;
+  };
+  const place = (id: string, cellLat: number, extra: Partial<typeof schema.profile.$inferInsert> = {}) =>
+    db.update(schema.profile).set({ cellLat, cellLng: -58.4, ...extra }).where(eq(schema.profile.userId, id));
+  await place(user.id, -34.6);
+  await place("autora-60", -34.601);
+  await place("autora-50", -34.7);
+  await place("autora-40", -31.4);
+  await place("autora-30", -34.6, { showDistance: false });
+  const near = await feed();
+  assert.deepEqual(near.people.slice(0, 4).map((p) => p.id), ["autora-60", "autora-50", "autora-40", "autora-00"]);
+  assert.ok(!near.people.some((p) => p.id === "autora-30"), "la distancia escondida no se usa para ordenar");
+  assert.match(near.nextCursor!, /^19_autora-\d\d$/, "el cursor no lleva la distancia");
+
+  // Si yo escondo la mía, tampoco se usan las de las demás
+  await place(user.id, -34.6, { showDistance: false });
+  assert.deepEqual((await feed()).people.slice(0, 2).map((p) => p.id), seen.slice(0, 2));
+  await place(user.id, -34.6, { showDistance: true });
+
+  // Si la última persona mostrada ya no está, la página que sigue no saltea a nadie
+  const expected = (await feed(`?after=${near.nextCursor}`)).people.map((p) => p.id);
+  await db.delete(schema.story).where(eq(schema.story.authorId, near.people.at(-1)!.id));
+  assert.deepEqual((await feed(`?after=${near.nextCursor}`)).people.map((p) => p.id), expected);
+  assert.equal((await app.request("/api/stories?after=cualquiera", { headers: { cookie } })).status, 400);
 });

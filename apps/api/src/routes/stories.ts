@@ -14,8 +14,8 @@ import { limit } from "../ratelimit.js";
 import { burnViewerMark } from "../viewerMark.js";
 import { viewerLabel } from "../viewerLabel.js";
 import {
-  canViewStory, hiddenStoryAuthors, MAX_ACTIVE_STORIES, STORY_AUTHOR_PAGE_SIZE, STORY_AUTHOR_SCAN, STORY_TTL_MS,
-  storyIsGone, storyOut, type Story, type StoryPerson,
+  canViewStory, checkedStories, hiddenStoryAuthors, MAX_ACTIVE_STORIES, nearestFirst, STORY_AUTHOR_CANDIDATES,
+  STORY_AUTHOR_PAGE_SIZE, STORY_TTL_MS, storyIsChecked, storyIsGone, storyOut, type Story, type StoryPerson,
 } from "../stories.js";
 
 const { story, storyReaction, profile } = schema;
@@ -117,18 +117,15 @@ storyRoutes.post("/stories", async (c) => {
   return c.json({ story: storyOut(result.row) });
 });
 
-/** Dónde quedó el feed: la fecha de la última persona mostrada y su id, que desempata. */
-type Cursor = { latest: string; authorId: string };
-const writeCursor = (at: Cursor) => `${at.latest}_${at.authorId}`;
+/** Dónde quedó el feed: la última persona mostrada y su lugar en la lista, por si justo dejó de estar. */
+type Cursor = { index: number; authorId: string };
+const writeCursor = (at: Cursor) => `${at.index}_${at.authorId}`;
 
 function readCursor(raw: string | undefined): Cursor | null {
   if (!raw) return null;
-  const cut = raw.indexOf("_");
-  const latest = cut < 0 ? raw : raw.slice(0, cut);
-  if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(latest) || Number.isNaN(Date.parse(latest))) {
-    throw new HTTPException(400, { message: "Fecha inválida" });
-  }
-  return { latest, authorId: cut < 0 ? "" : raw.slice(cut + 1) };
+  const match = /^(\d{1,6})_(.+)$/.exec(raw);
+  if (!match) throw new HTTPException(400, { message: "No pudimos cargar más historias. Actualizá la lista." });
+  return { index: Number(match[1]), authorId: match[2]! };
 }
 
 /** Cuántas personas reaccionaron a cada historia propia, sin contar a quienes no se le muestran a su autora. */
@@ -150,66 +147,61 @@ async function reactionsBy(userId: string, ids: string[]) {
   return new Map(rows.map((r) => [r.storyId, r.kind]));
 }
 
-/** El feed de historias vigentes, agrupado por persona. Las propias van primero. */
+/** El feed de historias vigentes, agrupado por persona. Las propias van primero, y después las de gente más cercana. */
 storyRoutes.get("/stories", async (c) => {
   const me = c.get("user");
   const now = new Date();
   c.header("Cache-Control", "no-store");
 
-  const before = readCursor(c.req.query("before"));
+  const after = readCursor(c.req.query("after"));
+  const viewer = c.get("profile")!;
 
-  // Una fila por autora, ordenada por la historia más nueva. Después se filtran bloqueos y cuentas ocultas en memoria,
-  // como en la grilla de Gente (ver routes/nearby.ts).
-  // La fecha viaja como texto con microsegundos: un Date los pierde y el corte entre páginas saltearía o repetiría gente.
+  // Con ubicación se traen las más cercanas, por si alguna vez hay más autoras que el tope. Es una cuenta aproximada
+  // (plana, por celda) que solo elige quiénes entran; el orden exacto lo hace nearestFirst. Igual que en Gente.
+  const proximity = viewer.showDistance && viewer.cellLat != null && viewer.cellLng != null
+    ? [sql`(case when ${profile.showDistance} then power(${profile.cellLat} - ${viewer.cellLat}, 2)
+        + power((${profile.cellLng} - ${viewer.cellLng}) * ${Math.cos((viewer.cellLat * Math.PI) / 180)}, 2) end) asc nulls last`]
+    : [];
   const latest = sql`max(${story.createdAt})`;
-  const latestText = sql<string>`to_char(${latest} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-  function authorBatch(cursor: Cursor | null) {
-    const query = db.select({ authorId: story.authorId, latest: latestText })
+  const [ownRows, hidden, candidates] = await Promise.all([
+    db.select().from(story)
+      .where(and(eq(story.authorId, me.id), gt(story.expiresAt, now), isNull(story.hiddenAt)))
+      .orderBy(asc(story.createdAt), asc(story.id)),
+    hiddenStoryAuthors(me.id),
+    // Una fila por autora. La fecha va como texto con microsegundos: un Date los pierde.
+    db.select({
+      authorId: story.authorId,
+      latest: sql<string>`to_char(${latest} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      cellLat: profile.cellLat, cellLng: profile.cellLng, showDistance: profile.showDistance,
+    })
       .from(story)
       .innerJoin(profile, eq(profile.userId, story.authorId))
       .where(and(
         gt(story.expiresAt, now),
         isNull(story.hiddenAt),
+        checkedStories,
         ne(story.authorId, me.id),
         eq(profile.incognito, false),
         not(activeSuspension()),
       ))
-      .groupBy(story.authorId);
-    const page = cursor
-      ? query.having(sql`(${latest}, ${story.authorId}) < (${cursor.latest}::timestamptz, ${cursor.authorId})`)
-      : query;
-    // El id desempata: dos personas pueden tener la misma fecha.
-    return page.orderBy(desc(latest), desc(story.authorId)).limit(STORY_AUTHOR_SCAN);
-  }
-  const [ownRows, hidden] = await Promise.all([
-    db.select().from(story)
-      .where(and(eq(story.authorId, me.id), gt(story.expiresAt, now), isNull(story.hiddenAt)))
-      .orderBy(asc(story.createdAt), asc(story.id)),
-    hiddenStoryAuthors(me.id),
+      .groupBy(story.authorId, profile.userId)
+      .orderBy(...proximity, desc(latest))
+      .limit(STORY_AUTHOR_CANDIDATES),
   ]);
 
-  // Se escanea en tandas: si las primeras 50 autoras están bloqueadas u ocultas, igual se llega a las visibles.
-  const visible: Cursor[] = [];
-  let scan = before;
-  let exhausted = false;
-  while (visible.length < STORY_AUTHOR_PAGE_SIZE && !exhausted) {
-    const batch = await authorBatch(scan);
-    if (!batch.length) {
-      exhausted = true;
-      break;
-    }
-    visible.push(...batch.filter((row) => !hidden.has(row.authorId)));
-    if (batch.length < STORY_AUTHOR_SCAN) exhausted = true;
-    scan = batch[batch.length - 1]!;
-  }
-  const page = visible.slice(0, STORY_AUTHOR_PAGE_SIZE);
-  const ids = page.map((row) => row.authorId);
+  // Bloqueos y cuentas ocultas se filtran en memoria, como en Gente
+  const order = nearestFirst(viewer, candidates.filter((row) => !hidden.has(row.authorId)));
+  const found = after ? order.indexOf(after.authorId) : -1;
+  // Si la última persona mostrada ya no está (venció, se borró o la bloquearon), su lugar lo ocupa la siguiente
+  const start = found >= 0 ? found + 1 : after?.index ?? 0;
+  const ids = order.slice(start, start + STORY_AUTHOR_PAGE_SIZE);
+  const end = start + ids.length;
 
   const authorIds = ownRows.length ? [...ids, me.id] : ids;
   const [rows, authors, counts] = await Promise.all([
     ids.length
       ? db.select().from(story)
-          .where(and(inArray(story.authorId, ids), gt(story.expiresAt, now), isNull(story.hiddenAt)))
+          .where(and(inArray(story.authorId, ids), gt(story.expiresAt, now), isNull(story.hiddenAt), checkedStories))
           .orderBy(asc(story.createdAt), asc(story.id))
       : Promise.resolve([] as Story[]),
     authorsFor(authorIds),
@@ -228,22 +220,19 @@ storyRoutes.get("/stories", async (c) => {
   const own = ownRows.length ? authors.get(me.id) : undefined;
   if (own) {
     const stories = ownRows.filter((row) => !storyIsGone(row, now.getTime()))
-      .map((row) => ({ ...storyOut(row), reactions: counts.get(row.id) ?? 0 }));
+      .map((row) => ({ ...storyOut(row), reactions: counts.get(row.id) ?? 0, ...(!storyIsChecked(row) && { checking: true as const }) }));
     if (stories.length) people.push({ ...own, mine: true, stories });
   }
-  for (const row of page) {
-    const author = authors.get(row.authorId);
+  for (const id of ids) {
+    const author = authors.get(id);
     if (!author) continue;
-    const stories = (byAuthor.get(row.authorId) ?? [])
+    const stories = (byAuthor.get(id) ?? [])
       .filter((s) => !storyIsGone(s, now.getTime()))
       .map((s) => ({ ...storyOut(s), ...(myReactions.has(s.id) && { myReaction: myReactions.get(s.id) }) }));
     if (stories.length) people.push({ ...author, stories });
   }
 
-  // Hay más si la página quedó llena o si todavía no se terminó de escanear a todas las autoras.
-  const nextCursor = page.length && (visible.length > STORY_AUTHOR_PAGE_SIZE || !exhausted)
-    ? writeCursor(page[page.length - 1]!)
-    : null;
+  const nextCursor = ids.length && end < order.length ? writeCursor({ index: end - 1, authorId: ids.at(-1)! }) : null;
 
   return c.json({ people, nextCursor });
 });

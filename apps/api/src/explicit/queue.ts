@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { readImage } from "../storage.js";
 import type { Detector } from "./nudenet.js";
@@ -7,8 +7,8 @@ const { photo, story } = schema;
 
 /**
  * Cola de revisión de fotos explícitas. Revisa las fotos del perfil (las públicas) y las historias vigentes que el
- * modelo todavía no vio, de la más nueva a la más vieja: las que se suben ahora pasan primero y las que ya estaban se
- * revisan de a poco, con lo que sobra. Las fotos de los álbumes privados y de los mensajes no se revisan.
+ * modelo todavía no vio. Primero las historias, por orden de llegada: no las ve nadie más hasta que pasan por acá (ver
+ * stories.ts). Después las fotos, de la más nueva a la más vieja: las que ya estaban se revisan de a poco, con lo que sobra. Las fotos de los álbumes privados y de los mensajes no se revisan.
  *
  * Límite de trabajo: como mucho `perMinute` fotos por minuto, de a una, con un hilo. La primera pasada sobre las
  * fotos que ya existen tarda, pero no carga el servidor (lo pidió la discusión #255).
@@ -32,16 +32,12 @@ export const DEFAULT_MIN_SCORE = 0.5;
 
 /** Revisa la próxima foto o historia pendiente. false si no había ninguna. */
 export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE): Promise<boolean> {
-  const [[nextPhoto], [nextStory]] = await Promise.all([
-    db.select({ id: photo.id, key: photo.key, createdAt: photo.createdAt }).from(photo)
-      .where(pendingPhotos).orderBy(desc(photo.createdAt)).limit(1),
-    db.select({ id: story.id, key: story.key, createdAt: story.createdAt }).from(story)
-      .where(pendingStories).orderBy(desc(story.createdAt)).limit(1),
-  ]);
-  // La más nueva primero, sin importar de qué tabla venga.
-  const next = nextPhoto && (!nextStory || nextPhoto.createdAt >= nextStory.createdAt)
-    ? { table: "photo" as const, ...nextPhoto }
-    : nextStory ? { table: "story" as const, ...nextStory } : null;
+  const [nextStory] = await db.select({ id: story.id, key: story.key }).from(story)
+    .where(pendingStories).orderBy(asc(story.createdAt)).limit(1);
+  const [nextPhoto] = nextStory ? [] : await db.select({ id: photo.id, key: photo.key }).from(photo)
+    .where(pendingPhotos).orderBy(desc(photo.createdAt)).limit(1);
+  const next = nextStory ? { table: "story" as const, ...nextStory }
+    : nextPhoto ? { table: "photo" as const, ...nextPhoto } : null;
   if (!next) return false;
   let score: number | null = null;
   let labels: Record<string, number> | null = null;
@@ -62,7 +58,8 @@ export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE):
     await db.update(photo).set({ ...values, explicitLabels: labels })
       .where(and(eq(photo.id, next.id), isNull(photo.explicitCheckedAt), isNull(photo.explicitReviewedAt)));
   } else {
-    await db.update(story).set(values)
+    // Una historia que no se pudo revisar sale tapada para quien eligió taparlas: ante la duda, no se muestra de golpe.
+    await db.update(story).set({ ...values, explicit: score == null || values.explicit })
       .where(and(eq(story.id, next.id), isNull(story.explicitCheckedAt), isNull(story.explicitReviewedAt)));
   }
   return true;
