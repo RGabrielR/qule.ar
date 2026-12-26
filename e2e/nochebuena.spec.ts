@@ -73,6 +73,15 @@ for (const theme of ["oscuro", "penumbra"]) {
     const res = await page.request.post("/api/groups", { data: { name: uniqueName("Nadie brinda solo") }, headers: { Origin: baseURL! } });
     await expect(res).toBeOK();
     const id = (await res.json()).id as string;
+    // Otra persona adentro, así el grupo no se cierra cuando se va la dueña
+    const guest = await createAccount(baseURL!, "Sol Invitada");
+    const guestApi = await request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+    await expect(await guestApi.post("/api/auth/sign-in/email", { data: { email: guest.email, password: guest.password } })).toBeOK();
+    const asked = await guestApi.post(`/api/groups/${id}/requests`, { data: {} });
+    await expect(asked).toBeOK();
+    const requestId = (await asked.json()).id as string;
+    await guestApi.dispose();
+    await expect(await page.request.post(`/api/groups/${id}/requests/${requestId}/accept`, { headers: { Origin: baseURL! } })).toBeOK();
     let resting = false;
     const back = "2026-12-31T15:00:00.000Z";
     await page.route(`**/api/groups/${id}`, async (route) => {
@@ -93,7 +102,24 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(page.getByText("ya sos parte: no hace falta que vuelvas a entrar")).toBeVisible();
     await expect(page.getByRole("log", { name: "Mensajes del grupo" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Pedir ingreso" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reportar este grupo" })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     await page.screenshot({ path: test.info().outputPath(`descanso-${theme}.png`), animations: "disabled" });
+
+    // Sin chat ni menú, desde acá se silencia y se sale
+    await page.getByRole("button", { name: "Silenciar notificaciones" }).click();
+    await expect(page.getByRole("button", { name: "Reactivar notificaciones" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Reactivar notificaciones" })).toBeVisible();
+    await page.getByRole("button", { name: "Salir del grupo" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Vuelve el 31 de diciembre a las 12: hasta entonces no vas a poder entrar de nuevo.");
+    await page.screenshot({ path: test.info().outputPath(`salir-${theme}.png`), animations: "disabled" });
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await page.getByRole("button", { name: "Salir del grupo" }).click();
+    await dialog.getByRole("button", { name: "Salir", exact: true }).click();
+    await expect(page.getByText("desde ahí entrás sin esperar")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Salir del grupo" })).toHaveCount(0);
   });
 }
 
