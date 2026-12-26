@@ -1371,7 +1371,8 @@ body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibilit
 @media (prefers-reduced-motion: reduce) { .fav-card--in { animation: fade-in var(--dur-base) var(--ease-out); } }
 .fav-card__add { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; text-align: left; color: var(--text); font: inherit; background: none; border: 0; cursor: pointer; }
 .tile__reaction { position: absolute; top: 6px; right: 6px; z-index: var(--z-raised); width: 38px; height: 38px; border-radius: var(--radius-pill); background: var(--scrim); display: grid; place-items: center; }
-.tile__reaction--new { outline: 2px solid var(--accent); }
+/* Toque que todavía no habías visto: puntito con borde del color del fondo, para que se note sobre cualquier foto */
+.tile__reaction--new::after { content: ""; position: absolute; top: -2px; left: -2px; width: 14px; height: 14px; border: 2px solid var(--bg); border-radius: var(--radius-pill); background: var(--accent); }
 
 /* ---------- Invitar gente: filtros de la lista ---------- */
 .invite-filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; flex: none; }
