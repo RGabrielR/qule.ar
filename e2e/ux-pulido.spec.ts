@@ -69,7 +69,8 @@ test("en compu, con la lista a la vista, la charla no muestra la flecha para vol
   await signIn(page, me);
   await page.goto(`/mensajes/${conv.id}`);
   await expect(page.locator(".split__list")).toBeVisible();
-  await expect(page.getByText("¡Hola!")).toBeVisible();
+  // "¡Hola!" está también en la lista, como vista previa: se busca en la charla
+  await expect(page.getByRole("log", { name: "Mensajes" }).getByText("¡Hola!")).toBeVisible();
   await expect(page.locator(".split__detail").getByRole("button", { name: "Volver" })).toBeHidden();
   await page.goto("/grupos/general");
   await expect(page.locator(".split__detail").getByRole("button", { name: "Volver a Grupos" })).toBeHidden();
