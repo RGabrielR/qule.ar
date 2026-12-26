@@ -22,11 +22,18 @@ async function openGroup(page: Page, baseURL: string, { christmas = true } = {})
 /**
  * El servidor de verdad solo acepta citar una consigna en "Nadie brinda solo" (lo prueba night-prompt-quote.test.ts en
  * el API), y el de pruebas no tiene ese grupo: la cita se completa en el navegador. Devuelve las que se pidieron.
+ * Va antes de abrir el grupo: el mensaje propio también llega por el socket, sin la cita, y a veces antes que la respuesta.
  */
 async function citePrompts(page: Page) {
   const cited: string[] = [];
   const quotes = new Map<string, ReturnType<typeof promptQuote>>();
   type Message = { id: string; replyTo: unknown };
+  await page.routeWebSocket("**/socket.io/**", (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((frame) => {
+      if (typeof frame !== "string" || !frame.startsWith('42["group:message"')) socket.send(frame);
+    });
+  });
   const complete = (m: Message) => ({ ...m, replyTo: quotes.get(m.id) ?? m.replyTo });
   await page.route(/\/api\/groups\/[^/]+\/messages(\?.*)?$/, async (route) => {
     if (route.request().method() !== "POST") {
@@ -121,10 +128,10 @@ for (const theme of ["oscuro", "penumbra"]) {
   test(`"Escribir" cita la consigna en el mensaje (${theme}, 375 px)`, async ({ page, baseURL }) => {
     await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
     await page.clock.setFixedTime(new Date("2027-01-01T03:30:00Z")); // 00:30 del 1 en Buenos Aires
+    const cited = await citePrompts(page);
     await openGroup(page, baseURL!);
     const question = "¡Feliz 2027! ¿Qué le pedís al año?";
     const field = page.getByRole("textbox", { name: /^Mensaje para #/ });
-    const cited = await citePrompts(page);
 
     await card(page).getByRole("button", { name: "Escribir" }).click();
     await expect(field).toBeFocused();
