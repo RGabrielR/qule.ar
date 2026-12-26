@@ -27,6 +27,7 @@ import { AiChip } from "../features/photos/AiChip";
 import { DistanceSlider, type DistanceAvailability } from "../features/distance/DistanceSlider";
 
 import { EMPTY, loadFilters, saveFilters, type Filters } from "../features/nearby/filters";
+import { gridPlace, saveGridPlace } from "../features/nearby/gridPlace";
 
 export { EMPTY, type Filters };
 
@@ -72,11 +73,6 @@ type Status = "loading" | "ready" | "error";
 type LocState = "none" | "asking" | "denied" | "unsupported" | "ok";
 const REFRESH_DISTANCE = 100;
 type NearbyPage = { hasLocation: boolean; people: NearbyPerson[]; nextOffset: number | null };
-type NearbyPosition = { userId: string; query: string; top: number; count: number };
-
-// Guarda las posiciones recientes por entrada del historial, sin guardar los perfiles.
-const positions = new Map<string, NearbyPosition>();
-const POSITION_LIMIT = 20;
 
 // Lo último que mostró la grilla. Al volver a la pestaña aparece al instante, sin esqueleto ni la entrada completa,
 // y se revalida por detrás: solo las personas nuevas entran animadas (como en las apps nativas).
@@ -129,6 +125,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const [updating, setUpdating] = useState<"idle" | "busy" | "done">("idle");
   const [refreshDistance, setRefreshDistance] = useState(0);
   const [refreshError, setRefreshError] = useState(false);
+  const [moreError, setMoreError] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const enter = useTabTransition();
   const pageRef = useRef<HTMLDivElement>(null);
@@ -137,10 +134,10 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   // Al volver de un perfil, la grilla vuelve a la misma posición (y carga las páginas que hagan falta)
   const [returnPosition] = useState(() => {
     const previousEntry = typeof state?.nearbyEntry === "string" ? state.nearbyEntry : entry;
-    const saved = positions.get(entry) ?? positions.get(previousEntry);
+    const saved = gridPlace(entry) ?? gridPlace(previousEntry);
     if (!saved || saved.userId !== userId || saved.query !== gridQuery(filters, view)) return undefined;
     // Si desde el perfil pasaste a personas de páginas que la grilla no había cargado, se cargan también.
-    const list = getGridList(positions.has(entry) ? entry : previousEntry, userId);
+    const list = getGridList(gridPlace(entry) ? entry : previousEntry, userId);
     const swiped = list && list.query === saved.query ? list.people.length : 0;
     return { ...saved, count: Math.max(saved.count, swiped) };
   });
@@ -151,6 +148,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     quietFirst: returnPosition != null, batch: `${peopleQuery}#${refreshes}`, columns: 3,
   });
   const visible = useRef<{ people: NearbyPerson[]; ready: boolean }>({ people: [], ready: false });
+  const shownQuery = useRef(peopleQuery);
+  shownQuery.current = peopleQuery;
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
 
@@ -172,16 +171,15 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
 
   useLayoutEffect(() => {
     const page = pageRef.current;
-    return () => {
+    const save = () => {
       const { people, ready } = visible.current;
-      if (page && userId && ready) {
-        positions.delete(entry);
-        positions.set(entry, { userId, query: gridQuery(filtersRef.current, view), top: page.scrollTop, count: people.length });
-        if (positions.size > POSITION_LIMIT) {
-          const oldest = positions.keys().next().value;
-          if (oldest !== undefined) positions.delete(oldest);
-        }
-      }
+      if (page && userId && ready) saveGridPlace(entry, { userId, query: gridQuery(filtersRef.current, view), top: page.scrollTop, count: people.length });
+    };
+    // También si la app se recarga estando en la grilla
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      save();
     };
   }, [entry, userId, view]);
 
@@ -201,9 +199,10 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     const seen = new Set(previous.map((p) => p.id));
     const query = new URLSearchParams(gridQuery(f, view));
     let cursor: number | null = offset;
-    let hasLocation: boolean;
+    let hasLocation = false;
     setRefreshDistance(releasedDistance);
     setRefreshError(false);
+    setMoreError(false);
     try {
       do {
         query.set("offset", String(cursor));
@@ -229,7 +228,20 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     } catch {
       if (controller.signal.aborted) return;
       if (releasedDistance > 0) setRefreshError(true);
-      else setStatus("error");
+      // Sin señal, lo que ya se veía queda donde estaba
+      else if (offset) setMoreError(true);
+      else if (visible.current.ready && shownQuery.current === gridQuery(f, view)) {
+        // Arriba de todo se avisa; más abajo no, porque el aviso correría la grilla
+        if (!page?.scrollTop) setRefreshError(true);
+      }
+      // Recuperando el lugar después de una recarga: se muestra hasta donde llegó
+      else if (loaded.length) {
+        setLoc((prev) => (hasLocation ? "ok" : prev === "ok" ? "none" : prev));
+        setPeople(loaded);
+        setNextOffset(cursor);
+        setPeopleQuery(gridQuery(f, view));
+        setStatus("ready");
+      } else setStatus("error");
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -460,6 +472,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
           </ul>
           {nextOffset !== null && (
             <div className="center">
+              {moreError && <p className="error" role="alert">No pudimos traer más gente. Probá de nuevo.</p>}
               <button className="btn btn--small" disabled={refreshing} onClick={() => {
                 if (!requestRef.current) void load(filters, nextOffset);
               }}>Ver más</button>
