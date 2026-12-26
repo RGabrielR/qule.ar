@@ -3,7 +3,7 @@ import { eq, inArray, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { DISTANCE_STEPS, NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
+import { DISTANCE_STEPS, INACTIVE_DAYS, NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { db, schema } from "../db/index.js";
 import { HAS_PLACE } from "../db/schema.js";
 import { boundingBox, distanceFilterKm, distanceLabel, snapToCell, visibleKm } from "../geo.js";
@@ -225,6 +225,9 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     sql`not exists (select 1 from block b where b.blocker_id = ${u.id} and b.blocked_id = p.user_id)`,
     sql`not exists (select 1 from block b where b.blocker_id = p.user_id and b.blocked_id = ${u.id})`,
   ];
+  // Quien no entra hace mucho no contesta, y ordenar esos perfiles es trabajo de más para la base. En Favoritos se
+  // ve igual: a esa persona la eligieron.
+  if (!f.favorites) conds.push(sql`p.last_seen_at > ${new Date(Date.now() - INACTIVE_DAYS * 86_400_000).toISOString()}::timestamptz`);
   // En Para ya, "con foto" se mira más abajo: también valen las que subió ahí
   conds.push(...profileFilterConds(u.id, f.paraya ? { ...f, withPhoto: undefined } : f));
   if (f.nuevos) {

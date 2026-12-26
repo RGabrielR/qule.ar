@@ -10,7 +10,7 @@ import { UserName } from "../components/UserName";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
-import { LOCATION_EVENT, shareLocation } from "../location";
+import { LOCATION_EVENT, shareLocation, useStaleLocation } from "../location";
 import { BODY_TYPES, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../options";
 import { DialogFocus } from "../components/DialogFocus";
 import { useSheetExit } from "../components/useSheetExit";
@@ -126,6 +126,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const [nextOffset, setNextOffset] = useState<number | null>(cached?.nextOffset ?? null);
   const [status, setStatus] = useState<Status>(cached ? "ready" : "loading");
   const [loc, setLoc] = useState<LocState>("ok");
+  const staleDays = useStaleLocation(me?.profile?.hasLocation ? me.profile.locationUpdatedAt : null);
   const [updating, setUpdating] = useState<"idle" | "busy" | "done">("idle");
   const [refreshDistance, setRefreshDistance] = useState(0);
   const [refreshError, setRefreshError] = useState(false);
@@ -401,6 +402,19 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
               {loc === "asking" ? "Buscando…" : "Compartir"}
             </button>
           )}
+        </div>
+      )}
+
+      {status === "ready" && loc === "ok" && staleDays !== null && (
+        <div className="notice locate-bar">
+          <span className="locate-bar__icon"><PinIcon /></span>
+          <div className="locate-bar__text">
+            <p>Tu ubicación es de hace {staleDays === 1 ? "un día" : `${staleDays} días`}.</p>
+            <p className="muted small">Si te moviste, las distancias que ves y la que ven de vos están mal.</p>
+          </div>
+          <button className="btn btn--small btn--primary" disabled={updating === "busy"} onClick={update}>
+            {updating === "busy" ? "Buscando…" : "Actualizar"}
+          </button>
         </div>
       )}
 
