@@ -5,13 +5,14 @@ import { groupPath } from "./groupLink";
 import { GroupActionMenu } from "./GroupActionMenu";
 import { setGroupMuted } from "./groupNotifications";
 
-export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos, onPhotoPause, onAudioPause, onError }: {
+export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos, onPhotoPause, onAudioPause, onDirectEntryPause, onError }: {
   group: GroupInfo;
   onMutedChange: (muted: boolean) => void;
   onLinkCopied: () => void;
   onViewPhotos?: () => void;
   onPhotoPause?: (paused: boolean) => Promise<void>;
   onAudioPause?: (paused: boolean) => Promise<void>;
+  onDirectEntryPause?: (paused: boolean) => Promise<void>;
   onError: (message: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -60,6 +61,11 @@ export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos,
           <Link to={infoPath} state={{ fromGroupChat: true }} onClick={close}>Ver detalles</Link>
           {onViewPhotos && <button type="button" onClick={() => { close(); onViewPhotos(); }}>Ver fotos del grupo</button>}
           <button type="button" onClick={() => { close(); void share(); }}>Compartir grupo</button>
+          {onDirectEntryPause && (
+            <button type="button" onClick={() => { close(); void onDirectEntryPause(group.directEntry === "open"); }}>
+              {group.directEntry === "open" ? "Cerrar ingreso directo" : "Reabrir ingreso directo"}
+            </button>
+          )}
           {onPhotoPause && (
             <button type="button" onClick={() => { close(); void onPhotoPause(!group.photoUploadsPaused); }}>
               {group.photoUploadsPaused ? "Reactivar envío de fotos" : "Pausar envío de fotos"}

@@ -77,13 +77,15 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 `ALBUM_WATERMARK_KEY` activa el piloto de fotos de álbumes privados compartidos. Consultá la [guía para configurarlo y verificar una copia](ALBUM-WATERMARK.md).
 
+`NOCHEBUENA_GROUP_ID` es el id del grupo de Nochebuena compartida (el que sale en la dirección, `/grupos/<id>`). Con él, el 24 y el 25 de diciembre (hora de Argentina) aparece el aviso "Nadie brinda solo" arriba de Gente, y ese grupo se ve con colores de Navidad del 20/12 al 6/1. El 24, el 25, el 31 desde las 12 y el 1 además se entra sin que nadie acepte la solicitud (ver "Ingreso directo" en [MODERACION.md](MODERACION.md)). El 26/12 a las 17 y el 2/1 a las 2, el grupo se vacía y se oculta solo hasta la próxima fecha: se borran los mensajes y la gente queda adentro (ver "Entre noche y noche" en [MODERACION.md](MODERACION.md)). Si se despliega después de esa hora, se vacía al arrancar, sin el aviso previo. Fuera de esas fechas no cambia nada más, así que se puede dejar puesta o borrarla después de Reyes.
+
 ### Links peligrosos en los chats
 
 En producción, el API baja cada 6 horas dos listas públicas de sitios de phishing ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)) y las guarda en `DATA_DIR/link-lists`. Al tocar un link de un chat, la web le pregunta al API si figura: si figura, no se abre. El link no sale del servidor ni se guarda. Ocupa unos 20 MB de memoria por proceso. `LINK_LISTS=off` lo apaga; `LINK_LISTS=on` lo prende fuera de producción. El servidor necesita salida a internet hacia esos dos sitios.
 
 ### Buzón de sugerencias
 
-Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias (permiso Sugerencias). Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
+Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias: lo ve todo el equipo, y publicar o descartar pide el permiso Sugerencias. Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
 
 ### Confirmar el mail y chequeo anti-bots
 

@@ -1,4 +1,6 @@
 import { APP_NAME } from "../brand";
+import hat from "../../brand/gorro-navidad.svg";
+import { isChristmasSeason } from "../features/awareness/christmas";
 
 /**
  * El logo en texto, como en docs/marca: el nombre en crema y el dominio (".ar") con el degradé del mate.
@@ -6,9 +8,14 @@ import { APP_NAME } from "../brand";
  */
 export function Wordmark({ big = false }: { big?: boolean }) {
   const dot = APP_NAME.lastIndexOf(".");
+  const base = dot > 0 ? APP_NAME.slice(0, dot) : APP_NAME;
+  // Del 20/12 al 6/1, la primera letra lleva gorro de Papá Noel (apps/web/brand/gorro-navidad.svg)
+  const first = isChristmasSeason() ? (
+    <span className="wordmark__first">{base[0]}<img className="wordmark__hat" src={hat} alt="" width={480} height={380} /></span>
+  ) : base[0];
   const name = (
     <>
-      {dot > 0 ? APP_NAME.slice(0, dot) : APP_NAME}
+      {first}{base.slice(1)}
       {dot > 0 && <span className="wordmark__tld">{APP_NAME.slice(dot)}</span>}
     </>
   );
