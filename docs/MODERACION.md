@@ -50,7 +50,7 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 ### Ingreso directo a "Nadie brinda solo"
 
-El **24, 25 y 31 de diciembre de 2026 y el 1 de enero de 2027** (hora de Argentina) se entra a ese grupo sin que nadie acepte la solicitud. Los demás días, y en cualquier otro grupo, todo sigue igual. Está en `apps/api/src/openEntry.ts`.
+El **24 y el 25 de diciembre de 2026, y desde el 31 a las 12 hasta que termina el 1 de enero de 2027** (hora de Argentina), se entra a ese grupo sin que nadie acepte la solicitud. El 31 arranca al mediodía para que nadie tenga que estar pendiente desde temprano. Los demás días, y en cualquier otro grupo, todo sigue igual. Está en `apps/api/src/openEntry.ts`.
 
 Siempre pasan por solicitud, también esos días:
 
@@ -61,6 +61,14 @@ Siempre pasan por solicitud, también esos días:
 Si el grupo queda oculto por precaución, no entra nadie hasta que moderación lo revise. **Esas noches tiene que haber alguien de guardia.** 
 
 **Para cortar el ingreso directo en el momento,** el dueño o un moderador del grupo abre el menú del chat y toca **Cerrar ingreso directo**. Desde ahí se entra con solicitud; quienes ya entraron se quedan, y el aviso y los colores siguen. Se vuelve a abrir desde el mismo menú. Queda cerrado hasta que alguien lo reabra: si se cerró en Nochebuena, el 31 sigue cerrado. El botón aparece solo esos cuatro días.
+
+**Entre noche y noche, el grupo descansa** (`apps/api/src/nochebuenaRest.ts`). Es para esas noches: si quedara abierto con todo lo que se habló, sería un grupo más. Se vacía el **26 a las 17** y el **2 de enero a las 2**. Las dos horas anteriores, un aviso fijo arriba del chat lo cuenta. En ese momento:
+
+- se borran los mensajes, con sus fotos y audios. Los que son prueba de un reporte abierto o que terminó en una medida no se borran: se ocultan del chat y quedan para moderación;
+- la gente queda adentro: quien estuvo en Navidad lo encuentra solo el 31, sin volver a pedir;
+- se cancelan las solicitudes y las invitaciones sin responder. Las rechazadas y las expulsiones quedan, porque deciden quién entra directo la noche siguiente.
+
+Mientras descansa está oculto para todo el mundo, también para quien lo administra: no aparece en Grupos ni en Explorar, y no se puede leer, escribir, pedir entrar ni invitar. Quien abre el link, o tenía el chat abierto cuando se vació, ve un agradecimiento y cuándo vuelve.
 
 ## Nombres de grupos que no se permiten
 
@@ -166,15 +174,16 @@ Un modelo que corre en nuestro servidor marca las fotos del perfil con genitales
 En la pestaña **Fotos tapadas** (permiso Reportes) se corrige al modelo cuando se equivoca:
 
 - **Revisión pedida:** fotos que quien las subió pidió revisar desde Editar perfil.
-- **Avisos de la gente:** fotos que el modelo no tapó y alguien que tiene las fotos explícitas tapadas avisó que deberían estarlo (el ojito tachado arriba a la derecha de la foto, en el perfil). Primero las que más gente avisó. A quien avisa se le tapa en el momento; a los demás, recién cuando moderación confirma con **Sí, taparla**. Avisa solo quien tiene prendido **Tapar fotos explícitas** (es a quien le tendría que haber llegado tapada). Avisar dos veces de la misma foto no suma, y un aviso sobre una foto que ya está tapada o que moderación ya decidió no se guarda. Cuando moderación decide, se borran los avisos de esa foto: ya no hace falta saber quién avisó.
-- **Cuando taparla no alcanza** (parece menor de edad, contenido íntimo sin consentimiento, un deepfake): **Es más grave: reportar la cuenta** abre un reporte con la foto anotada, que entra a la cola como cualquier reporte urgente. En esto, mejor moderar de más.
+- **Avisos de la gente:** fotos que el modelo no tapó y alguien que tiene las fotos explícitas tapadas avisó que deberían estarlo (el ojito tachado arriba a la derecha de la foto, en el perfil). Primero las que más gente avisó. A quien avisa se le tapa en el momento; a los demás, recién cuando moderación confirma con **Sí**. Avisa solo quien tiene prendido **Tapar fotos explícitas** (es a quien le tendría que haber llegado tapada). Avisar dos veces de la misma foto no suma, y un aviso sobre una foto que ya está tapada o que moderación ya decidió no se guarda. Cuando moderación decide, se borran los avisos de esa foto: ya no hace falta saber quién avisó.
+- **Cuando taparla no alcanza** (parece menor de edad, contenido íntimo sin consentimiento, un deepfake): **Reportar**, debajo de la foto, abre un reporte con la foto anotada, que entra a la cola como cualquier reporte urgente. En esto, mejor moderar de más.
 - **Marcadas por el modelo:** las últimas marcadas que nadie revisó, para corregir sin esperar un pedido.
-- **No es explícita** la destapa; **Sí, dejarla tapada** la deja como está. El modelo no vuelve a tocar lo que decidió moderación. Queda en el registro, con la foto como destino (no la cuenta).
+- **Se revisa en tandas**, como un PR: en cada foto se responde **¿Es explícita?** con **Sí** o **No**, y nada se guarda hasta tocar **Mandar**. Se ven hasta 100 fotos por vez, tapadas; **Ver todas las fotos** las destapa juntas. **Las que ya viste** responde de una vez por las que destapaste y quedaron sin responder: las que nadie miró no se tocan. Lo marcado se conserva al cambiar de filtro o salir de la pantalla, mientras no se cierre la pestaña del navegador. Si otra persona del equipo ya decidió una foto, vale lo que decidió primero.
+- **No** la destapa; **Sí** la deja tapada. El modelo no vuelve a tocar lo que decidió moderación. Queda en el registro, con la foto como destino (no la cuenta).
 - Cuenta como explícito solo genitales o culo al descubierto. Torsos sin remera, malla o ropa interior, no.
 
 ### Calibrar el modelo
 
-Cada decisión de esta pestaña es un ejemplo con la respuesta correcta. Arriba de la lista, **Calibración del modelo** muestra:
+Cada decisión de esta pestaña es un ejemplo con la respuesta correcta. Debajo de las fotos, **Calibración del modelo** muestra:
 
 - cuántas decisiones hay, y la meta: 150;
 - con el puntaje mínimo de ahora (50 %), cuántas tapó de más y cuántas se escaparon;
