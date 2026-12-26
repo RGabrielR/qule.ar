@@ -390,7 +390,7 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .bubble > p, .bubble time, .gmsg__body, .gmsg__time,
 .message-gesture > .menu, .message-gesture > .menu * { user-select: none; -webkit-user-select: none; }
 @media (hover: hover) and (pointer: fine) { .gmsg:hover { background: var(--surface); } }
-.gmsg--grouped { padding-top: 0; }
+.gmsg--grouped { padding-top: 1px; }
 /* Mensaje que llegó (o mandaste) con el chat abierto: sube y aparece. El historial no (features/messages/useNewArrivals.ts) */
 .gmsg--new { animation: rise-in var(--dur-base) var(--ease-out) backwards; }
 @media (prefers-reduced-motion: reduce) { .gmsg--new { animation-name: fade-in; } }
@@ -401,8 +401,17 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .gmsg__name:hover { text-decoration: underline; }
 .gmsg__time { color: var(--muted); font-size: var(--text-xs); margin-left: auto; padding-left: 6px; }
 .gmsg__body { white-space: pre-wrap; overflow-wrap: anywhere; }
-.gmsg--mine .gmsg__content { grid-column: 2; display: flex; flex-direction: column; align-items: flex-end; }
+/* La burbuja del chat privado (.bubble). Va contra la foto de quien habla: la punta queda de ese lado, abajo */
+.gmsg__bubble { width: fit-content; max-width: min(92%, 440px); margin-top: 2px; padding: 8px 12px; }
+.gmsg__bubble .quote { background: var(--surface-3); }
+.gmsg__bubble .group-mention { overflow-wrap: anywhere; }
+.bubble--mine .group-mention { color: inherit; font-weight: 700; text-decoration: underline; }
+/* Lo propio, a la derecha y con tu foto de ese lado */
+.gmsg--mine { grid-template-columns: 1fr 44px; }
+.gmsg--mine .gmsg__avatar { grid-area: 1 / 2; }
+.gmsg--mine .gmsg__content { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: flex-end; }
 .gmsg--mine .gmsg__content > * { max-width: 100%; }
+.gmsg--mine .gmsg__content > .gmsg__bubble { max-width: min(92%, 440px); }
 .gmsg--mine .gmsg__meta { flex-direction: row-reverse; }
 .gmsg--mine .gmsg__time { margin-left: 0; padding-left: 0; }
 

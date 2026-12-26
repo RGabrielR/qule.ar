@@ -862,6 +862,14 @@ function GroupChatThread({ id }: { id: string }) {
           const mine = m.author.id === me?.user.id;
           const key = m.idempotencyKey ?? m.id;
           const arrived = arrivals.has(key);
+          // La cita va adentro de la burbuja del texto. Con una foto, un audio o una encuesta, va suelta arriba
+          const inBubble = Boolean(m.body) && !m.poll;
+          const quote = m.replyTo && (
+            <button type="button" className="quote" onClick={() => jumpToQuote(m.replyTo!)}>
+              <span className="quote__name"><UserName name={m.replyTo.authorName} /></span>
+              <span className="quote__body">{m.replyTo.body ?? "Mensaje borrado"}</span>
+            </button>
+          );
           return (
             <Fragment key={key}>
             {startsDay && <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(sentAt)}</time>}
@@ -872,13 +880,13 @@ function GroupChatThread({ id }: { id: string }) {
               {...(!entry && mergeGestures(messageActions(m.id), swipeToReply(m.status === "published" ? () => startReply(m) : undefined)))}
             >
               {!entry && m.status === "published" && <span className="swipe-reply" aria-hidden="true"><ReplyIcon /></span>}
-              {!mine && <div className="gmsg__avatar">
+              <div className="gmsg__avatar">
                 {!(grouped && !m.replyTo) && (
                   <Link to={`/perfil/${m.author.id}`} aria-label={`Ver perfil de ${m.author.name}`}>
                     <Avatar src={m.author.photo} name={m.author.name} size={36} blur={blurOf(m.author)} />
                   </Link>
                 )}
-              </div>}
+              </div>
               <div className="gmsg__content">
                 {!(grouped && !m.replyTo) && (
                   <div className="gmsg__meta">
@@ -886,16 +894,14 @@ function GroupChatThread({ id }: { id: string }) {
                     <time className="gmsg__time">{fmtTime(m.scheduledAt)}</time>
                   </div>
                 )}
-                {m.replyTo && (
-                  <button type="button" className="quote" onClick={() => jumpToQuote(m.replyTo!)}>
-                    <span className="quote__name"><UserName name={m.replyTo.authorName} /></span>
-                    <span className="quote__body">{m.replyTo.body ?? "Mensaje borrado"}</span>
-                  </button>
-                )}
+                {!inBubble && quote}
                 {m.poll ? (
                   <PollCard question={m.body ?? ""} poll={m.poll} canVote={m.status === "published"} onVote={(option) => vote(m, option)} />
                 ) : m.body && (
+                  <div className={`bubble gmsg__bubble${mine ? " bubble--mine" : ""}`}>
+                  {quote}
                   <p className="gmsg__body"><GroupMessageText text={m.body} mentions={m.mentions} canOpenLinks={m.canOpenLinks} mentionPath={entry ? undefined : `/grupos/${id}/menciones/${m.id}`} /></p>
+                  </div>
                 )}
                 {info.photoPilot && m.photo === "available" && (
                   <div className="row">
