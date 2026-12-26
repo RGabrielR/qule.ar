@@ -48,11 +48,17 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 - **Dar de baja** (botón en el reporte, con motivo obligatorio): el grupo desaparece para todo el mundo, incluidos sus miembros, y queda guardado **90 días** como prueba, sin que nadie de la app lo vea. Después se borra del todo, y los reportes conservan la copia del nombre y la descripción. Si fue un error, se reactiva desde la pestaña "Grupos de baja".
 - **Si el dueño borra un grupo con reportes**, o se va la última persona, no se borra: se da de baja igual que arriba, así no se pierde la prueba.
 
+### Grupos abiertos
+
+El dueño puede elegir, al crear el grupo o al editarlo, que sea **abierto**: se entra en el momento, sin que nadie acepte la solicitud. Lo puede cambiar cuando quiera; quien ya entró se queda. Las solicitudes que estaban pendientes al abrirlo siguen ahí, y esas personas también pueden entrar solas.
+
+Siguen pasando por solicitud quienes figuran abajo, en "Siempre pasan por solicitud". El chat general y "Nadie brinda solo" no tienen esta opción.
+
 ### Ingreso directo a "Nadie brinda solo"
 
-El **24 y el 25 de diciembre de 2026, y desde el 31 a las 12 hasta que termina el 1 de enero de 2027** (hora de Argentina), se entra a ese grupo sin que nadie acepte la solicitud. El 31 arranca al mediodía para que nadie tenga que estar pendiente desde temprano. Los demás días, y en cualquier otro grupo, todo sigue igual. Está en `apps/api/src/openEntry.ts`.
+El **24 y el 25 de diciembre de 2026, y desde el 31 a las 12 hasta que termina el 1 de enero de 2027** (hora de Argentina), se entra a ese grupo sin que nadie acepte la solicitud. El 31 arranca al mediodía para que nadie tenga que estar pendiente desde temprano. Los demás días se entra con solicitud. Está en `apps/api/src/openEntry.ts`.
 
-Siempre pasan por solicitud, también esos días:
+Siempre pasan por solicitud, también esos días y en los grupos abiertos:
 
 - quien fue **expulsado o rechazado** alguna vez en ese grupo, aunque ya hayan pasado los 7 días de espera;
 - quien está **bloqueado por el dueño o un moderador** del grupo (el bloqueo de otro miembro no cuenta);

@@ -781,7 +781,7 @@ function GroupChatThread({ id }: { id: string }) {
             </div>
           ) : (
           <div className="preview__request">
-            {info.openEntry && <p className="muted small">Hoy la puerta está abierta: entrás sin esperar.</p>}
+            {info.openEntry && <p className="muted small">{info.openToAll ? "Es un grupo abierto: entrás sin esperar." : "Hoy la puerta está abierta: entrás sin esperar."}</p>}
             {!info.openEntry && info.pending && info.pendingMessage && (
               <div className="preview__request-message">
                 <h3 className="small muted">Tu mensaje</h3>

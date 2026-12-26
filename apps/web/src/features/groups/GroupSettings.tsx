@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { api, type GroupInfo, type SpamRules } from "../../api";
 import { GroupTagEditor } from "./GroupTags";
+import { OpenGroupSetting } from "./OpenGroupSetting";
 
 export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (name: string, tags: string[]) => void }) {
   const [name, setName] = useState(info.name);
   const [description, setDescription] = useState(info.description ?? "");
   const [tags, setTags] = useState(info.tags ?? []);
+  // Null: en este grupo no se puede elegir
+  const [openToAll, setOpenToAll] = useState(info.openToAll ?? null);
   // Lo que está escrito en cada campo, como texto: así se puede borrar y volver a escribir sin que aparezca "0" o "05"
   const [draft, setDraft] = useState(() => rulesToDraft(info.rules));
   const [state, setState] = useState<"idle" | "saving" | "ok">("idle");
@@ -31,7 +34,7 @@ export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (na
     setState("saving");
     setError("");
     try {
-      await api(`/groups/${info.id}`, { method: "PATCH", json: { name, description: description || null, tags, rules: checked.rules } });
+      await api(`/groups/${info.id}`, { method: "PATCH", json: { name, description: description || null, tags, ...(openToAll !== null && { openToAll }), rules: checked.rules } });
       setState("ok");
       onSaved(name.trim(), tags);
     } catch (err) {
@@ -52,6 +55,8 @@ export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (na
       </label>
 
       <GroupTagEditor tags={tags} onChange={(next) => { setTags(next); setState("idle"); }} />
+
+      {openToAll !== null && <OpenGroupSetting existing open={openToAll} onChange={(next) => { setOpenToAll(next); setState("idle"); }} />}
 
       <h3 className="subhead">Antispam</h3>
       <p className="muted small">

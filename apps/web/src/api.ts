@@ -287,6 +287,8 @@ export type MyGroup = {
   unread: boolean;
   /** Mensajes sin leer que me mencionan, del más viejo al más nuevo (también en el general). */
   mentions: string[];
+  /** Grupo abierto: si salgo, puedo volver sin pedir ingreso. */
+  openToAll?: boolean;
 };
 
 export type GroupListing = {
@@ -311,6 +313,8 @@ export type GroupInfo = GroupListing & {
   photoUploadsPaused?: boolean;
   audioPilot?: boolean;
   audioUploadsPaused?: boolean;
+  /** Grupo abierto: lo elige el dueño. Null si en este grupo no se puede elegir, o si a mí me toca pedir ingreso. */
+  openToAll?: boolean | null;
   /** Solo para quien administra, y solo los días de ingreso directo: si está abierto o lo cortaron. */
   directEntry?: "open" | "paused" | null;
   /** "Nadie brinda solo" entre noche y noche: cuándo vuelve (fecha y hora ISO) o null si terminó. */

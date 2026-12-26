@@ -1,5 +1,7 @@
-// Ingreso directo a "Nadie brinda solo" (discusión 471): en las noches fuertes de las fiestas, quien pide entrar a ese
-// grupo entra en el momento. El resto de los días, y para cualquier otro grupo, alguien acepta la solicitud.
+// Ingreso directo: quien pide entrar a un grupo entra en el momento, sin que nadie acepte la solicitud. Pasa en:
+// - los grupos abiertos, que elige así su dueño al crearlos o editarlos (group.open_to_all);
+// - "Nadie brinda solo" (discusión 471), solo en las noches fuertes de las fiestas.
+// En el resto, alguien acepta la solicitud.
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { autoHiddenUsers } from "./moderation.js";
@@ -64,35 +66,52 @@ export function restingMessage(now = new Date()) {
   return `Nadie brinda solo descansa hasta el ${formatComeback(next)}.`;
 }
 
-/** ¿Hoy este grupo tiene ingreso directo? Solo esos días quien lo administra ve el botón para cortarlo. */
+/** ¿Es una de las noches de ingreso directo a "Nadie brinda solo"? Solo ahí quien lo administra ve el botón para cortarlo. */
 export const hasOpenEntry = (groupId: string, now = new Date()) => groupId === nochebuenaGroupId() && isOpenEntryDay(now);
 
+type EntryGroup = Pick<typeof group.$inferSelect, "id" | "isGeneral" | "openToAll" | "directEntryPaused">;
+
+/** ¿El dueño puede elegir si el grupo es abierto? En el general ya está todo el mundo, y "Nadie brinda solo" va por fechas. */
+export const canBeOpenToAll = (g: Pick<EntryGroup, "id" | "isGeneral">) => !g.isGeneral && g.id !== nochebuenaGroupId();
+
+/** ¿La puerta del grupo está abierta ahora? Falta ver si esta persona puede pasar (ver directEntryGroups). */
+export const isDoorOpen = (g: EntryGroup, now = new Date()) =>
+  canBeOpenToAll(g) ? g.openToAll : hasOpenEntry(g.id, now) && !g.directEntryPaused;
+
 /**
- * ¿Esta persona puede entrar al grupo sin que nadie la acepte? Si quien administra cortó el ingreso directo, nadie.
- * Además, pasa siempre por solicitud:
- * - a quien alguna vez expulsaron o rechazaron en este grupo, aunque ya haya pasado la espera para volver a pedir
- *   (si no, alguien expulsado en Nochebuena entraría solo el 31);
- * - a quien bloqueó alguien que administra el grupo. No cuenta el bloqueo de cualquier miembro: en un grupo tan grande
+ * De estos grupos, a cuáles puede entrar esta persona sin que nadie la acepte. Aunque la puerta esté abierta, pasa
+ * siempre por solicitud:
+ * - a quien alguna vez expulsaron o rechazaron en ese grupo, aunque ya haya pasado la espera para volver a pedir
+ *   (si no, la expulsión de un grupo abierto no serviría de nada);
+ * - a quien bloqueó alguien que administra el grupo. No cuenta el bloqueo de cualquier miembro: en un grupo grande
  *   dejaría a mucha gente afuera;
  * - a quien está oculto por precaución, con varios reportes urgentes sin revisar.
  */
-export async function canEnterDirectly(groupId: string, userId: string, now = new Date()): Promise<boolean> {
-  if (!hasOpenEntry(groupId, now)) return false;
-  const [open, turnedAway, blocked, hidden] = await Promise.all([
-    db.select({ id: group.id }).from(group).where(and(eq(group.id, groupId), eq(group.directEntryPaused, false))),
-    db.select({ id: groupJoinRequest.id }).from(groupJoinRequest).where(and(
+export async function directEntryGroups(groups: EntryGroup[], userId: string, now = new Date()): Promise<Set<string>> {
+  const ids = groups.filter((g) => isDoorOpen(g, now)).map((g) => g.id);
+  if (!ids.length) return new Set();
+  const [turnedAway, blocked, hidden] = await Promise.all([
+    db.select({ groupId: groupJoinRequest.groupId }).from(groupJoinRequest).where(and(
       eq(groupJoinRequest.userId, userId),
-      eq(groupJoinRequest.groupId, groupId),
+      inArray(groupJoinRequest.groupId, ids),
       inArray(groupJoinRequest.status, ["rejected", "removed"]),
-    )).limit(1),
-    db.select({ id: block.blockerId }).from(block)
+    )),
+    db.select({ groupId: groupMember.groupId }).from(block)
       .innerJoin(groupMember, and(
         eq(groupMember.userId, block.blockerId),
-        eq(groupMember.groupId, groupId),
+        inArray(groupMember.groupId, ids),
         inArray(groupMember.role, ["owner", "moderator"]),
       ))
-      .where(eq(block.blockedId, userId)).limit(1),
+      .where(eq(block.blockedId, userId)),
     autoHiddenUsers(),
   ]);
-  return open.length > 0 && !turnedAway.length && !blocked.length && !hidden.has(userId);
+  if (hidden.has(userId)) return new Set();
+  const closed = new Set([...turnedAway, ...blocked].map((r) => r.groupId));
+  return new Set(ids.filter((id) => !closed.has(id)));
+}
+
+/** Lo mismo que directEntryGroups, para un solo grupo. */
+export async function canEnterDirectly(groupId: string, userId: string, now = new Date()): Promise<boolean> {
+  const groups = await db.select().from(group).where(eq(group.id, groupId));
+  return (await directEntryGroups(groups, userId, now)).has(groupId);
 }

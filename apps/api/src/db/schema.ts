@@ -309,6 +309,8 @@ export const group = pgTable("group", {
   audioUploadsPaused: boolean("audio_uploads_paused").notNull().default(false),
   // Quien administra "Nadie brinda solo" cortó el ingreso directo: se vuelve a entrar con solicitud (ver openEntry.ts)
   directEntryPaused: boolean("direct_entry_paused").notNull().default(false),
+  // Grupo abierto: lo elige el dueño al crearlo o editarlo y se entra sin que nadie acepte (ver openEntry.ts)
+  openToAll: boolean("open_to_all").notNull().default(false),
   // Si la foto del grupo está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),

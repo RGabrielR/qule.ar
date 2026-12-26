@@ -171,6 +171,7 @@ export function GroupInfo() {
         <p className="muted small hint">
           {info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · Tu rol: {ROLE_LABEL[info.role!]}
         </p>
+        {info.openToAll && <p className="muted small">Grupo abierto: cualquiera entra sin esperar aprobación.</p>}
         <p className="muted small">{slowModeText(info.rules)}</p>
       </section>
 
@@ -267,7 +268,7 @@ export function GroupInfo() {
           <div className="stack">
             {confirmLeave ? (
               <div className="confirm">
-                <p>¿Salir de <UserName name={info.name} />? Para volver vas a tener que pedir ingreso de nuevo.{isOwner && " Como sos el dueño, el grupo pasa a un moderador o al miembro más antiguo. Si no queda nadie, se cierra."}</p>
+                <p>¿Salir de <UserName name={info.name} />? {info.openToAll ? "Es un grupo abierto: podés volver cuando quieras." : "Para volver vas a tener que pedir ingreso de nuevo."}{isOwner && " Como sos el dueño, el grupo pasa a un moderador o al miembro más antiguo. Si no queda nadie, se cierra."}</p>
                 <div className="row">
                   <button className="btn" onClick={() => setConfirmLeave(false)}>Cancelar</button>
                   <button className="btn btn--danger" onClick={() => act(async () => {

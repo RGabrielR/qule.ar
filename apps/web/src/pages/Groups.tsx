@@ -11,6 +11,7 @@ import { AtIcon, BellOffIcon, HashIcon, PlusIcon } from "../components/Icons";
 import { JoinButton } from "../components/JoinButton";
 import { PendingTab, pendingTotal } from "../features/groups/PendingTab";
 import { GroupTagEditor, GroupTagFilter, GroupTagList } from "../features/groups/GroupTags";
+import { OpenGroupSetting } from "../features/groups/OpenGroupSetting";
 import { ago } from "../ago";
 import { DialogFocus } from "../components/DialogFocus";
 import { useTabTransition } from "../features/navigation/pageTransition";
@@ -276,7 +277,7 @@ export function Groups() {
           setTagFilterOpen(false);
         }} />
       )}
-      {leaving && <LeaveGroupDialog name={leaving.name} owner={leaving.role === "owner"} onClose={() => setLeaving(null)}
+      {leaving && <LeaveGroupDialog name={leaving.name} owner={leaving.role === "owner"} open={leaving.openToAll} onClose={() => setLeaving(null)}
         onConfirm={async () => {
           await api(`/groups/${leaving.id}/leave`, { method: "POST" });
           // "refresh": la lista sigue a la vista mientras llega la nueva, sin el grupo
@@ -298,6 +299,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [openToAll, setOpenToAll] = useState(false);
   const [photo, setPhoto] = useState<PreparedGroupPhoto | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [error, setError] = useState("");
@@ -311,7 +313,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const { id } = await api<{ id: string }>("/groups", { method: "POST", json: { name, description: description || null, tags } });
+      const { id } = await api<{ id: string }>("/groups", { method: "POST", json: { name, description: description || null, tags, openToAll } });
       // El grupo ya está creado: si la foto falla, se puede volver a poner desde la info del grupo
       if (photo) await upload(`/groups/${id}/photo`, photo.file, photo.aiFields).catch(() => {});
       refreshGroups("refresh");
@@ -342,7 +344,8 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
             <textarea className="input" rows={3} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="¿De qué va el grupo?" />
           </label>
           <GroupTagEditor tags={tags} onChange={setTags} />
-          <p className="muted small">Vas a ser el dueño. Se entra pidiendo ingreso o aceptando una invitación tuya o de tus moderadores.</p>
+          <OpenGroupSetting open={openToAll} onChange={setOpenToAll} />
+          <p className="muted small">Vas a ser el dueño. Podés cambiar todo esto cuando quieras.</p>
           {error && <p className="error" role="alert">{error}</p>}
         </div>
         <div className="row sheet__foot">

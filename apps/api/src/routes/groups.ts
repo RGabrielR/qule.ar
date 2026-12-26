@@ -29,7 +29,7 @@ import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../gro
 import { burnViewerMark } from "../viewerMark.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
-import { canEnterDirectly, closingOf, hasOpenEntry, isResting, nextOpenDay, nochebuenaGroupId, restingMessage } from "../openEntry.js";
+import { canBeOpenToAll, canEnterDirectly, closingOf, directEntryGroups, hasOpenEntry, isDoorOpen, isResting, nextOpenDay, nochebuenaGroupId, restingMessage } from "../openEntry.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
 
 const { group, groupMember, groupMessage, groupJoinRequest, groupInvite, groupPoll, groupPollVote, profile, user } = schema;
@@ -170,6 +170,8 @@ const groupInput = z.object({
   description: z.string().trim().max(300, "Máximo 300 caracteres").nullish(),
   tags: z.array(z.string().refine(isGroupTag, "Elegí una etiqueta de la lista"))
     .max(GROUP_TAG_COUNT).transform((tags) => [...new Set(tags)]).optional(),
+  // Grupo abierto: se entra sin que nadie acepte (ver openEntry.ts)
+  openToAll: z.boolean().optional(),
 });
 
 /**
@@ -283,7 +285,7 @@ groupRoutes.get("/groups", async (c) => {
   const rows = await db
     .select({
       id: group.id, name: group.name, description: group.description, tags: group.tags, isGeneral: group.isGeneral, photoKey: group.photoKey,
-      role: groupMember.role, muted: groupMember.muted, lastMessageAt: group.lastMessageAt, lastReadAt: groupMember.lastReadAt,
+      openToAll: group.openToAll, role: groupMember.role, muted: groupMember.muted, lastMessageAt: group.lastMessageAt, lastReadAt: groupMember.lastReadAt,
     })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
@@ -347,8 +349,7 @@ groupRoutes.get("/groups/all", async (c) => {
     : [];
   const roles = new Map(mine.map((m) => [m.groupId, m.role]));
   const states = await requestStateFor(u.id, ids);
-  const festive = ids.find((id) => id === nochebuenaGroupId() && !roles.has(id));
-  const openEntry = festive !== undefined && await canEnterDirectly(festive, u.id);
+  const openEntry = await directEntryGroups(rows.filter((g) => !roles.has(g.id)), u.id);
   const list = rows.map((g) => ({
     id: g.id,
     name: g.name,
@@ -360,7 +361,7 @@ groupRoutes.get("/groups/all", async (c) => {
     role: roles.get(g.id) ?? null,
     pending: states.get(g.id)?.pending ?? false,
     cooldownUntil: states.get(g.id)?.cooldownUntil ?? null,
-    openEntry: openEntry && g.id === festive,
+    openEntry: openEntry.has(g.id),
   }));
   return c.json({ groups: list, nextOffset: more ? offset + pageSize : null });
 });
@@ -378,7 +379,7 @@ groupRoutes.post("/groups", async (c) => {
   if (owned >= MAX_OWNED) throw new HTTPException(400, { message: `Podés ser dueño de hasta ${MAX_OWNED} grupos` });
   if (await groupNameTaken(data.name)) throw new HTTPException(409, { message: NAME_TAKEN });
   const id = newId();
-  await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags: data.tags ?? [], ownerId: u.id });
+  await db.insert(group).values({ id, name: data.name, description: data.description ?? null, tags: data.tags ?? [], ownerId: u.id, openToAll: data.openToAll ?? false });
   await db.insert(groupMember).values({ groupId: id, userId: u.id, role: "owner" });
   forgetMemberCount(id);
   syncGroupRoom(u.id, id, true);
@@ -393,7 +394,7 @@ groupRoutes.get("/groups/:id", async (c) => {
     memberCounts([g.id]),
     requestStateFor(u.id, [g.id]),
     canModerate(member?.role) ? pendingCounts([g.id]) : Promise.resolve(new Map<string, number>()),
-    member ? false : canEnterDirectly(g.id, u.id),
+    member ? false : directEntryGroups([g], u.id).then((open) => open.has(g.id)),
   ]);
   const state = states.get(g.id);
   const pending = pendings.get(g.id) ?? 0;
@@ -412,6 +413,8 @@ groupRoutes.get("/groups/:id", async (c) => {
     pendingMessage: state?.pendingMessage ?? null,
     cooldownUntil: state?.cooldownUntil ?? null,
     openEntry,
+    // Null si no se puede elegir. A quien no puede entrar directo no se le cuenta que para el resto es abierto
+    openToAll: (member || openEntry) && canBeOpenToAll(g) ? g.openToAll : null,
     directEntry: canModerate(member?.role) && hasOpenEntry(g.id) ? (g.directEntryPaused ? "paused" : "open") : null,
     // "Nadie brinda solo" entre noche y noche: se agradece y se dice cuándo vuelve, también a quien es parte
     resting: isResting(g.id) ? { back: nextOpenDay() } : null,
@@ -437,7 +440,7 @@ groupRoutes.put("/groups/:id/notifications", async (c) => {
   return c.json({ muted });
 });
 
-/** Editar nombre, descripción y reglas antispam (solo el dueño; el ritmo del general se cambia en /admin/general/pace). */
+/** Editar nombre, descripción, si es abierto y reglas antispam (solo el dueño; el ritmo del general se cambia en /admin/general/pace). */
 groupRoutes.patch("/groups/:id", async (c) => {
   const u = c.get("user");
   const { group: g, member } = await membership(c.req.param("id"), u.id);
@@ -448,12 +451,16 @@ groupRoutes.patch("/groups/:id", async (c) => {
   if (data.name !== undefined && groupNameKey(data.name) !== groupNameKey(g.name) && await groupNameTaken(data.name, g.id)) {
     throw new HTTPException(409, { message: NAME_TAKEN });
   }
+  if (data.openToAll !== undefined && !canBeOpenToAll(g)) {
+    throw new HTTPException(400, { message: "En este grupo no se puede cambiar cómo se entra" });
+  }
   await db
     .update(group)
     .set({
       ...(data.name !== undefined && { name: data.name }),
       ...(data.description !== undefined && { description: data.description ?? null }),
       ...(data.tags !== undefined && { tags: data.tags }),
+      ...(data.openToAll !== undefined && { openToAll: data.openToAll }),
       ...(data.rules && { spamRules: { ...DEFAULT_SPAM_RULES, ...data.rules } }),
     })
     .where(eq(group.id, g.id));
@@ -520,18 +527,17 @@ groupRoutes.post("/groups/:id/requests", async (c) => {
     return c.json({ joined: true });
   }
   const state = (await requestStateFor(u.id, [g.id])).get(g.id);
-  // Las noches fuertes de las fiestas, a "Nadie brinda solo" se entra sin esperar (ver openEntry.ts)
+  // A los grupos abiertos, y a "Nadie brinda solo" en las noches fuertes de las fiestas, se entra sin esperar (ver openEntry.ts)
   const entered = await canEnterDirectly(g.id, u.id) && await db.transaction(async (tx) => {
-    // Con el grupo bloqueado se vuelve a mirar: si lo acaban de cortar, este pedido sigue como solicitud
-    const { directEntryPaused } = await lockActiveGroup(tx, g.id);
-    if (directEntryPaused) return false;
+    // Con el grupo bloqueado se vuelve a mirar: si lo acaban de cerrar, este pedido sigue como solicitud
+    if (!isDoorOpen(await lockActiveGroup(tx, g.id))) return false;
     await addMember(tx, g.id, u.id, null, new Date());
     return true;
   });
   if (entered) {
     forgetMemberCount(g.id);
     syncGroupRoom(u.id, g.id, true);
-    // A quien modera se le avisa solo si se resolvió una solicitud: esa noche puede entrar mucha gente
+    // A quien modera se le avisa solo si se resolvió una solicitud: con la puerta abierta puede entrar mucha gente
     if (state?.pending) await notifyAdmissionMods(g.id);
     return c.json({ joined: true });
   }
@@ -692,7 +698,9 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Bloquea primero el grupo: aceptar una solicitud y aceptar una invitación pueden modificar las mismas filas en distinto orden. */
 async function lockActiveGroup(tx: Transaction, groupId: string) {
-  const [active] = await tx.select({ id: group.id, directEntryPaused: group.directEntryPaused }).from(group)
+  const [active] = await tx.select({
+    id: group.id, isGeneral: group.isGeneral, openToAll: group.openToAll, directEntryPaused: group.directEntryPaused,
+  }).from(group)
     .where(and(eq(group.id, groupId), isNull(group.removedAt))).for("no key update");
   if (!active) throw new HTTPException(404, { message: "Ese grupo ya no existe" });
   return active;
