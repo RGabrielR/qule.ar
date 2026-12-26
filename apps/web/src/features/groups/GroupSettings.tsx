@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type GroupInfo, type SpamRules } from "../../api";
+import { SaveBar } from "../../components/SaveBar";
 import { GroupTagEditor } from "./GroupTags";
 
 export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (name: string, tags: string[]) => void }) {
@@ -13,6 +14,11 @@ export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (na
   const checked = checkRules(draft);
   // El resumen usa lo último válido de cada campo
   const [rules, setRules] = useState<SpamRules>(info.rules);
+
+  // Lo último guardado, para saber si hay cambios
+  const current = JSON.stringify([name, description, [...tags].sort(), draft]);
+  const [saved, setSaved] = useState(current);
+  const changed = current !== saved;
 
   const setRule = (k: keyof SpamRules, v: string) => {
     const text = v.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
@@ -33,6 +39,7 @@ export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (na
     try {
       await api(`/groups/${info.id}`, { method: "PATCH", json: { name, description: description || null, tags, rules: checked.rules } });
       setState("ok");
+      setSaved(current);
       onSaved(name.trim(), tags);
     } catch (err) {
       setError((err as Error).message);
@@ -74,10 +81,11 @@ export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (na
           );
         })}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn btn--primary" disabled={state === "saving"}>
-        {state === "saving" ? "Guardando…" : state === "ok" ? "Guardado" : "Guardar cambios"}
-      </button>
+      <SaveBar pinned={changed} error={error}>
+        <button className="btn btn--primary" disabled={state === "saving"}>
+          {state === "saving" ? "Guardando…" : state === "ok" ? "Guardado" : "Guardar cambios"}
+        </button>
+      </SaveBar>
     </form>
   );
 }

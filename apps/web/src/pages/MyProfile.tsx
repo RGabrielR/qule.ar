@@ -14,6 +14,7 @@ import { PhotoCrop } from "../components/PhotoCrop";
 import { PHOTO_ACCEPT, preparePhotoForCrop } from "../features/photos/preparePhoto";
 import { HasPlaceSelect } from "../features/place/hasPlace";
 import { AlbumHeader, MoveTo, NewAlbum } from "../features/photos/AlbumHeader";
+import { SaveBar } from "../components/SaveBar";
 import { useEditorKeyboard } from "../features/profile/useEditorKeyboard";
 import { EXPLICIT_PHOTOS_HELP, ExplicitPhotoNote } from "../features/explicit/ExplicitPhotoNote";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
@@ -162,8 +163,10 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
     setError("");
   };
 
+  const changed = JSON.stringify(form) !== JSON.stringify(initialForm);
+
   function leave() {
-    if (JSON.stringify(form) !== JSON.stringify(initialForm) && !confirm("¿Descartar los cambios de Sobre vos?")) return;
+    if (changed && !confirm("¿Descartar los cambios de Sobre vos?")) return;
     markBack();
     navigate("/yo", { replace: true });
   }
@@ -549,13 +552,13 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
             <input className="input" type="date" max={new Date().toISOString().slice(0, 10)} value={form.lastTested ?? ""} onChange={(e) => set("lastTested", e.target.value || null)} />
           </label>
         </div>
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="row profile-editor__actions">
+        {/* Con el teclado abierto no queda fija: taparía el campo que se está escribiendo */}
+        <SaveBar pinned={changed && !keyboardOpen} error={error}>
           <button type="button" className="btn btn--ghost" onClick={leave} disabled={mediaLocked}>Cancelar</button>
           <button className="btn btn--primary" disabled={mediaLocked}>
             {saving ? "Guardando…" : "Guardar cambios"}
           </button>
-        </div>
+        </SaveBar>
       </form>
       </div>
     </div>
