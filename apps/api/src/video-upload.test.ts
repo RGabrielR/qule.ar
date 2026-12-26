@@ -18,7 +18,10 @@ const hasFfmpeg = (() => {
   try { execFileSync(realFfmpeg, ["-version"], { stdio: "ignore" }); return true; } catch { return false; }
 })();
 
-test("a ffmpeg solo llegan videos, con el formato fijo y sin acceso a la red", async (t) => {
+// El ffmpeg de mentira es un script con #!, que Windows no ejecuta (EFTYPE). En el CI (Linux) corre siempre.
+const windows = process.platform === "win32" && "en Windows no se puede ejecutar un script con #! en lugar de ffmpeg";
+
+test("a ffmpeg solo llegan videos, con el formato fijo y sin acceso a la red", { skip: windows }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "qule-videos-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   // Un ffmpeg que solo anota cómo lo llamaron y pasa el trabajo al de verdad, si hay
