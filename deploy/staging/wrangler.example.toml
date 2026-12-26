@@ -1,0 +1,11 @@
+# Copialo como wrangler.toml (git lo ignora) y completá los tres valores. Ver docs/STAGING.md.
+name = "entorno-de-prueba"
+main = "cartel.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "prueba.EJEMPLO.com/*", zone_name = "EJEMPLO.com" }]
+
+# Los pedidos de prueba aprobados. Se crea con: npx wrangler kv namespace create AGENDA
+[[kv_namespaces]]
+binding = "AGENDA"
+id = "ID_DE_AGENDA"
