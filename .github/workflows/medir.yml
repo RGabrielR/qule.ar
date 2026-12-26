@@ -5,23 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  medir:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        maquina: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@v7
-      - run: docker build -q -t qule-ci .
-      - run: |
-          grep -m1 "model name" /proc/cpuinfo
-          b() { n=$1; shift; docker run --rm -v "$PWD/medir:/app/apps/api/medir:ro" qule-ci env "$@" node --import tsx medir/bench.ts "m${{ matrix.maquina }}-$n"; }
-          for i in 1 2; do
-            b actual -u LD_PRELOAD -u MALLOC_CONF -u VIPS_CONCURRENCY
-            b jemalloc
-            b sin-hilo -u MALLOC_CONF
-          done
   arranque:
     runs-on: ubuntu-latest
     strategy:
@@ -37,7 +20,7 @@ jobs:
           docker run -d --name db --network n -e POSTGRES_PASSWORD=prueba postgres:17-alpine
           for i in $(seq 30); do docker exec db pg_isready -q -h 127.0.0.1 && break; sleep 1; done
           [ "${{ matrix.modo }}" = actual ] && X="-e LD_PRELOAD= -e MALLOC_CONF= -e VIPS_CONCURRENCY="
-          docker run -d --name app --network n -p 3001:3001 $X -e WORKERS=2 -e DATABASE_URL=postgres://postgres:prueba@db:5432/postgres -e APP_URL=http://localhost:3001 -e BETTER_AUTH_SECRET=$(openssl rand -hex 32) qule-ci
+          docker run -d --name app --network n -p 3001:3001 $X -e WORKERS=2 -e DATABASE_URL=postgres://postgres:prueba@db:5432/postgres -e APP_URL=http://localhost:3001 -e DATA_KEY=$(openssl rand -base64 32) -e BETTER_AUTH_SECRET=$(openssl rand -hex 32) qule-ci
           for i in $(seq 60); do curl -sf -o /dev/null localhost:3001/ && break; sleep 1; done
           echo "VER $(curl -s -o /dev/null -w "web %{http_code}" localhost:3001/) $(curl -s -w " config %{http_code}" localhost:3001/api/config)"
           docker logs app 2>&1 | tail -20 | sed 's/^/VER log /'
