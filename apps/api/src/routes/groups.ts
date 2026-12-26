@@ -809,8 +809,13 @@ groupRoutes.get("/groups/invitable/:uid", async (c) => {
     .where(and(eq(groupMember.userId, u.id), inArray(groupMember.role, ["owner", "moderator"]), eq(group.isGeneral, false), isNull(group.removedAt)))
     .orderBy(asc(group.name));
   if (target === u.id || (await blockedWith(u.id)).has(target)) return c.json([]);
-  const states = await inviteStateFor(target, rows.map((r) => r.id));
-  return c.json(rows.map(({ photoKey, ...r }) => ({ ...r, photo: thumbUrl(photoKey), state: states.get(r.id) ?? null })));
+  const [states, [p]] = await Promise.all([
+    inviteStateFor(target, rows.map((r) => r.id)),
+    db.select({ invites: profile.groupInvites }).from(profile).where(eq(profile.userId, target)),
+  ]);
+  // Si no recibe invitaciones, quedan solo los grupos con algo ya en curso (por ejemplo, un pedido para aceptar)
+  return c.json(rows.filter((r) => p?.invites || states.has(r.id))
+    .map(({ photoKey, ...r }) => ({ ...r, photo: thumbUrl(photoKey), state: states.get(r.id) ?? null })));
 });
 
 groupRoutes.post("/groups/:id/invites", async (c) => {
@@ -820,7 +825,7 @@ groupRoutes.post("/groups/:id/invites", async (c) => {
   if ((await autoHiddenGroups()).has(g.id)) throw new HTTPException(403, { message: "Este grupo está en revisión. Por ahora no se puede invitar." });
   const { userId: target } = parse(z.object({ userId: z.string().min(1) }), await c.req.json().catch(() => ({})));
   if (target === u.id) throw new HTTPException(400, { message: "Ya sos parte de este grupo" });
-  const [p] = await db.select({ userId: schema.profile.userId }).from(schema.profile).where(eq(schema.profile.userId, target));
+  const [p] = await db.select({ invites: profile.groupInvites }).from(profile).where(eq(profile.userId, target));
   if (!p || (await blockedWith(u.id)).has(target)) throw new HTTPException(404, { message: "No encontramos a esa persona" });
 
   const state = (await inviteStateFor(target, [g.id])).get(g.id);
@@ -833,6 +838,9 @@ groupRoutes.post("/groups/:id/invites", async (c) => {
     notifyRequestAccepted(g, target);
     return c.json({ joined: true });
   }
+
+  // Después de lo anterior: si ya había pedido entrar, se la puede aceptar igual
+  if (!p.invites) throw new HTTPException(403, { message: "Eligió no recibir invitaciones a grupos" });
 
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)::int` })

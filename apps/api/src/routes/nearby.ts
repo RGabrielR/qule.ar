@@ -76,6 +76,7 @@ nearbyRoutes.put("/me/privacy", async (c) => {
     showDistance: z.boolean().optional(), incognito: z.boolean().optional(), showAge: z.boolean().optional(),
     // Tapar las fotos explícitas de los demás (ver src/explicit/)
     hideExplicit: z.boolean().optional(),
+    groupInvites: z.boolean().optional(),
   }).parse(await c.req.json());
   await db.update(profile).set(data).where(eq(profile.userId, u.id));
   return c.json({ ok: true });
