@@ -109,6 +109,7 @@ socialRoutes.get("/users/:id", async (c) => {
     position: p.position,
     tribes: p.tribes,
     lookingFor: p.lookingFor,
+    kinks: p.kinks,
     relationship: p.relationship,
     pronouns: p.pronouns,
     zodiacSign: p.zodiacSign,

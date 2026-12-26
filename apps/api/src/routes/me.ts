@@ -1,3 +1,4 @@
+import { KINKS } from "@mortero/shared/peopleFilters";
 import { MAX_AGE, MIN_AGE } from "@mortero/shared/age";
 import { serveRangedMedia } from "../rangedMedia.js";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
@@ -62,6 +63,8 @@ const profileInput = z.object({
   position: shortText.nullish(),
   tribes: z.array(shortText).max(10).default([]),
   lookingFor: z.array(shortText).max(10).default([]),
+  // Sin default: una versión vieja de la web, que no los conoce, no los borra al guardar
+  kinks: z.array(z.enum(KINKS, { message: "Elegí morbos de la lista" })).max(KINKS.length).transform((xs) => [...new Set(xs)]).optional(),
   relationship: shortText.nullish(),
   pronouns: shortText.nullish(),
   zodiacSign: z.enum(ZODIAC_SIGNS, { message: "Elegí un signo válido" }).nullish(),

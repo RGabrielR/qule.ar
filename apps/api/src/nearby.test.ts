@@ -63,6 +63,7 @@ before(async () => {
         hasPlace: maybe(pick(["si", "no"]), 0.6),
         tribes: some(TRIBES),
         lookingFor: some(LOOKING),
+        kinks: i % 5 === 0 ? ["BDSM", "Voyeur"] : i % 7 === 0 ? ["Edging"] : [],
         // Varias personas en la misma celda, para que se desempate por última vez visto
         cellLat: located ? -34.6 + Math.floor(rand() * 40) * 0.05 : null,
         cellLng: located ? -58.4 + Math.floor(rand() * 40) * 0.05 : null,
@@ -129,7 +130,7 @@ async function reference(me: { userId: string; cellLat: number | null; cellLng: 
       inRange(age, f.ageMin, f.ageMax) && inRange(p.heightCm, f.heightMin, f.heightMax) && inRange(p.weightKg, f.weightMin, f.weightMax) &&
       anyOf(f.bodyType, p.bodyType) && anyOf(f.position, p.position) && anyOf(f.relationship, p.relationship) &&
       anyOf(f.hasPlace, p.hasPlace) && anyOf(f.zodiacSign, p.zodiacSign) &&
-      overlap(f.tribes, p.tribes) && overlap(f.lookingFor, p.lookingFor) && (!f.withPhoto || first.has(p.userId)) && !f.online)
+      overlap(f.tribes, p.tribes) && overlap(f.lookingFor, p.lookingFor) && overlap(f.kinks, p.kinks) && (!f.withPhoto || first.has(p.userId)) && !f.online)
     .sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || b.p.lastSeenAt.getTime() - a.p.lastSeenAt.getTime() ||
       (a.p.userId < b.p.userId ? -1 : a.p.userId > b.p.userId ? 1 : 0));
   const page = list.slice(f.offset, f.offset + 60);
@@ -163,6 +164,8 @@ const CASES: Record<string, string>[] = [
   { hasPlace: "no", position: "activo", ageMax: "50" },
   { tribes: "oso,geek" },
   { lookingFor: "citas", tribes: "nutria" },
+  { kinks: "Voyeur" },
+  { kinks: "BDSM,Edging", ageMin: "30", offset: "60" },
   { withPhoto: "1" },
   { withPhoto: "1", offset: "120" },
   { favorites: "1" },
@@ -348,7 +351,7 @@ test("Mensajes: de las personas con chat, solo las que cumplen los filtros de pe
         inRange(ageFrom(p.birthdate), f.ageMin, f.ageMax) && inRange(p.heightCm, f.heightMin, f.heightMax) &&
         inRange(p.weightKg, f.weightMin, f.weightMax) && anyOf(f.bodyType, p.bodyType) && anyOf(f.position, p.position) &&
         anyOf(f.relationship, p.relationship) && anyOf(f.hasPlace, p.hasPlace) && anyOf(f.zodiacSign, p.zodiacSign) &&
-        overlap(f.tribes, p.tribes) && overlap(f.lookingFor, p.lookingFor);
+        overlap(f.tribes, p.tribes) && overlap(f.lookingFor, p.lookingFor) && overlap(f.kinks, p.kinks);
     });
     // null es "sin filtros de perfil": se ven todos los chats (pasa con un valor que no existe, como hasPlace inventado)
     const got = await chatPeopleMatching(ME, f) ?? others;

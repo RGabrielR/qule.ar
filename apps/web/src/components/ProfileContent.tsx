@@ -104,7 +104,7 @@ export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur
   );
 }
 
-type StatsInput = Pick<PublicProfile, "instagramUsername" | "xUsername" | "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "zodiacSign" | "hivStatus" | "lastTested" | "tribes" | "lookingFor">;
+type StatsInput = Pick<PublicProfile, "instagramUsername" | "xUsername" | "about" | "heightCm" | "weightKg" | "bodyType" | "position" | "relationship" | "pronouns" | "hasPlace" | "zodiacSign" | "hivStatus" | "lastTested" | "tribes" | "lookingFor" | "kinks">;
 
 function FilterBadges({ filterKey, values }: { filterKey: QuickFilterKey; values: string[] }) {
   const navigate = useNavigate();
@@ -139,7 +139,7 @@ export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: React
   ];
   const visible = rows.filter(([, v]) => v);
   const hasSocial = Boolean(p.instagramUsername || p.xUsername);
-  if (!p.about && !hasSocial && !visible.length && !p.tribes.length && !p.lookingFor.length) return empty;
+  if (!p.about && !hasSocial && !visible.length && !p.tribes.length && !p.lookingFor.length && !p.kinks.length) return empty;
   return (
     <>
       {p.about && <p className="profile__about">{p.about}</p>}
@@ -161,6 +161,12 @@ export function ProfileStats({ p, empty = null }: { p: StatsInput; empty?: React
         <section className="profile__section">
           <h3>Busca</h3>
           <FilterBadges filterKey="lookingFor" values={p.lookingFor} />
+        </section>
+      )}
+      {p.kinks.length > 0 && (
+        <section className="profile__section">
+          <h3>Morbos</h3>
+          <FilterBadges filterKey="kinks" values={p.kinks} />
         </section>
       )}
     </>

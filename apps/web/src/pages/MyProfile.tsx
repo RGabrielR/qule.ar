@@ -17,7 +17,7 @@ import { AlbumHeader, MoveTo, NewAlbum } from "../features/photos/AlbumHeader";
 import { useEditorKeyboard } from "../features/profile/useEditorKeyboard";
 import { EXPLICIT_PHOTOS_HELP, ExplicitPhotoNote } from "../features/explicit/ExplicitPhotoNote";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
-import { BODY_TYPES, HIV_STATUS, LOOKING_FOR, POSITIONS, PRONOUNS, RELATIONSHIP, TRIBES } from "../options";
+import { BODY_TYPES, HIV_STATUS, KINKS, LOOKING_FOR, POSITIONS, PRONOUNS, RELATIONSHIP, TRIBES } from "../options";
 import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 
@@ -39,10 +39,11 @@ function Select<T extends string>({ label, value, options, onChange, getLabel = 
   );
 }
 
-function MultiChips({ label, value, options, onChange, max = 10 }: { label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; max?: number }) {
+function MultiChips({ label, hint, value, options, onChange, max = 10 }: { label: string; hint?: string; value: string[]; options: readonly string[]; onChange: (v: string[]) => void; max?: number }) {
   return (
     <fieldset className="field">
       <legend>{label}</legend>
+      {hint && <p className="muted small">{hint}</p>}
       <div className="chips">
         {options.map((o) => {
           const on = value.includes(o);
@@ -84,7 +85,7 @@ function profileForm(p: Profile): Form {
   return {
     instagramUsername: p.instagramUsername ?? null, xUsername: p.xUsername ?? null,
     displayName: p.displayName, about: p.about, heightCm: p.heightCm, weightKg: p.weightKg,
-    bodyType: p.bodyType, position: p.position, tribes: p.tribes, lookingFor: p.lookingFor,
+    bodyType: p.bodyType, position: p.position, tribes: p.tribes, lookingFor: p.lookingFor, kinks: p.kinks,
     relationship: p.relationship, pronouns: p.pronouns, zodiacSign: p.zodiacSign,
     hasPlace: p.hasPlace, hivStatus: p.hivStatus, lastTested: p.lastTested,
   };
@@ -542,6 +543,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
         </div>
         <MultiChips label="Tribus" value={form.tribes} options={TRIBES} onChange={(v) => set("tribes", v)} />
         <MultiChips label="Busco" value={form.lookingFor} options={LOOKING_FOR} onChange={(v) => set("lookingFor", v)} />
+        <MultiChips label="Morbos" hint="Opcional. Lo ve cualquiera que entre a tu perfil." value={form.kinks} options={KINKS} onChange={(v) => set("kinks", v)} />
         <div className="grid2">
           <Select label="Estado serológico" value={form.hivStatus} options={HIV_STATUS} onChange={(v) => set("hivStatus", v)} />
           <label className="field">
