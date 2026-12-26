@@ -46,6 +46,7 @@ import { isChristmasSeason, useNochebuenaGroup } from "../features/awareness/chr
 import { ChristmasLights } from "../features/awareness/ChristmasLights";
 import { HelpLine } from "../features/awareness/HelpLine";
 import { NightPromptCard } from "../features/awareness/NightPromptCard";
+import { festiveTime, RestNotice, useRestNotice } from "../features/awareness/RestNotice";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -79,6 +80,7 @@ function GroupChatThread({ id }: { id: string }) {
   const [info, setInfo] = useState<GroupInfo | null>(cached?.info ?? null);
   const [infoTick, setInfoTick] = useState(0);
   const nochebuenaGroup = useNochebuenaGroup();
+  const closing = useRestNotice(info?.closing);
   const [confirmed, setMessages] = useState<GroupMessage[]>(cached?.history?.messages ?? []);
   const { messages, pendingByMessage, remember, forget } = useTimeline(confirmed, pending, me?.user.id);
   const [quoteWindow, setQuoteWindow] = useState<QuoteWindow | null>(null);
@@ -289,11 +291,13 @@ function GroupChatThread({ id }: { id: string }) {
     };
     for (const ev of ["group:request", "group:role", "group:accepted", "group:rejected"]) s.on(ev, bump);
     s.on("group:removed", kicked);
-    s.on("group:gone", kicked);
+    // El grupo se borró o se vació (Nadie brinda solo entre noche y noche): se vuelve a pedir. Si ya no existe, el
+    // pedido falla y lleva a Grupos; si descansa, queda abierto con el agradecimiento.
+    s.on("group:gone", bump);
     return () => {
       for (const ev of ["group:request", "group:role", "group:accepted", "group:rejected"]) s.off(ev, bump);
       s.off("group:removed", kicked);
-      s.off("group:gone", kicked);
+      s.off("group:gone", bump);
     };
   }, [id, nav]);
 
@@ -751,8 +755,8 @@ function GroupChatThread({ id }: { id: string }) {
   const christmas = info.id === nochebuenaGroup && isChristmasSeason();
   const rulesText = slowModeText(info.rules);
 
-  // Vista previa para quien todavía no es miembro del grupo
-  if (!isMember) {
+  // Vista previa para quien todavía no es miembro del grupo, y para todo el mundo mientras el grupo descansa
+  if (!isMember || info.resting) {
     return (
       <div className="page">
         <header className="topbar topbar--thread">
@@ -766,6 +770,16 @@ function GroupChatThread({ id }: { id: string }) {
           {info.description && <p className="muted group-description">{info.description}</p>}
           <GroupTagList tags={info.tags} />
           <p className="muted small">{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · {rulesText}</p>
+          {info.resting ? (
+            <div className="preview__request">
+              <p><b>¡Gracias por participar!</b></p>
+              <p className="muted small">
+                {info.resting.back
+                  ? `El grupo se vació para arrancar de cero. Vuelve el ${festiveTime(info.resting.back)}${isMember ? ", y ya sos parte: no hace falta que vuelvas a entrar." : ": desde ahí entrás sin esperar."}`
+                  : "El grupo terminó. Nos vemos en las próximas fiestas."}
+              </p>
+            </div>
+          ) : (
           <div className="preview__request">
             {info.openEntry && <p className="muted small">Hoy la puerta está abierta: entrás sin esperar.</p>}
             {!info.openEntry && info.pending && info.pendingMessage && (
@@ -776,6 +790,7 @@ function GroupChatThread({ id }: { id: string }) {
             )}
             <JoinButton g={info} onChange={() => { setInfoTick((t) => t + 1); refreshGroups("refresh"); }} />
           </div>
+          )}
           <p className="small">Los mensajes de este grupo solo los ven sus miembros.</p>
           {!info.isGeneral && (
             <button type="button" className="btn btn--small btn--ghost btn--dangertext" onClick={() => setReportingGroupId(info.id)}>
@@ -820,7 +835,8 @@ function GroupChatThread({ id }: { id: string }) {
       <div className={`page__body ${enter}`}>
       {info.isGeneral && <WrappedPoll />}
       {christmas && <HelpLine />}
-      {christmas && <NightPromptCard onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />}
+      {closing && <RestNotice closing={closing} />}
+      {christmas && !closing && <NightPromptCard onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />}
 
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (

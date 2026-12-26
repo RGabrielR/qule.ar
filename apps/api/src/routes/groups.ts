@@ -29,7 +29,7 @@ import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../gro
 import { burnViewerMark } from "../viewerMark.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
-import { canEnterDirectly, hasOpenEntry, nochebuenaGroupId } from "../openEntry.js";
+import { canEnterDirectly, closingOf, hasOpenEntry, isResting, nextOpenDay, nochebuenaGroupId, restingMessage } from "../openEntry.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
 
 const { group, groupMember, groupMessage, groupJoinRequest, groupInvite, groupPoll, groupPollVote, profile, user } = schema;
@@ -45,6 +45,14 @@ const canModerate = (role: string | null | undefined) => role === "owner" || rol
 export const groupRoutes = new Hono<AppEnv>();
 groupRoutes.use("/groups/*", requireUser, requireProfile);
 groupRoutes.use("/groups", requireUser, requireProfile);
+// Mientras "Nadie brinda solo" descansa (ver nochebuenaRest.ts) no se lee, no se escribe y no se entra, tampoco siendo
+// parte o administrándolo. Queda lo que depende solo de cada persona: irse, silenciarlo o cancelar su pedido.
+const WHILE_RESTING = new Set(["leave", "notifications", "requests/mine"]);
+groupRoutes.use("/groups/:id/*", async (c, next) => {
+  const action = c.req.path.split("/groups/")[1]?.split("/").slice(1).join("/");
+  if (action && !WHILE_RESTING.has(action) && isResting(c.req.param("id"))) throw new HTTPException(403, { message: restingMessage() });
+  await next();
+});
 
 // ---------- Helpers ----------
 
@@ -259,6 +267,12 @@ export async function closeGroup(groupId: string, reason: string) {
 
 // ---------- Listados ----------
 
+/** "Nadie brinda solo" no aparece en ninguna lista mientras descansa (ver nochebuenaRest.ts). */
+function notResting() {
+  const id = nochebuenaGroupId();
+  return id && isResting(id) ? ne(group.id, id) : undefined;
+}
+
 /**
  * Mis grupos, como los chats: el general fijo arriba y después el del mensaje más nuevo. Con solicitudes
  * pendientes si modero y si hay mensajes sin leer. Todo sale de la fila del grupo y la de la membresía
@@ -273,7 +287,7 @@ groupRoutes.get("/groups", async (c) => {
     })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
-    .where(and(eq(groupMember.userId, u.id), isNull(group.removedAt)))
+    .where(and(eq(groupMember.userId, u.id), isNull(group.removedAt), notResting()))
     .orderBy(desc(group.isGeneral), sql`${group.lastMessageAt} desc nulls last`, asc(group.name));
   const ids = rows.map((r) => r.id);
   const counts = await memberCounts(ids);
@@ -314,6 +328,8 @@ groupRoutes.get("/groups/all", async (c) => {
   // Los que se sugieren al terminar el registro: con mensajes en los últimos días, así el pedido no queda en un grupo quieto
   if (c.req.query("activos") === "1") conds.push(gt(group.lastMessageAt, new Date(Date.now() - ACTIVE_DAYS * 86_400_000)));
   if (tags.length) conds.push(sql`${group.tags} @> ${JSON.stringify(tags)}::jsonb`);
+  const awake = notResting();
+  if (awake) conds.push(awake);
   // Cuenta con el índice de la clave de group_member (group_id, user_id)
   const members = sql<number>`(select count(*)::int from ${groupMember} where ${groupMember.groupId} = ${group.id})`;
   const page = await db.select({ g: group, n: members }).from(group).where(and(...conds))
@@ -397,6 +413,9 @@ groupRoutes.get("/groups/:id", async (c) => {
     cooldownUntil: state?.cooldownUntil ?? null,
     openEntry,
     directEntry: canModerate(member?.role) && hasOpenEntry(g.id) ? (g.directEntryPaused ? "paused" : "open") : null,
+    // "Nadie brinda solo" entre noche y noche: se agradece y se dice cuándo vuelve, también a quien es parte
+    resting: isResting(g.id) ? { back: nextOpenDay() } : null,
+    closing: member ? closingOf(g.id) : null,
     pendingCount: pending,
     photoPilot: Boolean(member && groupPhotoPilot(g)),
     // Las fotos se habilitan solas al cumplir el criterio (ver groupPhotoRollout.ts)
