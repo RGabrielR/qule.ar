@@ -26,9 +26,9 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 **Motivos sobre menores.** "Menor de edad" (en la app, "Parece menor de 18") es para alguien que parece tener menos de 18, y también para una persona adulta que busca menores o que comparte u ofrece imágenes de menores: quien reporta lo cuenta en el detalle. Hasta el 11/12/2026 había un motivo aparte, "abuso o explotación de menores"; salió del menú para que la app no califique los reportes como delitos (quien reporta cuenta lo que vio y moderación decide), pero los reportes viejos con ese motivo se siguen tratando igual. Los dos tienen el mismo cuidado: cuentan siempre, avisan siempre a la administración general, permiten la suspensión preventiva, no admiten plazo y no muestran fotos. En el resto del documento, "por menor de edad" vale para los dos.
 
-**Cómo se ven los motivos en la app.** Para no calificar nada como delito, quien reporta ve textos que describen lo que vio: "Parece menor de 18", "Contenido íntimo de otra persona", "Agresiones o amenazas", "Ofrece ventas o servicios", "Molesta o insiste", "Perfil falso" y "Otra cosa". En la base y en este panel se siguen guardando con los nombres de siempre.
+**Cómo se ven los motivos en la app.** Para no calificar nada como delito, quien reporta ve textos que describen lo que vio: "Parece menor de 18", "Contenido íntimo de otra persona", "Agresiones o amenazas", "Ofrece ventas o servicios", "Molesta o insiste", "Perfil falso" y "Otra cosa". **Mis reportes** muestra esos mismos textos. En la base y en este panel se siguen guardando con los nombres de siempre.
 
-**Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir.
+**Todo reporte explica qué pasó**, con al menos 100 caracteres. Sin contexto no hay con qué decidir. Para "Parece menor de 18" y "Agresiones o amenazas" alcanza con 20, para que nadie abandone un reporte urgente por el texto.
 
 **Motivos que ya no están:** "fotos inapropiadas" (las fotos explícitas están permitidas y cada quien elige si las ve tapadas) y "spam". Mandar fotos sexuales a quien no las quiere se reporta como **acoso**. La publicidad y las ventas, como **venta o drogas**. Los reportes viejos conservan su motivo.
 
@@ -47,6 +47,28 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 - **Ocultamiento por precaución:** con reportes urgentes de 3 personas distintas, el grupo deja de aparecer al explorar y no acepta pedidos de ingreso ni invitaciones hasta que moderación lo revise.
 - **Dar de baja** (botón en el reporte, con motivo obligatorio): el grupo desaparece para todo el mundo, incluidos sus miembros, y queda guardado **90 días** como prueba, sin que nadie de la app lo vea. Después se borra del todo, y los reportes conservan la copia del nombre y la descripción. Si fue un error, se reactiva desde la pestaña "Grupos de baja".
 - **Si el dueño borra un grupo con reportes**, o se va la última persona, no se borra: se da de baja igual que arriba, así no se pierde la prueba.
+
+### Ingreso directo a "Nadie brinda solo"
+
+El **24 y el 25 de diciembre de 2026, y desde el 31 a las 12 hasta que termina el 1 de enero de 2027** (hora de Argentina), se entra a ese grupo sin que nadie acepte la solicitud. El 31 arranca al mediodía para que nadie tenga que estar pendiente desde temprano. Los demás días, y en cualquier otro grupo, todo sigue igual. Está en `apps/api/src/openEntry.ts`.
+
+Siempre pasan por solicitud, también esos días:
+
+- quien fue **expulsado o rechazado** alguna vez en ese grupo, aunque ya hayan pasado los 7 días de espera;
+- quien está **bloqueado por el dueño o un moderador** del grupo (el bloqueo de otro miembro no cuenta);
+- quien está **oculto por precaución** (ver más arriba).
+
+Si el grupo queda oculto por precaución, no entra nadie hasta que moderación lo revise. **Esas noches tiene que haber alguien de guardia.** 
+
+**Para cortar el ingreso directo en el momento,** el dueño o un moderador del grupo abre el menú del chat y toca **Cerrar ingreso directo**. Desde ahí se entra con solicitud; quienes ya entraron se quedan, y el aviso y los colores siguen. Se vuelve a abrir desde el mismo menú. Queda cerrado hasta que alguien lo reabra: si se cerró en Nochebuena, el 31 sigue cerrado. El botón aparece solo esos cuatro días.
+
+**Entre noche y noche, el grupo descansa** (`apps/api/src/nochebuenaRest.ts`). Es para esas noches: si quedara abierto con todo lo que se habló, sería un grupo más. Se vacía el **26 a las 17** y el **2 de enero a las 2**. Las dos horas anteriores, un aviso fijo arriba del chat lo cuenta. En ese momento:
+
+- se borran los mensajes, con sus fotos y audios. Los que son prueba de un reporte abierto o que terminó en una medida no se borran: se ocultan del chat y quedan para moderación;
+- la gente queda adentro: quien estuvo en Navidad lo encuentra solo el 31, sin volver a pedir;
+- se cancelan las solicitudes y las invitaciones sin responder. Las rechazadas y las expulsiones quedan, porque deciden quién entra directo la noche siguiente.
+
+Mientras descansa está oculto para todo el mundo, también para quien lo administra: no aparece en Grupos ni en Explorar, y no se puede leer, escribir, pedir entrar ni invitar. Quien abre el link, o tenía el chat abierto cuando se vació, ve un agradecimiento y cuándo vuelve.
 
 ## Nombres de grupos que no se permiten
 
@@ -152,15 +174,16 @@ Un modelo que corre en nuestro servidor marca las fotos del perfil con genitales
 En la pestaña **Fotos tapadas** (permiso Reportes) se corrige al modelo cuando se equivoca:
 
 - **Revisión pedida:** fotos que quien las subió pidió revisar desde Editar perfil.
-- **Avisos de la gente:** fotos que el modelo no tapó y alguien que tiene las fotos explícitas tapadas avisó que deberían estarlo (el ojito tachado arriba a la derecha de la foto, en el perfil). Primero las que más gente avisó. A quien avisa se le tapa en el momento; a los demás, recién cuando moderación confirma con **Sí, taparla**. Avisa solo quien tiene prendido **Tapar fotos explícitas** (es a quien le tendría que haber llegado tapada). Avisar dos veces de la misma foto no suma, y un aviso sobre una foto que ya está tapada o que moderación ya decidió no se guarda. Cuando moderación decide, se borran los avisos de esa foto: ya no hace falta saber quién avisó.
-- **Cuando taparla no alcanza** (parece menor de edad, contenido íntimo sin consentimiento, un deepfake): **Es más grave: reportar la cuenta** abre un reporte con la foto anotada, que entra a la cola como cualquier reporte urgente. En esto, mejor moderar de más.
+- **Avisos de la gente:** fotos que el modelo no tapó y alguien que tiene las fotos explícitas tapadas avisó que deberían estarlo (el ojito tachado arriba a la derecha de la foto, en el perfil). Primero las que más gente avisó. A quien avisa se le tapa en el momento; a los demás, recién cuando moderación confirma con **Sí**. Avisa solo quien tiene prendido **Tapar fotos explícitas** (es a quien le tendría que haber llegado tapada). Avisar dos veces de la misma foto no suma, y un aviso sobre una foto que ya está tapada o que moderación ya decidió no se guarda. Cuando moderación decide, se borran los avisos de esa foto: ya no hace falta saber quién avisó.
+- **Cuando taparla no alcanza** (parece menor de edad, contenido íntimo sin consentimiento, un deepfake): **Reportar**, debajo de la foto, abre un reporte con la foto anotada, que entra a la cola como cualquier reporte urgente. En esto, mejor moderar de más.
 - **Marcadas por el modelo:** las últimas marcadas que nadie revisó, para corregir sin esperar un pedido.
-- **No es explícita** la destapa; **Sí, dejarla tapada** la deja como está. El modelo no vuelve a tocar lo que decidió moderación. Queda en el registro, con la foto como destino (no la cuenta).
+- **Se revisa en tandas**, como un PR: en cada foto se responde **¿Es explícita?** con **Sí** o **No**, y nada se guarda hasta tocar **Mandar**. Se ven hasta 100 fotos por vez, tapadas; **Ver todas las fotos** las destapa juntas. **Las que ya viste** responde de una vez por las que destapaste y quedaron sin responder: las que nadie miró no se tocan. Lo marcado se conserva al cambiar de filtro o salir de la pantalla, mientras no se cierre la pestaña del navegador. Si otra persona del equipo ya decidió una foto, vale lo que decidió primero.
+- **No** la destapa; **Sí** la deja tapada. El modelo no vuelve a tocar lo que decidió moderación. Queda en el registro, con la foto como destino (no la cuenta).
 - Cuenta como explícito solo genitales o culo al descubierto. Torsos sin remera, malla o ropa interior, no.
 
 ### Calibrar el modelo
 
-Cada decisión de esta pestaña es un ejemplo con la respuesta correcta. Arriba de la lista, **Calibración del modelo** muestra:
+Cada decisión de esta pestaña es un ejemplo con la respuesta correcta. Debajo de las fotos, **Calibración del modelo** muestra:
 
 - cuántas decisiones hay, y la meta: 150;
 - con el puntaje mínimo de ahora (50 %), cuántas tapó de más y cuántas se escaparon;
@@ -222,6 +245,7 @@ Lo que acordó el equipo en la discusión #365.
 - **Escribí siempre el motivo** al suspender. Queda registrado y es lo que ve la persona suspendida.
 - **Elegí el plazo** cuando apliques una suspensión con el permiso Suspensiones. Puede durar horas, días, meses o ser permanente. La temporal conserva el contenido, pausa los mensajes en cola y devuelve el acceso al vencer. La cuenta vuelve a aparecer en Gente cuando el servidor registra el vencimiento, hasta 30 minutos después. Las preventivas y automáticas se revisan desde Suspendidas.
 - **Cuidado con los reportes falsos.** Si muchas cuentas nuevas reportan a la misma persona sin motivo, puede ser un ataque. Descartá esos reportes y, si hace falta, suspendé a quienes los mandan.
+- **Mientras dura,** a la cuenta no le llegan avisos al celular. Al vencer o levantarse la suspensión, le vuelven a llegar solos.
 - **Si te equivocaste**, la suspensión se puede levantar desde la pestaña Suspendidas. Lo que se borró al suspender (mensajes en grupos, fotos y álbumes) no vuelve.
 
 ## Permisos del equipo
@@ -230,10 +254,17 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 
 | Permiso | Qué permite |
 |---|---|
-| Reportes | Ver los reportes, descartarlos y borrar el mensaje reportado. Ante un reporte por menor de edad, suspender de forma preventiva (ver abajo) |
+| Reportes | Ver los reportes, descartarlos y borrar el mensaje reportado. Suspender hasta 3 días ante un reporte abierto y, si es por menor de edad, de forma preventiva (ver abajo) |
 | Suspensiones | Suspender y reactivar cuentas |
 | Revisiones | Responder los pedidos de revisión de suspensiones (mantener o levantar) |
 | Verificar fotos | Comparar capturas con fotos de los álbumes privados de las cuentas vinculadas a un reporte. También requiere Reportes |
+
+**Suspensiones cortas.** Quien tiene el permiso Reportes, sin Suspensiones, puede suspender una cuenta por horas o por hasta **3 días**. Sirve para frenar a alguien en el momento, por ejemplo ante insultos o acoso en un grupo. La cuenta vuelve sola al vencer el plazo y conserva su contenido.
+
+- Hace falta un **reporte abierto que haya mandado otra persona** y que cuente (ver "Reportes de mala fe"): nadie reporta y suspende por su cuenta. Como al suspender se cierran los reportes, para repetirla tiene que llegar uno nuevo.
+- **Si es grave o ya pasó antes, no uses la corta:** dejá el reporte abierto y avisale a alguien con el permiso Suspensiones.
+- No se puede suspender así a nadie del equipo, ni con un reporte abierto por menor de edad: ahí va la preventiva.
+- Queda en el Registro con el plazo, y la persona puede pedir una revisión como siempre.
 
 **Suspensión preventiva por menor de edad.** Con un reporte abierto por "menor de edad" y indicios suficientes, quien tiene solo el permiso Reportes puede suspender la cuenta en el momento, sin esperar a alguien con Suspensiones. Le llega un aviso a quienes tienen Suspensiones (a la administración general, siempre) y la cuenta aparece en Suspendidas como "Preventiva, falta revisarla": otra persona la **mantiene** o **reactiva la cuenta**. Quien la hizo no la puede confirmar. Alcanza cualquier reporte por menor de edad, aunque venga de una cuenta cuyos reportes no cuentan (ver "Reportes de mala fe"). Igual que cualquier suspensión, la persona puede pedir una revisión.
 

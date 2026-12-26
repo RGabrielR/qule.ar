@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>Estrella con anteojos</title>
+<defs>
+<linearGradient id="g" x1="0" y1="20" x2="0" y2="240" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#ffb000"/>
+<stop offset=".55" stop-color="#ff6a1a"/>
+<stop offset="1" stop-color="#ff1a55"/>
+</linearGradient>
+</defs>
+<path fill="url(#g)" stroke="url(#g)" stroke-width="20" stroke-linejoin="round" d="M128 34L156 96L224 104L174 150L188 217L128 183L68 217L82 150L32 104L100 96Z"/>
+<path d="M62 106H194L190 124C187 142 176 150 162 150C146 150 138 140 134 126H122C118 140 110 150 94 150C80 150 69 142 66 124Z" fill="#1a0d08"/>
+<path d="M78 116L92 116L82 132ZM146 116L160 116L150 132Z" fill="#f7ead9"/>
+<path d="M110 168Q130 182 148 164" fill="none" stroke="#1a0d08" stroke-width="7" stroke-linecap="round"/>
+<path fill="#f7ead9" d="M30 26Q32.8 43.2 50 46Q32.8 48.8 30 66Q27.2 48.8 10 46Q27.2 43.2 30 26Z"/>
+<path fill="#f7ead9" d="M226 22Q229.64 44.36 252 48Q229.64 51.64 226 74Q222.36 51.64 200 48Q222.36 44.36 226 22Z"/>
+<path fill="#f7ead9" d="M232 176Q233.96 188.04 246 190Q233.96 191.96 232 204Q230.04 191.96 218 190Q230.04 188.04 232 176Z"/>
+</svg>

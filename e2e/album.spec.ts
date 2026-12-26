@@ -30,7 +30,14 @@ test("compartir el álbum avisa en vivo, cambiar el plazo actualiza y revocar ma
     await composer.fill("Hola, te comparto mi álbum.");
     await page.getByRole("button", { name: "Mandar", exact: true }).click();
     await signIn(guestPage, guest);
+    // El aviso llega por la conexión en vivo: hay que esperarla antes de compartir ("40" es la confirmación de Socket.IO).
+    const live = new Promise<void>((resolve) => {
+      guestPage.on("websocket", (ws) => {
+        if (ws.url().includes("/socket.io/")) ws.on("framereceived", ({ payload }) => { if (String(payload).startsWith("40")) resolve(); });
+      });
+    });
     await guestPage.goto("/mensajes");
+    await live;
     await guestPage.locator(".inbox__item").filter({ hasText: owner.name }).click();
     await expect(guestPage.getByText("Hola, te comparto mi álbum.", { exact: true })).toBeVisible();
 

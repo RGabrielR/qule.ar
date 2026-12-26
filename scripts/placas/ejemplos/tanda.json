@@ -1,0 +1,64 @@
+{
+  "etiqueta": "Miércoles 16/12",
+  "placas": [
+    {
+      "nombre": "portada",
+      "tipo": "portada",
+      "titulo": "Es\nmiércoles,\n*hay tanda*",
+      "bajada": "**Para ya, reacciones nuevas y un buzón.**",
+      "dibujo": "fuego",
+      "pie": "Deslizá **→**",
+      "alt": "Es miércoles, hay tanda: Para ya, reacciones nuevas y un buzón."
+    },
+    {
+      "nombre": "para-ya",
+      "tipo": "novedad",
+      "etiqueta": "Gente",
+      "titulo": "¿Con ganas\n*ahora?*",
+      "bajada": "En Gente hay una pestaña nueva: **Para ya**. Avisás que estás con ganas en este momento y ves quién más está en la misma.",
+      "dibujo": "rayo",
+      "datos": [
+        {
+          "categoria": "30 minutos",
+          "nombre": "Una vez por día",
+          "detalle": "Con un texto y hasta tres fotos, si querés."
+        },
+        {
+          "categoria": "Después",
+          "nombre": "Se borra todo",
+          "detalle": "El aviso, el texto y las fotos."
+        }
+      ],
+      "alt": "Para ya, una pestaña nueva en Gente: avisás por 30 minutos, una vez por día, que estás con ganas ahora. Después se borra todo."
+    },
+    {
+      "nombre": "mas-cosas",
+      "tipo": "lista",
+      "etiqueta": "Y además",
+      "titulo": "Más cosas\n*que cambiaron*",
+      "filas": [
+        {
+          "categoria": "Fotos",
+          "nombre": "Con zoom",
+          "detalle": "Pellizcá o tocá dos veces."
+        },
+        {
+          "categoria": "Chats",
+          "nombre": "Elegí varios juntos",
+          "detalle": "Mantené apretado un chat o un grupo."
+        },
+        {
+          "categoria": "Mensajes",
+          "nombre": "Copiar",
+          "detalle": "En el menú de cada mensaje."
+        },
+        {
+          "categoria": "Yo",
+          "nombre": "Sugerencias y errores",
+          "detalle": "No guardamos quién lo manda."
+        }
+      ],
+      "alt": "Más cosas que cambiaron: zoom en las fotos, elegir varios chats juntos, copiar mensajes, y Sugerencias y errores en Yo."
+    }
+  ]
+}
