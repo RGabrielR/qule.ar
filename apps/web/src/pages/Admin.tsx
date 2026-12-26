@@ -17,6 +17,7 @@ import { ModerationNotices } from "../features/moderation/ModerationNotices";
 import { ReportSpamAlerts, type ReportSpamData } from "../features/moderation/ReportSpamAlerts";
 import { ReportGroups } from "../features/moderation/ReportGroups";
 import { ExplicitReviews } from "../features/moderation/ExplicitReviews";
+import { AgeReviews } from "../features/moderation/AgeReviews";
 import { ReportDesk } from "../features/moderation/ReportDesk";
 import { SuggestionDesk } from "../features/suggestions/SuggestionDesk";
 import { useDesktop } from "../features/desktop/useDesktop";
@@ -31,10 +32,12 @@ type Suspended = Author & {
   /** Suspensión automática (varias personas la reportaron por lo mismo y nadie lo revisó a tiempo) que falta revisar. */
   automatic: boolean;
   suspendedByMe: boolean;
+  /** Verificación de edad: null si no se le ofrece. */
+  ageStatus?: "requested" | "pending" | "approved" | "rejected" | null;
 };
 type RemovedGroup = { id: string; name: string; description: string | null; removedAt: string; reason: string | null; purgeAt: string };
-type Stats = { users: number; groups: number; openReports: number; suspended: number; openAppeals: number };
-type Tab = "open" | "closed" | "reporters" | "suspended" | "appeals" | "explicit" | "suggestions" | "people" | "groups" | "team" | "log";
+type Stats = { users: number; groups: number; openReports: number; suspended: number; openAppeals: number; openAgeDocuments?: number };
+type Tab = "open" | "closed" | "reporters" | "suspended" | "appeals" | "age" | "explicit" | "suggestions" | "people" | "groups" | "team" | "log";
 
 type AdminAppeal = {
   id: string;
@@ -64,6 +67,7 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
   // Aparte de Abiertos: quien reporta de mala fe es un caso raro y no tiene que tapar los reportes
   { id: "reporters", label: "Quién reporta", need: ["owner", "sanctions"] },
   { id: "appeals", label: "Revisiones", need: ["appeals"] },
+  { id: "age", label: "Verificar edad", need: ["ageVerification"] },
   { id: "suspended", label: "Suspendidas", need: ["sanctions", "appeals"] },
   { id: "explicit", label: "Fotos tapadas", need: ["reports"] },
   // Leer el buzón, todo el equipo; publicar y descartar, solo con el permiso Sugerencias (ver SuggestionDesk)
@@ -74,6 +78,13 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
   { id: "log", label: "Registro", need: ["owner"] },
 ];
 
+
+const AGE_STATUS_TEXT = {
+  requested: "Puede verificar su edad con un documento. Todavía no mandó nada.",
+  pending: "Mandó un documento para verificar su edad y espera la revisión.",
+  approved: "Edad verificada. La suspensión sigue por otro motivo.",
+  rejected: "Se rechazó la verificación de edad.",
+};
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -125,6 +136,7 @@ export function Admin() {
       else if (tab === "people") { /* La pestaña Personas carga sus propios datos */ }
       else if (tab === "suggestions") { /* Sugerencias también */ }
       else if (tab === "explicit") { /* Fotos tapadas también */ }
+      else if (tab === "age") { /* Verificar edad también */ }
       else if (tab === "groups") setRemoved(await api<RemovedGroup[]>("/admin/groups/removed"));
       else if (tab === "reporters") { /* Ya se cargó arriba */ }
       else setReports(await api<Report[]>(`/admin/reports?status=${tab}`));
@@ -207,6 +219,9 @@ export function Admin() {
             {t.id === "reporters" && reporters?.alerts.length ? (
               <b className="badge tabs__badge" aria-label={`${reporters.alerts.length} para mirar`}>{reporters.alerts.length}</b>
             ) : null}
+            {t.id === "age" && stats.openAgeDocuments ? (
+              <b className="badge tabs__badge" aria-label={`${stats.openAgeDocuments} para revisar`}>{stats.openAgeDocuments}</b>
+            ) : null}
           </button>
         ))}
       </div>
@@ -253,12 +268,16 @@ export function Admin() {
                     <b>Automática, falta revisarla.</b> Varias personas la reportaron por lo mismo y nadie lo revisó a tiempo. Mantenela o reactivá la cuenta.
                   </p>
                 )}
+                {s.ageStatus && <p className="muted small">{AGE_STATUS_TEXT[s.ageStatus]}</p>}
                 {has("sanctions") && (
                   <div className="rcard__actions">
                     {(s.preventive || s.automatic) && !s.suspendedByMe && (
                       <button className="btn btn--small btn--danger" onClick={() => act(() => api(`/admin/users/${s.id}/confirm-suspension`, { method: "POST" }))}>Mantener</button>
                     )}
                     <button className="btn btn--small" onClick={() => act(() => api(`/admin/users/${s.id}/unsuspend`, { method: "POST" }))}>Reactivar cuenta</button>
+                    {!s.ageStatus && (
+                      <button className="btn btn--small" onClick={() => act(() => api(`/admin/age/request/${s.id}`, { method: "POST" }))}>Ofrecer verificar edad</button>
+                    )}
                   </div>
                 )}
               </li>
@@ -365,6 +384,8 @@ export function Admin() {
       )}
 
       {tab === "explicit" && <ExplicitReviews />}
+
+      {tab === "age" && <AgeReviews onDecided={load} />}
 
       {tab === "suggestions" && <SuggestionDesk />}
 
