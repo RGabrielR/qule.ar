@@ -147,6 +147,14 @@ Node usa un solo núcleo por proceso. Con Postgres (`DATABASE_URL`), la app arra
 - Si un proceso se cae, se levanta otro solo. Si el líder no llega a arrancar (por ejemplo, falla una migración), se corta todo y Docker lo reinicia con el error en el log.
 - Cada proceso usa su propia memoria. Mirá `docker stats` después de subir: si el servidor queda justo, bajá `WORKERS`.
 
+### Memoria
+
+La imagen usa **jemalloc** para manejar la memoria (`LD_PRELOAD` en el `Dockerfile`). Procesar fotos pide y suelta bloques grandes todo el tiempo, y el manejador que trae Debian se queda con buena parte de lo que ya no se usa. jemalloc la devuelve a los pocos segundos, a cambio de un poco más de procesador.
+
+- `VIPS_CONCURRENCY=1` va junto: con jemalloc, sharp pasa solo a usar todos los núcleos por foto, y ya hay varios procesos trabajando a la vez.
+- **Para volver atrás sin rearmar la imagen:** agregá `-e LD_PRELOAD= -e MALLOC_CONF=` al `docker run` y recreá el contenedor.
+- Para ver si está andando: `docker exec mortero-app grep -c jemalloc /proc/1/maps` tiene que dar más de 0.
+
 ### Fotos explícitas (contenedor aparte)
 
 Un modelo abierto ([NudeNet](https://github.com/notAI-tech/NudeNet), AGPL-3.0) revisa las fotos del perfil y marca las que muestran genitales o culo al descubierto, para taparlas a quien eligió no verlas (discusión #255). Corre en el servidor: **ninguna foto sale a otro lado**. La marca no ordena la grilla, no filtra y no cuenta en moderación. Código en `apps/api/src/explicit/`.
