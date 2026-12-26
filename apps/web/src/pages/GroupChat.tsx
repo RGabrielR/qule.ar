@@ -59,8 +59,14 @@ type HistoryPage = { messages: GroupMessage[]; hasMore: boolean };
 type QuoteWindow = HistoryPage & { hasNewer: boolean };
 
 /** "31 de diciembre", de una fecha AAAA-MM-DD en hora de Argentina. */
-const restingDay = (day: string) =>
-  new Date(`${day}T12:00:00-03:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" });
+/** Cuándo vuelve "Nadie brinda solo" (resting.back): "31 de diciembre a las 12", en hora de Argentina. */
+function restingDay(iso: string) {
+  const zone = { timeZone: "America/Argentina/Buenos_Aires" } as const;
+  const date = new Date(iso);
+  const day = date.toLocaleDateString("es-AR", { day: "numeric", month: "long", ...zone });
+  const hour = Number(date.toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", ...zone }));
+  return hour ? `${day} a las ${hour}` : day;
+}
 
 const groupQuoteBody = (message: GroupMessage) => message.audio ? "Nota de voz" : message.photo ? "Foto" : message.body;
 
@@ -777,7 +783,7 @@ function GroupChatThread({ id }: { id: string }) {
               <p><b>¡Gracias por participar!</b></p>
               <p className="muted small">
                 {info.resting.back
-                  ? `El grupo se vació para arrancar de cero. Vuelve el ${restingDay(info.resting.back)}: ese día entrás sin esperar.`
+                  ? `El grupo se vació para arrancar de cero. Vuelve el ${restingDay(info.resting.back)}: desde ahí entrás sin esperar.`
                   : "El grupo terminó. Nos vemos en las próximas fiestas."}
               </p>
             </div>

@@ -90,14 +90,24 @@ test("Nadie brinda solo se vacía y descansa entre noche y noche", async (t) => 
     const listed = (await (await guest.call("GET", "/groups/all")).json()).groups as { id: string }[];
     assert.ok(!listed.some((g) => g.id === groupId));
     const info = await (await guest.call("GET", `/groups/${groupId}`)).json();
-    assert.deepEqual(info.resting, { back: "2026-12-31" });
+    assert.deepEqual(info.resting, { back: "2026-12-31T15:00:00.000Z" }, "el 31 a las 12 de Argentina");
     const ask = await guest.call("POST", `/groups/${groupId}/requests`);
     assert.equal(ask.status, 403);
-    assert.equal(await ask.text(), "Nadie brinda solo descansa hasta el 31 de diciembre.");
+    assert.equal(await ask.text(), "Nadie brinda solo descansa hasta el 31 de diciembre a las 12.");
     const invite = await owner.call("POST", `/groups/${groupId}/invites`, { userId: guest.id });
     assert.equal(invite.status, 403);
     // Quien lo administra lo sigue viendo como siempre
     assert.equal((await (await owner.call("GET", `/groups/${groupId}`)).json()).resting, null);
+  });
+
+  await t.test("el 31 sigue descansando a la mañana y vuelve a las 12", async () => {
+    t.mock.timers.setTime(Date.parse("2026-12-31T14:59:00Z")); // 11:59 en Buenos Aires
+    assert.deepEqual((await (await guest.call("GET", `/groups/${groupId}`)).json()).resting, { back: "2026-12-31T15:00:00.000Z" });
+    t.mock.timers.setTime(Date.parse("2026-12-31T15:00:00Z"));
+    assert.equal((await (await guest.call("GET", `/groups/${groupId}`)).json()).resting, null);
+    const listed = (await (await guest.call("GET", "/groups/all")).json()).groups as { id: string }[];
+    assert.ok(listed.some((g) => g.id === groupId));
+    assert.equal(await restNochebuenaGroup(new Date("2026-12-31T23:00:00Z")), null, "esa noche no se toca");
   });
 
   await t.test("después de Año Nuevo, terminó", async () => {

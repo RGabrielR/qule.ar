@@ -53,11 +53,11 @@ test("Mientras descansa, el grupo agradece en vez de dejar entrar", async ({ pag
   // El servidor de pruebas no tiene el grupo: el descanso se completa en el navegador
   await page.route(`**/api/groups/${id}`, async (route) => {
     const r = await route.fetch();
-    await route.fulfill({ response: r, json: { ...(await r.json()), resting: { back: "2026-12-31" } } });
+    await route.fulfill({ response: r, json: { ...(await r.json()), resting: { back: "2026-12-31T15:00:00.000Z" } } });
   });
   await page.goto(`/grupos/${id}`);
   await expect(page.getByText("¡Gracias por participar!")).toBeVisible();
-  await expect(page.getByText("Vuelve el 31 de diciembre")).toBeVisible();
+  await expect(page.getByText("Vuelve el 31 de diciembre a las 12")).toBeVisible();
   await expect(page.getByRole("button", { name: "Pedir ingreso" })).toHaveCount(0);
 });
 

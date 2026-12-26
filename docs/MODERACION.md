@@ -50,7 +50,7 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 ### Ingreso directo a "Nadie brinda solo"
 
-El **24, 25 y 31 de diciembre de 2026 y el 1 de enero de 2027** (hora de Argentina) se entra a ese grupo sin que nadie acepte la solicitud. Los demás días, y en cualquier otro grupo, todo sigue igual. Está en `apps/api/src/openEntry.ts`.
+El **24 y el 25 de diciembre de 2026, y desde el 31 a las 12 hasta que termina el 1 de enero de 2027** (hora de Argentina), se entra a ese grupo sin que nadie acepte la solicitud. El 31 arranca al mediodía para que nadie tenga que estar pendiente desde temprano. Los demás días, y en cualquier otro grupo, todo sigue igual. Está en `apps/api/src/openEntry.ts`.
 
 Siempre pasan por solicitud, también esos días:
 
