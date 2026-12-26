@@ -7,6 +7,7 @@ import { myReaction, ReactionBar, ReactionPicker } from "../../components/Reacti
 import { UserName } from "../../components/UserName";
 import { usingKeyboard } from "../../inputModality";
 import { AiChip } from "../photos/AiChip";
+import { usePinchZoom } from "../photos/usePinchZoom";
 
 type Page = { photos: GroupMessage[]; hasOlder: boolean; hasNewer: boolean };
 
@@ -44,6 +45,11 @@ export function GroupPhotoFeed({ groupId, start, myId, blurOf, onWrite, onReport
   // Qué fotos se piden. Con loading="lazy" lo decide el navegador, y Safari adelanta una sola: pasando rápido se esperaba
   // en una de cada dos. Primero van la que se abrió y la que sigue, para que con mala conexión las demás no les saquen lugar.
   const [view, setView] = useState({ id: start?.id, step: 1 });
+  // Pellizcar o doble toque amplía la foto que se está mirando; al pasar a otra vuelve a su tamaño
+  usePinchZoom({
+    stage: listRef, resetKey: view.id, scrolls: true,
+    target: () => listRef.current?.querySelector<HTMLElement>('[data-current="true"] .zoomable') ?? null,
+  });
   const [firstDone, setFirstDone] = useState(false);
   const [wanted, setWanted] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
@@ -185,11 +191,11 @@ export function GroupPhotoFeed({ groupId, start, myId, blurOf, onWrite, onReport
         {photos.map((m) => {
           const mine = m.author.id === myId;
           return (
-            <article className="photo-feed__item" key={m.id} aria-label={`Foto de ${m.author.name}`}>
+            <article className="photo-feed__item" key={m.id} data-current={m.id === (view.id ?? photos[0].id)} aria-label={`Foto de ${m.author.name}`}>
               <div className="photo-feed__photo">
                 {/* La foto ajena ya trae escrito quién la mira (lo hace el servidor) */}
                 {wanted.has(m.id) && (
-                  <img src={`/api/groups/${groupId}/messages/${m.id}/photo`} alt={`Foto de ${m.author.name}`} draggable={false}
+                  <img className="zoomable" src={`/api/groups/${groupId}/messages/${m.id}/photo`} alt={`Foto de ${m.author.name}`} draggable={false}
                     onLoad={() => setFirstDone(true)} onError={() => setFirstDone(true)} onContextMenu={(e) => e.preventDefault()} />
                 )}
                 <AiChip origin={m.photoAi} className="ai-chip--viewer" />

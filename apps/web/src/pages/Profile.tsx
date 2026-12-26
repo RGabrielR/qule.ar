@@ -62,7 +62,7 @@ function ProfileView({ id }: { id: string }) {
   const { refreshAfterBlock, setConversationFavorite } = useTabData();
   const [params, setParams] = useSearchParams();
   const requestedAlbum = params.get("album");
-  const [viewing, setViewing] = useState<{ items: Media[]; start: number; title: string; ownerName?: string; fromChat?: boolean } | null>(null);
+  const [viewing, setViewing] = useState<{ items: Media[]; start: number; title: string; ownerName?: string; fromChat?: boolean; isPublic?: boolean } | null>(null);
   const [toquePicker, setToquePicker] = useState(false);
   const [toqueMsg, setToqueMsg] = useState("");
   const swipe = useProfileSwipe(id, viewing == null && !reporting && !staffing);
@@ -227,7 +227,7 @@ function ProfileView({ id }: { id: string }) {
           </div>
         )}
       </div>
-      {viewing && <AlbumViewer items={viewing.items} start={viewing.start} title={viewing.title} ownerName={viewing.ownerName} onClose={closeViewer} watermark={!p.isMe} />}
+      {viewing && <AlbumViewer items={viewing.items} start={viewing.start} title={viewing.title} ownerName={viewing.ownerName} onClose={closeViewer} watermark={!p.isMe && !viewing.isPublic} />}
       {reporting && <ReportDialog userId={p.id} name={p.displayName} onClose={() => setReporting(false)} />}
       {/* La misma hoja de abajo que al bloquear desde Mensajes */}
       {confirmBlock && <ConversationActionDialog action="block" name={p.displayName} onConfirm={doBlock} onClose={() => setConfirmBlock(false)} />}
@@ -252,6 +252,7 @@ function ProfileView({ id }: { id: string }) {
         status={p ?? undefined}
         back={<button className="iconbtn iconbtn--float" onClick={goBack} aria-label="Volver"><BackIcon /></button>}
         aside={swipe.active && <ProfileSwitcher swipe={swipe} className="profile-switch--cover" />}
+        onOpen={(items, start) => setViewing({ items, start, title: "Fotos de perfil", isPublic: true })}
         onFlag={p && !p.isMe && me?.profile?.hideExplicit ? flagPhoto : undefined}
       />
       {content ?? <ProfileSkeleton />}
