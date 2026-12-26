@@ -61,6 +61,42 @@ test("Mientras descansa, el grupo agradece en vez de dejar entrar", async ({ pag
   await expect(page.getByRole("button", { name: "Pedir ingreso" })).toHaveCount(0);
 });
 
+for (const theme of ["oscuro", "penumbra"]) {
+  test(`Dos horas antes de vaciarse el chat lo avisa, y después descansa también para quien es parte (${theme})`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.clock.install({ time: new Date("2026-12-26T17:59:00Z") }); // 14:59 en Buenos Aires
+    await page.addInitScript((t) => {
+      localStorage.setItem("mortero:tema", t);
+      localStorage.setItem("mortero:avisos-oculto", String(Date.now()));
+    }, theme);
+    await logIn(page, await createAccount(baseURL!, "Andrea Nochebuena"));
+    const res = await page.request.post("/api/groups", { data: { name: uniqueName("Nadie brinda solo") }, headers: { Origin: baseURL! } });
+    await expect(res).toBeOK();
+    const id = (await res.json()).id as string;
+    let resting = false;
+    const back = "2026-12-31T15:00:00.000Z";
+    await page.route(`**/api/groups/${id}`, async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, json: { ...(await r.json()), resting: resting ? { back } : null, closing: resting ? null : { at: "2026-12-26T20:00:00.000Z", back } } });
+    });
+    await page.goto(`/grupos/${id}`);
+    await expect(page.getByRole("log", { name: "Mensajes del grupo" })).toBeVisible();
+    const notice = page.getByRole("region", { name: "A las 17 se vacía el grupo" });
+    await expect(notice).toHaveCount(0);
+    await page.clock.runFor(61_000);
+    await expect(notice).toContainText("vuelve el 31 de diciembre a las 12");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.screenshot({ path: test.info().outputPath(`aviso-${theme}.png`), animations: "disabled" });
+
+    resting = true;
+    await page.reload();
+    await expect(page.getByText("ya sos parte: no hace falta que vuelvas a entrar")).toBeVisible();
+    await expect(page.getByRole("log", { name: "Mensajes del grupo" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Pedir ingreso" })).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath(`descanso-${theme}.png`), animations: "disabled" });
+  });
+}
+
 test("Solo el grupo de Nochebuena se ve con colores de Navidad, y solo en las fiestas", async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date("2026-12-24T23:00:00Z"));
   await logIn(page, await createAccount(baseURL!, "Andrea Nochebuena"));

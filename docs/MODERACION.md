@@ -62,13 +62,13 @@ Si el grupo queda oculto por precaución, no entra nadie hasta que moderación l
 
 **Para cortar el ingreso directo en el momento,** el dueño o un moderador del grupo abre el menú del chat y toca **Cerrar ingreso directo**. Desde ahí se entra con solicitud; quienes ya entraron se quedan, y el aviso y los colores siguen. Se vuelve a abrir desde el mismo menú. Queda cerrado hasta que alguien lo reabra: si se cerró en Nochebuena, el 31 sigue cerrado. El botón aparece solo esos cuatro días.
 
-**Entre noche y noche, el grupo descansa** (`apps/api/src/nochebuenaRest.ts`). Es para esas noches: si quedara abierto con todo lo que se habló, sería un grupo más. Pasado el 25, y otra vez pasado el 1, en la primera hora:
+**Entre noche y noche, el grupo descansa** (`apps/api/src/nochebuenaRest.ts`). Es para esas noches: si quedara abierto con todo lo que se habló, sería un grupo más. Se vacía el **26 a las 17** y el **2 de enero a las 2**. Las dos horas anteriores, un aviso fijo arriba del chat lo cuenta. En ese momento:
 
 - se borran los mensajes, con sus fotos y audios. Los que son prueba de un reporte abierto o que terminó en una medida no se borran: se ocultan del chat y quedan para moderación;
-- salen todas las personas, salvo el dueño y los moderadores del grupo;
+- la gente queda adentro: quien estuvo en Navidad lo encuentra solo el 31, sin volver a pedir;
 - se cancelan las solicitudes y las invitaciones sin responder. Las rechazadas y las expulsiones quedan, porque deciden quién entra directo la noche siguiente.
 
-Mientras descansa no aparece en Explorar y no se puede pedir entrar ni invitar. Quien abre el link, o tenía el chat abierto cuando se vació, ve un agradecimiento y cuándo vuelve.
+Mientras descansa está oculto para todo el mundo, también para quien lo administra: no aparece en Grupos ni en Explorar, y no se puede leer, escribir, pedir entrar ni invitar. Quien abre el link, o tenía el chat abierto cuando se vació, ve un agradecimiento y cuándo vuelve.
 
 ## Nombres de grupos que no se permiten
 

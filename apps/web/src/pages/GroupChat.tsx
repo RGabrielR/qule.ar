@@ -46,6 +46,7 @@ import { isChristmasSeason, useNochebuenaGroup } from "../features/awareness/chr
 import { ChristmasLights } from "../features/awareness/ChristmasLights";
 import { HelpLine } from "../features/awareness/HelpLine";
 import { NightPromptCard } from "../features/awareness/NightPromptCard";
+import { festiveTime, RestNotice, useRestNotice } from "../features/awareness/RestNotice";
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -57,16 +58,6 @@ function fmtCountdown(ms: number) {
 
 type HistoryPage = { messages: GroupMessage[]; hasMore: boolean };
 type QuoteWindow = HistoryPage & { hasNewer: boolean };
-
-/** "31 de diciembre", de una fecha AAAA-MM-DD en hora de Argentina. */
-/** Cuándo vuelve "Nadie brinda solo" (resting.back): "31 de diciembre a las 12", en hora de Argentina. */
-function restingDay(iso: string) {
-  const zone = { timeZone: "America/Argentina/Buenos_Aires" } as const;
-  const date = new Date(iso);
-  const day = date.toLocaleDateString("es-AR", { day: "numeric", month: "long", ...zone });
-  const hour = Number(date.toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", ...zone }));
-  return hour ? `${day} a las ${hour}` : day;
-}
 
 const groupQuoteBody = (message: GroupMessage) => message.audio ? "Nota de voz" : message.photo ? "Foto" : message.body;
 
@@ -89,6 +80,7 @@ function GroupChatThread({ id }: { id: string }) {
   const [info, setInfo] = useState<GroupInfo | null>(cached?.info ?? null);
   const [infoTick, setInfoTick] = useState(0);
   const nochebuenaGroup = useNochebuenaGroup();
+  const closing = useRestNotice(info?.closing);
   const [confirmed, setMessages] = useState<GroupMessage[]>(cached?.history?.messages ?? []);
   const { messages, pendingByMessage, remember, forget } = useTimeline(confirmed, pending, me?.user.id);
   const [quoteWindow, setQuoteWindow] = useState<QuoteWindow | null>(null);
@@ -763,8 +755,8 @@ function GroupChatThread({ id }: { id: string }) {
   const christmas = info.id === nochebuenaGroup && isChristmasSeason();
   const rulesText = slowModeText(info.rules);
 
-  // Vista previa para quien todavía no es miembro del grupo
-  if (!isMember) {
+  // Vista previa para quien todavía no es miembro del grupo, y para todo el mundo mientras el grupo descansa
+  if (!isMember || info.resting) {
     return (
       <div className="page">
         <header className="topbar topbar--thread">
@@ -783,7 +775,7 @@ function GroupChatThread({ id }: { id: string }) {
               <p><b>¡Gracias por participar!</b></p>
               <p className="muted small">
                 {info.resting.back
-                  ? `El grupo se vació para arrancar de cero. Vuelve el ${restingDay(info.resting.back)}: desde ahí entrás sin esperar.`
+                  ? `El grupo se vació para arrancar de cero. Vuelve el ${festiveTime(info.resting.back)}${isMember ? ", y ya sos parte: no hace falta que vuelvas a entrar." : ": desde ahí entrás sin esperar."}`
                   : "El grupo terminó. Nos vemos en las próximas fiestas."}
               </p>
             </div>
@@ -843,7 +835,8 @@ function GroupChatThread({ id }: { id: string }) {
       <div className={`page__body ${enter}`}>
       {info.isGeneral && <WrappedPoll />}
       {christmas && <HelpLine />}
-      {christmas && <NightPromptCard onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />}
+      {closing && <RestNotice closing={closing} />}
+      {christmas && !closing && <NightPromptCard onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />}
 
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (

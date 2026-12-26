@@ -3,37 +3,33 @@
 //
 // - Se borran los mensajes, con sus fotos y audios. Los que son prueba de un reporte no se borran: se ocultan del
 //   chat y quedan para moderación, como cualquier mensaje borrado.
-// - Salen todas las personas, salvo quien lo administra (dueño y moderadores): la estructura queda para la próxima.
+// - La gente queda adentro: quien estuvo en Navidad lo encuentra solo el 31, sin volver a pedir.
 // - Se cancelan las solicitudes y las invitaciones sin responder. Las rechazadas y las expulsiones quedan: con ellas
 //   se decide quién entra directo la próxima noche (ver openEntry.ts).
-// - Mientras descansa no aparece en Explorar y no se puede pedir entrar ni invitar. Quien abre el link ve un
-//   agradecimiento y cuándo vuelve.
+// - Mientras descansa está oculto para todo el mundo: no aparece en Grupos ni en Explorar, y no se puede leer,
+//   escribir, pedir entrar ni invitar. Quien abre el link ve un agradecimiento y cuándo vuelve.
 //
-// Corre al arrancar y cada hora en el líder (server.ts). Si no hay nada que limpiar, no hace nada.
+// Corre al arrancar y cada minuto en el líder (server.ts). Si no hay nada que limpiar, no hace nada.
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { deleteImageUnlessEvidence, KEPT } from "./moderation.js";
-import { isOpenEntryDay, nochebuenaGroupId } from "./openEntry.js";
-import { emitToUser, syncGroupRoom } from "./realtime.js";
-import { forgetMemberCount } from "./routes/groups.js";
+import { isResting, nochebuenaGroupId } from "./openEntry.js";
+import { emitToGroupRoom } from "./realtime.js";
 
-const { group, groupInvite, groupJoinRequest, groupMember, groupMessage, reaction, report } = schema;
-const ADMINS = ["owner", "moderator"];
+const { group, groupInvite, groupJoinRequest, groupMessage, reaction, report } = schema;
 
-export type RestResult = { messages: number; kept: number; members: number };
+export type RestResult = { messages: number; kept: number };
 
 export async function restNochebuenaGroup(now = new Date()): Promise<RestResult | null> {
   const groupId = nochebuenaGroupId();
-  if (!groupId || isOpenEntryDay(now)) return null;
+  if (!groupId || !isResting(groupId, now)) return null;
 
   const done = await db.transaction(async (tx) => {
     const [g] = await tx.select({ id: group.id }).from(group).where(eq(group.id, groupId)).for("update");
     if (!g) return null;
     const [{ messages }] = await tx.select({ messages: sql<number>`count(*)::int` }).from(groupMessage)
       .where(and(eq(groupMessage.groupId, groupId), notInArray(groupMessage.status, ["deleted"])));
-    const [{ guests }] = await tx.select({ guests: sql<number>`count(*)::int` }).from(groupMember)
-      .where(and(eq(groupMember.groupId, groupId), notInArray(groupMember.role, ADMINS)));
-    if (!messages && !guests) return null;
+    if (!messages) return null;
 
     // Los mensajes que son prueba de un reporte abierto o que terminó en una medida
     const evidence = (await tx.select({ id: report.messageId }).from(report).where(and(
@@ -50,25 +46,19 @@ export async function restNochebuenaGroup(now = new Date()): Promise<RestResult 
       await tx.update(groupMessage).set({ status: "deleted" })
         .where(and(inArray(groupMessage.id, evidence), notInArray(groupMessage.status, ["deleted"])));
     }
-    const removed = await tx.delete(groupMember)
-      .where(and(eq(groupMember.groupId, groupId), notInArray(groupMember.role, ADMINS)))
-      .returning({ userId: groupMember.userId });
     await tx.delete(groupJoinRequest).where(and(eq(groupJoinRequest.groupId, groupId), eq(groupJoinRequest.status, "pending")));
     await tx.delete(groupInvite).where(and(eq(groupInvite.groupId, groupId), eq(groupInvite.status, "pending")));
-    // Sin mensajes no tiene "último mensaje": no aparece como activo en las listas de quien lo administra
+    // Sin mensajes no tiene "último mensaje": al volver no aparece como sin leer
     await tx.update(group).set({ lastMessageAt: null }).where(eq(group.id, groupId));
-    return { gone, removed: removed.map((m) => m.userId), kept: evidence.length };
+    return { gone, kept: evidence.length };
   });
   if (!done) return null;
 
-  for (const userId of done.removed) {
-    syncGroupRoom(userId, groupId, false);
-    emitToUser(userId, "group:gone", { groupId });
-  }
-  forgetMemberCount(groupId);
+  // Quien lo tiene abierto pasa a ver el agradecimiento, y desaparece de Grupos
+  emitToGroupRoom(groupId, "group:gone", { groupId });
   for (const { photo, audio } of done.gone) {
     if (photo) await deleteImageUnlessEvidence(photo);
     if (audio) await deleteImageUnlessEvidence(audio);
   }
-  return { messages: done.gone.length, kept: done.kept, members: done.removed.length };
+  return { messages: done.gone.length, kept: done.kept };
 }

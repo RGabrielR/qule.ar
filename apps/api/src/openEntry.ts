@@ -10,11 +10,14 @@ const { block, group, groupJoinRequest, groupMember } = schema;
  * Cuándo hay ingreso directo, en hora de Argentina (que no cambia de hora en verano). Van con el año: en otras fiestas
  * se vuelve a decidir. Nochebuena y Navidad, enteras. Año Nuevo arranca el 31 a las 12, así nadie tiene que estar
  * pendiente del grupo desde temprano.
+ *
+ * `restAt` es cuándo se vacía y se oculta (ver nochebuenaRest.ts). Las últimas dos horas antes de eso, el chat avisa
+ * arriba de todo que se va a vaciar (RestNotice, en la web), así nadie pierde un contacto sin enterarse.
  */
 const OPENINGS = [
-  { from: "2026-12-24T00:00:00-03:00", until: "2026-12-26T00:00:00-03:00" },
-  { from: "2026-12-31T12:00:00-03:00", until: "2027-01-02T00:00:00-03:00" },
-].map((o) => ({ from: Date.parse(o.from), until: Date.parse(o.until) }));
+  { from: "2026-12-24T00:00:00-03:00", until: "2026-12-26T00:00:00-03:00", restAt: "2026-12-26T17:00:00-03:00" },
+  { from: "2026-12-31T12:00:00-03:00", until: "2027-01-02T00:00:00-03:00", restAt: "2027-01-02T02:00:00-03:00" },
+].map((o) => ({ from: Date.parse(o.from), until: Date.parse(o.until), restAt: Date.parse(o.restAt) }));
 
 /** El grupo de Nochebuena compartida, o null si el servidor no lo tiene. */
 export const nochebuenaGroupId = () => process.env.NOCHEBUENA_GROUP_ID?.trim() || null;
@@ -24,8 +27,20 @@ export function isOpenEntryDay(now = new Date()) {
   return OPENINGS.some((o) => o.from <= t && t < o.until);
 }
 
-/** ¿Ahora el grupo descansa? Todo el tiempo que no hay ingreso directo (ver nochebuenaRest.ts). */
-export const isResting = (groupId: string, now = new Date()) => groupId === nochebuenaGroupId() && !isOpenEntryDay(now);
+/** Cuándo se vacía el grupo, si ahora está abierto, o null si descansa. */
+function nextRest(now: Date): number | null {
+  const t = now.getTime();
+  return OPENINGS.find((o) => o.from <= t && t < o.restAt)?.restAt ?? null;
+}
+
+/** ¿Ahora el grupo descansa? Desde que se vacía hasta la próxima noche no lo ve nadie, tampoco quien es parte. */
+export const isResting = (groupId: string, now = new Date()) => groupId === nochebuenaGroupId() && nextRest(now) === null;
+
+/** Cuándo se vacía y cuándo vuelve (fecha y hora ISO), para avisarlo en el chat. Null en cualquier otro grupo. */
+export function closingOf(groupId: string, now = new Date()): { at: string; back: string | null } | null {
+  const at = groupId === nochebuenaGroupId() ? nextRest(now) : null;
+  return at === null ? null : { at: new Date(at).toISOString(), back: nextOpenDay(now) };
+}
 
 /** Cuándo vuelve el ingreso directo (fecha y hora ISO), o null si ya pasaron todas las fiestas. */
 export function nextOpenDay(now = new Date()): string | null {

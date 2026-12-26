@@ -182,7 +182,7 @@ test("ingreso directo a Nadie brinda solo", async (t) => {
     t.mock.timers.setTime(new Date("2027-01-02T15:00:00Z").getTime());
     try {
       assert.equal((await (await owner.call("GET", `/groups/${groupId}`)).json()).directEntry, null);
-      assert.equal((await owner.call("PUT", `/groups/${groupId}/direct-entry`, { paused: true })).status, 404);
+      assert.equal((await owner.call("PUT", `/groups/${groupId}/direct-entry`, { paused: true })).status, 403);
     } finally {
       t.mock.timers.setTime(NYE.getTime());
     }

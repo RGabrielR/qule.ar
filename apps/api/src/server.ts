@@ -80,10 +80,11 @@ if (leader) {
   setInterval(groupSweep, 6 * 3_600_000).unref();
   // "Nadie brinda solo", pasada cada noche de las fiestas: se vacía y descansa hasta la próxima (ver nochebuenaRest.ts)
   const festiveRest = () => restNochebuenaGroup()
-    .then((r) => r && console.log(`Nadie brinda solo se vació: ${r.messages} mensajes, ${r.members} personas (${r.kept} quedan como prueba)`))
+    .then((r) => r && console.log(`Nadie brinda solo se vació: ${r.messages} mensajes (${r.kept} quedan como prueba)`))
     .catch((e) => console.error("restNochebuenaGroup", e));
   await festiveRest();
-  setInterval(festiveRest, 3_600_000).unref();
+  // Cada minuto, para que se vacíe a la hora que avisó el chat. Si no es momento, ni consulta la base
+  setInterval(festiveRest, 60_000).unref();
 
   // Grupos que ya tienen el tamaño y la antigüedad para mandar fotos (ver groupPhotoRollout.ts)
   if (env.GROUP_PHOTO_AUTO) {
