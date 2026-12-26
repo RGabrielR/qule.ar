@@ -28,9 +28,11 @@ export function VerifyEmailBanner() {
         <b>Confirmá tu mail</b>
         <span className="muted small">
           {state === "sent"
-            ? `Listo, te mandamos un link a ${me.user.email}. Mirá también en spam.`
-            : `Así sabemos que ${me.user.email} es tuyo y podés recuperar la cuenta si te olvidás la contraseña.`}
+            ? "Listo, te mandamos un link. Mirá también en spam."
+            : "Así sabemos que es tuyo y podés recuperar la cuenta si te olvidás la contraseña."}
         </span>
+        {/* En su propio renglón: un mail largo se cortaba por la mitad y apretaba los botones */}
+        <span className="small verify-email__address" title={me.user.email}>{me.user.email}</span>
         {state === "error" && <span className="error small" role="alert">No se pudo mandar. Probá en un rato.</span>}
       </div>
       <div className="notify-banner__actions">
