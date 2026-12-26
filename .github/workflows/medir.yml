@@ -1,0 +1,33 @@
+name: Medir memoria (temporal)
+on:
+  push:
+    branches: [medir-memoria]
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: actual, e: "-u LD_PRELOAD -u MALLOC_CONF -u VIPS_CONCURRENCY" }
+          - { n: arenas2, e: "-u LD_PRELOAD -u MALLOC_CONF MALLOC_ARENA_MAX=2" }
+          - { n: jemalloc, e: "" }
+          - { n: jemalloc-sin-hilo, e: "-u MALLOC_CONF" }
+          - { n: jemalloc-sin-tope, e: "-u VIPS_CONCURRENCY" }
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -q -t qule-ci .
+      - run: |
+          for i in 1 2 3; do docker run --rm -v "$PWD/medir:/app/apps/api/medir:ro" qule-ci env ${{ matrix.e }} node --import tsx medir/bench.ts ${{ matrix.n }}; done
+  arranque:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -q -t qule-ci .
+      - run: |
+          docker run -d --name app -p 3001:3001 -e WORKERS=1 -e APP_URL=http://localhost:3001 -e BETTER_AUTH_SECRET=$(openssl rand -hex 32) qule-ci
+          for i in $(seq 40); do curl -sf -o /dev/null localhost:3001/ && break; sleep 1; done
+          curl -s -o /dev/null -w "web %{http_code}\n" localhost:3001/; curl -s -w " config %{http_code}\n" localhost:3001/api/config
+          docker exec app sh -c 'grep -c jemalloc /proc/1/maps; ffmpeg -version | head -1' ; docker logs app 2>&1 | tail -15
