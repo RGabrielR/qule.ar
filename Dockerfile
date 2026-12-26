@@ -21,10 +21,15 @@ RUN npm run build --workspace web
 FROM node:24-bookworm-slim
 # ffmpeg (el paquete oficial de Debian) procesa los videos del álbum: los corta, los achica y les borra los metadatos.
 # fonts-dejavu-core: la letra de la marca de agua que el servidor escribe en las fotos privadas (viewerMark.ts)
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+# libjemalloc2: maneja la memoria de la app y le devuelve al servidor la que ya no usa (ver docs/DEPLOY.md, "Memoria")
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core libjemalloc2 && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     PORT=3001 \
     DATA_DIR=/data
+# VIPS_CONCURRENCY=1: con jemalloc, sharp pasa a usar todos los núcleos por foto. Ya hay varios procesos: queda en uno
+ENV LD_PRELOAD=libjemalloc.so.2 \
+    MALLOC_CONF=background_thread:true \
+    VIPS_CONCURRENCY=1
 WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
