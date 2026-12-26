@@ -80,7 +80,8 @@ const POSITION_LIMIT = 20;
 
 // Lo último que mostró la grilla. Al volver a la pestaña aparece al instante, sin esqueleto ni la entrada completa,
 // y se revalida por detrás: solo las personas nuevas entran animadas (como en las apps nativas).
-type GridCache = { userId: string; query: string; people: NearbyPerson[]; nextOffset: number | null };
+// Con `loc` vuelve también el aviso de ubicación: si faltara, la grilla quedaría corrida al volver.
+type GridCache = { userId: string; query: string; people: NearbyPerson[]; nextOffset: number | null; loc: LocState };
 let gridCache: GridCache | null = null;
 // Cuándo se pidió la grilla al servidor por última vez. Si volvés antes de este tiempo (de un perfil o de otra
 // pestaña), no se vuelve a pedir: casi siempre sería la misma, y reacomodarla se ve como una recarga.
@@ -125,7 +126,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const [refreshes, setRefreshes] = useState(0);
   const [nextOffset, setNextOffset] = useState<number | null>(cached?.nextOffset ?? null);
   const [status, setStatus] = useState<Status>(cached ? "ready" : "loading");
-  const [loc, setLoc] = useState<LocState>("ok");
+  const [loc, setLoc] = useState<LocState>(cached?.loc ?? "ok");
   const [updating, setUpdating] = useState<"idle" | "busy" | "done">("idle");
   const [refreshDistance, setRefreshDistance] = useState(0);
   const [refreshError, setRefreshError] = useState(false);
@@ -158,9 +159,9 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   useLayoutEffect(() => {
     if (status !== "ready" || !userId) return;
     saveGridList(entry, { userId, query: gridQuery(filtersRef.current, view), people: people.map(toGridPerson), nextOffset });
-    gridCache = { userId, query: gridQuery(filtersRef.current, view), people, nextOffset };
+    gridCache = { userId, query: gridQuery(filtersRef.current, view), people, nextOffset, loc: loc === "asking" ? "none" : loc };
     keepPhotos(people);
-  }, [entry, userId, people, nextOffset, status, view]);
+  }, [entry, userId, people, nextOffset, status, view, loc]);
 
   useLayoutEffect(() => {
     visible.current = { people, ready: status === "ready" };
