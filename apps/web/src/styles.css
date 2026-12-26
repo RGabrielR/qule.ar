@@ -850,6 +850,8 @@ a.gcard:active { background: var(--surface); }
 .preview h2 { font-family: var(--display); font-size: var(--title-lg); font-weight: 800; }
 .preview .muted { max-width: 36ch; }
 .preview__request { display: grid; align-self: stretch; justify-items: center; gap: 10px; }
+/* Pedir ingreso o Entrar es lo principal de la pantalla: a todo el ancho, como Mandar mensaje en un perfil */
+.preview__request > .btn { justify-self: stretch; height: 46px; font-size: var(--text-base); }
 .preview__request-message { text-align: start; width: 100%; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .preview__request-message h3 { margin-bottom: 4px; }
 .topbar__grow { min-width: 0; flex: 1; }
@@ -938,6 +940,9 @@ a.gcard:active { background: var(--surface); }
 
 /* ---------- Gratis para todos ("premium") ---------- */
 .btn--icon { flex: none !important; width: 46px; padding: 0; }
+/* Ícono con su nombre abajo (Toque, Favorito en el perfil): solo con el ícono no se entendía qué hacían */
+.btn--icon.btn--labeled { width: 64px; flex-direction: column; gap: 1px; font-size: var(--text-2xs); line-height: 1.1; }
+.btn--labeled svg { width: 20px; height: 20px; }
 .btn--fav { color: var(--queue); border-color: var(--queue-strong); background: var(--queue-soft); }
 .tile__fav { position: absolute; top: 6px; right: 6px; z-index: var(--z-raised); color: var(--queue); filter: drop-shadow(var(--shadow-icon)); }
 .album { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); padding: 12px; }
@@ -1274,7 +1279,10 @@ button.quote:hover { background: var(--surface-3); }
 .notify-banner__text a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .notify-banner__actions { flex: none; display: grid; gap: 4px; justify-items: center; }
 /* Dentro de la página (por ejemplo, en Yo), sin flotar sobre el contenido */
-.notify-banner--inline { position: static; max-width: none; margin: 0; box-shadow: none; }
+.notify-banner--inline { position: static; max-width: none; margin: 0; box-shadow: none; flex-direction: column; align-items: stretch; }
+.notify-banner--inline .notify-banner__actions { display: flex; gap: 8px; }
+.notify-banner--inline .notify-banner__actions .btn { flex: 1; }
+.verify-email__address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 /* Con una hoja abierta espera: si no, queda encima y tapa sus botones */
 body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .notify-banner { animation-name: fade-in; } }

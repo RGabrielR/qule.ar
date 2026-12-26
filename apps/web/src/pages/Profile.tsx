@@ -151,22 +151,24 @@ function ProfileView({ id }: { id: string }) {
           <div className="row">
             <button className="btn btn--primary btn--grow" onClick={message}>Mandar mensaje</button>
             <button
-              className={`btn btn--icon btn--toque ${p.myToque ? "btn--toque-sent" : ""}`}
+              className={`btn btn--icon btn--labeled btn--toque ${p.myToque ? "btn--toque-sent" : ""}`}
               onClick={() => (p.myToque ? setToqueMsg(`Ya le mandaste un toque (${reactionLabel(p.myToque.kind)}). Vas a poder mandarle otro en unas horas.`) : setToquePicker(!toquePicker))}
               aria-expanded={toquePicker}
               aria-label={p.myToque ? `Ya le mandaste un toque: ${reactionLabel(p.myToque.kind)}` : "Mandar un toque"}
               title="Mandar un toque"
             >
-              {p.myToque ? <ReactionIcon kind={p.myToque.kind} size={24} /> : <img src="/reacciones/toque.svg" alt="" width={24} height={24} />}
+              {p.myToque ? <ReactionIcon kind={p.myToque.kind} size={20} /> : <img src="/reacciones/toque.svg" alt="" width={20} height={20} />}
+              <span aria-hidden>Toque</span>
             </button>
             <button
-              className={`btn btn--icon ${p.favorite ? `btn--fav btn--fav-tab ${favAddedFor === p.id ? "btn--fav-tab-in" : ""}` : ""}`}
+              className={`btn btn--icon btn--labeled ${p.favorite ? `btn--fav btn--fav-tab ${favAddedFor === p.id ? "btn--fav-tab-in" : ""}` : ""}`}
               onClick={toggleFavorite}
               aria-pressed={p.favorite}
               aria-label={p.favorite ? "Sacar de favoritos" : "Agregar a favoritos"}
               title="Favoritos (privado: no se entera)"
             >
               <StarIcon filled={p.favorite} />
+              <span aria-hidden>Favorito</span>
             </button>
           </div>
         )}

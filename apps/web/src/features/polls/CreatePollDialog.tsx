@@ -7,7 +7,7 @@ import { POLL_MAX_OPTIONS, POLL_MIN_OPTIONS, POLL_OPTION_MAX, POLL_QUESTION_MAX 
 /** Botón del composer del grupo para abrir una encuesta. */
 export function CreatePollButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className="iconbtn" aria-label="Crear encuesta" disabled={disabled} onClick={onClick}>
+    <button type="button" className="iconbtn" aria-label="Crear encuesta" title="Crear encuesta" disabled={disabled} onClick={onClick}>
       <PollIcon />
     </button>
   );
