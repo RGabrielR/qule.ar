@@ -6,6 +6,7 @@ test("encuentra la cookie de sesión, con o sin prefijo seguro", () => {
   assert.equal(sessionCookie("a=1; better-auth.session_token=abc.def; b=2"), "abc.def");
   assert.equal(sessionCookie("__Secure-better-auth.session_token=xyz"), "xyz");
   assert.equal(sessionCookie("otra=1"), null);
+  assert.equal(sessionCookie("better-auth.session_token=a; __Secure-better-auth.session_token=b"), null, "con dos no se sabe cuál vale");
   assert.equal(sessionCookie(undefined), null);
 });
 

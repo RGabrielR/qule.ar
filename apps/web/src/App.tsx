@@ -12,6 +12,7 @@ import { Logo } from "./components/Logo";
 import { TAB_PATHS, useTabSwipe } from "./features/navigation/useTabSwipe";
 import { unreadGroups } from "./features/groups/useLiveGroups";
 import { useForgetPageIntent } from "./features/navigation/pageTransition";
+import { renewPushAfterGoogle } from "./push";
 import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
 import { useChatViewport } from "./features/messages/useChatViewport";
@@ -68,6 +69,7 @@ export function App() {
   const reload = useCallback(async () => {
     try {
       setMe(await api<Me>("/me"));
+      renewPushAfterGoogle().catch(() => {});
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         setMe(null);
