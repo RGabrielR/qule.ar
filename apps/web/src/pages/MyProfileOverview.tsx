@@ -6,6 +6,7 @@ import { EditIcon, EyeIcon, LockIcon, SettingsIcon, StarIcon } from "../componen
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
 import { VerifyEmailBanner } from "../features/auth/VerifyEmailBanner";
 import { useTabTransition } from "../features/navigation/pageTransition";
+import { ShareProfile } from "../features/share/ShareProfile";
 
 export function MyProfileOverview() {
   const { me } = useMe();
@@ -37,6 +38,7 @@ export function MyProfileOverview() {
 
       <div className="profile__body">
         <Link to="/yo/editar" className="btn btn--primary"><EditIcon /> Editar perfil</Link>
+        <ShareProfile userId={me.user.id} />
         <VerifyEmailBanner />
 
         <section aria-labelledby="my-profile-activity">
