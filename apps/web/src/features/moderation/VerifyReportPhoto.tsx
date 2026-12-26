@@ -5,6 +5,7 @@ import { api, upload } from "../../api";
 import { DialogFocus } from "../../components/DialogFocus";
 import { ReportPhotoActions, type Measure, type ReportReply } from "./ReportPhotoActions";
 import type { Report } from "./types";
+import { backdropClick } from "../../components/backdropClick";
 
 type Reference = { id: string; position: number; album: string; name: string; attached: boolean };
 type Variant = "photo" | "thumb";
@@ -34,7 +35,7 @@ export function VerifyReportPhoto({ reports, canSuspend, onClose }: {
   }
 
   return (
-    <div className="sheet-backdrop" onClick={close}>
+    <div className="sheet-backdrop" {...backdropClick(close)}>
       <div className="sheet sheet--list verify-photo" role="dialog" aria-modal="true" aria-labelledby="verify-photo-title" onClick={(e) => e.stopPropagation()}>
         <DialogFocus onClose={close} />
         <h2 id="verify-photo-title" className="sr-only">Verificar foto</h2>
