@@ -362,7 +362,11 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     // no se pide de nuevo. Una ubicación nueva o tirar para actualizar sí la renuevan.
     const fresh = cached && Date.now() - gridFetchedAt < FRESH_MS && (pendingRestore.current?.count ?? 0) <= cached.people.length;
     if (!fresh) onLocation();
-    const onLocationSent = (event: Event) => { if ((event as LocationEvent).detail.reorders) void onLocation(); };
+    const onLocationSent = (event: Event) => {
+      // Ya está al día, aunque sigas en la misma zona y no haga falta pedir la grilla de nuevo
+      setStaleLocation(false);
+      if ((event as LocationEvent).detail.reorders) void onLocation();
+    };
     window.addEventListener(LOCATION_EVENT, onLocationSent);
     return () => {
       window.removeEventListener(LOCATION_EVENT, onLocationSent);
