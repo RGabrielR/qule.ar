@@ -119,6 +119,8 @@ test("Nadie brinda solo se vacía y descansa entre noche y noche", async (t) => 
       assert.equal((await person.call("GET", `/groups/${groupId}/members`)).status, 403);
     }
     assert.equal((await guest.call("PUT", `/groups/${groupId}/notifications`, { muted: false })).status, 200);
+    assert.equal((await other.call("POST", `/groups/${groupId}/leave`)).status, 200, "irse se puede siempre");
+    assert.equal((await (await other.call("GET", `/groups/${groupId}`)).json()).role, null);
   });
 
   await t.test("el 31 sigue descansando a la mañana y vuelve a las 12", async () => {

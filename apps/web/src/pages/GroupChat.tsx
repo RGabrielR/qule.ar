@@ -46,6 +46,7 @@ import { isChristmasSeason, useNochebuenaGroup } from "../features/awareness/chr
 import { ChristmasLights } from "../features/awareness/ChristmasLights";
 import { HelpLine } from "../features/awareness/HelpLine";
 import { NightPromptCard } from "../features/awareness/NightPromptCard";
+import { RestActions } from "../features/awareness/RestActions";
 import { festiveTime, RestNotice, useRestNotice } from "../features/awareness/RestNotice";
 
 const fmtTime = (iso: string) =>
@@ -755,6 +756,12 @@ function GroupChatThread({ id }: { id: string }) {
   const christmas = info.id === nochebuenaGroup && isChristmasSeason();
   const rulesText = slowModeText(info.rules);
 
+  function changeMuted(muted: boolean) {
+    setInfo((current) => current?.id === id ? { ...current, muted } : current);
+    // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
+    markGroupMuted(id, muted);
+  }
+
   // Vista previa para quien todavía no es miembro del grupo, y para todo el mundo mientras el grupo descansa
   if (!isMember || info.resting) {
     return (
@@ -792,13 +799,17 @@ function GroupChatThread({ id }: { id: string }) {
           </div>
           )}
           <p className="small">Los mensajes de este grupo solo los ven sus miembros.</p>
-          {!info.isGeneral && (
+          {isMember && info.resting && (
+            <RestActions key={id} group={info} onMutedChange={changeMuted} onLeft={() => { setInfoTick((t) => t + 1); void refreshGroups("refresh"); }} />
+          )}
+          {/* Mientras descansa no hay nada para reportar: está vacío y el servidor no lo toma */}
+          {!info.isGeneral && !info.resting && (
             <button type="button" className="btn btn--small btn--ghost btn--dangertext" onClick={() => setReportingGroupId(info.id)}>
               Reportar este grupo
             </button>
           )}
         </div>
-        {reportingGroupId === id && (
+        {reportingGroupId === id && !info.resting && (
           <ReportDialog groupId={info.id} name={info.name} onClose={() => setReportingGroupId(null)} />
         )}
       </div>
@@ -817,11 +828,7 @@ function GroupChatThread({ id }: { id: string }) {
         <GroupActions
           key={id}
           group={info}
-          onMutedChange={(muted) => {
-            setInfo((current) => current?.id === id ? { ...current, muted } : current);
-            // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
-            markGroupMuted(id, muted);
-          }}
+          onMutedChange={changeMuted}
           onViewPhotos={info.photoPilot ? () => setViewingPhoto("todas") : undefined}
           onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
           onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
