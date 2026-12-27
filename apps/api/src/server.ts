@@ -27,6 +27,8 @@ import { appealRoutes } from "./routes/appeals.js";
 import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
+import { metricsRoutes } from "./routes/metrics.js";
+import { saveDailyMetrics } from "./metrics.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
 import { sweepParaYa } from "./paraYa.js";
@@ -106,6 +108,12 @@ if (leader) {
   await clearExpired();
   setInterval(clearExpired, EXPIRE_EVERY_MINUTES * 60_000).unref();
 
+  // Los números de la app: una vez por día, de madrugada (ver metrics.ts)
+  const metrics = () => saveDailyMetrics().then((saved) => saved && console.log("Números del día calculados"))
+    .catch((e) => console.error("saveDailyMetrics", e));
+  void metrics();
+  setInterval(metrics, 3_600_000).unref();
+
   // Fotos explícitas: en desarrollo y en las pruebas, el modelo corre acá. En producción, en su propio contenedor
   // (ver src/explicitWorker.ts y docs/DEPLOY.md). Nunca frena el arranque.
   const explicit = explicitMode();
@@ -161,6 +169,7 @@ app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
 app.route("/api", suggestionRoutes);
 app.route("/api", paraYaRoutes);
+app.route("/api", metricsRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)

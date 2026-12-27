@@ -1,6 +1,7 @@
 import {
   pgTable, varchar, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
+import type { MetricsData } from "@mortero/shared/metrics";
 import type { GroupMention } from "@mortero/shared/groupMentions";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
@@ -524,7 +525,7 @@ export const reaction = pgTable("reaction", {
  */
 export const staffPermission = pgTable("staff_permission", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  permission: text("permission").notNull(), // reports | sanctions | appeals
+  permission: text("permission").notNull(), // reports | sanctions | appeals… (ver staff.ts)
   grantedBy: text("granted_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.permission] })]);
@@ -637,3 +638,10 @@ export const paraYaPhoto = pgTable("para_ya_photo", {
   ai: text("ai"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("para_ya_photo_user_idx").on(t.userId)]);
+
+/** Números de la app, uno por día y siempre sumados: ni IDs ni nada de una persona (ver metrics.ts). */
+export const metricDaily = pgTable("metric_daily", {
+  day: date("day").primaryKey(), // la fecha de Argentina
+  data: jsonb("data").$type<MetricsData>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

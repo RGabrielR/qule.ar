@@ -1,0 +1,28 @@
+# Números de la app
+
+Para saber dónde se frena la gente, quiénes se quedan y quiénes no vuelven, sin seguir a nadie. Se ven en **Yo → Números de la app** con el permiso **Números**, que la administración general da desde Moderación → Equipo. Ese permiso no abre el panel de moderación.
+
+## Qué no se hace
+
+- No se registra qué pantallas abre cada persona ni se suma ninguna cookie o servicio de otra empresa.
+- No se guarda ningún ID: en `metric_daily` hay una fila por día, solo con totales.
+- No se lee el texto de los mensajes. Solo se cuenta si hubo.
+- No se cruza con datos del perfil (estado serológico, edad, zona, posición). Si alguna vez hace falta, se charla antes en Discusiones.
+- Si un grupo tiene menos de 20 personas, su porcentaje no se muestra.
+
+## Cómo se calculan
+
+El proceso líder los calcula una vez por día, entre las 5 y las 10 de la mañana de Argentina (`apps/api/src/metrics.ts`). La consulta se corta sola a los 60 segundos y no usa procesos en paralelo; si falla, prueba de nuevo a la hora. Abrir la página solo lee la última fila.
+
+| Sección | Qué mira |
+|---|---|
+| Dónde se frenan | Cuentas creadas hace entre 1 y 5 semanas: qué hicieron en su primera semana. |
+| Quiénes se quedan | Cuentas de las últimas 12 semanas con al menos 14 días: cuántas entraron después del día 7, según lo que hicieron en la primera semana. |
+| Quiénes no volvieron | De esas mismas, las que no entran hace más de 14 días. |
+| Semana por semana | Cuántas entraron pasados 1, 7 y 30 días. Se espera una semana de más para que las cuentas más nuevas no parezcan irse solo por ser nuevas (1 día: hasta 6 días de más). |
+
+## Con cuidado al leerlos
+
+- Que quienes suben una foto se queden más **no prueba** que la foto sea la causa. Sirve para elegir qué probar.
+- Las cuentas borradas no aparecen, así que la gente que se va está contada de menos.
+- "Entró" es la última conexión en vivo. Una foto o un grupo que la persona ya sacó no se cuenta.
