@@ -21,6 +21,19 @@ El proceso líder los calcula una vez por día, entre las 5 y las 10 de la maña
 | Quiénes no volvieron | De esas mismas, las que no entran hace más de 14 días. |
 | Semana por semana | Cuántas entraron pasados 1, 7 y 30 días. Se espera una semana de más para que las cuentas más nuevas no parezcan irse solo por ser nuevas (1 día: hasta 6 días de más). |
 
+## Con qué tropiezan
+
+`apps/api/src/trips.ts` cuenta, por día y por ruta (`POST /users/:id/toques`, sin el ID), cuántas veces hubo:
+
+- **fallas:** errores nuestros (500 o más);
+- **demoras:** más de 3 segundos en contestar, sin contar las subidas, que dependen del internet de cada persona;
+- **límites:** la persona tocó un tope (429, ver `ratelimit.ts`);
+- **rechazos:** el resto de los 4xx. No se cuenta la falta de sesión, y pueden estar bien (una contraseña equivocada).
+
+Son **veces, no personas**: alguien que reintenta diez veces suma diez. Lo de moderación no se cuenta. Cada proceso cuenta en memoria y suma en la base (`trip_daily`) cada 5 minutos y al apagarse. Se borra a los 90 días.
+
+**Qué no ve:** los errores que pasan solo en el teléfono, los pedidos que no llegan al servidor (sin señal, o cortados por Cloudflare), los errores al volver de Google (son una redirección) y los de la conexión en vivo.
+
 ## Con cuidado al leerlos
 
 - Que quienes suben una foto se queden más **no prueba** que la foto sea la causa. Sirve para elegir qué probar.

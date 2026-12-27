@@ -22,3 +22,6 @@ export type MetricsData = {
 };
 
 export type MetricsResponse = { day: string; data: MetricsData; previous: { day: string; active: ActivePeople } | null } | { day: null };
+
+/** Una acción de la app y cuántas veces (no personas) tuvo problemas. Ver apps/api/src/trips.ts. */
+export type Trip = { route: string; total: number; rejected: number; limited: number; failed: number; slow: number };

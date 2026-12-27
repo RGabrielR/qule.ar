@@ -29,6 +29,7 @@ import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
 import { metricsRoutes } from "./routes/metrics.js";
 import { saveDailyMetrics } from "./metrics.js";
+import { countTrips, FLUSH_MS, flushTrips, sweepTrips } from "./trips.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
 import { sweepParaYa } from "./paraYa.js";
@@ -109,6 +110,9 @@ if (leader) {
   setInterval(clearExpired, EXPIRE_EVERY_MINUTES * 60_000).unref();
 
   // Los números de la app: una vez por día, de madrugada (ver metrics.ts)
+  const oldTrips = () => sweepTrips().catch((e) => console.error("sweepTrips", e));
+  void oldTrips();
+  setInterval(oldTrips, 24 * 3_600_000).unref();
   const metrics = () => saveDailyMetrics().then((saved) => saved && console.log("Números del día calculados"))
     .catch((e) => console.error("saveDailyMetrics", e));
   void metrics();
@@ -133,6 +137,9 @@ if (leader) {
   }
 }
 
+// Cada proceso suma lo que contó (ver trips.ts)
+setInterval(() => flushTrips().catch((e) => console.error("flushTrips", e)), FLUSH_MS).unref();
+
 // Listas de sitios de phishing para los links de los chats: el líder las baja, todos las leen (ver linkSafety.ts)
 startLinkLists(leader);
 
@@ -153,6 +160,8 @@ app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(i
 // Si entran por otra dirección (www, el túnel provisorio viejo) o por http, van al dominio principal con https (ver security.ts)
 app.use("*", canonicalRedirect(env.APP_URL));
 
+// Va primero, para contar también lo que corta el tope de tamaño (ver trips.ts)
+app.use("/api/*", countTrips);
 app.use("/api/*", limitApiBody);
 app.use("/api/auth/sign-in/social", logGoogleLogin);
 app.use("/api/auth/callback/google", logGoogleLogin);
@@ -214,6 +223,7 @@ async function shutdown(signal: string) {
   const force = setTimeout(() => process.exit(1), 5_000);
   force.unref();
   (server as HttpServer).close();
+  await flushTrips().catch((e) => console.error("flushTrips", e));
   await closeDb().catch((e) => console.error("closeDb", e));
   process.exit(0);
 }

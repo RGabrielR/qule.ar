@@ -1,4 +1,4 @@
-import type { MetricsResponse } from "@mortero/shared/metrics";
+import type { MetricsResponse, Trip } from "@mortero/shared/metrics";
 import { expect, test } from "@playwright/test";
 import { createAccount, signIn } from "./fixtures";
 
@@ -33,6 +33,12 @@ const numbers: MetricsResponse = {
   },
 };
 
+const trips: Trip[] = [
+  { route: "POST /me/photos", total: 5200, rejected: 310, limited: 12, failed: 41, slow: 0 },
+  { route: "POST /users/:id/toques", total: 8000, rejected: 0, limited: 640, failed: 0, slow: 0 },
+  { route: "PUT /groups/:id/polls/:mid/vote", total: 900, rejected: 4, limited: 0, failed: 0, slow: 2 },
+];
+
 for (const theme of ["oscuro", "penumbra"]) {
   test(`Números de la app: con el permiso se ven los totales, sin entrar a moderación (${theme}, 375 px)`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -46,6 +52,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(page.getByRole("link", { name: "Sugerencias y errores" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Números de la app" })).toHaveCount(0);
     expect((await page.request.get("/api/metrics")).status()).toBe(403);
+    expect((await page.request.get("/api/metrics/trips")).status()).toBe(403);
     await page.goto("/yo/numeros");
     await expect(page).toHaveURL(/\/cerca$/);
 
@@ -55,6 +62,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     });
     let response: MetricsResponse = { day: null };
     await page.route((url) => url.pathname === "/api/metrics", (route) => route.fulfill({ json: response }));
+    await page.route((url) => url.pathname === "/api/metrics/trips", (route) => route.fulfill({ json: trips }));
     await page.goto("/yo");
     await expect(page.getByRole("link", { name: "Moderación" })).toHaveCount(0);
     await page.getByRole("link", { name: "Números de la app" }).click();
@@ -66,6 +74,9 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(funnel.getByRole("listitem").filter({ hasText: "Subió una foto" })).toContainText("55%");
     await expect(page.getByRole("region", { name: "Quiénes se quedan" }).getByText("Muy pocas personas para mostrarlo")).toHaveCount(1);
     await expect(page.getByRole("region", { name: "Quiénes no volvieron" }).getByRole("listitem").filter({ hasText: "nadie les contestó" })).toContainText("35%");
+    const tripList = page.getByRole("region", { name: "Con qué tropiezan" }).getByRole("listitem");
+    await expect(tripList.filter({ hasText: "Subir una foto" })).toContainText("41 fallaron · 12 frenadas por un límite · 310 rechazadas");
+    await expect(tripList.filter({ hasText: "PUT /groups/:id/polls/:mid/vote" })).toContainText("2 tardaron");
     await expect(page.getByRole("row", { name: /14 nov/ })).toContainText("20%");
     // Nada se sale de la pantalla
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

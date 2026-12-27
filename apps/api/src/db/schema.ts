@@ -645,3 +645,14 @@ export const metricDaily = pgTable("metric_daily", {
   data: jsonb("data").$type<MetricsData>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Cuántas veces por día cada parte de la app rechazó, frenó, falló o tardó. Sin quién ni ningún ID (ver trips.ts). */
+export const tripDaily = pgTable("trip_daily", {
+  day: date("day").notNull(),
+  route: text("route").notNull(), // "POST /users/:id/toques"
+  total: integer("total").notNull(),
+  rejected: integer("rejected").notNull(),
+  limited: integer("limited").notNull(),
+  failed: integer("failed").notNull(),
+  slow: integer("slow").notNull(),
+}, (t) => [primaryKey({ columns: [t.day, t.route] })]);

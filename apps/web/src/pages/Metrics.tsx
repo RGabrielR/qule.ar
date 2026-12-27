@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { BackIcon } from "../components/Icons";
 import { number, percent, ShareBar } from "../features/metrics/ShareBar";
+import { Trips } from "../features/metrics/Trips";
 import { useSectionBack } from "../useSectionBack";
 
 const FUNNEL_LABELS: Record<MetricsData["funnel"][number]["step"], string> = {
@@ -49,7 +50,10 @@ export function Metrics() {
         ) : !result ? (
           <div className="empty"><p className="muted" role="status">Cargando…</p></div>
         ) : result.day === null ? (
-          <div className="empty"><p className="muted">Todavía no hay números. Se calculan una vez por día, a la madrugada.</p></div>
+          <>
+            <div className="empty"><p className="muted">Todavía no hay números. Se calculan una vez por día, a la madrugada.</p></div>
+            <div className="metrics"><Trips /></div>
+          </>
         ) : <Numbers {...result} />}
       </div>
     </div>
@@ -109,6 +113,8 @@ function Numbers({ day, data, previous }: Extract<MetricsResponse, { day: string
             <ShareBar label="Tuvieron una charla de ida y vuelta" share={left.talked} />
           </ul>
         </section>
+
+        <Trips />
 
         <section className="rcard" aria-labelledby="metrics-weeks">
           <h2 id="metrics-weeks" className="metrics__title">Semana por semana</h2>
