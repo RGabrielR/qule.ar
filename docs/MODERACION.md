@@ -255,9 +255,16 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 | Permiso | Qué permite |
 |---|---|
 | Reportes | Ver los reportes, descartarlos y borrar el mensaje reportado. Suspender hasta 3 días ante un reporte abierto y, si es por menor de edad, de forma preventiva (ver abajo) |
-| Suspensiones | Suspender y reactivar cuentas |
+| Suspensiones | Suspender y reactivar cuentas (salvo las que reportó la misma persona, ver abajo) |
 | Revisiones | Responder los pedidos de revisión de suspensiones (mantener o levantar) |
 | Verificar fotos | Comparar capturas con fotos de los álbumes privados de las cuentas vinculadas a un reporte. También requiere Reportes |
+
+**Quien reporta no decide** (discusión #523). Si reportaste a alguien, la medida la toma otra persona del equipo, tengas los permisos que tengas:
+
+- Para suspender hace falta un reporte abierto de otra persona. Descartar antes el propio no alcanza.
+- **La excepción es un posible menor:** podés suspender en el momento, para no dejar la cuenta activa. Queda como preventiva y la revisa otra persona. Hasta que la mantenga, lo público no se borra: se guarda la prueba y la cuenta queda afuera.
+- Los pedidos de revisión de esa cuenta los responde otra persona, si hay alguien más con el permiso Revisiones.
+- A la administración general esto no la frena, para que siempre haya quien pueda actuar.
 
 **Suspensiones cortas.** Quien tiene el permiso Reportes, sin Suspensiones, puede suspender una cuenta por horas o por hasta **3 días**. Sirve para frenar a alguien en el momento, por ejemplo ante insultos o acoso en un grupo. La cuenta vuelve sola al vencer el plazo y conserva su contenido.
 
@@ -266,7 +273,7 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 - No se puede suspender así a nadie del equipo, ni con un reporte abierto por menor de edad: ahí va la preventiva.
 - Queda en el Registro con el plazo, y la persona puede pedir una revisión como siempre.
 
-**Suspensión preventiva por menor de edad.** Con un reporte abierto por "menor de edad" y indicios suficientes, quien tiene solo el permiso Reportes puede suspender la cuenta en el momento, sin esperar a alguien con Suspensiones. Le llega un aviso a quienes tienen Suspensiones (a la administración general, siempre) y la cuenta aparece en Suspendidas como "Preventiva, falta revisarla": otra persona la **mantiene** o **reactiva la cuenta**. Quien la hizo no la puede confirmar. Alcanza cualquier reporte por menor de edad, aunque venga de una cuenta cuyos reportes no cuentan (ver "Reportes de mala fe"). Igual que cualquier suspensión, la persona puede pedir una revisión.
+**Suspensión preventiva por menor de edad.** Con un reporte abierto por "menor de edad" y indicios suficientes, quien tiene solo el permiso Reportes puede suspender la cuenta en el momento, sin esperar a alguien con Suspensiones. Le llega un aviso a quienes tienen Suspensiones (a la administración general, siempre) y la cuenta aparece en Suspendidas como "Preventiva, falta revisarla": otra persona la **mantiene** o **reactiva la cuenta**. Quien la hizo no la puede confirmar. Si además era quien la había reportado, lo público se borra recién cuando otra persona la mantiene. Alcanza cualquier reporte por menor de edad, aunque venga de una cuenta cuyos reportes no cuentan (ver "Reportes de mala fe"). Igual que cualquier suspensión, la persona puede pedir una revisión.
 
 **Ritmo del general.** La administración general elige cuántos mensajes puede mandar cada persona cada 2 minutos en el chat general (de 1 a 6), desde los detalles del General. Vale en el momento y queda en el Registro.
 
@@ -278,7 +285,7 @@ Cada acción (descartar, borrar un mensaje, suspender, reactivar, responder una 
 
 Quien está suspendido ve el motivo al entrar y puede **pedir una revisión** desde la app, en privado. Un pedido por suspensión, y puede sumar algo más una sola vez mientras no haya respuesta. Le llega un mail avisando la suspensión (sin el motivo) y otro cuando hay respuesta.
 
-- Lo revisa alguien con el permiso **Revisiones**. Quien suspendió no puede resolverlo si hay otra persona con ese permiso; si no hay nadie más, puede, y queda registrado.
+- Lo revisa alguien con el permiso **Revisiones**. Quien suspendió no puede resolverlo si hay otra persona con ese permiso; si no hay nadie más, puede, y queda registrado. Tampoco lo resuelve quien había reportado a la cuenta.
 - El panel muestra el motivo, lo que escribió la persona y los reportes que terminaron en la medida, **sin decir quién reportó**.
 - La respuesta es obligatoria y la persona la lee en la app. Si se levanta, la cuenta vuelve a funcionar enseguida.
 

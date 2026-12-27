@@ -656,11 +656,24 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
   const mine = await accessFor(admin);
   // Con el permiso Reportes: sin plazo es la preventiva; con plazo, una suspensión corta
   const full = mine.includes("sanctions");
-  const preventive = !full && !duration;
+  // Quien reporta no decide, tampoco con el permiso Suspensiones: hace falta un reporte abierto de otra persona. Los
+  // propios que ya resolvió quien modera cuentan igual, para que no alcance con descartarlos antes. La administración
+  // general puede siempre. Ante un posible menor se suspende igual, pero lo borrado espera a que otra persona la revise.
+  const about = mine.includes("owner") ? [] : await db.select({ reporterId: report.reporterId, reason: report.reason, status: report.status }).from(report)
+    .where(and(eq(report.targetUserId, target), or(eq(report.status, "open"), and(eq(report.reporterId, admin.id), eq(report.resolvedBy, admin.id)))));
+  const openAbout = about.filter((r) => r.status === "open");
+  const isMinor = (r: { reason: string }) => (MINOR_REASONS as readonly string[]).includes(r.reason);
+  const others = openAbout.filter((r) => r.reporterId !== admin.id);
+  const own = about.some((r) => r.reporterId === admin.id);
+  const ownMinor = openAbout.some((r) => r.reporterId === admin.id && isMinor(r)) && !(full ? others.length : others.some(isMinor));
+  if (full && own && !others.length && !ownMinor) {
+    throw new HTTPException(403, { message: "A esta cuenta la reportaste vos: la tiene que revisar otra persona del equipo" });
+  }
+  const preventive = !duration && (!full || ownMinor);
   if (!full && duration && !isShortSuspension(duration)) {
     throw new HTTPException(403, { message: `Con el permiso Reportes podés suspender hasta ${SHORT_SUSPENSION_DAYS} días. Si hace falta más, dejá el reporte abierto para alguien con el permiso Suspensiones` });
   }
-  if (preventive) {
+  if (preventive && !full) {
     const [minor] = await db.select({ id: report.id }).from(report)
       .where(and(eq(report.targetUserId, target), eq(report.status, "open"), inArray(report.reason, [...MINOR_REASONS]))).limit(1);
     if (!minor) throw new HTTPException(403, { message: "Con el permiso Reportes, sin plazo solo podés suspender ante un reporte abierto que involucre a menores" });
@@ -718,8 +731,9 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
   const reportReference = photoReportId ? ` · Reporte ${photoReportId}` : "";
   const result = suspendedUntil
     ? `Duración: ${hours} · Vence el ${suspendedUntil.toISOString()}`
-    : await purgeSuspendedContent(target).then(({ groupMessages, files }) =>
-      `Se borraron ${groupMessages} mensajes en grupos y ${files} archivos`);
+    : ownMinor ? "Lo público se borra cuando otra persona la mantenga"
+      : await purgeSuspendedContent(target).then(({ groupMessages, files }) =>
+        `Se borraron ${groupMessages} mensajes en grupos y ${files} archivos`);
   await logAction(admin.id, preventive ? PREVENTIVE : SUSPENDED, target, `${reason}${reportReference} · ${result}`);
   if (preventive) {
     await notifyStaff(
@@ -775,10 +789,11 @@ adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions
   const kind = p?.at ? (await pendingReview([target])).get(target) : undefined;
   if (!kind) throw new HTTPException(409, { message: "No hay una suspensión para revisar" });
   if (p.by === me.id) throw new HTTPException(403, { message: "Esta suspensión la hiciste vos: la tiene que revisar otra persona del equipo" });
-  // La automática no borró lo público (podía ser un ataque): se borra ahora que una persona la mantiene
-  const purged = kind === "automatic" ? await purgeSuspendedContent(target) : null;
+  // La automática no borró lo público (podía ser un ataque), y la que hizo quien había reportado tampoco: se borra ahora
+  // que otra persona la mantiene. Si ya se había borrado, no queda nada por borrar.
+  const purged = await purgeSuspendedContent(target);
   await logAction(me.id, CONFIRMED, target,
-    purged ? `Se borraron ${purged.groupMessages} mensajes en grupos y ${purged.files} archivos` : null);
+    purged.groupMessages || purged.files ? `Se borraron ${purged.groupMessages} mensajes en grupos y ${purged.files} archivos` : null);
   return c.json({ ok: true });
 });
 
@@ -804,6 +819,17 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
 
 // ---------- Pedidos de revisión de suspensiones ----------
 
+/**
+ * De estas cuentas, a cuáles reportó quien mira y ese reporte terminó en una medida: su revisión la resuelve otra
+ * persona. Solo se le dice a quien reportó. A la administración general no la frena.
+ */
+async function reportedBy(me: StaffUser, ids: string[]): Promise<Set<string>> {
+  if (!ids.length || (await accessFor(me)).includes("owner")) return new Set();
+  const rows = await db.selectDistinct({ id: report.targetUserId }).from(report)
+    .where(and(inArray(report.targetUserId, ids), eq(report.reporterId, me.id), eq(report.status, "actioned")));
+  return new Set(rows.flatMap((r) => r.id ?? []));
+}
+
 /** Pedidos de revisión, con el contexto mínimo: el motivo y los reportes que terminaron en la suspensión. */
 adminRoutes.get("/admin/appeals", requireAccess("appeals"), async (c) => {
   const me = c.get("user");
@@ -817,6 +843,7 @@ adminRoutes.get("/admin/appeals", requireAccess("appeals"), async (c) => {
     id: profile.userId, at: profile.suspendedAt, until: profile.suspendedUntil,
   }).from(profile).where(inArray(profile.userId, rows.map((row) => row.userId))) : [];
   const suspensions = new Map(profiles.map((row) => [row.id, row]));
+  const reportedByMe = await reportedBy(me, rows.map((a) => a.userId));
   const othersCanReview = (await staffIdsWith("appeals")).some((id) => id !== me.id);
   const out = [];
   for (const a of rows) {
@@ -837,6 +864,8 @@ adminRoutes.get("/admin/appeals", requireAccess("appeals"), async (c) => {
       suspensionMatches: matches,
       // Si la suspendiste vos y hay otra persona con el permiso Revisiones, la tiene que revisar ella
       suspendedByMe: a.suspendedBy === me.id,
+      // Lo mismo si la reportaste vos
+      reportedByMe: reportedByMe.has(a.userId),
       othersCanReview,
       body: a.body,
       extra: a.extra,
@@ -863,14 +892,17 @@ adminRoutes.post("/admin/appeals/:id/resolve", requireAccess("appeals"), async (
   if (a.suspendedBy === me.id && (await staffIdsWith("appeals")).some((id) => id !== me.id)) {
     throw new HTTPException(403, { message: "Esta suspensión la hiciste vos: la tiene que revisar otra persona del equipo" });
   }
+  if ((await reportedBy(me, [a.userId])).has(a.userId) && (await staffIdsWith("appeals")).some((id) => id !== me.id)) {
+    throw new HTTPException(403, { message: "A esta cuenta la reportaste vos: la tiene que revisar otra persona del equipo" });
+  }
   await db.update(appeal)
     .set({ status: decision === "lift" ? "lifted" : "upheld", response, reviewedBy: me.id, reviewedAt: new Date() })
     .where(eq(appeal.id, a.id));
-  // Si era una suspensión automática sin revisar, mantenerla también borra lo público (ver confirm-suspension)
+  // Si nadie la había revisado todavía, mantenerla también borra lo público (ver confirm-suspension)
   if (decision === "uphold") {
     const [same] = await db.select({ id: profile.userId }).from(profile)
       .where(and(eq(profile.userId, a.userId), eq(profile.suspendedAt, a.suspendedAt), activeSuspension()));
-    if (same && (await pendingReview([a.userId])).get(a.userId) === "automatic") await purgeSuspendedContent(a.userId);
+    if (same && (await pendingReview([a.userId])).has(a.userId)) await purgeSuspendedContent(a.userId);
   }
   if (decision === "lift") {
     // Solo si sigue siendo la misma suspensión

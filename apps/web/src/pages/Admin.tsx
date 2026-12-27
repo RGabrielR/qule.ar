@@ -44,7 +44,9 @@ type AdminAppeal = {
   suspendedUntil: string | null;
   suspensionMatches: boolean;
   suspendedByMe: boolean;
-  /** Hay otra persona con el permiso Revisiones: si la suspendiste vos, la revisa ella. */
+  /** La reportaste vos: también la revisa otra persona, si hay. */
+  reportedByMe: boolean;
+  /** Hay otra persona con el permiso Revisiones: si la suspendiste o la reportaste vos, la revisa ella. */
   othersCanReview: boolean;
   body: string;
   extra: string | null;
@@ -244,7 +246,7 @@ export function Admin() {
                 {s.reason && <p className="rcard__details">{s.reason}</p>}
                 {s.preventive && (
                   <p className="small">
-                    <b>Preventiva, falta revisarla.</b> La hizo alguien con el permiso Reportes por un caso que involucra a menores.
+                    <b>Preventiva, falta revisarla.</b> Fue por un caso que involucra a menores.
                     {s.suspendedByMe ? " La hiciste vos, así que la revisa otra persona del equipo." : " Mantenela o reactivá la cuenta."}
                   </p>
                 )}
@@ -337,8 +339,8 @@ export function Admin() {
                   </blockquote>
                   {a.status === "open" ? (
                     <>
-                      {a.suspendedByMe && a.othersCanReview ? (
-                        <p className="small appeal__warn">Esta suspensión la hiciste vos, así que la revisa otra persona del equipo.</p>
+                      {(a.suspendedByMe || a.reportedByMe) && a.othersCanReview ? (
+                        <p className="small appeal__warn">{a.suspendedByMe ? "Esta suspensión la hiciste vos" : "A esta cuenta la reportaste vos"}, así que la revisa otra persona del equipo.</p>
                       ) : (
                         <>
                           {a.suspendedByMe && (
