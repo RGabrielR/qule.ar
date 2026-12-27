@@ -10,7 +10,7 @@ import { UserName } from "../components/UserName";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
-import { LOCATION_EVENT, shareLocation } from "../location";
+import { LOCATION_EVENT, shareLocation, type LocationEvent } from "../location";
 import { BODY_TYPES, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../options";
 import { DialogFocus } from "../components/DialogFocus";
 import { useSheetExit } from "../components/useSheetExit";
@@ -27,6 +27,7 @@ import { AiChip } from "../features/photos/AiChip";
 import { DistanceSlider, type DistanceAvailability } from "../features/distance/DistanceSlider";
 
 import { EMPTY, loadFilters, saveFilters, type Filters } from "../features/nearby/filters";
+import { dropFromSavedGrid, forgetSavedGrid, loadSavedGrid, saveGrid } from "../features/nearby/savedGrid";
 
 export { EMPTY, type Filters };
 
@@ -77,6 +78,9 @@ type NearbyPosition = { userId: string; query: string; top: number; count: numbe
 // Guarda las posiciones recientes por entrada del historial, sin guardar los perfiles.
 const positions = new Map<string, NearbyPosition>();
 const POSITION_LIMIT = 20;
+// Dónde quedó la grilla la última vez, para volver ahí al tocar Gente desde otra pestaña (es otra entrada del historial).
+// Solo se usa con la grilla guardada: así no se piden más personas que antes.
+let lastPosition: NearbyPosition | undefined;
 
 // Lo último que mostró la grilla. Al volver a la pestaña aparece al instante, sin esqueleto ni la entrada completa,
 // y se revalida por detrás: solo las personas nuevas entran animadas (como en las apps nativas).
@@ -86,6 +90,20 @@ let gridCache: GridCache | null = null;
 // pestaña), no se vuelve a pedir: casi siempre sería la misma, y reacomodarla se ve como una recarga.
 let gridFetchedAt = 0;
 const FRESH_MS = 2 * 60_000;
+/** Al bloquear a alguien, sale de la grilla que se muestra al volver, sin esperar a pedirla de nuevo. */
+export function dropFromGrid(personId: string) {
+  dropFromSavedGrid(personId);
+  const people = gridCache?.people.filter((p) => p.id !== personId);
+  gridCache = gridCache && people?.length ? { ...gridCache, people } : null;
+  gridFetchedAt = 0;
+}
+
+/** Al cambiar la privacidad (tapar fotos, esconder la distancia) o borrar la ubicación, lo de antes ya no sirve. */
+export function resetGrid() {
+  forgetSavedGrid();
+  gridCache = null;
+  gridFetchedAt = 0;
+}
 // Fotos que ya estaban en la grilla guardada: se piden y se decodifican junto con la ficha, sin esperar a saber si
 // están en pantalla (lazy) ni dibujarse un instante después (en iPhone, eso dejaba las fichas vacías al volver)
 const CACHED_PHOTO = { loading: "eager", decoding: "sync" } as const;
@@ -115,7 +133,14 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const entry = filtersEntry ?? location.key;
   const userId = me?.user.id;
   const [filters, setFilters] = useState<Filters>(loadFilters);
-  const [cached] = useState(() => (gridCache && gridCache.userId === userId && gridCache.query === gridQuery(filters, view) ? gridCache : null));
+  const hideExplicit = Boolean(me?.profile?.hideExplicit);
+  const [cached] = useState((): GridCache | null => {
+    const query = gridQuery(filters, view);
+    if (gridCache) return gridCache.userId === userId && gridCache.query === query ? gridCache : null;
+    // Recién se abre la app: lo último que se vio, guardado en el dispositivo, mientras llega la grilla de ahora
+    const people = userId && view === "todos" ? loadSavedGrid({ userId, query, hideExplicit }) : null;
+    return userId && people ? { userId, query, people, nextOffset: null } : null;
+  });
   const [people, setPeople] = useState<NearbyPerson[]>(() => cached?.people ?? []);
   // Las fotos de lo que ya estaba guardado se muestran directo, sin ocultarse hasta cargar ni fundido
   const [cachedIds] = useState(() => new Set(cached?.people.map((p) => p.id)));
@@ -137,7 +162,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   // Al volver de un perfil, la grilla vuelve a la misma posición (y carga las páginas que hagan falta)
   const [returnPosition] = useState(() => {
     const previousEntry = typeof state?.nearbyEntry === "string" ? state.nearbyEntry : entry;
-    const saved = positions.get(entry) ?? positions.get(previousEntry);
+    const saved = positions.get(entry) ?? positions.get(previousEntry) ?? (cached ? lastPosition : undefined);
     if (!saved || saved.userId !== userId || saved.query !== gridQuery(filters, view)) return undefined;
     // Si desde el perfil pasaste a personas de páginas que la grilla no había cargado, se cargan también.
     const list = getGridList(positions.has(entry) ? entry : previousEntry, userId);
@@ -153,6 +178,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const visible = useRef<{ people: NearbyPerson[]; ready: boolean }>({ people: [], ready: false });
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
+  const hideExplicitRef = useRef(hideExplicit);
+  hideExplicitRef.current = hideExplicit;
 
   // El perfil usa esta lista para pasar al anterior o al siguiente, con el mismo orden y los mismos filtros.
   useLayoutEffect(() => {
@@ -176,7 +203,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       const { people, ready } = visible.current;
       if (page && userId && ready) {
         positions.delete(entry);
-        positions.set(entry, { userId, query: gridQuery(filtersRef.current, view), top: page.scrollTop, count: people.length });
+        lastPosition = { userId, query: gridQuery(filtersRef.current, view), top: page.scrollTop, count: people.length };
+        positions.set(entry, lastPosition);
         if (positions.size > POSITION_LIMIT) {
           const oldest = positions.keys().next().value;
           if (oldest !== undefined) positions.delete(oldest);
@@ -190,6 +218,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     const controller = new AbortController();
     requestRef.current = controller;
     const { signal } = controller;
+    // Con qué privacidad se pidió: si cambia mientras llega, lo guardado no se va a usar (ver savedGrid.ts)
+    const askedHiding = hideExplicitRef.current;
     const page = pageRef.current;
     const columns = page ? Number(getComputedStyle(page).getPropertyValue("--people-grid-columns")) || 1 : 1;
     const previous = offset ? visible.current.people : [];
@@ -224,6 +254,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       setPeople(loaded);
       setNextOffset(cursor);
       setPeopleQuery(gridQuery(f, view));
+      // Solo la pestaña con la que abre la app, y solo lo que acaba de llegar del servidor
+      if (!offset && view === "todos" && userId) saveGrid({ userId, query: gridQuery(f, view), hideExplicit: askedHiding }, loaded);
       if (releasedDistance > 0) setRefreshes((n) => n + 1);
       setStatus("ready");
     } catch {
@@ -236,7 +268,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
         setRefreshDistance(0);
       }
     }
-  }, [view]);
+  }, [view, userId]);
 
   const cancelPull = useCallback(() => {
     pull.current = null;
@@ -312,16 +344,17 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   }
 
   useEffect(() => {
-    // Cada vez que se manda una ubicación nueva (a mano o sola), la grilla se reordena.
+    // Si cambiaste de zona (o tocaste "Actualizar mi ubicación"), la grilla se reordena.
     // Si volvés de un perfil, carga tantas personas como había para poder volver a la misma posición.
     const onLocation = () => load(filtersRef.current, 0, 0, pendingRestore.current?.count ?? visible.current.people.length);
     // Con la grilla guardada y reciente (y con todas las personas que hacen falta para volver a la misma posición),
     // no se pide de nuevo. Una ubicación nueva o tirar para actualizar sí la renuevan.
     const fresh = cached && Date.now() - gridFetchedAt < FRESH_MS && (pendingRestore.current?.count ?? 0) <= cached.people.length;
     if (!fresh) onLocation();
-    window.addEventListener(LOCATION_EVENT, onLocation);
+    const onLocationSent = (event: Event) => { if ((event as LocationEvent).detail.reorders) void onLocation(); };
+    window.addEventListener(LOCATION_EVENT, onLocationSent);
     return () => {
-      window.removeEventListener(LOCATION_EVENT, onLocation);
+      window.removeEventListener(LOCATION_EVENT, onLocationSent);
       const current = requestRef.current;
       requestRef.current = null;
       current?.abort();

@@ -22,6 +22,7 @@ import { AiChip } from "../features/photos/AiChip";
 import { aiFieldsFor } from "../features/photos/aiOrigin";
 
 import { SocialUsernameFields } from "../features/profile/SocialUsernames";
+import { dropFromGrid } from "./Nearby";
 
 type Form = Omit<Profile, "birthdate" | "age">;
 
@@ -277,6 +278,7 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
     if (!confirm(`¿Bloquear a ${isolateText(g.name)}? Pierde el acceso a todos tus álbumes y no van a poder verse ni escribirse.`)) return;
     return changeMedia(async () => {
       await api("/blocks", { method: "POST", json: { userId: g.id } });
+      dropFromGrid(g.id);
       setGrants((x) => x.filter((y) => y.id !== g.id));
     });
   }
