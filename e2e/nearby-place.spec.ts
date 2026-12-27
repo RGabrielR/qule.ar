@@ -33,7 +33,8 @@ test("Gente vuelve al mismo lugar al cambiar de pestaña, y tocarla otra vez sub
     await expect(grid).toHaveCount(0);
     await gente.tap();
     await expect(grid).toBeVisible();
-    await expect.poll(top).toBe(900);
+    // Un píxel de más o de menos es del redondeo del navegador, y no se suma con cada vuelta
+    await expect.poll(async () => Math.abs(await top() - 900)).toBeLessThanOrEqual(1);
   }
   expect(asked.count).toBe(1);
 
