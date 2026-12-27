@@ -49,6 +49,8 @@ export function useLiveGroups(
     update: (data: MyGroup[] | null) => void;
   },
 ) {
+  // Las menciones sin ver del grupo que se abrió: se marcan leídas al entrar, y el chat puede estar bajando todavía
+  const openedMentions = useRef(new Map<string, string[]>());
   const openId = openGroupId(pathname);
   const visible = useVisible();
   const sent = useRef(new Map<string, { at: number; timer?: ReturnType<typeof setTimeout> }>());
@@ -85,6 +87,8 @@ export function useLiveGroups(
   useLayoutEffect(() => {
     if (!openUnread || !openId) return;
     const list = currentData.current;
+    const unseen = list?.find((g) => g.id === openId)?.mentions ?? [];
+    if (unseen.length) openedMentions.current.set(openId, [...new Set([...(openedMentions.current.get(openId) ?? []), ...unseen])]);
     if (list) update(list.map((g) => (g.id === openId ? { ...g, unread: false, mentions: [] } : g)));
     const state = sent.current.get(openId) ?? { at: 0 };
     sent.current.set(openId, state);
@@ -102,4 +106,6 @@ export function useLiveGroups(
   useEffect(() => () => {
     for (const state of sent.current.values()) clearTimeout(state.timer);
   }, []);
+
+  return openedMentions;
 }

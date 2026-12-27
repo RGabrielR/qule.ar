@@ -1,12 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
-import { Suspended } from "./pages/Suspended";
 import { Login } from "./pages/Login";
 import { NotifyBanner } from "./components/NotifyBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { TermsBanner } from "./components/TermsBanner";
-import { VerifyEmail } from "./pages/VerifyEmail";
 import { useHidePrivateMediaWhenAway } from "./features/photos/Watermark";
 import { Logo } from "./components/Logo";
 import { TAB_PATHS, useTabSwipe } from "./features/navigation/useTabSwipe";
@@ -15,15 +13,10 @@ import { useForgetPageIntent } from "./features/navigation/pageTransition";
 import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
 import { useChatViewport } from "./features/messages/useChatViewport";
-import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
-import { GroupChat } from "./pages/GroupChat";
 import { Groups } from "./pages/Groups";
 import { groupAuthPath, groupIdFromPath, groupIdFromSearch, groupPath } from "./features/groups/groupLink";
 import { Inbox } from "./pages/Inbox";
-import { Conversation } from "./pages/Conversation";
-import { ProfilePage } from "./pages/Profile";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
-import { ParaYa } from "./pages/ParaYa";
 import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
 import { Wordmark } from "./components/Wordmark";
 import { SplitView, ThreadWithAside } from "./features/desktop/SplitView";
@@ -37,6 +30,14 @@ import { useLocationSync } from "./location";
 import { lazyPage } from "./components/lazyPage";
 
 // Pantallas que bajan aparte: no hacen falta para entrar ni para Gente, Grupos, Mensajes y Yo.
+// El archivo que se baja al abrir tiene un tope (ver scripts/check-size.mjs).
+const GroupChat = lazyPage(() => import("./pages/GroupChat").then((m) => m.GroupChat));
+const Conversation = lazyPage(() => import("./pages/Conversation").then((m) => m.Conversation));
+const ProfilePage = lazyPage(() => import("./pages/Profile").then((m) => m.ProfilePage));
+const ParaYa = lazyPage(() => import("./pages/ParaYa").then((m) => m.ParaYa));
+const GroupMentionProfile = lazyPage(() => import("./features/groups/GroupMentionProfile").then((m) => m.GroupMentionProfile));
+const Suspended = lazyPage(() => import("./pages/Suspended").then((m) => m.Suspended));
+const VerifyEmail = lazyPage(() => import("./pages/VerifyEmail").then((m) => m.VerifyEmail));
 const Admin = lazyPage(() => import("./pages/Admin").then((m) => m.Admin));
 const Legal = lazyPage(() => import("./pages/Legal").then((m) => m.Legal));
 const Onboarding = lazyPage(() => import("./pages/Onboarding").then((m) => m.Onboarding));
@@ -57,6 +58,14 @@ const MyReport = lazyPage(() => import("./pages/MyReports").then((m) => m.MyRepo
 /** Las de todos los días se bajan un rato después de entrar, así al tocarlas abren al instante. */
 const EVERYDAY = [GroupInfo, EditProfile, Settings, GroupRequests, GroupInvitations, GroupEdit];
 const PRELOAD_AFTER_MS = 4000;
+/** Lo primero que se suele tocar: baja apenas se dibujó la pantalla de entrada. */
+const FIRST_TAPS = [ProfilePage, Conversation, GroupChat, ParaYa];
+const PRELOAD_FIRST_TAPS_MS = 300;
+
+// Si se entra directo a un chat o a un perfil (un aviso, un link), su pantalla baja a la vez que se pide la cuenta
+if (/^\/grupos\/[^/]+/.test(window.location.pathname)) GroupChat.preload();
+else if (/^\/mensajes\/[^/]+/.test(window.location.pathname)) Conversation.preload();
+else if (window.location.pathname.startsWith("/perfil/")) ProfilePage.preload();
 
 type MeState = { me: Me | null; loading: boolean; reload: () => Promise<void> };
 const MeContext = createContext<MeState>({ me: null, loading: true, reload: async () => {} });
@@ -227,8 +236,12 @@ function ShellContent() {
   useLocationSync(!!me?.profile?.hasLocation);
 
   useEffect(() => {
+    const first = setTimeout(() => FIRST_TAPS.forEach((page) => page.preload()), PRELOAD_FIRST_TAPS_MS);
     const timer = setTimeout(() => EVERYDAY.forEach((page) => page.preload()), PRELOAD_AFTER_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(first);
+      clearTimeout(timer);
+    };
   }, []);
 
   // Avisos en vivo de grupos. Los contadores y las listas comparten los mismos pedidos.

@@ -29,6 +29,8 @@ jobs:
         run: npm test
       - name: Build de la web
         run: npm run build
+      - name: Cuánto código se baja al abrir
+        run: npm run size
 
   # Que la imagen de producción se siga armando (el API importa la marca desde packages/)
   docker:

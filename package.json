@@ -21,7 +21,8 @@
     "lint:hidden": "node scripts/check-hidden-chars.mjs",
     "lint:legal": "node scripts/check-legal.mjs",
     "legal:hash": "node scripts/check-legal.mjs --write",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run size",
+    "size": "node scripts/check-size.mjs",
     "test:e2e": "playwright test",
     "pretest:e2e": "npm run build",
     "placas": "node scripts/placas/generar.mjs"
