@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import type { Media } from "../api";
 import { useMe } from "../App";
 import { albumCount, AlbumViewer } from "../components/AlbumViewer";
 import { EditIcon, EyeIcon, LockIcon, SettingsIcon, StarIcon } from "../components/Icons";
@@ -10,6 +11,7 @@ import { useTabTransition } from "../features/navigation/pageTransition";
 export function MyProfileOverview() {
   const { me } = useMe();
   const [viewingAlbum, setViewingAlbum] = useState<string | null>(null);
+  const [viewingPhotos, setViewingPhotos] = useState<{ items: Media[]; start: number } | null>(null);
   const enter = useTabTransition();
 
   if (!me?.profile) return null;
@@ -33,7 +35,8 @@ export function MyProfileOverview() {
       </header>
 
       <div className={`page__body ${enter}`}>
-      <ProfileCover photos={publicPhotos} photosAi={publicPhotosAi} displayName={profile.displayName} age={profile.showAge ? profile.age : null} />
+      <ProfileCover photos={publicPhotos} photosAi={publicPhotosAi} displayName={profile.displayName} age={profile.showAge ? profile.age : null}
+        onOpen={(items, start) => setViewingPhotos({ items, start })} />
 
       <div className="profile__body">
         <Link to="/yo/editar" className="btn btn--primary"><EditIcon /> Editar perfil</Link>
@@ -76,6 +79,7 @@ export function MyProfileOverview() {
       </div>
 
       {viewing && <AlbumViewer items={viewing.items} title={viewing.name} onClose={() => setViewingAlbum(null)} />}
+      {viewingPhotos && <AlbumViewer {...viewingPhotos} title="Fotos de perfil" onClose={() => setViewingPhotos(null)} />}
     </div>
   );
 }
