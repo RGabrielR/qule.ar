@@ -136,6 +136,11 @@ export function TabDataProvider({ children, onUnauthorized, userId }: { children
     if (pathname === "/mensajes") loadConversations();
   }, [start, pathname, refreshGroups, loadConversations]);
 
+  // Este efecto corre después del de la pantalla. "/" es solo un paso: Gente se dibuja recién en /cerca
+  useEffect(() => {
+    if (pathname !== "/") start.shown();
+  }, [start, pathname]);
+
   useEffect(() => {
     refreshGroups();
     loadConversations();

@@ -29,6 +29,16 @@ for (const path of ["/", "/cerca"]) test(`al abrir ${path}, grupos, invitaciones
   expect(asked.filter((p) => LISTS.includes(p))).toEqual([]);
 });
 
+test("en un celular lento, la grilla también se pide primero", async ({ page, baseURL }) => {
+  await signIn(page, await createAccount(baseURL!, "Ana Lenta"));
+  const asked = await watch(page);
+  await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await page.goto("/");
+  await expect.poll(() => asked.includes("/api/start")).toBe(true);
+  expect(asked.indexOf("/api/nearby")).toBeGreaterThan(-1);
+  expect(asked.indexOf("/api/nearby")).toBeLessThan(asked.indexOf("/api/start"));
+});
+
 test("sin conexión en vivo, los datos de la apertura llegan igual", async ({ page, baseURL }) => {
   await signIn(page, await createAccount(baseURL!, "Ana Sin Vivo"));
   await page.route("**/socket.io/**", (route) => route.abort());

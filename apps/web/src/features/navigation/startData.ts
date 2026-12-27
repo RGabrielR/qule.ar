@@ -12,12 +12,15 @@ const SOCKET_WAIT_MS = 2_500;
  * la primera vez; después (o si el pedido junto falla) cada lista se pide sola, como siempre.
  *
  * Si la pantalla de entrada no los necesita, se piden cuando ya está la conexión en vivo: así la pantalla va primero, y
- * no hace falta pedirlos de nuevo por si algo cambió entre el pedido y la conexión. `hurry` corta esa espera.
+ * no hace falta pedirlos de nuevo por si algo cambió entre el pedido y la conexión. `shown` avisa que la pantalla ya
+ * pidió lo suyo: en un celular lento, la conexión puede estar lista antes. `hurry` corta la espera.
  */
 export function createStartData(wait: boolean) {
   const taken = new Set<StartPath>();
   let pending: Promise<Record<string, unknown>> | null = null;
   let hurry = () => {};
+  let shown = () => {};
+  const onScreen = new Promise<void>((resolve) => { shown = resolve; });
   const ready = wait
     ? new Promise<void>((resolve) => { hurry = resolve; })
     : Promise.resolve();
@@ -25,15 +28,14 @@ export function createStartData(wait: boolean) {
   function start() {
     if (wait) {
       const socket = getSocket();
-      if (socket.connected) hurry();
-      else {
-        const timer = setTimeout(hurry, SOCKET_WAIT_MS);
-        socket.once("connect", hurry);
-        void ready.then(() => {
-          clearTimeout(timer);
-          socket.off("connect", hurry);
-        });
-      }
+      const connected = () => { void onScreen.then(hurry); };
+      const timer = setTimeout(hurry, SOCKET_WAIT_MS);
+      if (socket.connected) connected();
+      else socket.once("connect", connected);
+      void ready.then(() => {
+        clearTimeout(timer);
+        socket.off("connect", connected);
+      });
     }
     return ready.then(() => api<Record<string, unknown>>("/start", { cache: "no-store" }));
   }
@@ -52,6 +54,7 @@ export function createStartData(wait: boolean) {
       }
     },
     hurry: () => hurry(),
+    shown: () => shown(),
   };
 }
 
