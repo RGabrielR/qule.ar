@@ -396,7 +396,7 @@ export const groupMessage = pgTable("group_message", {
   audioKey: text("audio_key"),
   audioSeconds: integer("audio_seconds"),
   audioHiddenAt: timestamp("audio_hidden_at", { withTimezone: true }),
-  // Mensaje citado al responder (del mismo grupo)
+  // Mensaje citado al responder (del mismo grupo), o la consigna: "consigna:<id>" (ver nightPrompts en packages/shared)
   replyToId: text("reply_to_id"),
   status: text("status").notNull(), // queued | published | cancelled | deleted
   scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
@@ -494,6 +494,8 @@ export const directMessage = pgTable("direct_message", {
 export const REACTIONS = ["hola", "fuego", "rayo", "lengua", "ojitos", "ganas", "durazno", "corazon", "enamorado"] as const;
 /** A los mensajes también se les puede reaccionar con risa (no es un toque). */
 export const MESSAGE_REACTIONS = [...REACTIONS, "risa"] as const;
+/** Las de Año Nuevo: la app las ofrece solo el 31/12 y el 1/1, y solo para mensajes. Se aceptan siempre, para poder sacarlas después. */
+export const NEW_YEAR_REACTIONS = ["brindis", "destape", "fuegos", "doce"] as const;
 /** Ya no se ofrecen (votación #346), pero siguen en mensajes y toques viejos: se aceptan para poder sacarlas. */
 export const RETIRED_REACTIONS = ["chispa", "gotas"] as const;
 

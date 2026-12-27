@@ -1,29 +1,42 @@
-import { MESSAGE_REACTIONS, REACTIONS, reactionLabel, reactionSrc, type ReactionSummary } from "../reactions";
+import { isNewYear } from "../features/awareness/christmas";
+import { MESSAGE_REACTIONS, NEW_YEAR_REACTIONS, REACTIONS, reactionLabel, reactionParts, reactionSrc, type ReactionSummary } from "../reactions";
 
 export function ReactionIcon({ kind, size = 20 }: { kind: string; size?: number }) {
+  const parts = reactionParts(kind);
+  if (parts) {
+    return (
+      <span className={`reaction-icon reaction-icon--parts reaction-icon--${kind}`}>
+        {parts.map((part) => (
+          <img key={part} src={`${reactionSrc(kind)}#${part}`} alt="" width={size} height={size} className={`reaction-part reaction-part--${part}`} draggable={false} />
+        ))}
+      </span>
+    );
+  }
   return <img src={reactionSrc(kind)} alt="" width={size} height={size} className="reaction-icon" draggable={false} />;
 }
 
 /**
  * Reacciones para elegir. `current` queda marcada (tocarla de nuevo la saca).
- * Con `toque`, solo las que se mandan como toque (sin la risa).
+ * Con `toque`, solo las que se mandan como toque (sin la risa ni las de Año Nuevo).
  */
 export function ReactionPicker({ current, onPick, label = "Reaccionar", toque = false }: { current?: string | null; onPick: (kind: string) => void; label?: string; toque?: boolean }) {
+  const option = (r: { kind: string; label: string }) => (
+    <button
+      key={r.kind}
+      type="button"
+      className={`reaction-picker__btn ${current === r.kind ? "reaction-picker__btn--on" : ""}`}
+      onClick={() => onPick(r.kind)}
+      aria-label={r.label}
+      aria-pressed={current === r.kind}
+      title={r.label}
+    >
+      <ReactionIcon kind={r.kind} size={28} />
+    </button>
+  );
   return (
     <div className="reaction-picker" role="group" aria-label={label}>
-      {(toque ? REACTIONS : MESSAGE_REACTIONS).map((r) => (
-        <button
-          key={r.kind}
-          type="button"
-          className={`reaction-picker__btn ${current === r.kind ? "reaction-picker__btn--on" : ""}`}
-          onClick={() => onPick(r.kind)}
-          aria-label={r.label}
-          aria-pressed={current === r.kind}
-          title={r.label}
-        >
-          <ReactionIcon kind={r.kind} size={28} />
-        </button>
-      ))}
+      {(toque ? REACTIONS : MESSAGE_REACTIONS).map(option)}
+      {!toque && isNewYear() && <div className="reaction-picker__new-year">{NEW_YEAR_REACTIONS.map(option)}</div>}
     </div>
   );
 }

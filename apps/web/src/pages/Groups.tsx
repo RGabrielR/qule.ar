@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { loadedCount, useRememberScroll } from "../features/navigation/viewMemory";
 import { api, getSocket, ROLE_LABEL, upload, type GroupListing, type MyGroup } from "../api";
 import { GroupAvatar } from "../components/GroupAvatar";
+import { isNewYear, useNochebuenaGroup } from "../features/awareness/christmas";
 import { PhotoPicker, type PreparedGroupPhoto } from "../components/GroupPhoto";
 import { GROUP_EVENTS, useTabData } from "../features/navigation/tabData";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
@@ -34,6 +35,8 @@ export function Groups() {
   // Dentro de Mis grupos: los grupos (como los chats, el del mensaje más nuevo arriba) o lo que espera respuesta
   const mineView = ver === "solicitudes" ? "pending" : "groups";
   const { groups: mine, invites, refreshGroups, markGroupMuted } = useTabData();
+  const nochebuenaGroup = useNochebuenaGroup();
+  const hatted = isNewYear() ? nochebuenaGroup : null;
   const pending = pendingTotal(mine, invites);
   const [all, setAll] = useState<GroupListing[] | null>(null);
   const [resultKey, setResultKey] = useState<string | null>(null);
@@ -191,7 +194,7 @@ export function Groups() {
               <GroupRow key={g.id} group={g} className={className} style={style} positionMenu={positionMenu}
                 selecting={selecting} selected={selecting && !!selected?.has(g.id)} onSelect={() => toggle(g.id)}
                 onAction={(action) => action === "leave" ? setLeaving(g) : void setMuted([g], !g.muted)}>
-                <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear />
+                <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear hat={g.id === hatted} />
                 <div className="gcard__text">
                   <div className="gcard__top">
                     <b>{g.name}</b>
@@ -242,7 +245,7 @@ export function Groups() {
                 const { className, style } = arriveAll(g.id);
                 return (
                 <li key={g.id} className={`gcard gcard--static ${className}`} style={style}>
-                  <GroupAvatar name={g.name} photo={g.photo} appear />
+                  <GroupAvatar name={g.name} photo={g.photo} appear hat={g.id === hatted} />
                   <div className="gcard__text">
                     <Link className="gcard__details" to={`/grupos/${g.id}${g.role ? "/info" : ""}`}>
                       <b>{g.name}</b>

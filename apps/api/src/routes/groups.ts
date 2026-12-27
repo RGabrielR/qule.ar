@@ -1,4 +1,5 @@
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { promptQuote } from "@mortero/shared/nightPrompts";
 import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
@@ -55,6 +56,9 @@ groupRoutes.use("/groups/:id/*", async (c, next) => {
 });
 
 // ---------- Helpers ----------
+
+/** ¿Contesta una consigna? Solo se puede en "Nadie brinda solo", que es donde salen. */
+const isNightPromptQuote = (groupId: string, replyToId: string) => groupId === nochebuenaGroupId() && promptQuote(replyToId) !== null;
 
 async function membership(groupId: string, userId: string) {
   const [g] = await db.select().from(group).where(eq(group.id, groupId));
@@ -1186,7 +1190,9 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
     }
     // Respuesta a otro mensaje: tiene que ser del mismo grupo y estar publicado
     let replyToId: string | null = null;
-    if (typeof raw?.replyToId === "string" && raw.replyToId) {
+    if (typeof raw?.replyToId === "string" && isNightPromptQuote(groupId, raw.replyToId)) {
+      replyToId = raw.replyToId; // Contesta una consigna de "Nadie brinda solo"
+    } else if (typeof raw?.replyToId === "string" && raw.replyToId) {
       const [orig] = await tx.select({ id: groupMessage.id }).from(groupMessage)
         .where(and(eq(groupMessage.id, raw.replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published")));
       if (!orig) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
@@ -1446,7 +1452,7 @@ groupRoutes.post("/groups/:id/messages/audio", async (c) => {
       return { row: retry, fresh: false };
     }
     if (current.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
-    if (replyToId) {
+    if (replyToId && !isNightPromptQuote(groupId, replyToId)) {
       const [quoted] = await tx.select({ id: groupMessage.id }).from(groupMessage).where(and(
         eq(groupMessage.id, replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"),
       ));
