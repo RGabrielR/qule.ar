@@ -27,6 +27,7 @@ import { AiChip } from "../features/photos/AiChip";
 import { DistanceSlider, type DistanceAvailability } from "../features/distance/DistanceSlider";
 
 import { EMPTY, loadFilters, saveFilters, type Filters } from "../features/nearby/filters";
+import { dropFromSavedGrid, forgetSavedGrid, loadSavedGrid, saveGrid } from "../features/nearby/savedGrid";
 
 export { EMPTY, type Filters };
 
@@ -86,6 +87,20 @@ let gridCache: GridCache | null = null;
 // pestaña), no se vuelve a pedir: casi siempre sería la misma, y reacomodarla se ve como una recarga.
 let gridFetchedAt = 0;
 const FRESH_MS = 2 * 60_000;
+/** Al bloquear a alguien, sale de la grilla que se muestra al volver, sin esperar a pedirla de nuevo. */
+export function dropFromGrid(personId: string) {
+  dropFromSavedGrid(personId);
+  const people = gridCache?.people.filter((p) => p.id !== personId);
+  gridCache = gridCache && people?.length ? { ...gridCache, people } : null;
+  gridFetchedAt = 0;
+}
+
+/** Al cambiar la privacidad (tapar fotos, esconder la distancia) o borrar la ubicación, lo de antes ya no sirve. */
+export function resetGrid() {
+  forgetSavedGrid();
+  gridCache = null;
+  gridFetchedAt = 0;
+}
 // Fotos que ya estaban en la grilla guardada: se piden y se decodifican junto con la ficha, sin esperar a saber si
 // están en pantalla (lazy) ni dibujarse un instante después (en iPhone, eso dejaba las fichas vacías al volver)
 const CACHED_PHOTO = { loading: "eager", decoding: "sync" } as const;
@@ -115,7 +130,14 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const entry = filtersEntry ?? location.key;
   const userId = me?.user.id;
   const [filters, setFilters] = useState<Filters>(loadFilters);
-  const [cached] = useState(() => (gridCache && gridCache.userId === userId && gridCache.query === gridQuery(filters, view) ? gridCache : null));
+  const hideExplicit = Boolean(me?.profile?.hideExplicit);
+  const [cached] = useState((): GridCache | null => {
+    const query = gridQuery(filters, view);
+    if (gridCache) return gridCache.userId === userId && gridCache.query === query ? gridCache : null;
+    // Recién se abre la app: lo último que se vio, guardado en el dispositivo, mientras llega la grilla de ahora
+    const people = userId && view === "todos" ? loadSavedGrid({ userId, query, hideExplicit }) : null;
+    return userId && people ? { userId, query, people, nextOffset: null } : null;
+  });
   const [people, setPeople] = useState<NearbyPerson[]>(() => cached?.people ?? []);
   // Las fotos de lo que ya estaba guardado se muestran directo, sin ocultarse hasta cargar ni fundido
   const [cachedIds] = useState(() => new Set(cached?.people.map((p) => p.id)));
@@ -153,6 +175,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const visible = useRef<{ people: NearbyPerson[]; ready: boolean }>({ people: [], ready: false });
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
+  const hideExplicitRef = useRef(hideExplicit);
+  hideExplicitRef.current = hideExplicit;
 
   // El perfil usa esta lista para pasar al anterior o al siguiente, con el mismo orden y los mismos filtros.
   useLayoutEffect(() => {
@@ -190,6 +214,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     const controller = new AbortController();
     requestRef.current = controller;
     const { signal } = controller;
+    // Con qué privacidad se pidió: si cambia mientras llega, lo guardado no se va a usar (ver savedGrid.ts)
+    const askedHiding = hideExplicitRef.current;
     const page = pageRef.current;
     const columns = page ? Number(getComputedStyle(page).getPropertyValue("--people-grid-columns")) || 1 : 1;
     const previous = offset ? visible.current.people : [];
@@ -224,6 +250,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       setPeople(loaded);
       setNextOffset(cursor);
       setPeopleQuery(gridQuery(f, view));
+      // Solo la pestaña con la que abre la app, y solo lo que acaba de llegar del servidor
+      if (!offset && view === "todos" && userId) saveGrid({ userId, query: gridQuery(f, view), hideExplicit: askedHiding }, loaded);
       if (releasedDistance > 0) setRefreshes((n) => n + 1);
       setStatus("ready");
     } catch {
@@ -236,7 +264,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
         setRefreshDistance(0);
       }
     }
-  }, [view]);
+  }, [view, userId]);
 
   const cancelPull = useCallback(() => {
     pull.current = null;

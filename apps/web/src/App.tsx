@@ -32,6 +32,7 @@ import { Nearby, type GridView } from "./pages/Nearby";
 import { Favorites, Toques, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
 import { useUnseenToques } from "./features/toques/useUnseenToques";
+import { forgetSavedGrid } from "./features/nearby/savedGrid";
 import { useLocationSync } from "./location";
 import { lazyPage } from "./components/lazyPage";
 
@@ -72,6 +73,7 @@ export function App() {
       if (e instanceof ApiError && e.status === 401) {
         setMe(null);
         closeSocket();
+        forgetSavedGrid();
       }
     } finally {
       setLoading(false);
