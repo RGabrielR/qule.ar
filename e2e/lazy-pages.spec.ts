@@ -40,3 +40,15 @@ test("si salió una versión nueva y el archivo ya no existe, se recarga sola en
   await expect(page).toHaveURL(/\/yo\/configuracion$/);
   await expect(page.getByRole("heading", { name: "Notificaciones" })).toBeVisible();
 });
+
+test("si después de recargar el archivo sigue sin estar, ofrece reintentar en vez de recargar sin parar", async ({ page, baseURL }) => {
+  await page.route(SETTINGS, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+  await signIn(page, await createAccount(baseURL!, "Ana Página Vieja"));
+  await page.route("**/version.json", (route) => route.fulfill({ json: { version: "otra" } }));
+  let loads = 0;
+  page.on("load", () => { loads++; });
+  await page.getByRole("link", { name: "Yo", exact: true }).click();
+  await page.locator('a[href="/yo/configuracion"]').first().click();
+  await expect(page.getByText("No se pudo abrir esta pantalla")).toBeVisible();
+  expect(loads).toBe(1);
+});
