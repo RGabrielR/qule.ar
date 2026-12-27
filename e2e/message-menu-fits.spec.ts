@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createAccount, signIn, uniqueName } from "./fixtures";
 
 // Con pocos mensajes la lista no se desliza: lo que el menú deje afuera no se puede alcanzar.
-for (const height of [560, 480, 420]) {
+for (const height of [560, 480, 420, 330]) {
   test(`el menú de un mensaje del grupo se alcanza entero (375x${height})`, async ({ page, browser, baseURL }) => {
     await page.setViewportSize({ width: 375, height });
     const owner = await createAccount(baseURL!, "Ana Menú");
@@ -24,6 +24,8 @@ for (const height of [560, 480, 420]) {
       await message.press("Enter");
       const menu = message.getByRole("menu");
       await expect(menu).toBeVisible();
+      // Aunque casi no haya lugar (con el teclado abierto), "Responder" se ve sin tener que deslizar
+      await expect(menu.getByRole("menuitem", { name: "Responder" })).toBeInViewport({ ratio: 0.9 });
       for (const item of [menu.getByRole("button").first(), menu.getByRole("menuitem", { name: "Reportar mensaje" })]) {
         await item.scrollIntoViewIfNeeded();
         await expect(item).toBeInViewport({ ratio: 1 });

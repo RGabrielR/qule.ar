@@ -1,7 +1,7 @@
 import { useCallback, type RefObject } from "react";
 
-/** Con menos lugar que esto no se achica: se ve mejor entero, deslizando la lista. */
-const MIN_MENU_HEIGHT = 120;
+/** Con menos lugar que esto (las reacciones y un par de opciones) no se achica: se corre la lista para que se vea. */
+const MIN_MENU_HEIGHT = 160;
 
 /**
  * Ubica el menú de un mensaje o de un chat arriba o abajo de lo que lo abrió, según dónde entra.
@@ -33,7 +33,11 @@ export function useMessageMenuPosition(listRef: RefObject<HTMLDivElement | null>
         // No entra entero de ningún lado: va donde hay más lugar y se desliza por dentro
         const room = Math.max(preferred, other);
         roomIfAbove(preferred >= other ? preferAbove : !preferAbove);
-        if (room >= MIN_MENU_HEIGHT) Object.assign(menu.style, { maxHeight: `${Math.floor(room) - 4}px`, overflowY: "auto", overscrollBehavior: "contain" });
+        if (room < MIN_MENU_HEIGHT) {
+          roomIfAbove(false);
+          const box = menu.getBoundingClientRect();
+          list.scrollTop += Math.min(box.top + menu.offsetHeight - visibleBottom, box.top - visibleTop);
+        } else Object.assign(menu.style, { maxHeight: `${Math.floor(room) - 4}px`, overflowY: "auto", overscrollBehavior: "contain" });
       }
     }
 
