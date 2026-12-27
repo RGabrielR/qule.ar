@@ -4,13 +4,16 @@ import { api, ApiError, getSocket, type ConversationSummary, type MyGroup, type 
 import { useLiveInbox } from "../messages/useLiveInbox";
 import { motionMs } from "../../motion";
 import { useLiveGroups } from "../groups/useLiveGroups";
+import { createStartData, type StartData, type StartPath } from "./startData";
 
 const FRESH_MS = 15_000;
 export const GROUP_EVENTS = ["group:request", "group:accepted", "group:rejected", "group:removed", "group:gone", "group:role", "group:invite"] as const;
 const NO_CONVERSATIONS: ConversationSummary[] = [];
+/** Gente, también cuando se entra por la dirección principal, que lleva ahí. */
+const isPeople = (pathname: string) => pathname === "/" || pathname.startsWith("/cerca");
 type Refresh = "recent" | "refresh" | "clear";
 
-function useTabResource<T>(path: string, onUnauthorized: () => void, fallback?: T) {
+function useTabResource<T>(start: StartData, path: StartPath, onUnauthorized: () => void, fallback?: T) {
   const [data, setData] = useState<T | null>(null);
   const currentData = useRef<T | null>(null);
   const updatedAt = useRef<number | null>(null);
@@ -50,7 +53,7 @@ function useTabResource<T>(path: string, onUnauthorized: () => void, fallback?: 
       const request = { controller: new AbortController(), again: false, settled };
       inFlight.current = request;
       const { signal } = request.controller;
-      api<T>(path, { signal, cache: "no-store" }).then((value) => {
+      start.first<T>(path, signal).then((value) => {
         if (signal.aborted || request.again) return;
         updatedAt.current = Date.now();
         update(value);
@@ -72,7 +75,7 @@ function useTabResource<T>(path: string, onUnauthorized: () => void, fallback?: 
     }
     fetchData();
     return settled;
-  }, [path, onUnauthorized, fallback, update]);
+  }, [start, path, onUnauthorized, fallback, update]);
 
   useLayoutEffect(() => () => {
     inFlight.current?.controller.abort();
@@ -83,6 +86,7 @@ function useTabResource<T>(path: string, onUnauthorized: () => void, fallback?: 
 }
 
 type TabData = {
+  start: StartData;
   groups: MyGroup[] | null;
   invites: MyInvite[] | null;
   conversations: ConversationSummary[] | null;
@@ -112,10 +116,12 @@ export function useTabData() {
 
 export function TabDataProvider({ children, onUnauthorized, userId }: { children: ReactNode; onUnauthorized: () => void; userId: string }) {
   const { pathname } = useLocation();
-  const [groups, loadGroups, groupsResource] = useTabResource<MyGroup[]>("/groups", onUnauthorized);
+  // Gente no necesita estas listas para dibujarse: ahí se piden un momento después
+  const [start] = useState(() => createStartData(isPeople(pathname)));
+  const [groups, loadGroups, groupsResource] = useTabResource<MyGroup[]>(start, "/groups", onUnauthorized);
   useLiveGroups(userId, pathname, groups, groupsResource);
-  const [invites, loadInvites] = useTabResource<MyInvite[]>("/invites", onUnauthorized);
-  const [conversations, loadConversations, inbox] = useTabResource("/conversations", onUnauthorized, NO_CONVERSATIONS);
+  const [invites, loadInvites] = useTabResource<MyInvite[]>(start, "/invites", onUnauthorized);
+  const [conversations, loadConversations, inbox] = useTabResource(start, "/conversations", onUnauthorized, NO_CONVERSATIONS);
   useLiveInbox(userId, inbox, loadConversations, onUnauthorized);
   // Filas de la bandeja que se están yendo (ver hideConversations)
   const leaving = useRef(new Set<ConversationSummary>());
@@ -125,9 +131,10 @@ export function TabDataProvider({ children, onUnauthorized, userId }: { children
   );
 
   useLayoutEffect(() => {
+    if (!isPeople(pathname)) start.hurry();
     if (pathname === "/grupos") refreshGroups();
     if (pathname === "/mensajes") loadConversations();
-  }, [pathname, refreshGroups, loadConversations]);
+  }, [start, pathname, refreshGroups, loadConversations]);
 
   useEffect(() => {
     refreshGroups();
@@ -207,7 +214,7 @@ export function TabDataProvider({ children, onUnauthorized, userId }: { children
 
 
   return (
-    <TabDataContext.Provider value={{ groups, invites, conversations, leavingConversations: leaving.current, refreshGroups, refreshConversations: loadConversations, setConversationFavorite, markGroupMuted, refreshAfterBlock, hideConversations }}>
+    <TabDataContext.Provider value={{ start, groups, invites, conversations, leavingConversations: leaving.current, refreshGroups, refreshConversations: loadConversations, setConversationFavorite, markGroupMuted, refreshAfterBlock, hideConversations }}>
       {children}
     </TabDataContext.Provider>
   );

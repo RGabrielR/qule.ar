@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn, uniqueName } from "./fixtures";
+import { createAccount, separateStart, signIn, uniqueName } from "./fixtures";
 
 // Al abrir la app, la lista de grupos se pide por HTTP y los avisos llegan por el socket: una mención que cae entre
 // una cosa y la otra tiene que verse igual, sin recargar.
@@ -34,6 +34,7 @@ for (const moment of ["antes de que se conecte el chat en vivo", "mientras se es
           if (message.toString().includes('"group:mention"')) mentionArrived();
         });
       });
+      await separateStart(page);
       await page.route("**/api/groups", async (route) => {
         lists++;
         if (beforeSocket || lists > 1) return route.continue();

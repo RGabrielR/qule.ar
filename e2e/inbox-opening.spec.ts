@@ -20,7 +20,7 @@ test("un mensaje privado aparece en la bandeja aunque llegue antes de que se con
     await send("El de antes");
 
     let inboxes = 0;
-    page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/conversations") inboxes++; });
+    page.on("request", (request) => { if (["/api/start", "/api/conversations"].includes(new URL(request.url()).pathname)) inboxes++; });
     await page.routeWebSocket("**/socket.io/**", async (socket) => {
       await released;
       socket.connectToServer();
