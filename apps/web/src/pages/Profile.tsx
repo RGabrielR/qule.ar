@@ -9,6 +9,7 @@ import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
 import { InviteToGroups } from "../components/Invite";
 import { ReportDialog } from "../components/ReportDialog";
+import { ExplicitFlagDialog } from "../features/explicit/ExplicitFlagDialog";
 import { FavoriteNote } from "../features/favorites/FavoriteNote";
 import { ConversationActionDialog } from "../features/messages/ConversationActionDialog";
 import { StaffDialog } from "../components/StaffDialog";
@@ -44,19 +45,23 @@ function ProfileView({ id }: { id: string }) {
   const [favAddedFor, setFavAddedFor] = useState<string | null>(null);
   const [staffing, setStaffing] = useState(false);
   const { me } = useMe();
-  // "Esta foto debería estar tapada" (ver features/explicit): el aviso de que llegó a moderación
+  // "¿Es explícita?" (ver features/explicit): la foto por la que se está preguntando, y el aviso de que llegó a moderación
+  const [flagging, setFlagging] = useState<{ photoId: string; done: (sent: boolean) => void } | null>(null);
   const [flagNotice, setFlagNotice] = useState("");
-  async function flagPhoto(index: number) {
+  /** Abre la confirmación; se resuelve al cerrarla, con si se mandó el aviso o no. */
+  function askFlag(index: number) {
     const photoId = p?.photoIds[index];
-    if (!p || !photoId) return false;
-    try {
-      await api(`/users/${p.id}/photos/${photoId}/explicit-flag`, { method: "POST" });
-      setFlagNotice("Gracias por avisar. Ya te la tapamos y moderación la va a revisar.");
-      return true;
-    } catch (e) {
-      setFlagNotice((e as Error).message);
-      return false;
-    }
+    if (!photoId) return Promise.resolve(false);
+    return new Promise<boolean>((done) => setFlagging({ photoId, done }));
+  }
+  function closeFlag(sent: boolean) {
+    flagging?.done(sent);
+    setFlagging(null);
+  }
+  async function sendFlag() {
+    await api(`/users/${id}/photos/${flagging!.photoId}/explicit-flag`, { method: "POST" });
+    setFlagNotice("Gracias por avisar. Ya te la tapamos y moderación la va a revisar.");
+    closeFlag(true);
   }
   const isOwner = Boolean(me?.user.access?.includes("owner"));
   const { refreshAfterBlock, setConversationFavorite } = useTabData();
@@ -65,7 +70,7 @@ function ProfileView({ id }: { id: string }) {
   const [viewing, setViewing] = useState<{ items: Media[]; start: number; title: string; ownerName?: string; fromChat?: boolean } | null>(null);
   const [toquePicker, setToquePicker] = useState(false);
   const [toqueMsg, setToqueMsg] = useState("");
-  const swipe = useProfileSwipe(id, viewing == null && !reporting && !staffing);
+  const swipe = useProfileSwipe(id, viewing == null && !reporting && !staffing && !flagging);
   const swipeProps = { ref: swipe.page, ...swipe.handlers };
   const swipeClass = swipe.active ? " profile--swipe" : "";
 
@@ -231,6 +236,7 @@ function ProfileView({ id }: { id: string }) {
       {reporting && <ReportDialog userId={p.id} name={p.displayName} onClose={() => setReporting(false)} />}
       {/* La misma hoja de abajo que al bloquear desde Mensajes */}
       {confirmBlock && <ConversationActionDialog action="block" name={p.displayName} onConfirm={doBlock} onClose={() => setConfirmBlock(false)} />}
+      {flagging && <ExplicitFlagDialog name={p.displayName} onConfirm={sendFlag} onClose={() => closeFlag(false)} />}
       {staffing && <StaffDialog userId={p.id} name={p.displayName} onClose={() => setStaffing(false)} />}
     </>
   );
@@ -252,7 +258,7 @@ function ProfileView({ id }: { id: string }) {
         status={p ?? undefined}
         back={<button className="iconbtn iconbtn--float" onClick={goBack} aria-label="Volver"><BackIcon /></button>}
         aside={swipe.active && <ProfileSwitcher swipe={swipe} className="profile-switch--cover" />}
-        onFlag={p && !p.isMe && me?.profile?.hideExplicit ? flagPhoto : undefined}
+        onFlag={p && !p.isMe && me?.profile?.hideExplicit ? askFlag : undefined}
       />
       {content ?? <ProfileSkeleton />}
       </div>

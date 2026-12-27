@@ -587,8 +587,10 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .profile__name span { font-size: var(--title-sm); color: var(--muted); flex: none; }
 .profile__dots { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; display: flex; gap: 4px; z-index: var(--z-sticky); }
 .profile__dots--with-back { left: 64px; }
-/* "Debería estar tapada" (features/explicit): arriba a la derecha, debajo de los puntitos */
-.profile__photo > .profile__flag { left: auto; right: 12px; top: calc(28px + env(safe-area-inset-top, 0px)); }
+/* "¿Es explícita?" (features/explicit): arriba a la derecha, debajo de los puntitos */
+.profile__flag { position: absolute; right: 12px; top: calc(28px + env(safe-area-inset-top, 0px)); z-index: var(--z-sticky); display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--scrim-light); color: var(--text); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; backdrop-filter: blur(8px); transition: scale var(--dur-press) var(--ease-out); }
+.profile__flag:active { scale: 0.96; }
+.profile__flag svg { width: 18px; height: 18px; }
 .profile__dots button { flex: 1; height: 3px; border-radius: var(--radius-hair); border: 0; padding: 0; background: var(--on-media-dim); }
 .profile__dots button.on { background: var(--on-media); }
 .profile__tap { position: absolute; inset-block: 0; width: 50%; background: transparent; border: 0; z-index: var(--z-raised); }
@@ -953,8 +955,8 @@ a.gcard:active { background: var(--surface); }
 .ai-chip { position: absolute; top: 8px; left: 8px; z-index: var(--z-sticky); display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: var(--radius-pill); border: 1px solid var(--queue-strong); background: var(--scrim-fade); color: var(--queue); font-size: var(--text-xs); font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .ai-chip--compact { top: 6px; left: 6px; gap: 3px; padding: 2px 6px 2px 5px; font-size: var(--text-2xs); }
 .ai-chip--cover { top: calc(28px + env(safe-area-inset-top, 0px)); left: auto; right: 16px; }
-/* Con el botón de avisar en la misma esquina, el aviso va a su izquierda y a la misma altura, para no taparlo */
-.profile__flag ~ .ai-chip--cover { top: calc(48px + env(safe-area-inset-top, 0px)); right: 60px; translate: 0 -50%; }
+/* Con el botón "¿Es explícita?" en la misma esquina, el aviso va debajo, para no taparlo */
+.profile__flag ~ .ai-chip--cover { top: calc(76px + env(safe-area-inset-top, 0px)); }
 .ai-chip--viewer { top: 12px; left: 16px; }
 .ai-chip--inline { position: static; margin-top: 8px; }
 .ai-chip--row { position: static; align-self: center; }
