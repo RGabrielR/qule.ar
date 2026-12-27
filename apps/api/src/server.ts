@@ -30,6 +30,7 @@ import { wrappedRoutes } from "./routes/wrapped.js";
 import { metricsRoutes } from "./routes/metrics.js";
 import { saveDailyMetrics } from "./metrics.js";
 import { countTrips, FLUSH_MS, flushTrips, sweepTrips } from "./trips.js";
+import { flushTimings, sweepTimings } from "./timings.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
 import { sweepParaYa } from "./paraYa.js";
@@ -110,7 +111,10 @@ if (leader) {
   setInterval(clearExpired, EXPIRE_EVERY_MINUTES * 60_000).unref();
 
   // Los números de la app: una vez por día, de madrugada (ver metrics.ts)
-  const oldTrips = () => sweepTrips().catch((e) => console.error("sweepTrips", e));
+  const oldTrips = async () => {
+    await sweepTrips().catch((e) => console.error("sweepTrips", e));
+    await sweepTimings().catch((e) => console.error("sweepTimings", e));
+  };
   void oldTrips();
   setInterval(oldTrips, 24 * 3_600_000).unref();
   const metrics = () => saveDailyMetrics().then((saved) => saved && console.log("Números del día calculados"))
@@ -137,8 +141,12 @@ if (leader) {
   }
 }
 
-// Cada proceso suma lo que contó (ver trips.ts)
-setInterval(() => flushTrips().catch((e) => console.error("flushTrips", e)), FLUSH_MS).unref();
+// Cada proceso suma lo que contó (ver trips.ts y timings.ts)
+async function flushCounts() {
+  await flushTrips().catch((e) => console.error("flushTrips", e));
+  await flushTimings().catch((e) => console.error("flushTimings", e));
+}
+setInterval(flushCounts, FLUSH_MS).unref();
 
 // Listas de sitios de phishing para los links de los chats: el líder las baja, todos las leen (ver linkSafety.ts)
 startLinkLists(leader);
@@ -223,7 +231,7 @@ async function shutdown(signal: string) {
   const force = setTimeout(() => process.exit(1), 5_000);
   force.unref();
   (server as HttpServer).close();
-  await flushTrips().catch((e) => console.error("flushTrips", e));
+  await flushCounts();
   await closeDb().catch((e) => console.error("closeDb", e));
   process.exit(0);
 }

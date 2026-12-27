@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { BackIcon } from "../components/Icons";
 import { number, percent, ShareBar } from "../features/metrics/ShareBar";
+import { Timings } from "../features/metrics/Timings";
 import { Trips } from "../features/metrics/Trips";
 import { useSectionBack } from "../useSectionBack";
 
@@ -113,6 +114,8 @@ function Numbers({ day, data, previous }: Extract<MetricsResponse, { day: string
             <ShareBar label="Tuvieron una charla de ida y vuelta" share={left.talked} />
           </ul>
         </section>
+
+        <Timings />
 
         <Trips />
 

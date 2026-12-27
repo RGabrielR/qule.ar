@@ -9,6 +9,7 @@
     "./groupAudio": "./src/groupAudio.ts",
     "./groupPhotos": "./src/groupPhotos.ts",
     "./groupTags": "./src/groupTags.ts",
+    "./timings": "./src/timings.ts",
     "./metrics": "./src/metrics.ts",
     "./nearby": "./src/nearby.ts",
     "./peopleFilters": "./src/peopleFilters.ts",

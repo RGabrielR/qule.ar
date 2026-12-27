@@ -34,6 +34,15 @@ Son **veces, no personas**: alguien que reintenta diez veces suma diez. Lo de mo
 
 **Qué no ve:** los errores que pasan solo en el teléfono, los pedidos que no llegan al servidor (sin señal, o cortados por Cloudflare), los errores al volver de Google (son una redirección) y los de la conexión en vivo.
 
+## Cuánto tarda en aparecer
+
+La app mide, en una de cada cinco aperturas, cuánto pasa desde que se toca (o se abre) hasta que la pantalla muestra lo suyo (`apps/web/src/features/metrics/screenTiming.ts`). Cuando pasa a segundo plano manda el nombre de la pantalla y los milisegundos a `POST /api/timings`.
+
+- **Es anónimo:** el pedido va sin la cookie de la sesión, y el servidor no guarda la IP, la hora ni el tipo de teléfono. En `timing_daily` solo hay cuántas veces por día cada pantalla tardó hasta tantos milisegundos. Se borra a los 90 días.
+- **Las metas:** 9 de cada 10 veces, abrir la app instalada en menos de 1 segundo y cambiar de pantalla en menos de 0,2.
+- **Cualquiera puede mandar mediciones inventadas**, porque no se sabe quién las manda. Hay un tope por minuto para que no se llene la base, pero son una guía, no una prueba.
+- **Qué no ve:** lo que se dibuja con la app en segundo plano, lo que tarda más de un minuto y a quienes se van antes de que cargue. No separa por teléfono ni por conexión.
+
 ## Con cuidado al leerlos
 
 - Que quienes suben una foto se queden más **no prueba** que la foto sea la causa. Sirve para elegir qué probar.

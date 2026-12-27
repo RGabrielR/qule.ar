@@ -53,6 +53,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(page.getByRole("link", { name: "Números de la app" })).toHaveCount(0);
     expect((await page.request.get("/api/metrics")).status()).toBe(403);
     expect((await page.request.get("/api/metrics/trips")).status()).toBe(403);
+    expect((await page.request.get("/api/metrics/timings")).status()).toBe(403);
     await page.goto("/yo/numeros");
     await expect(page).toHaveURL(/\/cerca$/);
 
@@ -63,6 +64,11 @@ for (const theme of ["oscuro", "penumbra"]) {
     let response: MetricsResponse = { day: null };
     await page.route((url) => url.pathname === "/api/metrics", (route) => route.fulfill({ json: response }));
     await page.route((url) => url.pathname === "/api/metrics/trips", (route) => route.fulfill({ json: trips }));
+    await page.route((url) => url.pathname === "/api/metrics/timings", (route) => route.fulfill({ json: [
+      { screen: "abrir-app", goal: 1000, result: { n: 930, of: 1000, most: 1000 } },
+      { screen: "gente", goal: 200, result: { n: 4100, of: 10_000, most: 1500 } },
+      { screen: "chat", goal: 200, result: null },
+    ] }));
     await page.goto("/yo");
     await expect(page.getByRole("link", { name: "Moderación" })).toHaveCount(0);
     await page.getByRole("link", { name: "Números de la app" }).click();
@@ -77,6 +83,10 @@ for (const theme of ["oscuro", "penumbra"]) {
     const tripList = page.getByRole("region", { name: "Con qué tropiezan" }).getByRole("listitem");
     await expect(tripList.filter({ hasText: "Subir una foto" })).toContainText("41 fallaron · 12 frenadas por un límite · 310 rechazadas");
     await expect(tripList.filter({ hasText: "PUT /groups/:id/polls/:mid/vote" })).toContainText("2 tardaron");
+    const timings = page.getByRole("region", { name: "Cuánto tarda en aparecer" }).getByRole("listitem");
+    await expect(timings.filter({ hasText: "Abrir la app instalada, en menos de 1 s" })).toContainText("93%");
+    await expect(timings.filter({ hasText: "Gente, en menos de 0,2 s" })).toContainText("9 de cada 10 veces: hasta 1,5 s");
+    await expect(timings.filter({ hasText: "Un chat privado" })).toContainText("Se midió muy pocas veces");
     await expect(page.getByRole("row", { name: /14 nov/ })).toContainText("20%");
     // Nada se sale de la pantalla
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

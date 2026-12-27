@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMe } from "../App";
+import { useScreenTiming } from "../features/metrics/screenTiming";
 import { albumCount, AlbumViewer } from "../components/AlbumViewer";
 import { EditIcon, EyeIcon, LockIcon, SettingsIcon, StarIcon } from "../components/Icons";
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
@@ -9,6 +10,7 @@ import { useTabTransition } from "../features/navigation/pageTransition";
 
 export function MyProfileOverview() {
   const { me } = useMe();
+  useScreenTiming("yo", me !== null);
   const [viewingAlbum, setViewingAlbum] = useState<string | null>(null);
   const enter = useTabTransition();
 

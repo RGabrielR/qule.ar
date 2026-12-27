@@ -10,6 +10,7 @@ import { UserName } from "../components/UserName";
 import { api, getSocket, upload, type AiOrigin, type ChatContact, type Dm, type ReactionEvent } from "../api";
 import { myReaction, ReactionBar, ReactionPicker } from "../components/Reactions";
 import { useMe } from "../App";
+import { useScreenTiming } from "../features/metrics/screenTiming";
 import { Avatar } from "../components/Avatar";
 import { BackIcon, DotsIcon, ImageIcon, LockIcon, ReplyIcon, SendIcon, TimerIcon } from "../components/Icons";
 import { useSectionBack } from "../useSectionBack";
@@ -102,6 +103,7 @@ function ConversationThread({ id }: { id: string }) {
   const albumNoticeTime = useAlbumNoticeTime(messages);
   // Los mensajes que llegan después de abrir el chat entran animados (el historial no)
   const [historyReady, setHistoryReady] = useState(false);
+  useScreenTiming("chat", historyReady);
   const { arrivals, settle } = useNewArrivals(messages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
   const today = useChatToday();
 

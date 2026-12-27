@@ -9,7 +9,7 @@ export type PushState = "unsupported" | "in-app" | "ios-install" | "denied" | "o
 
 const ua = () => navigator.userAgent;
 const isIos = () => /iphone|ipad|ipod/i.test(ua());
-const isStandalone = () =>
+export const isStandalone = () =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 function urlBase64ToUint8Array(base64: string) {

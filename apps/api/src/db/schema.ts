@@ -2,6 +2,7 @@ import {
   pgTable, varchar, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
 import type { MetricsData } from "@mortero/shared/metrics";
+import type { TimedScreen } from "@mortero/shared/timings";
 import type { GroupMention } from "@mortero/shared/groupMentions";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
@@ -656,3 +657,11 @@ export const tripDaily = pgTable("trip_daily", {
   failed: integer("failed").notNull(),
   slow: integer("slow").notNull(),
 }, (t) => [primaryKey({ columns: [t.day, t.route] })]);
+
+/** Cuántas veces por día cada pantalla tardó hasta tantos milisegundos en aparecer. Sin quién (ver timings.ts). */
+export const timingDaily = pgTable("timing_daily", {
+  day: date("day").notNull(),
+  screen: text("screen").$type<TimedScreen>().notNull(),
+  upTo: integer("up_to").notNull(), // uno de TIMING_STEPS
+  times: integer("times").notNull(),
+}, (t) => [primaryKey({ columns: [t.day, t.screen, t.upTo] })]);
