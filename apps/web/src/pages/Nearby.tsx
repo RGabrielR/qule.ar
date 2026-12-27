@@ -10,7 +10,7 @@ import { UserName } from "../components/UserName";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
-import { LOCATION_EVENT, shareLocation } from "../location";
+import { LOCATION_EVENT, shareLocation, updatesAlone } from "../location";
 import { BODY_TYPES, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../options";
 import { DialogFocus } from "../components/DialogFocus";
 import { useSheetExit } from "../components/useSheetExit";
@@ -71,7 +71,7 @@ export function countFilters(f: Filters) {
 type Status = "loading" | "ready" | "error";
 type LocState = "none" | "asking" | "denied" | "unsupported" | "ok";
 const REFRESH_DISTANCE = 100;
-type NearbyPage = { hasLocation: boolean; people: NearbyPerson[]; nextOffset: number | null };
+type NearbyPage = { hasLocation: boolean; staleLocation?: boolean; people: NearbyPerson[]; nextOffset: number | null };
 type NearbyPosition = { userId: string; query: string; top: number; count: number };
 
 // Guarda las posiciones recientes por entrada del historial, sin guardar los perfiles.
@@ -129,6 +129,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const [updating, setUpdating] = useState<"idle" | "busy" | "done">("idle");
   const [refreshDistance, setRefreshDistance] = useState(0);
   const [refreshError, setRefreshError] = useState(false);
+  // Mi ubicación no se actualiza hace rato y la app no la puede actualizar sola (issue #507)
+  const [staleLocation, setStaleLocation] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const enter = useTabTransition();
   const pageRef = useRef<HTMLDivElement>(null);
@@ -202,6 +204,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     const query = new URLSearchParams(gridQuery(f, view));
     let cursor: number | null = offset;
     let hasLocation: boolean;
+    let stale = false;
     setRefreshDistance(releasedDistance);
     setRefreshError(false);
     try {
@@ -210,6 +213,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
         query.set("limit", String(Math.min(target - loaded.length, NEARBY_PAGE_SIZE)));
         const result: NearbyPage = await api<NearbyPage>(`/nearby?${query}`, { signal });
         hasLocation = result.hasLocation;
+        stale = Boolean(result.staleLocation);
         cursor = result.nextOffset;
         // El orden puede cambiar entre pedidos si alguien entra en línea.
         for (const person of result.people) {
@@ -220,6 +224,11 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       } while (!signal.aborted && cursor !== null && loaded.length < target);
       if (signal.aborted) return;
       setLoc((prev) => (hasLocation ? "ok" : prev === "ok" ? "none" : prev));
+      // Con permiso, la app la actualiza sola en unos segundos: el aviso sería solo un parpadeo
+      if (!offset) {
+        if (!stale) setStaleLocation(false);
+        else void updatesAlone().then((alone) => { if (!signal.aborted) setStaleLocation(!alone); });
+      }
       if (!offset) gridFetchedAt = Date.now();
       setPeople(loaded);
       setNextOffset(cursor);
@@ -303,6 +312,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     setUpdating("busy");
     const r = await shareLocation();
     if (r === "ok") {
+      setStaleLocation(false);
       setUpdating("done");
       setTimeout(() => setUpdating("idle"), 2500);
     } else {
@@ -401,6 +411,19 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
               {loc === "asking" ? "Buscando…" : "Compartir"}
             </button>
           )}
+        </div>
+      )}
+
+      {status === "ready" && loc === "ok" && staleLocation && (
+        <div className="notice locate-bar">
+          <span className="locate-bar__icon"><PinIcon /></span>
+          <div className="locate-bar__text">
+            <p>Tu ubicación no se actualiza hace más de 12 horas.</p>
+            <p className="muted small">Hasta que la actualices, nadie ve a qué distancia estás.</p>
+          </div>
+          <button className="btn btn--small btn--primary" disabled={updating === "busy"} onClick={update}>
+            {updating === "busy" ? "Buscando…" : "Actualizar"}
+          </button>
         </div>
       )}
 

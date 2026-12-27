@@ -41,6 +41,11 @@ function save(s: Partial<Saved>) {
   }
 }
 
+/** Si la app puede actualizar la ubicación sola, sin preguntar (el navegador ya dio permiso). */
+export async function updatesAlone(): Promise<boolean> {
+  return (await permission()) === "granted";
+}
+
 async function permission(): Promise<PermissionState | "unknown"> {
   try {
     return (await navigator.permissions.query({ name: "geolocation" as PermissionName })).state;
