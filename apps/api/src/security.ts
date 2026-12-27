@@ -29,8 +29,8 @@ export function securityHeaders(appUrl: string, indexHtml: string | null, groupA
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", ...inlineScripts],
       // 'unsafe-inline' en estilos: React usa style={…} para tamaños calculados (no ejecuta código)
-      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      fontSrc: ["'self'"],
       // blob: para la vista previa de fotos y videos antes de subirlos
       imgSrc: ["'self'", "data:", "blob:"],
       mediaSrc: ["'self'", "blob:"],

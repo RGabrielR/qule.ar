@@ -19,7 +19,8 @@ Todo sale de un solo archivo: [`packages/brand/src/index.ts`](../packages/brand/
 | Nombre de la app (`APP_NAME`) y descripción | `packages/brand`. La web y el API lo importan de ahí (`./brand`). |
 | Lema (`APP_SLOGAN`): "Poné la pava." | `packages/brand`. Va en el login, el pie de los mails, el README y las piezas de `docs/marca`. |
 | Variables CSS: colores, temas, tamaños de letra, radios, sombras, capas | `packages/brand` las genera; `vite.config.ts` las carga con `import "virtual:brand.css"`. |
-| Color de la barra del navegador, fuentes de Google y nombre en `index.html` | `vite.config.ts` completa los `%MARCADORES%` de `index.html`. |
+| Color de la barra del navegador y nombre en `index.html` | `vite.config.ts` completa los `%MARCADORES%` de `index.html`. |
+| Letras | Los archivos están en [`packages/brand/fonts`](../packages/brand/fonts/README.md) y se cargan en `apps/web/src/fonts.css`. No se piden a Google. |
 | `manifest.webmanifest` (la app instalada) | Lo arma `vite.config.ts` con `webManifest()`. Ya no está en `public/`. |
 | Colores de los mails | `mail` en `packages/brand`. |
 | Íconos de la app (Android, iPhone, favicon, notificaciones) | `apps/web/brand/icono.svg` → `npm run icons --workspace web`. |

@@ -127,7 +127,10 @@ export const fonts = {
 
 const fallback = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
-/** Link de Google Fonts con exactamente los pesos que se usan (si falta un peso, el navegador inventa una negrita fea). */
+/**
+ * Link de Google Fonts, solo para armar piezas en la compu (scripts/placas). La app sirve sus propias letras: ver
+ * packages/brand/fonts y apps/web/src/fonts.css.
+ */
 export const FONTS_HREF =
   "https://fonts.googleapis.com/css2?family=" +
   `${fonts.display.family.replaceAll(" ", "+")}:opsz,wght@${fonts.display.weights.map((w) => `12..96,${w}`).join(";")}` +
