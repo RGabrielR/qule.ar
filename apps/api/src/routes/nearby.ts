@@ -43,6 +43,8 @@ const MAX_CELL_CHANGES_PER_HOUR = 20;
  * Guarda la ubicación redondeada a la celda. La posición exacta no se guarda ni se loguea.
  * `auto`: la manda la app sola para mantenerla al día. Si la persona borró su ubicación, se ignora:
  * volver a aparecer en la grilla siempre lo decide ella, tocando "Compartir".
+ * Devuelve `changed`: si cambió de celda, para que la web sepa si vale la pena volver a pedir la grilla. Pasado el
+ * límite también dice que sí, así no se nota que se ignoró.
  */
 nearbyRoutes.put("/me/location", async (c) => {
   const u = c.get("user");
@@ -51,16 +53,15 @@ nearbyRoutes.put("/me/location", async (c) => {
     .safeParse(await c.req.json());
   if (!r.success) throw new HTTPException(400, { message: "Ubicación inválida" });
   const me = c.get("profile")!;
-  if (r.data.auto && (me.cellLat == null || me.cellLng == null)) return c.json({ ok: true });
+  if (r.data.auto && (me.cellLat == null || me.cellLng == null)) return c.json({ ok: true, changed: false });
   const cell = snapToCell(r.data.lat, r.data.lng);
-  if (me.cellLat !== cell.lat || me.cellLng !== cell.lng) {
-    if (!(await hit(`cell:${u.id}`, MAX_CELL_CHANGES_PER_HOUR, 3_600_000))) return c.json({ ok: true });
-  }
+  const changed = me.cellLat !== cell.lat || me.cellLng !== cell.lng;
+  if (changed && !(await hit(`cell:${u.id}`, MAX_CELL_CHANGES_PER_HOUR, 3_600_000))) return c.json({ ok: true, changed });
   await db
     .update(profile)
     .set({ cellLat: cell.lat, cellLng: cell.lng, locationUpdatedAt: new Date() })
     .where(eq(profile.userId, u.id));
-  return c.json({ ok: true });
+  return c.json({ ok: true, changed });
 });
 
 /** Borra la ubicación: dejás de aparecer en la grilla. */

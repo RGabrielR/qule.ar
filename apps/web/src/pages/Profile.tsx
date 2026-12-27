@@ -24,6 +24,7 @@ import { usePageTransition } from "../features/navigation/pageTransition";
 import { useSectionBack } from "../useSectionBack";
 import { ToquePicker } from "../features/profile/ToquePicker";
 import { Skeleton, SkeletonText, SkeletonWait } from "../components/Skeleton";
+import { dropFromGrid } from "./Nearby";
 
 export function ProfilePage() {
   const { id = "" } = useParams();
@@ -132,6 +133,7 @@ function ProfileView({ id }: { id: string }) {
 
   async function doBlock() {
     await api("/blocks", { method: "POST", json: { userId: id } });
+    dropFromGrid(id);
     refreshAfterBlock();
     nav(-1);
   }
