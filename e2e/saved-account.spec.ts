@@ -85,7 +85,14 @@ test("sin señal, la lista queda y la cuenta se confirma cuando vuelve", async (
   await page.route("**/api/me", (route) => (online ? route.continue() : route.abort()));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Gente", exact: true })).toBeVisible();
-  online = true;
+  // Una pantalla que necesita la cuenta lo dice, y deja volver o reintentar
   await tabs(page).getByRole("link", { name: "Yo", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /^Andrea Sin Señal/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("No pudimos conectarnos")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("sin-conexion.png") });
+  await page.getByRole("link", { name: "Volver a Gente" }).click();
+  await expect(page.getByRole("heading", { name: "Gente", exact: true })).toBeVisible();
+  await tabs(page).getByRole("link", { name: "Yo", exact: true }).click();
+  online = true;
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByRole("heading", { name: /^Andrea Sin Señal/ })).toBeVisible();
 });

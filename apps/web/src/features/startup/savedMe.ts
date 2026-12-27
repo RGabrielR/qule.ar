@@ -73,8 +73,8 @@ export function loadSavedMe(): Me | null {
 }
 
 /**
- * Las pantallas que se pueden dibujar con la cuenta provisoria: listas, que no muestran ni editan tus datos. Las demás
- * esperan al servidor: Editar perfil, por ejemplo, arrancaría en blanco y podría guardarse así.
+ * Las pantallas que se pueden dibujar con la cuenta provisoria: listas, que no muestran ni editan tus datos, y los
+ * textos legales. Las demás esperan al servidor: Editar perfil, por ejemplo, arrancaría en blanco y podría guardarse así.
  */
-const LISTS = new Set(["/", "/cerca", "/mensajes", "/grupos"]);
-export const opensWithSavedMe = (pathname: string) => LISTS.has(pathname);
+const READY = new Set(["/", "/cerca", "/mensajes", "/grupos", "/terminos", "/privacidad"]);
+export const opensWithSavedMe = (pathname: string) => READY.has(pathname);

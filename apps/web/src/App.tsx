@@ -33,7 +33,8 @@ import { Favorites, Toques, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
 import { useUnseenToques } from "./features/toques/useUnseenToques";
 import { forgetSavedGrid } from "./features/nearby/savedGrid";
-import { loadSavedMe, opensWithSavedMe, saveMe } from "./features/startup/savedMe";
+import { loadSavedMe, saveMe } from "./features/startup/savedMe";
+import { WaitForMe } from "./features/startup/WaitForMe";
 import { useLocationSync } from "./location";
 import { lazyPage } from "./components/lazyPage";
 
@@ -69,6 +70,7 @@ export function App() {
   const [loading, setLoading] = useState(!me);
   const [provisional, setProvisional] = useState(!!me);
   const provisionalRef = useRef(provisional);
+  const [unreachable, setUnreachable] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -77,6 +79,7 @@ export function App() {
       provisionalRef.current = false;
       setMe(fresh);
       setProvisional(false);
+      setUnreachable(false);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         provisionalRef.current = false;
@@ -84,6 +87,8 @@ export function App() {
         setProvisional(false);
         closeSocket();
         forgetSavedGrid();
+      } else {
+        setUnreachable(true);
       }
     } finally {
       setLoading(false);
@@ -106,11 +111,11 @@ export function App() {
   // Las fotos privadas se esconden cuando la app pierde el foco (ver features/photos/Watermark.tsx)
   useHidePrivateMediaWhenAway();
 
-  if (loading) return <Splash />;
+  if (loading) return <div className="splash"><Logo className="splash__logo" /></div>;
 
   return (
     <MeContext.Provider value={{ me, loading, reload }}>
-      <WaitForMe waiting={provisional}><Routes>
+      <WaitForMe waiting={provisional} unreachable={unreachable} onRetry={reload}><Routes>
         <Route path="/entrar" element={<LoginRoute />} />
         <Route path="/recuperar" element={<ForgotPassword />} />
         <Route path="/nueva-clave" element={<ResetPassword />} />
@@ -160,16 +165,6 @@ export function App() {
       <PageIntentReset />
     </MeContext.Provider>
   );
-}
-
-function Splash() {
-  return <div className="splash"><Logo className="splash__logo" /></div>;
-}
-
-/** Con la cuenta provisoria solo se dibujan las listas: las demás pantallas esperan a la de verdad. */
-function WaitForMe({ waiting, children }: { waiting: boolean; children: React.ReactNode }) {
-  const { pathname } = useLocation();
-  return waiting && !opensWithSavedMe(pathname) ? <Splash /> : children;
 }
 
 // Aparte, para que cambiar de pantalla no vuelva a dibujar toda la app (ver pageTransition.ts)
