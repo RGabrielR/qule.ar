@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
 import { Suspended } from "./pages/Suspended";
@@ -33,6 +33,7 @@ import { Favorites, Toques, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
 import { useUnseenToques } from "./features/toques/useUnseenToques";
 import { forgetSavedGrid } from "./features/nearby/savedGrid";
+import { loadSavedMe, opensWithSavedMe, saveMe } from "./features/startup/savedMe";
 import { useLocationSync } from "./location";
 import { lazyPage } from "./components/lazyPage";
 
@@ -63,15 +64,24 @@ const MeContext = createContext<MeState>({ me: null, loading: true, reload: asyn
 export const useMe = () => useContext(MeContext);
 
 export function App() {
-  const [me, setMe] = useState<Me | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Al abrir, la cuenta de la última vez, hasta que el servidor confirme la de ahora (ver savedMe.ts)
+  const [me, setMe] = useState<Me | null>(loadSavedMe);
+  const [loading, setLoading] = useState(!me);
+  const [provisional, setProvisional] = useState(!!me);
+  const provisionalRef = useRef(provisional);
 
   const reload = useCallback(async () => {
     try {
-      setMe(await api<Me>("/me"));
+      const fresh = await api<Me>("/me");
+      saveMe(fresh);
+      provisionalRef.current = false;
+      setMe(fresh);
+      setProvisional(false);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
+        provisionalRef.current = false;
         setMe(null);
+        setProvisional(false);
         closeSocket();
         forgetSavedGrid();
       }
@@ -80,18 +90,27 @@ export function App() {
     }
   }, []);
 
+  // Si no se pudo confirmar la cuenta (sin señal, por ejemplo), se vuelve a probar, cada vez más espaciado
   useEffect(() => {
-    reload();
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const confirm = async (wait: number) => {
+      await reload();
+      if (stopped || !provisionalRef.current) return;
+      timer = setTimeout(() => void confirm(Math.min(wait * 2, 60_000)), wait * (0.75 + Math.random() / 2));
+    };
+    void confirm(4_000);
+    return () => { stopped = true; clearTimeout(timer); };
   }, [reload]);
 
   // Las fotos privadas se esconden cuando la app pierde el foco (ver features/photos/Watermark.tsx)
   useHidePrivateMediaWhenAway();
 
-  if (loading) return <div className="splash"><Logo className="splash__logo" /></div>;
+  if (loading) return <Splash />;
 
   return (
     <MeContext.Provider value={{ me, loading, reload }}>
-      <Routes>
+      <WaitForMe waiting={provisional}><Routes>
         <Route path="/entrar" element={<LoginRoute />} />
         <Route path="/recuperar" element={<ForgotPassword />} />
         <Route path="/nueva-clave" element={<ResetPassword />} />
@@ -136,11 +155,21 @@ export function App() {
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      </Routes></WaitForMe>
       <UpdateBanner />
       <PageIntentReset />
     </MeContext.Provider>
   );
+}
+
+function Splash() {
+  return <div className="splash"><Logo className="splash__logo" /></div>;
+}
+
+/** Con la cuenta provisoria solo se dibujan las listas: las demás pantallas esperan a la de verdad. */
+function WaitForMe({ waiting, children }: { waiting: boolean; children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return waiting && !opensWithSavedMe(pathname) ? <Splash /> : children;
 }
 
 // Aparte, para que cambiar de pantalla no vuelva a dibujar toda la app (ver pageTransition.ts)
