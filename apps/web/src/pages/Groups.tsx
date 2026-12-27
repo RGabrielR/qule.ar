@@ -215,7 +215,7 @@ export function Groups() {
           })}
           {mine.length <= 1 && (
             <li className="empty empty--inline">
-              <p className="muted">Todavía estás solo en el general. Mirá <button className="linkbtn" onClick={() => setParams({ ver: "todos" })}>todos los grupos</button> o creá uno.</p>
+              <p className="muted">Por ahora solo estás en el general. Mirá <button className="linkbtn" onClick={() => setParams({ ver: "todos" })}>todos los grupos</button> o creá uno.</p>
             </li>
           )}
         </ul>
