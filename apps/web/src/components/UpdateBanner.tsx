@@ -12,6 +12,8 @@ const AUTO_RELOAD_AFTER_MS = 30 * 60_000;
  * - al volver a la app y cada 15 minutos;
  * - si volvés después de un buen rato, se actualiza sola, porque no estabas haciendo nada;
  * - si no, aparece un aviso para actualizar cuando quieras, así no se pierde lo que estás escribiendo.
+ * Al abrir la app se ve la que quedó guardada en el dispositivo (ver public/sw.js): si ya hay otra y todavía no tocaste
+ * nada, también se actualiza sola.
  * Con la misma versión se insiste una vez por día como mucho (ver appVersion.ts).
  */
 export function UpdateBanner() {
@@ -21,11 +23,15 @@ export function UpdateBanner() {
 
   useEffect(() => {
     let stopped = false;
+    let touched = false;
+    const onTouch = () => { touched = true; };
+    window.addEventListener("pointerdown", onTouch, { once: true, capture: true });
+    window.addEventListener("keydown", onTouch, { once: true, capture: true });
 
-    async function check(autoReload = false) {
+    async function check(autoReload = false, opening = false) {
       const v = await latestVersion();
       if (stopped || !v || v === THIS_VERSION) return;
-      if (autoReload && await updateTo(v)) return;
+      if ((autoReload || (opening && !touched)) && await updateTo(v)) return;
       if (stopped || !shouldOffer(v)) return;
       setAvailable(v);
       // Que el service worker también se renueve
@@ -43,7 +49,7 @@ export function UpdateBanner() {
     };
 
     const onOnline = () => check();
-    check();
+    check(false, Boolean(navigator.serviceWorker?.controller));
     const timer = setInterval(() => document.visibilityState === "visible" && check(), CHECK_EVERY_MS);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
@@ -52,6 +58,8 @@ export function UpdateBanner() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("pointerdown", onTouch, { capture: true });
+      window.removeEventListener("keydown", onTouch, { capture: true });
     };
   }, []);
 

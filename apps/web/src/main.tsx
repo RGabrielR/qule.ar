@@ -23,7 +23,7 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-// El service worker no cachea nada (solo instalable + push), así que es seguro también en desarrollo
+// Avisos y app guardada en el dispositivo (ver public/sw.js). En desarrollo no guarda nada
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }

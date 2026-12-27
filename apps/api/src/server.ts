@@ -166,6 +166,8 @@ app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)
 if (existsSync(env.WEB_DIST)) {
   const index = readFileSync(path.join(env.WEB_DIST, "index.html"), "utf8");
+  // El aviso va en la página de inicio, que siempre llega del servidor: Cloudflare no la guarda
+  if (!env.SAVED_APP) app.use("/", async (c, next) => { await next(); c.header("X-Saved-App", "off"); });
   app.use("/*", serveStatic({
     root: path.relative(process.cwd(), env.WEB_DIST),
     onFound: (p, c) => {
