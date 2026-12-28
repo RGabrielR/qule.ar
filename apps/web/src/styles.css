@@ -1278,6 +1278,12 @@ button.quote:hover { background: var(--surface-3); }
 /* Con una hoja abierta espera: si no, queda encima y tapa sus botones */
 body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .notify-banner { animation-name: fade-in; } }
+/* "Cómo funciona" (components/HowItWorks.tsx): la explicación larga de una opción, plegada */
+.how summary { width: fit-content; padding-block: 4px; cursor: pointer; color: var(--text); font-weight: 600; }
+.section > .how { margin-bottom: 12px; }
+.how__body { display: grid; gap: 6px; padding-top: 4px; }
+.how__body p { margin: 0; }
+
 /* Resumen de lo que cambió en los términos, dentro del cartel para aceptarlos */
 .terms-changes { margin-top: 4px; }
 /* Abierto, el resumen usa todo el ancho y el botón pasa abajo */
