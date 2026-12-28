@@ -30,6 +30,8 @@ type Suspended = Author & {
   preventive: boolean;
   /** Suspensión automática (varias personas la reportaron por lo mismo y nadie lo revisó a tiempo) que falta revisar. */
   automatic: boolean;
+  /** La suspendió alguien del equipo sin que otra persona la hubiera reportado, y falta revisarla. */
+  unreported: boolean;
   suspendedByMe: boolean;
 };
 type RemovedGroup = { id: string; name: string; description: string | null; removedAt: string; reason: string | null; purgeAt: string };
@@ -250,6 +252,12 @@ export function Admin() {
                     {s.suspendedByMe ? " La hiciste vos, así que la revisa otra persona del equipo." : " Mantenela o reactivá la cuenta."}
                   </p>
                 )}
+                {s.unreported && (
+                  <p className="small">
+                    <b>Falta confirmarla.</b> No tenía un reporte de otra persona, así que la decisión se toma entre dos.
+                    {s.suspendedByMe ? " La hiciste vos: la confirma otra persona del equipo." : " Mantenela o reactivá la cuenta."}
+                  </p>
+                )}
                 {s.automatic && (
                   <p className="small">
                     <b>Automática, falta revisarla.</b> Varias personas la reportaron por lo mismo y nadie lo revisó a tiempo. Mantenela o reactivá la cuenta.
@@ -257,7 +265,7 @@ export function Admin() {
                 )}
                 {has("sanctions") && (
                   <div className="rcard__actions">
-                    {(s.preventive || s.automatic) && !s.suspendedByMe && (
+                    {(s.preventive || s.automatic || s.unreported) && !s.suspendedByMe && (
                       <button className="btn btn--small btn--danger" onClick={() => act(() => api(`/admin/users/${s.id}/confirm-suspension`, { method: "POST" }))}>Mantener</button>
                     )}
                     <button className="btn btn--small" onClick={() => act(() => api(`/admin/users/${s.id}/unsuspend`, { method: "POST" }))}>Reactivar cuenta</button>
@@ -455,7 +463,7 @@ function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onC
           <p className="muted small">Con el permiso Reportes podés suspender hasta {SHORT_SUSPENSION_DAYS} días. Si hace falta más, no la suspendas: dejá el reporte abierto y avisale a alguien con el permiso Suspensiones, porque al suspender se cierran sus reportes.</p>
         )}
         {duration === null && (
-          <p className="muted small">Se borran sus mensajes en grupos y lo que subió, incluidas las fotos que mandó por privado. Se conservan las pruebas de los reportes. Si reactivás la cuenta, lo borrado no vuelve.</p>
+          <p className="muted small">Se borran sus mensajes en grupos y lo que subió, incluidas las fotos que mandó por privado. Se conservan las pruebas de los reportes. Si reactivás la cuenta, lo borrado no vuelve. Si nadie más la reportó, primero la confirma otra persona del equipo y recién ahí se borra.</p>
         )}
         {duration && <p className="muted small">La cuenta recupera el acceso al vencer el plazo y conserva su contenido.</p>}
         {preventive && (

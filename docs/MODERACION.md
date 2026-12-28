@@ -263,6 +263,8 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 
 - Para suspender hace falta un reporte abierto de otra persona. Descartar antes el propio no alcanza.
 - **La excepción es un posible menor:** podés suspender en el momento, para no dejar la cuenta activa. Queda como preventiva y la revisa otra persona. Hasta que la mantenga, lo público no se borra: se guarda la prueba y la cuenta queda afuera.
+- **Sin ningún reporte de otra persona** también se puede suspender, con el permiso Suspensiones, pero queda como "Falta confirmarla": otra persona la mantiene o reactiva la cuenta, y hasta entonces no se borra nada. Si tiene plazo, al confirmarla tampoco se borra.
+- Si reportaste a alguien como posible menor, un reporte ajeno por otro motivo no reemplaza esa revisión.
 - Los pedidos de revisión de esa cuenta los responde otra persona, si hay alguien más con el permiso Revisiones.
 - A la administración general esto no la frena, para que siempre haya quien pueda actuar.
 

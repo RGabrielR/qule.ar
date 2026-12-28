@@ -617,25 +617,29 @@ adminRoutes.get("/admin/reports/:id/audio-evidence", requireAccess("reports"), a
 type StaffUser = Parameters<typeof accessFor>[0] & { id: string };
 const SUSPENDED = "Suspendió una cuenta";
 const PREVENTIVE = "Suspendió una cuenta de forma preventiva (menor de edad)";
+const UNREPORTED = "Suspendió una cuenta sin el reporte de otra persona";
 const CONFIRMED = "Confirmó una suspensión preventiva";
 const KEPT_ON_APPEAL = "Mantuvo una suspensión al revisarla";
 const ACCOUNT_DELETED_ON_REQUEST = "Borró una cuenta por pedido de supresión (Ley 25.326)";
 
 /**
- * De estas cuentas suspendidas, cuáles tienen una suspensión que nadie revisó todavía: la preventiva (menor de edad)
- * o la automática (reportes de varias personas, ver autoSuspend.ts). Devuelve cuál de las dos.
+ * De estas cuentas suspendidas, cuáles tienen una suspensión que nadie revisó todavía: la preventiva (menor de edad),
+ * la automática (reportes de varias personas, ver autoSuspend.ts) o la que hizo alguien sin que otra persona la haya
+ * reportado. Devuelve cuál de las tres.
  */
-async function pendingReview(ids: string[]): Promise<Map<string, "preventive" | "automatic">> {
+type PendingKind = "preventive" | "automatic" | "unreported";
+async function pendingReview(ids: string[]): Promise<Map<string, PendingKind>> {
   if (!ids.length) return new Map();
   const rows = await db.select({ targetId: modAction.targetId, action: modAction.action }).from(modAction)
-    .where(and(inArray(modAction.targetId, ids), inArray(modAction.action, [SUSPENDED, PREVENTIVE, AUTO_SUSPENDED, CONFIRMED, KEPT_ON_APPEAL])))
+    .where(and(inArray(modAction.targetId, ids), inArray(modAction.action, [SUSPENDED, PREVENTIVE, UNREPORTED, AUTO_SUSPENDED, CONFIRMED, KEPT_ON_APPEAL])))
     .orderBy(desc(modAction.createdAt));
   const last = new Map<string, string>();
   for (const r of rows) if (r.targetId && !last.has(r.targetId)) last.set(r.targetId, r.action);
-  const out = new Map<string, "preventive" | "automatic">();
+  const out = new Map<string, PendingKind>();
   for (const id of ids) {
     if (last.get(id) === PREVENTIVE) out.set(id, "preventive");
     else if (last.get(id) === AUTO_SUSPENDED) out.set(id, "automatic");
+    else if (last.get(id) === UNREPORTED) out.set(id, "unreported");
   }
   return out;
 }
@@ -658,18 +662,22 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
   const full = mine.includes("sanctions");
   // Quien reporta no decide, tampoco con el permiso Suspensiones: hace falta un reporte abierto de otra persona. Los
   // propios que ya resolvió quien modera cuentan igual, para que no alcance con descartarlos antes. La administración
-  // general puede siempre. Ante un posible menor se suspende igual, pero lo borrado espera a que otra persona la revise.
+  // general puede siempre. Ante un posible menor se suspende igual, pero lo borrado espera a que otra persona la revise,
+  // salvo que alguien más la haya reportado por lo mismo.
   const about = mine.includes("owner") ? [] : await db.select({ reporterId: report.reporterId, reason: report.reason, status: report.status }).from(report)
     .where(and(eq(report.targetUserId, target), or(eq(report.status, "open"), and(eq(report.reporterId, admin.id), eq(report.resolvedBy, admin.id)))));
   const openAbout = about.filter((r) => r.status === "open");
   const isMinor = (r: { reason: string }) => (MINOR_REASONS as readonly string[]).includes(r.reason);
   const others = openAbout.filter((r) => r.reporterId !== admin.id);
   const own = about.some((r) => r.reporterId === admin.id);
-  const ownMinor = openAbout.some((r) => r.reporterId === admin.id && isMinor(r)) && !(full ? others.length : others.some(isMinor));
+  const ownMinor = openAbout.some((r) => r.reporterId === admin.id && isMinor(r)) && !others.some(isMinor);
   if (full && own && !others.length && !ownMinor) {
     throw new HTTPException(403, { message: "A esta cuenta la reportaste vos: la tiene que revisar otra persona del equipo" });
   }
   const preventive = !duration && (!full || ownMinor);
+  // Sin ningún reporte de otra persona también se puede, pero la confirma alguien más: si no, alcanzaría con no reportar
+  // para decidir en soledad. Mientras tanto no se borra nada.
+  const unreported = full && !mine.includes("owner") && !others.length && !ownMinor;
   if (!full && duration && !isShortSuspension(duration)) {
     throw new HTTPException(403, { message: `Con el permiso Reportes podés suspender hasta ${SHORT_SUSPENSION_DAYS} días. Si hace falta más, dejá el reporte abierto para alguien con el permiso Suspensiones` });
   }
@@ -731,14 +739,14 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
   const reportReference = photoReportId ? ` · Reporte ${photoReportId}` : "";
   const result = suspendedUntil
     ? `Duración: ${hours} · Vence el ${suspendedUntil.toISOString()}`
-    : ownMinor ? "Lo público se borra cuando otra persona la mantenga"
+    : ownMinor || unreported ? "Lo público se borra cuando otra persona la mantenga"
       : await purgeSuspendedContent(target).then(({ groupMessages, files }) =>
         `Se borraron ${groupMessages} mensajes en grupos y ${files} archivos`);
-  await logAction(admin.id, preventive ? PREVENTIVE : SUSPENDED, target, `${reason}${reportReference} · ${result}`);
-  if (preventive) {
+  await logAction(admin.id, preventive ? PREVENTIVE : unreported ? UNREPORTED : SUSPENDED, target, `${reason}${reportReference} · ${result}`);
+  if (preventive || unreported) {
     await notifyStaff(
       "sanctions",
-      { title: "Suspensión para revisar", body: "Hay una suspensión preventiva esperando que alguien la revise.", url: "/admin", tag: "suspension-preventiva" },
+      { title: "Suspensión para revisar", body: "Hay una suspensión esperando que alguien la revise.", url: "/admin", tag: "suspension-preventiva" },
       { ownersAlways: true },
     );
   }
@@ -781,19 +789,20 @@ adminRoutes.post("/admin/users/:id/delete", requireAccess("owner"), async (c) =>
   return c.json({ ok: true });
 });
 
-/** Mantener una suspensión preventiva. La tiene que revisar alguien distinto de quien la hizo. */
+/** Mantener una suspensión que falta revisar (ver pendingReview). La tiene que revisar alguien distinto de quien la hizo. */
 adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions"), async (c) => {
   const me = c.get("user");
   const target = c.req.param("id");
-  const [p] = await db.select({ by: profile.suspendedBy, at: profile.suspendedAt }).from(profile).where(and(eq(profile.userId, target), activeSuspension()));
+  const [p] = await db.select({ by: profile.suspendedBy, at: profile.suspendedAt, until: profile.suspendedUntil }).from(profile).where(and(eq(profile.userId, target), activeSuspension()));
   const kind = p?.at ? (await pendingReview([target])).get(target) : undefined;
   if (!kind) throw new HTTPException(409, { message: "No hay una suspensión para revisar" });
   if (p.by === me.id) throw new HTTPException(403, { message: "Esta suspensión la hiciste vos: la tiene que revisar otra persona del equipo" });
   // La automática no borró lo público (podía ser un ataque), y la que hizo quien había reportado tampoco: se borra ahora
-  // que otra persona la mantiene. Si ya se había borrado, no queda nada por borrar.
-  const purged = await purgeSuspendedContent(target);
+  // que otra persona la mantiene. Si ya se había borrado, no queda nada por borrar. Con un plazo, la cuenta vuelve sola:
+  // conserva su contenido.
+  const purged = p.until ? null : await purgeSuspendedContent(target);
   await logAction(me.id, CONFIRMED, target,
-    purged.groupMessages || purged.files ? `Se borraron ${purged.groupMessages} mensajes en grupos y ${purged.files} archivos` : null);
+    purged && (purged.groupMessages || purged.files) ? `Se borraron ${purged.groupMessages} mensajes en grupos y ${purged.files} archivos` : null);
   return c.json({ ok: true });
 });
 
@@ -813,6 +822,7 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
     suspendedUntil: r.until?.toISOString() ?? null,
     preventive: pending.get(r.id) === "preventive",
     automatic: pending.get(r.id) === "automatic",
+    unreported: pending.get(r.id) === "unreported",
     suspendedByMe: r.by === me.id,
   })));
 });
@@ -900,9 +910,9 @@ adminRoutes.post("/admin/appeals/:id/resolve", requireAccess("appeals"), async (
     .where(eq(appeal.id, a.id));
   // Si nadie la había revisado todavía, mantenerla también borra lo público (ver confirm-suspension)
   if (decision === "uphold") {
-    const [same] = await db.select({ id: profile.userId }).from(profile)
+    const [same] = await db.select({ until: profile.suspendedUntil }).from(profile)
       .where(and(eq(profile.userId, a.userId), eq(profile.suspendedAt, a.suspendedAt), activeSuspension()));
-    if (same && (await pendingReview([a.userId])).has(a.userId)) await purgeSuspendedContent(a.userId);
+    if (same && !same.until && (await pendingReview([a.userId])).has(a.userId)) await purgeSuspendedContent(a.userId);
   }
   if (decision === "lift") {
     // Solo si sigue siendo la misma suspensión

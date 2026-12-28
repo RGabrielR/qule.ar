@@ -49,8 +49,9 @@ test("quien reporta no decide la medida", async (t) => {
     await db.insert(schema.profile).values({ userId: user.id, displayName: name, birthdate: "1990-01-01" });
     return { id: user.id, cookie: res.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ") };
   }
-  const [mod, otra, ana, tito, beto, caro] = [
+  const [mod, otra, ana, tito, beto, caro, dani, edu, fede] = [
     await account("Mod"), await account("Otra"), await account("Ana"), await account("Tito"), await account("Beto"), await account("Caro"),
+    await account("Dani"), await account("Edu"), await account("Fede"),
   ];
   await db.insert(schema.staffPermission).values([mod, otra].flatMap((a) =>
     ["reports", "sanctions", "appeals"].map((permission) => ({ userId: a.id, permission }))));
@@ -83,9 +84,42 @@ test("quien reporta no decide la medida", async (t) => {
     assert.notEqual(await statusOf("m1"), "published");
   });
 
-  await t.test("quien no reportó suspende como siempre, también sin reportes", async () => {
+  await t.test("quien no reportó suspende como siempre si hay un reporte de otra persona", async () => {
+    await message(caro, "m3");
     await report(caro, mod);
     assert.equal((await suspend(caro, otra)).status, 200);
+    assert.notEqual(await statusOf("m3"), "published");
+  });
+
+  await t.test("sin reportes de otra persona se puede, pero la confirma alguien más y hasta entonces no se borra nada", async () => {
+    type Row = { id: string; unreported: boolean; preventive: boolean; suspendedByMe: boolean };
+    const row = async (id: string, by: Account) => (await get("/api/admin/suspended", by) as Row[]).find((s) => s.id === id)!;
+    const confirm = (target: Account, by: Account) => post(`/api/admin/users/${target.id}/confirm-suspension`, {}, by);
+    await message(dani, "m4");
+    assert.equal((await suspend(dani, mod)).status, 200);
+    assert.equal(await statusOf("m4"), "published");
+    const seen = await row(dani.id, mod);
+    assert.deepEqual([seen.unreported, seen.preventive, seen.suspendedByMe], [true, false, true]);
+    assert.equal((await confirm(dani, mod)).status, 403);
+    assert.equal((await confirm(dani, otra)).status, 200);
+    assert.notEqual(await statusOf("m4"), "published");
+    assert.equal((await row(dani.id, otra)).unreported, false);
+    // Con un plazo también la confirma otra persona, y no se borra nada porque la cuenta vuelve
+    await message(edu, "m5");
+    assert.equal((await suspend(edu, mod, { unit: "days", amount: 10 })).status, 200);
+    assert.equal((await row(edu.id, otra)).unreported, true);
+    assert.equal((await confirm(edu, otra)).status, 200);
+    assert.equal(await statusOf("m5"), "published");
+  });
+
+  await t.test("un reporte ajeno por otro motivo no reemplaza la revisión de un posible menor", async () => {
+    await message(fede, "m6");
+    await report(fede, mod, "menor de edad");
+    await report(fede, ana, "spam");
+    assert.equal((await suspend(fede, mod)).status, 200);
+    assert.equal(await statusOf("m6"), "published");
+    assert.equal((await post(`/api/admin/users/${fede.id}/confirm-suspension`, {}, otra)).status, 200);
+    assert.notEqual(await statusOf("m6"), "published");
   });
 
   await t.test("ante un posible menor suspende igual, y lo público se borra cuando otra persona la mantiene", async () => {
