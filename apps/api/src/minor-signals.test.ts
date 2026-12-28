@@ -56,3 +56,17 @@ test("no se permiten grupos que convocan a sexo donde otras personas lo pueden v
     assert.equal(moderation.forbiddenGroupText(text), null, text);
   }
 });
+
+test("Telegram y Zangi no van en nombres de grupo ni en mensajes de grupo, aunque se escriban distinto", () => {
+  for (const text of [
+    "Telegram gay", "TELEGRÁM", "telegran zona sur", "Grupo de telgram", "Unite: t.me/+AbC123", "t . me/grupito",
+    "tg://join?invite=abc", "telegram.me/grupo", "Zangi", "pasame tu zangy", "zangi.com/algo",
+  ]) {
+    assert.equal(moderation.forbiddenGroupText(text)?.kind, "otras apps", text);
+    assert.ok(moderation.offPlatformSignal(text), text);
+  }
+  for (const text of ["Me llegó un telegrama", "Telegramas viejos", "Mates en Palermo", "Estoy en Mar del Plata", "Art.me gusta"]) {
+    assert.equal(moderation.forbiddenGroupText(text), null, text);
+    assert.equal(moderation.offPlatformSignal(text), null, text);
+  }
+});

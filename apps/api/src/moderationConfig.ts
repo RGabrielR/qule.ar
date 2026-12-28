@@ -59,6 +59,8 @@ const schema = z.object({
     groupServices: z.array(pattern),
     /** Convocatorias a sexo donde otras personas lo pueden ver sin querer. */
     groupPublicSex: z.array(pattern),
+    /** Formas de llevar gente a Telegram o Zangi: en nombres y descripciones de grupos y en sus mensajes. */
+    offPlatform: z.array(pattern),
   }).partial().strict().default({}),
 }).strict();
 
