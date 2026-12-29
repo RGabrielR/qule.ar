@@ -9,7 +9,7 @@ import { z } from "zod";
 import { aiOriginOf, aiOut, type AiOrigin } from "../aiOrigin.js";
 import { db, schema } from "../db/index.js";
 import {
-  ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, isUnavailable, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv, type ReactionSummary,
+  ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, isUnavailable, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, thumbUrl, type AppEnv, type ReactionSummary,
 } from "../lib.js";
 import { emitToGroupRoom, emitToUser, isOnline } from "../realtime.js";
 import { currentCell, distanceLabel, visibleKm } from "../geo.js";
@@ -19,7 +19,8 @@ import { myRecentToque } from "./toques.js";
 import { pushDm } from "../push.js";
 import { EXPIRING_GRACE_MS, EXPIRING_SECONDS } from "../expiring.js";
 import { holdMinorSuspensions } from "../expireSuspensions.js";
-import { deleteImageUnlessEvidence, isUrgent, notifyModeratorsUrgent, REPORT_REASONS } from "../moderation.js";
+import { autoHiddenGroups, deleteImageUnlessEvidence, isUrgent, notifyModeratorsUrgent, REPORT_REASONS } from "../moderation.js";
+import { isResting } from "../openEntry.js";
 import { reportGroupAttachment } from "../groupAttachments.js";
 import { limit } from "../ratelimit.js";
 import { blockedPage, blocksQuerySchema } from "../blocks.js";
@@ -66,6 +67,29 @@ socialRoutes.post("/users/:id/photos/:photoId/explicit-flag", async (c) => {
   }
   return c.json({ ok: true });
 });
+
+const COMMON_GROUPS_MAX = 30;
+
+/**
+ * Los grupos en los que están las dos personas. No cuenta nada nuevo: quien es parte de un grupo ya ve la lista de
+ * integrantes. Quedan afuera General, porque ahí está todo el mundo, y los que tampoco aparecen al explorar grupos: los
+ * dados de baja, los ocultos por precaución y "Nadie brinda solo" mientras descansa.
+ */
+async function groupsInCommon(a: string, b: string) {
+  const { group, groupMember } = schema;
+  const theirs = alias(groupMember, "theirs");
+  const rows = await db.select({ id: group.id, name: group.name, photoKey: group.photoKey })
+    .from(groupMember)
+    .innerJoin(theirs, and(eq(theirs.groupId, groupMember.groupId), eq(theirs.userId, b)))
+    .innerJoin(group, eq(group.id, groupMember.groupId))
+    .where(and(eq(groupMember.userId, a), eq(group.isGeneral, false), isNull(group.removedAt)))
+    .orderBy(asc(group.name), asc(group.id))
+    .limit(COMMON_GROUPS_MAX);
+  if (!rows.length) return [];
+  const hidden = await autoHiddenGroups();
+  return rows.filter((g) => !hidden.has(g.id) && !isResting(g.id))
+    .map((g) => ({ id: g.id, name: g.name, photo: thumbUrl(g.photoKey) }));
+}
 
 socialRoutes.get("/users/:id", async (c) => {
   const me = c.get("user");
@@ -147,6 +171,7 @@ socialRoutes.get("/users/:id", async (c) => {
     myToque: id === me.id ? null : await myRecentToque(me.id, id),
     sharedUntil: [...myGrants.values()].find((x) => x)?.toISOString() ?? null,
     distance: km != null ? distanceLabel(km) : null,
+    commonGroups: id === me.id ? [] : await groupsInCommon(me.id, id),
     // Si ahora está en "para ya": hasta cuándo, el texto y las fotos
     paraYa: (await activeParaYa([id], { own: id === me.id })).get(id) ?? null,
   });
