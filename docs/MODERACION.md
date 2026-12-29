@@ -261,7 +261,8 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 
 **Quien reporta no decide** (discusión #523). Si reportaste a alguien, la medida la toma otra persona del equipo, tengas los permisos que tengas:
 
-- Para suspender hace falta un reporte abierto de otra persona. Descartar antes el propio no alcanza.
+- Para suspender hace falta un reporte abierto de otra persona. Descartar antes el propio no alcanza, y los de una cuenta cuyos reportes no cuentan (ver "Reportes de mala fe") no valen como de otra persona.
+- Tampoco se puede **mantener** una suspensión que falta revisar, ni la automática, si reportaste a esa cuenta.
 - **La excepción es un posible menor:** podés suspender en el momento, para no dejar la cuenta activa. Queda como preventiva y la revisa otra persona. Hasta que la mantenga, lo público no se borra: se guarda la prueba y la cuenta queda afuera.
 - **Sin ningún reporte de otra persona** también se puede suspender, con el permiso Suspensiones, pero queda como "Falta confirmarla": otra persona la mantiene o reactiva la cuenta, y hasta entonces no se borra nada. Si tiene plazo, al confirmarla tampoco se borra.
 - Si reportaste a alguien como posible menor, un reporte ajeno por otro motivo no reemplaza esa revisión.

@@ -152,6 +152,58 @@ test("quien reporta no decide la medida", async (t) => {
     assert.equal((await resolve(ana)).status, 200);
   });
 
+  await t.test("quien reportó tampoco mantiene la suspensión que hizo la app u otra persona", async () => {
+    const [gabi, hugo] = [await account("Gabi"), await account("Hugo")];
+    const row = async (id: string, by: Account) =>
+      (await get("/api/admin/suspended", by) as { id: string; automatic: boolean; preventive: boolean; reportedByMe: boolean }[]).find((s) => s.id === id)!;
+    const confirm = (target: Account, by: Account) => post(`/api/admin/users/${target.id}/confirm-suspension`, {}, by);
+
+    // La automática: los reportes siguen abiertos
+    await message(gabi, "m7");
+    const own = await report(gabi, mod);
+    await report(gabi, ana);
+    const at = new Date();
+    await db.update(schema.profile).set({ suspendedAt: at, suspendReason: "Reportes por acoso" }).where(eq(schema.profile.userId, gabi.id));
+    const { AUTO_SUSPENDED } = await import("./autoSuspend.js");
+    await db.insert(schema.modAction).values({ id: "auto1", actorId: null, action: AUTO_SUSPENDED, targetId: gabi.id });
+    const seen = await row(gabi.id, mod);
+    assert.deepEqual([seen.automatic, seen.reportedByMe], [true, true]);
+    assert.equal((await row(gabi.id, otra)).reportedByMe, false, "al resto no se le dice quién reportó");
+    const res = await confirm(gabi, mod);
+    assert.equal(res.status, 403);
+    assert.match(await res.text(), /la reportaste vos/);
+    await db.insert(schema.appeal).values({ id: "a2", userId: gabi.id, body: "Quiero que lo revisen", suspendedAt: at });
+    const uphold = (by: Account) => post("/api/admin/appeals/a2/resolve", { decision: "uphold", response: "La revisamos y se mantiene." }, by);
+    assert.equal((await uphold(mod)).status, 403, "tampoco por el pedido de revisión");
+    assert.equal((await post(`/api/admin/reports/${own}/dismiss`, {}, mod)).status, 200);
+    assert.equal((await confirm(gabi, mod)).status, 403, "descartar el propio no alcanza");
+    assert.equal(await statusOf("m7"), "published");
+    assert.equal((await confirm(gabi, otra)).status, 200);
+    assert.notEqual(await statusOf("m7"), "published");
+
+    // La preventiva que hizo otra persona: al suspender, el reporte quedó cerrado
+    const preventer = await account("Iris");
+    await db.insert(schema.staffPermission).values({ userId: preventer.id, permission: "reports" });
+    await report(hugo, mod, "menor de edad");
+    assert.equal((await suspend(hugo, preventer)).status, 200);
+    const preventive = await row(hugo.id, mod);
+    assert.deepEqual([preventive.preventive, preventive.reportedByMe], [true, true]);
+    assert.equal((await confirm(hugo, mod)).status, 403);
+    assert.equal((await confirm(hugo, otra)).status, 200);
+  });
+
+  await t.test("el reporte de una cuenta que no cuenta no vale como el de otra persona", async () => {
+    const [juan, kike, leo] = [await account("Juan"), await account("Kike"), await account("Leo")];
+    await db.insert(schema.reportMute).values({ userId: leo.id });
+    await report(juan, mod);
+    await report(juan, leo);
+    assert.equal((await suspend(juan, mod)).status, 403);
+    await message(kike, "m8");
+    await report(kike, leo);
+    assert.equal((await suspend(kike, mod)).status, 200);
+    assert.equal(await statusOf("m8"), "published", "la confirma otra persona");
+  });
+
   await t.test("la administración general puede siempre", async () => {
     const { env } = await import("./env.js");
     env.ADMIN_USER_IDS.push(mod.id);

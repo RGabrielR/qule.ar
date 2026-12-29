@@ -33,6 +33,8 @@ type Suspended = Author & {
   /** La suspendió alguien del equipo sin que otra persona la hubiera reportado, y falta revisarla. */
   unreported: boolean;
   suspendedByMe: boolean;
+  /** Falta revisarla y la reportaste vos: la mantiene otra persona. */
+  reportedByMe: boolean;
 };
 type RemovedGroup = { id: string; name: string; description: string | null; removedAt: string; reason: string | null; purgeAt: string };
 type Stats = { users: number; groups: number; openReports: number; suspended: number; openAppeals: number };
@@ -81,6 +83,10 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Qué hacer con una suspensión que falta revisar. Si la reportaste vos, la decide otra persona. */
+const reviewHint = (s: Suspended) =>
+  s.reportedByMe ? " A esta cuenta la reportaste vos, así que la revisa otra persona del equipo." : " Mantenela o reactivá la cuenta.";
 
 export function Admin() {
   const nav = useNavigate();
@@ -249,23 +255,23 @@ export function Admin() {
                 {s.preventive && (
                   <p className="small">
                     <b>Preventiva, falta revisarla.</b> Fue por un caso que involucra a menores.
-                    {s.suspendedByMe ? " La hiciste vos, así que la revisa otra persona del equipo." : " Mantenela o reactivá la cuenta."}
+                    {s.suspendedByMe ? " La hiciste vos, así que la revisa otra persona del equipo." : reviewHint(s)}
                   </p>
                 )}
                 {s.unreported && (
                   <p className="small">
                     <b>Falta confirmarla.</b> No tenía un reporte de otra persona, así que la decisión se toma entre dos.
-                    {s.suspendedByMe ? " La hiciste vos: la confirma otra persona del equipo." : " Mantenela o reactivá la cuenta."}
+                    {s.suspendedByMe ? " La hiciste vos: la confirma otra persona del equipo." : reviewHint(s)}
                   </p>
                 )}
                 {s.automatic && (
                   <p className="small">
-                    <b>Automática, falta revisarla.</b> Varias personas la reportaron por lo mismo y nadie lo revisó a tiempo. Mantenela o reactivá la cuenta.
+                    <b>Automática, falta revisarla.</b> Varias personas la reportaron por lo mismo y nadie lo revisó a tiempo.{reviewHint(s)}
                   </p>
                 )}
                 {has("sanctions") && (
                   <div className="rcard__actions">
-                    {(s.preventive || s.automatic || s.unreported) && !s.suspendedByMe && (
+                    {(s.preventive || s.automatic || s.unreported) && !s.suspendedByMe && !s.reportedByMe && (
                       <button className="btn btn--small btn--danger" onClick={() => act(() => api(`/admin/users/${s.id}/confirm-suspension`, { method: "POST" }))}>Mantener</button>
                     )}
                     <button className="btn btn--small" onClick={() => act(() => api(`/admin/users/${s.id}/unsuspend`, { method: "POST" }))}>Reactivar cuenta</button>

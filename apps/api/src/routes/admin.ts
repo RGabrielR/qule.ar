@@ -664,11 +664,12 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
   // propios que ya resolvió quien modera cuentan igual, para que no alcance con descartarlos antes. La administración
   // general puede siempre. Ante un posible menor se suspende igual, pero lo borrado espera a que otra persona la revise,
   // salvo que alguien más la haya reportado por lo mismo.
-  const about = mine.includes("owner") ? [] : await db.select({ reporterId: report.reporterId, reason: report.reason, status: report.status }).from(report)
+  const about = mine.includes("owner") ? [] : await db.select({ reporterId: report.reporterId, reason: report.reason, status: report.status, counts: sql<boolean>`${reportCounts}` }).from(report)
     .where(and(eq(report.targetUserId, target), or(eq(report.status, "open"), and(eq(report.reporterId, admin.id), eq(report.resolvedBy, admin.id)))));
   const openAbout = about.filter((r) => r.status === "open");
   const isMinor = (r: { reason: string }) => (MINOR_REASONS as readonly string[]).includes(r.reason);
-  const others = openAbout.filter((r) => r.reporterId !== admin.id);
+  // Los de una cuenta cuyos reportes no cuentan (ver reportSpam.ts) no valen como "otra persona"
+  const others = openAbout.filter((r) => r.reporterId !== admin.id && r.counts);
   const own = about.some((r) => r.reporterId === admin.id);
   const ownMinor = openAbout.some((r) => r.reporterId === admin.id && isMinor(r)) && !others.some(isMinor);
   if (full && own && !others.length && !ownMinor) {
@@ -789,7 +790,7 @@ adminRoutes.post("/admin/users/:id/delete", requireAccess("owner"), async (c) =>
   return c.json({ ok: true });
 });
 
-/** Mantener una suspensión que falta revisar (ver pendingReview). La tiene que revisar alguien distinto de quien la hizo. */
+/** Mantener una suspensión que falta revisar (ver pendingReview). La tiene que revisar alguien que no la hizo ni reportó a la cuenta. */
 adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions"), async (c) => {
   const me = c.get("user");
   const target = c.req.param("id");
@@ -797,6 +798,9 @@ adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions
   const kind = p?.at ? (await pendingReview([target])).get(target) : undefined;
   if (!kind) throw new HTTPException(409, { message: "No hay una suspensión para revisar" });
   if (p.by === me.id) throw new HTTPException(403, { message: "Esta suspensión la hiciste vos: la tiene que revisar otra persona del equipo" });
+  if ((await reportedBy(me, [target])).has(target)) {
+    throw new HTTPException(403, { message: "A esta cuenta la reportaste vos: la tiene que revisar otra persona del equipo" });
+  }
   // La automática no borró lo público (podía ser un ataque), y la que hizo quien había reportado tampoco: se borra ahora
   // que otra persona la mantiene. Si ya se había borrado, no queda nada por borrar. Con un plazo, la cuenta vuelve sola:
   // conserva su contenido.
@@ -815,6 +819,7 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
     .orderBy(desc(profile.suspendedAt));
   const people = await authorsFor(rows.map((r) => r.id), { realAge: true });
   const pending = await pendingReview(rows.map((r) => r.id));
+  const reportedByMe = await reportedBy(me, [...pending.keys()]);
   return c.json(rows.map((r) => ({
     ...people.get(r.id)!,
     reason: r.reason,
@@ -824,19 +829,23 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
     automatic: pending.get(r.id) === "automatic",
     unreported: pending.get(r.id) === "unreported",
     suspendedByMe: r.by === me.id,
+    // Si falta revisarla y la reportaste vos, la mantiene otra persona
+    reportedByMe: reportedByMe.has(r.id),
   })));
 });
 
 // ---------- Pedidos de revisión de suspensiones ----------
 
 /**
- * De estas cuentas, a cuáles reportó quien mira y ese reporte terminó en una medida: su revisión la resuelve otra
- * persona. Solo se le dice a quien reportó. A la administración general no la frena.
+ * De estas cuentas, a cuáles reportó quien mira: mantener la suspensión o resolver su revisión le toca a otra persona.
+ * Cuentan los reportes que terminaron en una medida, los que siguen abiertos (una suspensión automática no los cierra) y
+ * los propios que descartó quien mira. Solo se le dice a quien reportó. A la administración general no la frena.
  */
 async function reportedBy(me: StaffUser, ids: string[]): Promise<Set<string>> {
   if (!ids.length || (await accessFor(me)).includes("owner")) return new Set();
   const rows = await db.selectDistinct({ id: report.targetUserId }).from(report)
-    .where(and(inArray(report.targetUserId, ids), eq(report.reporterId, me.id), eq(report.status, "actioned")));
+    .where(and(inArray(report.targetUserId, ids), eq(report.reporterId, me.id),
+      or(inArray(report.status, ["open", "actioned"]), eq(report.resolvedBy, me.id))));
   return new Set(rows.flatMap((r) => r.id ?? []));
 }
 
