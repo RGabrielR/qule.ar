@@ -1,11 +1,11 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { APP_DESCRIPTION, APP_NAME, APP_SLOGAN, DEFAULT_THEME, FONTS_HREF, themes, tokensCss, webManifest } from "@mortero/brand";
+import { APP_DESCRIPTION, APP_NAME, APP_SLOGAN, DEFAULT_THEME, themes, tokensCss, webManifest } from "@mortero/brand";
 
 /**
  * Lleva la marca (packages/brand) a la web:
  * - `import "virtual:brand.css"` da todas las variables CSS (colores, temas, tamaños, radios…)
- * - completa los %MARCADORES% de index.html (nombre, color de la barra, fuentes, tema guardado, tags para redes)
+ * - completa los %MARCADORES% de index.html (nombre, color de la barra, tema guardado, tags para redes)
  * - arma /manifest.webmanifest
  */
 function brand(): Plugin {
@@ -26,7 +26,6 @@ function brand(): Plugin {
     APP_SLOGAN,
     SITE_URL: siteUrl,
     THEME_COLOR: themes[DEFAULT_THEME].bg,
-    FONTS_HREF,
     THEME_SCRIPT: themeScript,
   };
   return {
@@ -45,6 +44,19 @@ function brand(): Plugin {
     },
     generateBundle() {
       this.emitFile({ type: "asset", fileName: "manifest.webmanifest", source: manifest });
+    },
+  };
+}
+
+/** Pide las letras junto con el código, sin esperar a leer el CSS. Las de otros idiomas (latin-ext), solo si hacen falta. */
+function preloadFonts(): Plugin {
+  return {
+    name: "preload-fonts",
+    transformIndexHtml: {
+      order: "post",
+      handler: (_html, { bundle }) => Object.keys(bundle ?? {})
+        .filter((file) => file.endsWith(".woff2") && !file.includes("latin-ext"))
+        .map((file) => ({ tag: "link", injectTo: "head", attrs: { rel: "preload", as: "font", type: "font/woff2", href: `/${file}`, crossorigin: true } })),
     },
   };
 }
@@ -75,7 +87,7 @@ function version(): Plugin {
 
 // En desarrollo, Vite hace de proxy al API para que todo quede en el mismo origen (cookies de sesión).
 export default defineConfig({
-  plugins: [react(), brand(), version()],
+  plugins: [react(), brand(), preloadFonts(), version()],
   server: {
     port: 5173,
     proxy: {
