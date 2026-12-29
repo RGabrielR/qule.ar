@@ -3,7 +3,7 @@ import { test } from "node:test";
 import sharp from "sharp";
 import { markAlbumImage, verifyAlbumImage } from "./albumWatermark.js";
 import { forgetFile } from "./fileCache.js";
-import { heldLabel, KEEP_MS, limits, markedPhoto, markedPhotosStats, sweepMarkedPhotos } from "./markedPhotos.js";
+import { heldLabel, KEEP_MS, limits, markedPhoto, MAX_AT_ONCE, markedPhotosStats, sweepMarkedPhotos } from "./markedPhotos.js";
 import { burnViewerMark } from "./viewerMark.js";
 
 const photo = await sharp({ create: { width: 900, height: 1200, channels: 3, background: { r: 128, g: 128, b: 128 }, noise: { type: "gaussian", mean: 128, sigma: 20 } } })
@@ -95,6 +95,28 @@ test("el texto de la marca se mantiene un rato, por persona", async () => {
   assert.equal(await heldLabel("x", make, t0 + KEEP_MS), "x 3");
   await assert.rejects(heldLabel("z", async () => { throw new Error("base"); }, t0));
   assert.equal(await heldLabel("z", make, t0), "z 4");
+});
+
+test("no marca más de dos a la vez, y si una falla las demás siguen", async () => {
+  let now = 0;
+  let most = 0;
+  const done: number[] = [];
+  const all = await Promise.allSettled(Array.from({ length: 7 }, (_, i) => markedPhoto({
+    fileKey: `t${i}.webp`, label: ANA, keep: false,
+    read: async () => {
+      most = Math.max(most, ++now);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      now--;
+      done.push(i);
+      if (i < 2) throw new Error("disco");
+      return null;
+    },
+  })));
+  assert.equal(most, MAX_AT_ONCE);
+  assert.deepEqual(done, [0, 1, 2, 3, 4, 5, 6], "en orden de llegada");
+  assert.deepEqual(all.map((r) => r.status), ["rejected", "rejected", ...Array(5).fill("fulfilled")]);
+  // Los lugares se devolvieron todos
+  assert.ok(await markedPhoto({ fileKey: "t.webp", label: ANA, keep: false, read: async () => photo }));
 });
 
 test("codificando una sola vez quedan las dos marcas, y la de Moderación se reconoce igual o mejor", async () => {

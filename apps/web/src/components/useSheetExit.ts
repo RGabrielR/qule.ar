@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motionMs } from "../motion";
+import { backdropClick } from "./backdropClick";
 
 /**
  * Salida de una hoja (`.sheet-backdrop` + `.sheet`): `close()` marca el fondo con `data-closing`, la hoja baja y el
@@ -27,5 +28,5 @@ export function useSheetExit(onClose: () => void) {
   }, []);
 
   // Mientras sale, la hoja ya no cuenta: ni para el lector de pantalla ni para el teclado o los toques
-  return { closing, close, backdrop: { "data-closing": closing ? "" : undefined, "aria-hidden": closing || undefined, inert: closing, onClick: () => close() } };
+  return { closing, close, backdrop: { "data-closing": closing ? "" : undefined, "aria-hidden": closing || undefined, inert: closing, ...backdropClick(() => close()) } };
 }
