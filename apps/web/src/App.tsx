@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
 import { Suspended } from "./pages/Suspended";
@@ -33,6 +33,8 @@ import { Favorites, Toques, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
 import { useUnseenToques } from "./features/toques/useUnseenToques";
 import { forgetSavedGrid } from "./features/nearby/savedGrid";
+import { loadSavedMe, saveMe } from "./features/startup/savedMe";
+import { WaitForMe } from "./features/startup/WaitForMe";
 import { useLocationSync } from "./location";
 import { lazyPage } from "./components/lazyPage";
 
@@ -63,25 +65,47 @@ const MeContext = createContext<MeState>({ me: null, loading: true, reload: asyn
 export const useMe = () => useContext(MeContext);
 
 export function App() {
-  const [me, setMe] = useState<Me | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Al abrir, la cuenta de la última vez, hasta que el servidor confirme la de ahora (ver savedMe.ts)
+  const [me, setMe] = useState<Me | null>(loadSavedMe);
+  const [loading, setLoading] = useState(!me);
+  const [provisional, setProvisional] = useState(!!me);
+  const provisionalRef = useRef(provisional);
+  const [unreachable, setUnreachable] = useState(false);
 
   const reload = useCallback(async () => {
     try {
-      setMe(await api<Me>("/me"));
+      const fresh = await api<Me>("/me");
+      saveMe(fresh);
+      provisionalRef.current = false;
+      setMe(fresh);
+      setProvisional(false);
+      setUnreachable(false);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
+        provisionalRef.current = false;
         setMe(null);
+        setProvisional(false);
         closeSocket();
         forgetSavedGrid();
+      } else {
+        setUnreachable(true);
       }
     } finally {
       setLoading(false);
     }
   }, []);
 
+  // Si no se pudo confirmar la cuenta (sin señal, por ejemplo), se vuelve a probar, cada vez más espaciado
   useEffect(() => {
-    reload();
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const confirm = async (wait: number) => {
+      await reload();
+      if (stopped || !provisionalRef.current) return;
+      timer = setTimeout(() => void confirm(Math.min(wait * 2, 60_000)), wait * (0.75 + Math.random() / 2));
+    };
+    void confirm(4_000);
+    return () => { stopped = true; clearTimeout(timer); };
   }, [reload]);
 
   // Las fotos privadas se esconden cuando la app pierde el foco (ver features/photos/Watermark.tsx)
@@ -91,7 +115,7 @@ export function App() {
 
   return (
     <MeContext.Provider value={{ me, loading, reload }}>
-      <Routes>
+      <WaitForMe waiting={provisional} unreachable={unreachable} onRetry={reload}><Routes>
         <Route path="/entrar" element={<LoginRoute />} />
         <Route path="/recuperar" element={<ForgotPassword />} />
         <Route path="/nueva-clave" element={<ResetPassword />} />
@@ -136,7 +160,7 @@ export function App() {
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      </Routes></WaitForMe>
       <UpdateBanner />
       <PageIntentReset />
     </MeContext.Provider>

@@ -23,6 +23,8 @@ test("El aviso de Nochebuena lleva al grupo y al cerrarlo no vuelve", async ({ p
   await expect(notice(page)).toBeHidden();
   await page.reload();
   await expect(page.getByRole("button", { name: /^Filtros/ })).toBeVisible();
+  // Gente aparece antes que la respuesta que trae el aviso: sin esperarla, la prueba terminaba con el pedido en vuelo
+  await page.waitForLoadState("networkidle");
   await expect(notice(page)).toBeHidden();
 });
 
