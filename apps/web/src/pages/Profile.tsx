@@ -23,6 +23,7 @@ import { ShareAlbums } from "../features/photos/ShareAlbums";
 import { usePageTransition } from "../features/navigation/pageTransition";
 import { useSectionBack } from "../useSectionBack";
 import { ToquePicker } from "../features/profile/ToquePicker";
+import { OwnedGroups } from "../features/profile/OwnedGroups";
 import { Skeleton, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { dropFromGrid } from "./Nearby";
 
@@ -214,6 +215,7 @@ function ProfileView({ id }: { id: string }) {
         ))}
 
         <ProfileStats p={p} />
+        <OwnedGroups groups={p.groups ?? []} mine={p.isMe} />
 
         {!p.isMe && me && (
           <ShareAlbums

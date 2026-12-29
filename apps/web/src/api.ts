@@ -141,6 +141,8 @@ export type Me = {
     showAge: boolean;
     /** Tapar las fotos explícitas de los demás en la grilla y en los perfiles (ver features/explicit). */
     hideExplicit: boolean;
+    /** Mostrar en mi perfil los grupos de los que soy dueño. */
+    showGroups: boolean;
     /** Avisos que apagó (false). Lo que no está cuenta como prendido. */
     notifyPrefs: Partial<Record<NotifyKind, boolean>>;
     suspendedAt: string | null;
@@ -158,6 +160,9 @@ export type Me = {
  * fotos explícitas, y si pidió que la revisen ("requested") o moderación ya decidió ("reviewed").
  */
 export type ExplicitMark = { explicit: boolean; explicitReview: "requested" | "reviewed" | null };
+
+/** Un grupo en el perfil de su dueño. */
+export type OwnedGroup = { id: string; name: string; photo: string | null; memberCount: number };
 
 export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   age: number | null;
@@ -184,6 +189,8 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   myShares: { albumId: string; expiresAt: string | null }[];
   // El último toque que le mandé, si fue hace menos de 12 horas
   myToque: { kind: string; at: string } | null;
+  /** Los grupos de los que es dueño, si eligió mostrarlos (vacío si no). */
+  groups?: OwnedGroup[];
   paraYa?: ParaYa | null;
 };
 
