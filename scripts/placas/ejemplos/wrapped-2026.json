@@ -1,0 +1,138 @@
+{
+  "etiqueta": "Wrapped 2026",
+  "placas": [
+    {
+      "nombre": "portada",
+      "tipo": "portada",
+      "titulo": "Ya hay\n*ganadoras*",
+      "bajada": "Los **qule Wrapped**: lo mejor del año,\nvotado por la comunidad.",
+      "dibujo": "copa",
+      "fondo": "2026",
+      "pie": "Deslizá **→**",
+      "alt": "Ya hay ganadoras. Los qule Wrapped: lo mejor del año, votado por la comunidad."
+    },
+    {
+      "nombre": "mama-del-pop",
+      "tipo": "destacado",
+      "categoria": "Mamá del pop",
+      "items": [
+        {
+          "nombre": "Madonna"
+        }
+      ],
+      "dibujo": "corona",
+      "alt": "Mamá del pop: Madonna."
+    },
+    {
+      "nombre": "discazo",
+      "tipo": "destacado",
+      "categoria": "Discazo del año",
+      "chip": "Empate",
+      "items": [
+        {
+          "nombre": "Confessions II",
+          "detalle": "Madonna"
+        },
+        {
+          "nombre": "Bailar o morir",
+          "detalle": "BOM"
+        }
+      ],
+      "dibujo": "vinilos",
+      "alt": "Discazo del año, empate: Confessions II, de Madonna, y Bailar o morir, de BOM."
+    },
+    {
+      "nombre": "temazo",
+      "tipo": "destacado",
+      "categoria": "Es un temazo",
+      "items": [
+        {
+          "nombre": "En Italia",
+          "detalle": "BOM"
+        }
+      ],
+      "dibujo": "nota",
+      "alt": "Es un temazo: En Italia, de BOM."
+    },
+    {
+      "nombre": "llorar-en-el-bondi",
+      "tipo": "destacado",
+      "categoria": "Tema para llorar en el bondi",
+      "items": [
+        {
+          "nombre": "hate that i made you love me",
+          "detalle": "Ariana Grande"
+        }
+      ],
+      "dibujo": "bondi",
+      "alt": "Tema para llorar en el bondi: hate that i made you love me, de Ariana Grande."
+    },
+    {
+      "nombre": "fiesta",
+      "tipo": "destacado",
+      "categoria": "Fiesta del año",
+      "items": [
+        {
+          "nombre": "Pop Hereje"
+        }
+      ],
+      "dibujo": "bola",
+      "alt": "Fiesta del año: Pop Hereje."
+    },
+    {
+      "nombre": "icono",
+      "tipo": "destacado",
+      "categoria": "Ícono gay revelación",
+      "items": [
+        {
+          "nombre": "Slayyyter"
+        }
+      ],
+      "dibujo": "estrella",
+      "alt": "Ícono gay revelación: Slayyyter."
+    },
+    {
+      "nombre": "todas",
+      "tipo": "lista",
+      "suelta": true,
+      "titulo": "Ganadoras\nde los *Wrapped*",
+      "pie": "Votado por la comunidad de **qule.ar**",
+      "filas": [
+        {
+          "dibujo": "corona",
+          "categoria": "Mamá del pop",
+          "nombre": "Madonna"
+        },
+        {
+          "dibujo": "vinilos",
+          "categoria": "Discazo del año: empate",
+          "nombre": "Confessions II y Bailar o morir",
+          "detalle": "Madonna y BOM"
+        },
+        {
+          "dibujo": "nota",
+          "categoria": "Es un temazo",
+          "nombre": "En Italia",
+          "detalle": "BOM"
+        },
+        {
+          "dibujo": "bondi",
+          "categoria": "Tema para llorar en el bondi",
+          "nombre": "hate that i made you love me",
+          "detalle": "Ariana Grande"
+        },
+        {
+          "dibujo": "bola",
+          "categoria": "Fiesta del año",
+          "nombre": "Pop Hereje"
+        },
+        {
+          "dibujo": "estrella",
+          "categoria": "Ícono gay revelación",
+          "nombre": "Slayyyter"
+        }
+      ],
+      "alt": "Ganadoras de los qule Wrapped 2026. Mamá del pop: Madonna. Discazo del año, empate: Confessions II, de Madonna, y Bailar o morir, de BOM. Es un temazo: En Italia, de BOM. Tema para llorar en el bondi: hate that i made you love me, de Ariana Grande. Fiesta del año: Pop Hereje. Ícono gay revelación: Slayyyter."
+    }
+  ]
+}

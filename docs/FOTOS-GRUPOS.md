@@ -7,7 +7,7 @@ Con `GROUP_PHOTO_AUTO=true`, se habilitan solas en los grupos que cumplen una de
 - **100 integrantes o más y al menos 7 días** desde que se creó.
 - **50 integrantes o más y al menos 15 días** desde que se creó.
 
-El servidor lo revisa al arrancar y una vez por hora. Cuando un grupo lo cumple, queda habilitado aunque después se achique: si no, las fotos que ya mandaron dejarían de verse. General queda siempre afuera. El criterio está en `apps/api/src/groupPhotoRollout.ts`.
+El servidor lo revisa al arrancar y una vez por hora. Cuando un grupo lo cumple, queda habilitado aunque después se achique: si no, las fotos que ya mandaron dejarían de verse. General queda siempre afuera. El criterio está en `packages/shared/src/groupPhotos.ts`, y Editar grupo se lo cuenta a quien lo administra.
 
 `GROUP_PHOTO_PILOT_IDS` sigue sumando grupos a mano, aunque no cumplan el criterio. Para volver a tener solo los de esa lista, sacá `GROUP_PHOTO_AUTO` y recreá el servicio. Las fotos de los demás grupos dejan de verse, pero no se borran.
 

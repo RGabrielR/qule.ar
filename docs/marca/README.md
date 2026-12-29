@@ -11,6 +11,8 @@ El mate culo en vectores, listo para usar fuera de la app: redes, presentaciones
 
 Las versiones 16:9 son las que Twitter/X muestra enteras en el timeline.
 
+Para armar publicaciones con esta estética, está el [generador de placas](../../scripts/placas/README.md).
+
 ## Cómo está hecho
 
 - **El mate** es el dibujo original (`original/icono.png`) pasado a vectores con [potrace](https://potrace.sourceforge.net/): una forma para el cuenco (con el degradé) y otra para lo crema (el borde y la bombilla). Los colores del degradé se midieron sobre el original. La raya, la boca y la separación de la bombilla son huecos, así que funciona sobre cualquier fondo.

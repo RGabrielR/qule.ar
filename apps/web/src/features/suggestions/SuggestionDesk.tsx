@@ -3,39 +3,48 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 
 type Pending = { id: string; kind: SuggestionKind; body: string; createdAt: string };
-type Data = { pending: Pending[]; published: { id: string; title: string; url: string }[]; githubReady: boolean };
+type Data = { pending: Pending[]; total: number; canManage: boolean; published: { id: string; title: string; url: string }[]; githubReady: boolean };
 
 const fmt = (iso: string) => new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-/** El buzón de sugerencias, para el equipo: se lee, se edita si hace falta y se publica en GitHub o se descarta. */
+const PAGE = 50;
+
+/** El buzón de sugerencias. Lo lee todo el equipo; con el permiso Sugerencias, además se publica en GitHub o se descarta. */
 export function SuggestionDesk() {
   const [data, setData] = useState<Data | null>(null);
+  const [limit, setLimit] = useState(PAGE);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setData(await api<Data>("/admin/suggestions"));
+      setData(await api<Data>(`/admin/suggestions?limit=${limit}`));
       setError("");
     } catch (e) {
       setError((e as Error).message);
     }
-  }, []);
+  }, [limit]);
 
   useEffect(() => { void load(); }, [load]);
 
   return (
     <section aria-label="Sugerencias">
       <p className="muted small page-note">
-        Nadie sabe quién las mandó. Al publicarlas quedan en el foro público del proyecto: antes sacá nombres, teléfonos y
-        cualquier dato de una persona. Si cuentan una falla de seguridad, no la publiques.
+        Nadie sabe quién las mandó. {data && !data.canManage
+          ? "No las compartas fuera del equipo: pueden tener nombres, teléfonos o una falla de seguridad."
+          : "Al publicarlas quedan en el foro público del proyecto: antes sacá nombres, teléfonos y cualquier dato de una persona. Si cuentan una falla de seguridad, no la publiques."}
       </p>
-      {data && !data.githubReady && <p className="notice notice--info">Para publicar falta configurar GitHub en el servidor (docs/DEPLOY.md).</p>}
+      {data?.canManage && !data.githubReady && <p className="notice notice--info">Para publicar falta configurar GitHub en el servidor (docs/DEPLOY.md).</p>}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       {data?.pending.length === 0 && <div className="empty"><p className="muted">No hay sugerencias para revisar.</p></div>}
       {data && data.pending.length > 0 && (
         <ul className="reports">
-          {data.pending.map((s) => <Item key={s.id} item={s} canPublish={data.githubReady} onDone={load} />)}
+          {data.pending.map((s) => <Item key={s.id} item={s} canManage={data.canManage} canPublish={data.githubReady} onDone={load} />)}
         </ul>
+      )}
+      {data && data.total > data.pending.length && (
+        <div className="center">
+          <button type="button" className="btn" onClick={() => setLimit(data.pending.length + PAGE)}>Ver más ({data.total - data.pending.length})</button>
+        </div>
       )}
       {data && data.published.length > 0 && (
         <div className="section">
@@ -49,7 +58,7 @@ export function SuggestionDesk() {
   );
 }
 
-function Item({ item, canPublish, onDone }: { item: Pending; canPublish: boolean; onDone: () => Promise<void> }) {
+function Item({ item, canManage, canPublish, onDone }: { item: Pending; canManage: boolean; canPublish: boolean; onDone: () => Promise<void> }) {
   const [mode, setMode] = useState<"read" | "publish" | "discard">("read");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState(item.body);
@@ -87,7 +96,7 @@ function Item({ item, canPublish, onDone }: { item: Pending; canPublish: boolean
       ) : (
         <>
           <p className="suggestion__body">{item.body}</p>
-          <div className="rcard__actions">
+          {canManage && <div className="rcard__actions">
             {mode === "discard" ? (
               <>
                 <button className="btn btn--small" onClick={() => setMode("read")}>Cancelar</button>
@@ -99,7 +108,7 @@ function Item({ item, canPublish, onDone }: { item: Pending; canPublish: boolean
                 <button className="btn btn--small btn--primary" disabled={!canPublish} onClick={() => setMode("publish")}>Revisar y publicar</button>
               </>
             )}
-          </div>
+          </div>}
         </>
       )}
       {error && <p className="error small" role="alert">{error}</p>}

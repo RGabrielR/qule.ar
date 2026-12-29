@@ -8,10 +8,12 @@ import { Hono } from "hono";
 import type { AppEnv } from "./lib.js";
 
 test("el perfil muestra los grupos en común, y ninguno en el que no estén las dos personas", async (t) => {
+  // El 28 "Nadie brinda solo" descansa; los temporizadores siguen siendo los de verdad
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-28T15:00:00Z") });
   const dataDir = await mkdtemp(path.join(tmpdir(), "qule-comun-"));
   const origin = "http://localhost:3001";
   Object.assign(process.env, {
-    DATA_DIR: dataDir, DATABASE_URL: "", NODE_ENV: "test", APP_URL: origin, ADMIN_USER_IDS: "", ADMIN_EMAILS: "", SMTP_URL: "",
+    DATA_DIR: dataDir, DATABASE_URL: "", NODE_ENV: "test", APP_URL: origin, NOCHEBUENA_GROUP_ID: "nadie-brinda-solo", ADMIN_USER_IDS: "", ADMIN_EMAILS: "", SMTP_URL: "",
     SIGNUP_POW_BITS: "0", DATA_KEY: randomBytes(32).toString("base64"), BETTER_AUTH_SECRET: "clave-local-de-pruebas-de-grupos-en-comun",
   });
   const { db, closeDb, runMigrations, schema } = await import("./db/index.js");
@@ -44,12 +46,20 @@ test("el perfil muestra los grupos en común, y ninguno en el que no estén las 
     { id: "solo-luz", name: "Solo Luz" },
     { id: "solo-ana", name: "Solo Ana" },
     { id: "de-baja", name: "De baja", removedAt: new Date() },
+    { id: "oculto", name: "Oculto por precaución" },
+    { id: "nadie-brinda-solo", name: "Nadie brinda solo" },
     { id: "charla-general", name: "General", isGeneral: true },
   ]);
   const join = (userId: string, ids: string[]) =>
     db.insert(schema.groupMember).values(ids.map((groupId) => ({ groupId, userId }))).onConflictDoNothing();
-  await join(ana.id, ["libros", "asado", "solo-ana", "de-baja", "charla-general"]);
-  await join(luz.id, ["libros", "asado", "solo-luz", "de-baja", "charla-general"]);
+  await join(ana.id, ["libros", "asado", "solo-ana", "de-baja", "oculto", "nadie-brinda-solo", "charla-general"]);
+  await join(luz.id, ["libros", "asado", "solo-luz", "de-baja", "oculto", "nadie-brinda-solo", "charla-general"]);
+  // Reportes urgentes de personas distintas, sin revisar: el grupo queda oculto por precaución
+  const { AUTO_HIDE_REPORTERS } = await import("./moderation.js");
+  const { URGENT_REASONS } = await import("@mortero/shared/reports");
+  const reporters = Array.from({ length: AUTO_HIDE_REPORTERS }, (_, i) => `reporta-${i}`);
+  await db.insert(schema.user).values(reporters.map((id) => ({ id, name: id, email: `${id}@example.test` })));
+  await db.insert(schema.report).values(reporters.map((id) => ({ id, reporterId: id, groupId: "oculto", reason: URGENT_REASONS[0]! })));
 
   const common = async (viewer: { cookie: string }, id: string) => {
     const response = await app.request(`${origin}/api/users/${id}`, { headers: { origin, cookie: viewer.cookie } });
@@ -64,4 +74,10 @@ test("el perfil muestra los grupos en común, y ninguno en el que no estén las 
   assert.deepEqual(await common(luz, ana.id), both, "se ve igual de los dos lados");
   assert.deepEqual(await common(sol, luz.id), [], "quien no comparte ninguno no ve en cuáles está");
   assert.deepEqual(await common(ana, ana.id), []);
+
+  // La noche del 31 vuelve a estar abierto; el oculto sigue afuera hasta que moderación lo revise
+  t.mock.timers.setTime(Date.parse("2027-01-01T01:00:00Z"));
+  assert.deepEqual((await common(ana, luz.id)).map((g) => g.id), ["asado", "libros", "nadie-brinda-solo"]);
+  await db.update(schema.report).set({ status: "dismissed" });
+  assert.deepEqual((await common(ana, luz.id)).map((g) => g.id), ["asado", "libros", "nadie-brinda-solo", "oculto"]);
 });

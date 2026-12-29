@@ -351,6 +351,13 @@
       "when": 1797728229855,
       "tag": "0049_fotos_por_criterio",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797950313183,
+      "tag": "0050_ingreso_directo",
+      "breakpoints": true
     }
   ]
 }
