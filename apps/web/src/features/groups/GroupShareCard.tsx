@@ -5,7 +5,7 @@ import { GroupAvatar } from "../../components/GroupAvatar";
 import { Skeleton } from "../../components/Skeleton";
 import { groupPath } from "./groupLink";
 
-type ShareInfo = Pick<GroupInfo, "id" | "name" | "description" | "photo" | "isGeneral">;
+type ShareInfo = Pick<GroupInfo, "id" | "name" | "description" | "photo" | "photoExplicit" | "isGeneral">;
 
 /**
  * Cada grupo se pide una sola vez por sesión, aunque su link aparezca en muchos mensajes o se vuelva a abrir el chat:
@@ -17,7 +17,7 @@ function loadShareInfo(groupId: string) {
   let pending = shareInfo.get(groupId);
   if (!pending) {
     pending = api<GroupInfo>(`/groups/${groupId}`)
-      .then(({ id, name, description, photo, isGeneral }) => ({ id, name, description, photo, isGeneral }));
+      .then(({ id, name, description, photo, photoExplicit, isGeneral }) => ({ id, name, description, photo, photoExplicit, isGeneral }));
     pending.catch(() => shareInfo.delete(groupId));
     shareInfo.set(groupId, pending);
   }
@@ -68,7 +68,7 @@ export function GroupShareCard({ groupId }: { groupId: string }) {
   return (
     <Link className="group-share" to={groupPath(group.id)}>
       <span className="group-share__photo">
-        <GroupAvatar name={group.name} photo={group.photo} general={group.isGeneral} />
+        <GroupAvatar name={group.name} photo={group.photo} explicit={group.photoExplicit} general={group.isGeneral} />
       </span>
       <span className="group-share__text">
         <span className="group-share__title">{group.name}</span>
