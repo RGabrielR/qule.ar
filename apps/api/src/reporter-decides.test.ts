@@ -8,10 +8,10 @@ import { Hono } from "hono";
 import type { AppEnv } from "./lib.js";
 
 /**
- * Quien reporta no decide (discusión #523): para suspender hace falta el reporte de otra persona, y la revisión tampoco
- * la resuelve quien reportó. Ante un posible menor se suspende en el momento, pero lo público espera a otra persona.
+ * Quien reportó puede suspender, pero no revisar (discusión #523): mantener una suspensión que falta revisar o resolver
+ * el pedido de revisión le toca a otra persona del equipo.
  */
-test("quien reporta no decide la medida", async (t) => {
+test("quien reportó no revisa la suspensión", async (t) => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "qule-reporta-"));
   const origin = "http://localhost:3001";
   Object.assign(process.env, {
@@ -49,9 +49,8 @@ test("quien reporta no decide la medida", async (t) => {
     await db.insert(schema.profile).values({ userId: user.id, displayName: name, birthdate: "1990-01-01" });
     return { id: user.id, cookie: res.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ") };
   }
-  const [mod, otra, ana, tito, beto, caro, dani, edu, fede] = [
+  const [mod, otra, ana, tito, beto, caro] = [
     await account("Mod"), await account("Otra"), await account("Ana"), await account("Tito"), await account("Beto"), await account("Caro"),
-    await account("Dani"), await account("Edu"), await account("Fede"),
   ];
   await db.insert(schema.staffPermission).values([mod, otra].flatMap((a) =>
     ["reports", "sanctions", "appeals"].map((permission) => ({ userId: a.id, permission }))));
@@ -64,80 +63,24 @@ test("quien reporta no decide la medida", async (t) => {
   const message = (target: Account, id: string) =>
     db.insert(schema.groupMessage).values({ id, groupId: "g1", userId: target.id, body: "hola", status: "published", scheduledAt: new Date() });
   const statusOf = async (id: string) => (await db.select().from(schema.groupMessage).where(eq(schema.groupMessage.id, id)))[0]?.status;
-  const suspend = (target: Account, by: Account, duration?: { unit: string; amount: number }) =>
-    post(`/api/admin/users/${target.id}/suspend`, { reason: "Insultos en un grupo", duration }, by);
+  const suspend = (target: Account, by: Account) =>
+    post(`/api/admin/users/${target.id}/suspend`, { reason: "Insultos en un grupo" }, by);
   const get = async (url: string, by: Account) => (await app.request(new URL(url, origin), { headers: { cookie: by.cookie } })).json();
   await db.insert(schema.group).values({ id: "g1", name: "Ruta 3" });
 
-  await t.test("con Suspensiones, hace falta un reporte de otra persona", async () => {
-    await message(tito, "m1");
-    const own = await report(tito, mod);
-    for (const duration of [undefined, { unit: "days", amount: 2 }]) {
-      const res = await suspend(tito, mod, duration);
-      assert.equal(res.status, 403);
-      assert.match(await res.text(), /la reportaste vos/);
+  await t.test("con Suspensiones, quien reportó puede suspender", async () => {
+    for (const [target, reason, id] of [[tito, "acoso", "m1"], [beto, "menor de edad", "m2"]] as const) {
+      await message(target, id);
+      await report(target, mod, reason);
+      assert.equal((await suspend(target, mod)).status, 200);
+      assert.notEqual(await statusOf(id), "published");
     }
-    assert.equal((await post(`/api/admin/reports/${own}/dismiss`, {}, mod)).status, 200);
-    assert.equal((await suspend(tito, mod)).status, 403, "descartar antes el propio no alcanza");
-    await report(tito, ana);
-    assert.equal((await suspend(tito, mod)).status, 200, "con un reporte de otra persona, sí");
-    assert.notEqual(await statusOf("m1"), "published");
-  });
-
-  await t.test("quien no reportó suspende como siempre si hay un reporte de otra persona", async () => {
-    await message(caro, "m3");
-    await report(caro, mod);
-    assert.equal((await suspend(caro, otra)).status, 200);
-    assert.notEqual(await statusOf("m3"), "published");
-  });
-
-  await t.test("sin reportes de otra persona se puede, pero la confirma alguien más y hasta entonces no se borra nada", async () => {
-    type Row = { id: string; unreported: boolean; preventive: boolean; suspendedByMe: boolean };
-    const row = async (id: string, by: Account) => (await get("/api/admin/suspended", by) as Row[]).find((s) => s.id === id)!;
-    const confirm = (target: Account, by: Account) => post(`/api/admin/users/${target.id}/confirm-suspension`, {}, by);
-    await message(dani, "m4");
-    assert.equal((await suspend(dani, mod)).status, 200);
-    assert.equal(await statusOf("m4"), "published");
-    const seen = await row(dani.id, mod);
-    assert.deepEqual([seen.unreported, seen.preventive, seen.suspendedByMe], [true, false, true]);
-    assert.equal((await confirm(dani, mod)).status, 403);
-    assert.equal((await confirm(dani, otra)).status, 200);
-    assert.notEqual(await statusOf("m4"), "published");
-    assert.equal((await row(dani.id, otra)).unreported, false);
-    // Con un plazo también la confirma otra persona, y no se borra nada porque la cuenta vuelve
-    await message(edu, "m5");
-    assert.equal((await suspend(edu, mod, { unit: "days", amount: 10 })).status, 200);
-    assert.equal((await row(edu.id, otra)).unreported, true);
-    assert.equal((await confirm(edu, otra)).status, 200);
-    assert.equal(await statusOf("m5"), "published");
-  });
-
-  await t.test("un reporte ajeno por otro motivo no reemplaza la revisión de un posible menor", async () => {
-    await message(fede, "m6");
-    await report(fede, mod, "menor de edad");
-    await report(fede, ana, "spam");
-    assert.equal((await suspend(fede, mod)).status, 200);
-    assert.equal(await statusOf("m6"), "published");
-    assert.equal((await post(`/api/admin/users/${fede.id}/confirm-suspension`, {}, otra)).status, 200);
-    assert.notEqual(await statusOf("m6"), "published");
-  });
-
-  await t.test("ante un posible menor suspende igual, y lo público se borra cuando otra persona la mantiene", async () => {
-    await message(beto, "m2");
-    await report(beto, mod, "menor de edad");
-    assert.equal((await suspend(beto, mod, { unit: "days", amount: 1 })).status, 400, "sin plazo");
-    assert.equal((await suspend(beto, mod)).status, 200);
-    assert.equal(await statusOf("m2"), "published");
-    const row = (await get("/api/admin/suspended", mod) as { id: string; preventive: boolean; suspendedByMe: boolean }[]).find((s) => s.id === beto.id)!;
-    assert.deepEqual([row.preventive, row.suspendedByMe], [true, true]);
-    assert.equal((await post(`/api/admin/users/${beto.id}/confirm-suspension`, {}, mod)).status, 403);
-    assert.equal(await statusOf("m2"), "published");
-    assert.equal((await post(`/api/admin/users/${beto.id}/confirm-suspension`, {}, otra)).status, 200);
-    assert.notEqual(await statusOf("m2"), "published");
   });
 
   await t.test("el pedido de revisión lo responde otra persona, y solo quien reportó sabe por qué", async () => {
     // A Caro la reportó Mod y la suspendió Otra: acá no puede ninguna de las dos
+    await report(caro, mod);
+    assert.equal((await suspend(caro, otra)).status, 200);
     const [p] = await db.select().from(schema.profile).where(eq(schema.profile.userId, caro.id));
     await db.insert(schema.appeal).values({ id: "a1", userId: caro.id, body: "Quiero que lo revisen", suspendedAt: p.suspendedAt!, suspendedBy: otra.id });
     const seen = async (by: Account) => (await get("/api/admin/appeals", by) as { id: string; reportedByMe: boolean }[]).find((a) => a.id === "a1")!;
@@ -192,22 +135,14 @@ test("quien reporta no decide la medida", async (t) => {
     assert.equal((await confirm(hugo, otra)).status, 200);
   });
 
-  await t.test("el reporte de una cuenta que no cuenta no vale como el de otra persona", async () => {
-    const [juan, kike, leo] = [await account("Juan"), await account("Kike"), await account("Leo")];
-    await db.insert(schema.reportMute).values({ userId: leo.id });
-    await report(juan, mod);
-    await report(juan, leo);
-    assert.equal((await suspend(juan, mod)).status, 403);
-    await message(kike, "m8");
-    await report(kike, leo);
-    assert.equal((await suspend(kike, mod)).status, 200);
-    assert.equal(await statusOf("m8"), "published", "la confirma otra persona");
-  });
-
-  await t.test("la administración general puede siempre", async () => {
+  await t.test("a la administración general no la frena", async () => {
     const { env } = await import("./env.js");
     env.ADMIN_USER_IDS.push(mod.id);
-    await report(ana, mod);
-    assert.equal((await suspend(ana, mod)).status, 200);
+    const nico = await account("Nico");
+    await report(nico, mod, "menor de edad");
+    const iris = (await db.select().from(schema.staffPermission)).find((s) => s.permission === "reports" && ![mod.id, otra.id].includes(s.userId))!;
+    await db.update(schema.profile).set({ suspendedAt: new Date(), suspendedBy: iris.userId }).where(eq(schema.profile.userId, nico.id));
+    await db.insert(schema.modAction).values({ id: "prev1", actorId: iris.userId, action: "Suspendió una cuenta de forma preventiva (menor de edad)", targetId: nico.id });
+    assert.equal((await post(`/api/admin/users/${nico.id}/confirm-suspension`, {}, mod)).status, 200);
   });
 });
