@@ -12,6 +12,8 @@
 //   · photoVerification: verificar fotos de los reportes junto con el permiso reports.
 //   · suggestions: publicar o descartar lo que llega al buzón de sugerencias. Leerlo, puede cualquiera del equipo.
 //     Nadie ve quién las mandó: no se guarda.
+//   · metrics (Números): ver los números de la app, siempre sumados (ver metrics.ts). Es para quienes desarrollan:
+//     no abre el panel de moderación ni muestra datos de nadie.
 // Nadie con permisos chicos ve mails, IPs ni datos de salud, ni puede tocar grupos o permisos.
 import { eq, inArray, sql } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
@@ -22,7 +24,10 @@ import type { AppEnv } from "./lib.js";
 import { pushTo } from "./push.js";
 
 export const STAFF_PERMISSIONS = ["reports", "sanctions", "appeals", "photoVerification", "suggestions"] as const;
-export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
+export const METRICS_PERMISSION = "metrics";
+/** Todo lo que se puede dar desde el panel: los permisos de moderación y Números, que no es de moderación. */
+export const GRANTABLE_PERMISSIONS = [...STAFF_PERMISSIONS, METRICS_PERMISSION] as const;
+export type StaffPermission = (typeof GRANTABLE_PERMISSIONS)[number];
 export type Access = StaffPermission | "owner";
 
 const { staffPermission, user, modAction } = schema;
@@ -33,12 +38,15 @@ type U = { id: string; email: string; emailVerified: boolean };
 export const isOwner = (u: U) =>
   env.ADMIN_USER_IDS.includes(u.id) || (u.emailVerified && env.ADMIN_EMAILS.includes(u.email.toLowerCase()));
 
-/** Todo lo que puede esta cuenta. Vacío: no entra al panel. */
+/** Todo lo que puede esta cuenta. Al panel de moderación entra si `moderates`. */
 export async function accessFor(u: U): Promise<Access[]> {
-  if (isOwner(u)) return ["owner", ...STAFF_PERMISSIONS];
+  if (isOwner(u)) return ["owner", ...GRANTABLE_PERMISSIONS];
   const rows = await db.select({ p: staffPermission.permission }).from(staffPermission).where(eq(staffPermission.userId, u.id));
-  return STAFF_PERMISSIONS.filter((p) => rows.some((r) => r.p === p));
+  return GRANTABLE_PERMISSIONS.filter((p) => rows.some((r) => r.p === p));
 }
+
+/** Si es parte del equipo de moderación. Tener solo Números no cuenta. */
+export const moderates = (access: Access[]) => access.some((a) => a !== METRICS_PERMISSION);
 
 export const can = async (u: U, a: Access) => (await accessFor(u)).includes(a);
 

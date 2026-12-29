@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { UserName } from "../components/UserName";
 import { api } from "../api";
 import { useMe } from "../App";
+import { useScreenTiming } from "../features/metrics/screenTiming";
 import { BellOffIcon, FilterIcon, StarIcon } from "../components/Icons";
 import { countFilters, EMPTY, FilterSheet, toQuery, type Filters } from "./Nearby";
 import { albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
@@ -59,6 +60,7 @@ export function Inbox() {
   const { me } = useMe();
   const blurOf = useExplicitBlur();
   const { conversations: live, leavingConversations, refreshConversations } = useTabData();
+  useScreenTiming("mensajes", live !== null);
   // Los 100 más recientes vienen en vivo; los anteriores se cargan a pedido
   const { chats: list, hasMore, loading: loadingMore, error: moreError, loadMore } = useOlderChats(live);
   const albumNoticeTime = useAlbumNoticeTime(list?.map(({ last }) => last) ?? []);

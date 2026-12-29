@@ -23,7 +23,7 @@ import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { defaultAlbum, MAX_ALBUM_ITEMS, myAlbums, renumberPhotos } from "../albums.js";
 
-import { accessFor } from "../staff.js";
+import { accessFor, moderates } from "../staff.js";
 import { APP_NAME } from "../brand.js";
 import { expiringIsOver } from "../expiring.js";
 import { checkMinorSignals, deleteImageUnlessEvidence, isEvidence } from "../moderation.js";
@@ -178,7 +178,7 @@ meRoutes.get("/me", requireUser, async (c) => {
   const access = await accessFor(u);
   return c.json({
     // isAdmin: entra al panel de moderación. access: qué puede hacer ahí (ver staff.ts)
-    user: { ...identity, isAdmin: access.length > 0, access },
+    user: { ...identity, isAdmin: moderates(access), access },
     profile: p
       ? (() => {
           const { cellLat, cellLng, ...rest } = p;

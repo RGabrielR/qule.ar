@@ -9,6 +9,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { UserName } from "../components/UserName";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
+import { useScreenTiming } from "../features/metrics/screenTiming";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
 import { LOCATION_EVENT, shareLocation, type LocationEvent } from "../location";
 import { BODY_TYPES, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../options";
@@ -150,6 +151,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const [refreshes, setRefreshes] = useState(0);
   const [nextOffset, setNextOffset] = useState<number | null>(cached?.nextOffset ?? null);
   const [status, setStatus] = useState<Status>(cached ? "ready" : "loading");
+  useScreenTiming("gente", status !== "loading");
   const [loc, setLoc] = useState<LocState>("ok");
   const [updating, setUpdating] = useState<"idle" | "busy" | "done">("idle");
   const [refreshDistance, setRefreshDistance] = useState(0);

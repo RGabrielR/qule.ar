@@ -12,6 +12,7 @@ import { JoinButton } from "../components/JoinButton";
 import { PendingTab, pendingTotal } from "../features/groups/PendingTab";
 import { GroupTagEditor, GroupTagFilter, GroupTagList } from "../features/groups/GroupTags";
 import { ago } from "../ago";
+import { useScreenTiming } from "../features/metrics/screenTiming";
 import { DialogFocus } from "../components/DialogFocus";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { SkeletonRows } from "../components/Skeleton";
@@ -34,6 +35,7 @@ export function Groups() {
   // Dentro de Mis grupos: los grupos (como los chats, el del mensaje más nuevo arriba) o lo que espera respuesta
   const mineView = ver === "solicitudes" ? "pending" : "groups";
   const { groups: mine, invites, refreshGroups, markGroupMuted } = useTabData();
+  useScreenTiming("grupos", mine !== null);
   const pending = pendingTotal(mine, invites);
   const [all, setAll] = useState<GroupListing[] | null>(null);
   const [resultKey, setResultKey] = useState<string | null>(null);

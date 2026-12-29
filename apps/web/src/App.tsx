@@ -38,6 +38,7 @@ import { lazyPage } from "./components/lazyPage";
 
 // Pantallas que bajan aparte: no hacen falta para entrar ni para Gente, Grupos, Mensajes y Yo.
 const Admin = lazyPage(() => import("./pages/Admin").then((m) => m.Admin));
+const Metrics = lazyPage(() => import("./pages/Metrics").then((m) => m.Metrics));
 const Legal = lazyPage(() => import("./pages/Legal").then((m) => m.Legal));
 const Onboarding = lazyPage(() => import("./pages/Onboarding").then((m) => m.Onboarding));
 const WelcomeSteps = lazyPage(() => import("./features/welcome/WelcomeSteps").then((m) => m.WelcomeSteps));
@@ -133,6 +134,9 @@ export function App() {
           <Route path="/toques" element={<Navigate to="/cerca/toques" replace />} />
           <Route element={<RequirePermission allows={(me) => me.user.isAdmin} />}>
             <Route path="/admin" element={<Admin />} />
+          </Route>
+          <Route element={<RequirePermission allows={(me) => me.user.access.includes("metrics")} />}>
+            <Route path="/yo/numeros" element={<Metrics />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

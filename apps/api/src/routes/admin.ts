@@ -25,7 +25,7 @@ import { AUTO_SUSPENDED, pendingAutoSuspensions } from "../autoSuspend.js";
 import { keepEvidence, purgeSuspendedContent } from "../suspension.js";
 import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatus.js";
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
-import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
+import { accessFor, grant, GRANTABLE_PERMISSIONS, isOwner, logAction, moderates, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
 import { dropPolls } from "../polls.js";
 import { deleteAccount } from "../deleteAccount.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
@@ -686,7 +686,7 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
   const [t] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, target));
   if (!t) throw new HTTPException(404, { message: "Esa cuenta no existe" });
   if (isOwner(t)) throw new HTTPException(403, { message: "No se puede suspender a la administración general" });
-  if ((await accessFor(t)).length > 0 && !mine.includes("owner")) {
+  if (moderates(await accessFor(t)) && !mine.includes("owner")) {
     throw new HTTPException(403, { message: "Solo la administración general puede suspender a alguien del equipo" });
   }
   if (photoReportId) {
@@ -986,7 +986,7 @@ adminRoutes.get("/admin/team/:userId", requireAccess("owner"), async (c) => {
   const [u] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user)
     .where(eq(user.id, c.req.param("userId")));
   if (!u) throw new HTTPException(404, { message: "No encontramos esa cuenta" });
-  if (isOwner(u)) return c.json({ owner: true, permissions: [...STAFF_PERMISSIONS] });
+  if (isOwner(u)) return c.json({ owner: true, permissions: [...GRANTABLE_PERMISSIONS] });
   const rows = await db.select({ p: staffPermission.permission }).from(staffPermission).where(eq(staffPermission.userId, u.id));
   return c.json({ owner: false, permissions: rows.map((r) => r.p) });
 });
@@ -996,7 +996,7 @@ adminRoutes.post("/admin/team", requireAccess("owner"), async (c) => {
   const me = c.get("user");
   const { account, permissions } = z.object({
     account: z.string().trim().min(3).max(200),
-    permissions: z.array(z.enum(STAFF_PERMISSIONS)).max(STAFF_PERMISSIONS.length),
+    permissions: z.array(z.enum(GRANTABLE_PERMISSIONS)).max(GRANTABLE_PERMISSIONS.length),
   }).parse(await c.req.json());
   const [u] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user)
     .where(account.includes("@") ? sql`lower(${user.email}) = ${account.toLowerCase()}` : eq(user.id, account));
@@ -1008,7 +1008,7 @@ adminRoutes.post("/admin/team", requireAccess("owner"), async (c) => {
     throw new HTTPException(400, { message: "Verificar fotos también requiere el permiso Reportes" });
   }
   await grant(u.id, perms, me.id);
-  const names: Record<string, string> = { reports: "Reportes", sanctions: "Suspensiones", appeals: "Revisiones", photoVerification: "Verificar fotos" };
+  const names: Record<string, string> = { reports: "Reportes", sanctions: "Suspensiones", appeals: "Revisiones", photoVerification: "Verificar fotos", suggestions: "Sugerencias", metrics: "Números" };
   await logAction(me.id, perms.length ? "Cambió permisos" : "Sacó todos los permisos", u.id, perms.map((p) => names[p]).join(", ") || null);
   return c.json({ ok: true });
 });
