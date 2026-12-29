@@ -1,5 +1,5 @@
 {
-  "id": "edb9b446-2e4b-4251-9f1a-e29ebace1ec0",
+  "id": "56bea69b-607a-4e0f-9040-1418631d09ef",
   "prevId": "baf89150-4d8c-4993-8815-a26e2fa0624a",
   "version": "7",
   "dialect": "postgresql",
@@ -1233,15 +1233,16 @@
           "notNull": true,
           "default": false
         },
+        "direct_entry_paused": {
+          "name": "direct_entry_paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "photo_ai": {
           "name": "photo_ai",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "photo_explicit": {
-          "name": "photo_explicit",
-          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },
@@ -1292,22 +1293,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "gin",
-          "with": {}
-        },
-        "group_photo_explicit_queue_idx": {
-          "name": "group_photo_explicit_queue_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"group\".\"photo_key\" is not null and \"group\".\"photo_explicit\" is null",
-          "concurrently": false,
-          "method": "btree",
           "with": {}
         }
       },
@@ -1909,12 +1894,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "photo_explicit": {
-          "name": "photo_explicit",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
         "photo_hidden_at": {
           "name": "photo_hidden_at",
           "type": "timestamp with time zone",
@@ -2096,22 +2075,6 @@
           ],
           "isUnique": false,
           "where": "\"group_message\".\"photo_key\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "gm_photo_explicit_queue_idx": {
-          "name": "gm_photo_explicit_queue_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"group_message\".\"photo_key\" is not null and \"group_message\".\"photo_explicit\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
