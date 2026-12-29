@@ -27,11 +27,13 @@ async function addPhotos(baseURL: string, account: Account, colors: string[], ai
 }
 
 const tile = (page: Page, account: Account) => page.getByRole("link", { name: new RegExp(`^${account.name}(?:,|$)`) });
-/** El cartel de avisos queda fijo abajo y, con mucha gente en la grilla, puede tapar la foto que se quiere tocar. */
-async function closeNotifyBanner(page: Page) {
-  const banner = page.getByRole("region", { name: "Activar avisos" });
-  if (await banner.isVisible()) await banner.getByRole("button", { name: "Ahora no" }).click();
-  await expect(banner).toHaveCount(0);
+/**
+ * El cartel de avisos queda fijo abajo y, con mucha gente en la grilla, puede tapar la foto que se quiere tocar.
+ * Aparece un momento después de cargar, así que mirar si está y cerrarlo fallaba si llegaba justo después: se entra
+ * como quien ya eligió «Ahora no». Va antes de signIn.
+ */
+async function hideNotifyBanner(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("mortero:avisos-oculto", String(Date.now())));
 }
 
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -45,6 +47,8 @@ for (const theme of ["oscuro", "penumbra"]) {
     await addPhotos(baseURL!, author, ["red", "orange"]);
     await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
 
+    await hideNotifyBanner(page);
+
     // Cuenta nueva: la opción viene prendida. En la grilla, la foto del autor se ve borrosa.
     await signIn(page, viewer);
     const cell = tile(page, author);
@@ -55,7 +59,6 @@ for (const theme of ["oscuro", "penumbra"]) {
     expect(await noSideScroll(page)).toBe(375);
 
     // En el perfil sigue tapada, con "Ver foto". La segunda (naranja) no está tapada.
-    await closeNotifyBanner(page);
     await cell.click();
     await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
     const cover = page.locator(".profile__photo");
@@ -123,8 +126,8 @@ test("quien tapa las fotos explícitas puede avisar de una que se escapó (375 p
   const author = await createAccount(baseURL!, "Autor Escapada");
   const viewer = await createAccount(baseURL!, "Mira Avisa");
   await addPhotos(baseURL!, author, ["orange"]);
+  await hideNotifyBanner(page);
   await signIn(page, viewer);
-  await closeNotifyBanner(page);
   await tile(page, author).click();
   await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
   const cover = page.locator(".profile__photo");
@@ -151,8 +154,8 @@ for (const theme of ["oscuro", "penumbra"]) {
     const viewer = await createAccount(baseURL!, "Mira Con IA");
     await addPhotos(baseURL!, author, ["orange", "orange"], "generated");
     await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
+    await hideNotifyBanner(page);
     await signIn(page, viewer);
-    await closeNotifyBanner(page);
     await tile(page, author).click();
     await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
     const cover = page.locator(".profile__photo");

@@ -6,12 +6,9 @@ import { TERMS_VERSION } from "./version";
  * Al subir TERMS_VERSION, actualizá también este resumen: si la versión no coincide, el cartel no lo muestra.
  */
 const LAST_CHANGES = {
-  version: "2026-12-16",
+  version: "2027-01-06",
   items: [
-    "Para ya: si avisás que estás con ganas ahora, el aviso, el texto y las fotos se ven durante media hora y después se borran.",
-    "El buzón de sugerencias, en Yo: guardamos lo que escribís, pero no quién lo mandó.",
-    "Podés avisar si una foto de perfil explícita quedó sin tapar. La revisa una persona.",
-    "Los grupos que se quedan sin integrantes, o en los que nadie escribe en 90 días, se cierran solos. A quien los administra le avisamos una semana antes.",
+    "Números de la app: para saber qué mejorar, contamos cuánta gente entra, con qué tropieza y cuánto tardan las pantallas. Guardamos solo los totales, sin ningún dato que diga quién es quién.",
   ],
 };
 
