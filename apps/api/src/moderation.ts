@@ -256,7 +256,7 @@ const OFF_PLATFORM: Signal[] = [
   { re: /\btele?gr[ae][mn](?!as?\b)\w*/ },
   { re: /\bt\s?\.\s?me\s?\/\s?[\w+]/ }, // "t.me/grupo", "t . me/+abc"
   { re: /\btg:\/\// }, // "tg://join?…"
-  { re: /\bzang[iy]\w*/ }, // "zangi", "zangy", "zangi.com"
+  { re: /\bzang[iy](?!ef)\w*/ }, // "zangi", "zangy", "zangi.com", pero no "Zangief"
 ];
 
 const FORBIDDEN_GROUP: { kind: ForbiddenKind; message: string; patterns: Signal[] }[] = [
@@ -310,7 +310,7 @@ export function forbiddenGroupText(...texts: (string | null | undefined)[]) {
   return null;
 }
 
-export const OFF_PLATFORM_MESSAGE = "Por seguridad, en los grupos no se puede hablar de Telegram ni de Zangi, ni pasar sus links. Por ahí llegan muchas estafas.";
+export const OFF_PLATFORM_MESSAGE = "Por seguridad, en los grupos no se puede hablar de Telegram ni de Zangi, ni pasar sus links. Si alguien te quiso estafar por ahí, reportá su perfil o su mensaje.";
 
 /** Si un mensaje de grupo nombra Telegram o Zangi, o trae uno de sus links, devuelve el fragmento. Si no, null. */
 export function offPlatformSignal(...texts: (string | null | undefined)[]): string | null {

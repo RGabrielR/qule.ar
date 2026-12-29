@@ -99,9 +99,9 @@ Los grupos que **ya existían** con esos nombres se revisan al arrancar la app y
 Quien estafa, o busca menores, suele sacar a la gente de qule.ar hacia Telegram o Zangi, donde no hay moderación ni reportes. Por eso, en los grupos (también en el general):
 
 - el nombre y la descripción no pueden nombrar esas apps ni traer sus links;
-- los mensajes y las encuestas tampoco: el mensaje no sale y quien lo mandó ve "Por seguridad, en los grupos no se puede hablar de Telegram ni de Zangi, ni pasar sus links. Por ahí llegan muchas estafas.".
+- los mensajes y las encuestas tampoco: el mensaje no sale y quien lo mandó ve "Por seguridad, en los grupos no se puede hablar de Telegram ni de Zangi, ni pasar sus links. Si alguien te quiso estafar por ahí, reportá su perfil o su mensaje.".
 
-No se reporta a nadie de forma automática: solo se frena el mensaje. Los chats privados no se tocan: ahí dos personas adultas deciden qué contacto se pasan. La lista está en `OFF_PLATFORM` (`apps/api/src/moderation.ts`); "telegrama" no cuenta. Las formas nuevas de esquivarla se suman en la configuración privada (`offPlatform`).
+No se reporta a nadie de forma automática: solo se frena el mensaje. Los chats privados no se tocan: ahí dos personas adultas deciden qué contacto se pasan. La lista está en `OFF_PLATFORM` (`apps/api/src/moderation.ts`); "telegrama" y "Zangief" no cuentan. Las formas nuevas de esquivarla se suman en la configuración privada (`offPlatform`).
 
 **Mensajes:** fuera de Telegram y Zangi, las reglas se aplican a nombres y descripciones, no a lo que se escribe adentro. Si alguien vende u ofrece drogas o vende algo en un chat, se reporta con el motivo **"venta o drogas"** y moderación borra el mensaje o suspende la cuenta.
 

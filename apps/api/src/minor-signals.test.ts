@@ -65,7 +65,7 @@ test("Telegram y Zangi no van en nombres de grupo ni en mensajes de grupo, aunqu
     assert.equal(moderation.forbiddenGroupText(text)?.kind, "otras apps", text);
     assert.ok(moderation.offPlatformSignal(text), text);
   }
-  for (const text of ["Me llegó un telegrama", "Telegramas viejos", "Mates en Palermo", "Estoy en Mar del Plata", "Art.me gusta"]) {
+  for (const text of ["Me llegó un telegrama", "Telegramas viejos", "Mates en Palermo", "Estoy en Mar del Plata", "Art.me gusta", "Juego con Zangief"]) {
     assert.equal(moderation.forbiddenGroupText(text), null, text);
     assert.equal(moderation.offPlatformSignal(text), null, text);
   }
