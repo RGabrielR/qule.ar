@@ -52,4 +52,9 @@ export const isMinorReason = (reason: string) => MINOR_REASONS.includes(reason);
 
 /** Un reporte cuenta qué pasó: sin eso, moderación no tiene con qué decidir. */
 export const REPORT_DETAILS_MIN = 100;
+/** Cuando puede haber alguien en peligro alcanza con poco: que nadie abandone el reporte por el texto. */
+export const REPORT_DETAILS_MIN_URGENT = 20;
+const SHORT_DETAILS_REASONS: readonly string[] = ["menor de edad", "amenazas o violencia"] satisfies ReportReason[];
+/** Cuántos caracteres pide como mínimo cada motivo. */
+export const reportDetailsMin = (reason: string) => SHORT_DETAILS_REASONS.includes(reason) ? REPORT_DETAILS_MIN_URGENT : REPORT_DETAILS_MIN;
 export const REPORT_DETAILS_MAX = 1000;

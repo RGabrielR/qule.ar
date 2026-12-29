@@ -2,10 +2,11 @@
 //
 // - No se guarda quién lo mandó: la tabla no tiene ninguna columna que lo diga. El límite de envíos se cuenta en memoria.
 // - Nada se publica solo. El repositorio es público y en un texto libre puede haber nombres, teléfonos o una falla de
-//   seguridad, así que alguien con el permiso "suggestions" lo lee, lo edita si hace falta y lo publica o lo borra.
+//   seguridad, así que lo lee el equipo de moderación, y solo quien tiene el permiso "suggestions" lo edita si hace
+//   falta y lo publica o lo descarta.
 // - Al publicarlo se abre una discusión en GitHub y el texto original se borra de la base.
 import { SUGGESTION_LABELS, type SuggestionKind } from "@mortero/shared/suggestions";
-import { and, asc, desc, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { env } from "./env.js";
 import { newId } from "./lib.js";
@@ -16,6 +17,7 @@ const { suggestion } = schema;
 const CLAIM_MS = 5 * 60_000;
 const GITHUB_TIMEOUT_MS = 10_000;
 const PAGE = 50;
+export const MAX_LISTED = 1000;
 
 export const githubReady = () => Boolean(env.SUGGESTIONS_GITHUB_TOKEN);
 
@@ -23,15 +25,19 @@ export async function addSuggestion(kind: SuggestionKind, body: string) {
   await db.insert(suggestion).values({ id: newId(), kind, body });
 }
 
-/** Lo que falta revisar (lo más viejo primero) y lo último que se publicó. */
-export async function listSuggestions() {
-  const [pending, published] = await Promise.all([
+/**
+ * Lo que falta revisar (lo más viejo primero) y lo último que se publicó. "Ver más" pide la lista de nuevo con un
+ * límite más grande: así, si alguien publica o descarta mientras tanto, no se saltea ninguna.
+ */
+export async function listSuggestions(limit = PAGE) {
+  const [pending, [count], published] = await Promise.all([
     db.select({ id: suggestion.id, kind: suggestion.kind, body: suggestion.body, createdAt: suggestion.createdAt }).from(suggestion)
-      .where(isNull(suggestion.publishedAt)).orderBy(asc(suggestion.createdAt)).limit(PAGE),
+      .where(isNull(suggestion.publishedAt)).orderBy(asc(suggestion.createdAt), asc(suggestion.id)).limit(limit),
+    db.select({ n: sql<number>`count(*)::int` }).from(suggestion).where(isNull(suggestion.publishedAt)),
     db.select({ id: suggestion.id, title: suggestion.title, url: suggestion.url, publishedAt: suggestion.publishedAt }).from(suggestion)
       .where(isNotNull(suggestion.publishedAt)).orderBy(desc(suggestion.publishedAt)).limit(10),
   ]);
-  return { pending, published };
+  return { pending, total: count!.n, published };
 }
 
 /** Borra una sugerencia sin publicar. */

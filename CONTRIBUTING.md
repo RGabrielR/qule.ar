@@ -59,7 +59,7 @@ Son la razón de ser de la app. Si un cambio va en contra de alguna, mejor charl
 
 ## Pruebas de navegador
 
-Después de instalar las dependencias, corré `npx playwright install chromium` una vez y luego `npm run test:e2e`. La suite compila la web y levanta su propia instancia con cuentas ficticias y una base temporal. Si el puerto 49926 está ocupado, podés elegir otro con la variable `PLAYWRIGHT_PORT`.
+Después de instalar las dependencias, corré `npx playwright install chromium` una vez y luego `npm run test:e2e`. La suite compila la web y levanta su propia instancia con cuentas ficticias y una base temporal. Si el puerto 24926 está ocupado, podés elegir otro con la variable `PLAYWRIGHT_PORT`.
 
 ## Convivencia
 

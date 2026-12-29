@@ -43,7 +43,11 @@ export function useLiveGroups(
   userId: string,
   pathname: string,
   groups: MyGroup[] | null,
-  { currentData, update }: { currentData: RefObject<MyGroup[] | null>; update: (data: MyGroup[] | null) => void },
+  { currentData, invalidatePendingLoad, update }: {
+    currentData: RefObject<MyGroup[] | null>;
+    invalidatePendingLoad: () => boolean;
+    update: (data: MyGroup[] | null) => void;
+  },
 ) {
   const openId = openGroupId(pathname);
   const visible = useVisible();
@@ -61,6 +65,8 @@ export function useLiveGroups(
       update(sortGroups(list.map((x) => (x.id === g.id ? { ...x, lastMessageAt, unread } : x))));
     };
     const onMention = ({ groupId, messageId }: { groupId: string; messageId: string }) => {
+      // Si la lista se está pidiendo, la respuesta puede ser de antes de la mención: se pide de nuevo
+      invalidatePendingLoad();
       const list = currentData.current;
       const g = list?.find((x) => x.id === groupId);
       if (!list || !g || g.mentions.includes(messageId)) return;
@@ -72,7 +78,7 @@ export function useLiveGroups(
       socket.off("group:message", onMessage);
       socket.off("group:mention", onMention);
     };
-  }, [currentData, update, userId]);
+  }, [currentData, invalidatePendingLoad, update, userId]);
 
   // El grupo que tengo abierto y a la vista no queda sin leer
   const openUnread = !!openId && visible && !!groups?.some((g) => g.id === openId && (g.unread || g.mentions.length > 0));

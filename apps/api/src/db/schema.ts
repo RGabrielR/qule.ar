@@ -307,6 +307,8 @@ export const group = pgTable("group", {
   photosEnabledAt: timestamp("photos_enabled_at", { withTimezone: true }),
   photoUploadsPaused: boolean("photo_uploads_paused").notNull().default(false),
   audioUploadsPaused: boolean("audio_uploads_paused").notNull().default(false),
+  // Quien administra "Nadie brinda solo" cortó el ingreso directo: se vuelve a entrar con solicitud (ver openEntry.ts)
+  directEntryPaused: boolean("direct_entry_paused").notNull().default(false),
   // Si la foto del grupo está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
