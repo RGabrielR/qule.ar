@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DialogFocus } from "../../components/DialogFocus";
+import { backdropClick } from "../../components/backdropClick";
 
 /** Confirmar la salida de un grupo, desde la lista (mantener apretado → Salir del grupo) o desde la pantalla de descanso. */
 export function LeaveGroupDialog({ name, owner, comeback = "Para volver vas a tener que pedir ingreso de nuevo.", onConfirm, onClose }: {
@@ -27,7 +28,7 @@ export function LeaveGroupDialog({ name, owner, comeback = "Para volver vas a te
   }
 
   return (
-    <div className="sheet-backdrop" onClick={close}>
+    <div className="sheet-backdrop" {...backdropClick(close)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="leave-group-title" onClick={(event) => event.stopPropagation()}>
         <DialogFocus onClose={close} />
         <h2 id="leave-group-title">¿Salir de {name}?</h2>

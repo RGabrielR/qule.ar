@@ -23,6 +23,7 @@ import { inBatches } from "../inBatches";
 import { LeaveGroupDialog } from "../features/groups/LeaveGroupDialog";
 import { setGroupMuted } from "../features/groups/groupNotifications";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
+import { backdropClick } from "../components/backdropClick";
 
 /** Tiene que coincidir con EXPLORE_PAGE en apps/api/src/routes/groups.ts */
 const GROUPS_PAGE = 60;
@@ -328,7 +329,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="sheet-backdrop" onClick={close}>
+    <div className="sheet-backdrop" {...backdropClick(close)}>
       <form className="sheet sheet--tall" role="dialog" aria-modal aria-labelledby="create-title" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <DialogFocus onClose={close} />
         <div className="sheet__head">
