@@ -17,8 +17,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     });
     await signIn(page, account);
 
-    // El aviso de notificaciones flota en el mismo lugar: se cierra para ver el de términos.
-    await page.getByRole("region", { name: "Activar avisos" }).getByRole("button", { name: "Ahora no" }).click();
+    // El aviso de notificaciones flota en el mismo lugar, pero espera a que se acepten los términos.
     const banner = page.getByRole("region", { name: "Términos y privacidad" });
     await expect(banner.getByText("Actualizamos los términos")).toBeVisible();
     await banner.getByText("Ver qué cambió").click();

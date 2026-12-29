@@ -21,7 +21,12 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     headers: json !== undefined ? { "content-type": "application/json", ...rest.headers } : rest.headers,
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch((error) => {
+    // Un pedido de datos que llegó cortado es un error de carga: devolver {} rompía las pantallas que esperan una lista.
+    // En los que guardan algo no se avisa, porque el servidor ya lo guardó.
+    if (res.ok && res.status !== 204 && (rest.method ?? "GET") === "GET") throw error;
+    return {};
+  });
   if (!res.ok) throw new ApiError(res.status, data.error ?? "Algo salió mal");
   return data as T;
 }
