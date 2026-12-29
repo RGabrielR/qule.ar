@@ -171,6 +171,12 @@ docker logs -f mortero-fotos   # tiene que decir "Fotos explícitas: revisando (
 - `EXPLICIT_CHECK` en el API queda sin poner (en producción el API no corre el modelo). En desarrollo corre adentro del API si bajaste el modelo con `npm run model --workspace api`; sin el modelo, no revisa nada.
 - Moderación corrige al modelo en el panel, pestaña **Fotos tapadas** (permiso Reportes): ve los pedidos de revisión y las últimas fotos marcadas. Lo que decide moderación, el modelo no lo pisa.
 
+### App guardada en el dispositivo
+
+La app guarda en el celu la página de inicio y los archivos con los que arranca (`apps/web/public/sw.js`), así abre sin esperar al servidor. No guarda datos ni fotos. La versión nueva se baja por detrás, y la app se actualiza sola al abrirla.
+
+Si algo saliera mal, `SAVED_APP=off` en `app.env` la apaga: recreá el contenedor, sin armar otra imagen. Cada dispositivo borra lo guardado la próxima vez que abre la app con conexión, y desde la siguiente vuelve a pedir la página al servidor. Para prenderla de nuevo, sacá la línea.
+
 ### Configuración privada de moderación (opcional)
 
 Los umbrales de moderación (cuántos reportes ocultan o suspenden una cuenta, cuándo los reportes de alguien dejan de contar, qué tan seguro tiene que estar el detector de fotos) y las señales automáticas (palabras que alertan sobre menores o frenan grupos de venta) tienen valores por defecto en el código. Cada instancia los puede ajustar sin publicarlos: si las reglas exactas fueran públicas, sería fácil esquivarlas.
