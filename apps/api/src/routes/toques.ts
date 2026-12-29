@@ -83,7 +83,9 @@ toqueRoutes.get("/toques/unseen", async (c) => {
 
 toqueRoutes.post("/toques/seen", async (c) => {
   const me = c.get("user");
-  await db.update(toque).set({ seenAt: new Date() }).where(and(eq(toque.toId, me.id), isNull(toque.seenAt)));
+  const seen = await db.update(toque).set({ seenAt: new Date() }).where(and(eq(toque.toId, me.id), isNull(toque.seenAt))).returning({ id: toque.id });
+  // Para que el número se apague también en sus otros dispositivos
+  if (seen.length) emitToUser(me.id, "toques:seen", {});
   return c.json({ ok: true });
 });
 
