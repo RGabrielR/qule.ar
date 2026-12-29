@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { deleteImageUnlessEvidence } from "./moderation.js";
 import { paraYaKeys } from "./paraYa.js";
+import { forgetSessions } from "./sessionCache.js";
 
 const { directMessage, photo, profile, user } = schema;
 
@@ -21,6 +22,7 @@ export async function deleteAccount(userId: string) {
     await tx.delete(user).where(eq(user.id, userId)); // en cascada: perfil, fotos, mensajes, sesiones, etc.
     return files;
   });
+  forgetSessions(userId);
   for (const key of readyPhotos) await deleteImageUnlessEvidence(key);
   for (const { photo, audio } of groupAttachments) {
     if (photo) await deleteImageUnlessEvidence(photo);

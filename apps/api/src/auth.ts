@@ -6,9 +6,11 @@ import { verifySolution } from "./botCheck.js";
 import { forgetUnlisted } from "./verification.js";
 import { db, schema } from "./db/index.js";
 import { env } from "./env.js";
+import { claimUnverifiedAccount } from "./googleLink.js";
 import { UNKNOWN_ATTEMPT } from "./googleLogin.js";
 import { resetMail, sendMail, verifyMail } from "./mail.js";
 import { stripBidiControls } from "./names.js";
+import { forgetSessions } from "./sessionCache.js";
 import { clustered, hit } from "./shared.js";
 
 export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -61,9 +63,19 @@ export const auth = betterAuth({
       verification: schema.verification,
     },
   }),
+  // Entrar con Google a una cuenta creada con contraseña y sin confirmar: se unen, y antes se borra la contraseña y se
+  // cierran las sesiones (claimUnverifiedAccount). Sin ese borrado esto no es seguro: no prender uno sin el otro.
+  account: { accountLinking: { requireLocalEmailVerified: false } },
   // Se aplica al alta por correo y por Google. Las cuentas existentes siguen entrando.
   // Better Auth también escribe nombres al entrar con Google o cambiar los datos de la cuenta.
   databaseHooks: {
+    account: {
+      create: {
+        before: async ({ providerId, userId }) => {
+          if (providerId === "google") await claimUnverifiedAccount(userId);
+        },
+      },
+    },
     user: {
       create: {
         before: async ({ email, name }) => {
@@ -82,8 +94,12 @@ export const auth = betterAuth({
           if (typeof name !== "string") throw new APIError("BAD_REQUEST", { message: "Poné un nombre" });
           return { data: { name: stripBidiControls(name).trim() || "Cuenta sin nombre" } };
         },
+        // Mail confirmado, nombre o mail nuevos: que el próximo pedido ya lo vea
+        after: async (user) => forgetSessions(user?.id),
       },
     },
+    // Cerrar sesión, cambiar la contraseña o sacar otros dispositivos: deja de valer al toque (ver sessionCache.ts)
+    session: { delete: { after: async (session) => forgetSessions(session?.userId) } },
   },
   emailAndPassword: {
     enabled: true,
