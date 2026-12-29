@@ -21,7 +21,7 @@ const tile = (page: Page, account: Account) => page.getByRole("link", { name: ne
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
 for (const theme of ["oscuro", "penumbra"]) {
-  test(`Gente tiene Todos, Nuevos y Toques; Nuevos muestra solo cuentas nuevas con foto (${theme}, 375 px)`, async ({ page, baseURL }) => {
+  test(`Gente tiene Todos, Nuevos y Para ya; Nuevos muestra solo cuentas nuevas con foto (${theme}, 375 px)`, async ({ page, baseURL }) => {
     test.setTimeout(60_000);
     const viewer = await createAccount(baseURL!, "Mira Pestañas");
     const withPhoto = await createAccount(baseURL!, "Nueva Con Foto");
@@ -31,7 +31,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await signIn(page, viewer);
 
     const tabs = page.getByRole("navigation", { name: "Vistas de Gente" });
-    await expect(tabs.getByRole("link")).toHaveText(["Todos", "Nuevos", "Para ya", "Toques"]);
+    await expect(tabs.getByRole("link")).toHaveText(["Todos", "Nuevos", "Para ya"]);
     await expect(tabs.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
 
     // Todos: la grilla de siempre, con o sin foto
@@ -54,7 +54,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(page).toHaveURL(/\/cerca\/nuevos$/);
     await expect(tile(page, noPhoto)).toHaveCount(0);
 
-    // Toques ya no está en Mi perfil: vive en Gente
+    // Toques no está en Mi perfil: vive en Mensajes
     await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: /^Yo/ }).click();
     const activity = page.getByRole("navigation", { name: "Tu actividad" });
     await expect(activity.getByRole("link", { name: "Quién me vio" })).toBeVisible();

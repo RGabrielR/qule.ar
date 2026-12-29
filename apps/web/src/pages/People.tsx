@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigationType } from "react-router";
-import { api, type Author, type Toque, type Viewer } from "../api";
+import { api, type Author, type Viewer } from "../api";
 import { UserName } from "../components/UserName";
 import { ReactionIcon } from "../components/Reactions";
 import { reactionLabel } from "../reactions";
@@ -97,26 +97,4 @@ export function Favorites() {
     api<Author[]>("/favorites").then(setList).catch(() => setList([]));
   }, []);
   return <PeopleGrid title="Favoritos" people={list} empty="Todavía no marcaste a nadie. Tocá la estrella en un perfil." note="Nadie se entera de que lo marcaste como favorito." />;
-}
-
-/** Los toques que te mandaron en los últimos 30 días (el último de cada persona). Al entrar se marcan como vistos. */
-export function Toques({ tabs }: { tabs?: React.ReactNode }) {
-  const [list, setList] = useState<Toque[] | null>(null);
-  useEffect(() => {
-    api<Toque[]>("/toques").then((t) => {
-      setList(t);
-      if (t.some((x) => x.unseen)) {
-        api("/toques/seen", { method: "POST" }).then(() => window.dispatchEvent(new Event("mortero:toques"))).catch(() => {});
-      }
-    }).catch(() => setList([]));
-  }, []);
-  return (
-    <PeopleGrid
-      title="Toques"
-      tabs={tabs}
-      people={list?.map((t) => ({ ...t, sub: `${reactionLabel(t.kind)} · ${ago(t.at)}`, reaction: t.kind, isNew: t.unseen })) ?? null}
-      empty="Todavía nadie te mandó un toque. Cuando alguien lo haga, aparece acá."
-      note="Toques de los últimos 30 días. Devolvé uno desde su perfil o escribile."
-    />
-  );
 }

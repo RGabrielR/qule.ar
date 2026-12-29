@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { UserName } from "../components/UserName";
 import { api } from "../api";
-import { useMe } from "../App";
+import { useMe, useUnseenToquesCount } from "../App";
+import { MessagesTabs } from "../features/messages/MessagesTabs";
+import { ToquesList } from "../features/toques/ToquesList";
 import { BellOffIcon, FilterIcon, StarIcon } from "../components/Icons";
 import { countFilters, EMPTY, FilterSheet, toQuery, type Filters } from "./Nearby";
 import { albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
@@ -55,8 +57,10 @@ function useMatchingPeople(filters: Filters, people: string) {
   return result?.query === query ? result.ids : undefined;
 }
 
-export function Inbox() {
+/** Mensajes, con dos solapas: Chats (`/mensajes`) y Toques (`/toques`). */
+export function Inbox({ view = "chats" }: { view?: "chats" | "toques" }) {
   const { me } = useMe();
+  const unseenToques = useUnseenToquesCount();
   const blurOf = useExplicitBlur();
   const { conversations: live, leavingConversations, refreshConversations } = useTabData();
   // Los 100 más recientes vienen en vivo; los anteriores se cargan a pedido
@@ -114,9 +118,11 @@ export function Inbox() {
       ) : (
         <header className="topbar"><h1 className="topbar__title">Mensajes</h1></header>
       )}
+      {!selected && <MessagesTabs unseenToques={unseenToques} />}
       {errorNotice}
       {pullRefresh}
       <div className={`page__body ${enter}`}>
+      {view === "toques" ? <ToquesList /> : <>
       {!!list?.length && (
         <div className="searchbar form">
           <input className="input" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={query} maxLength={60}
@@ -207,6 +213,7 @@ export function Inbox() {
           </button>
         </div>
       )}
+      </>}
       </div>
       {sheet && <FilterSheet initial={filters} onClose={() => setSheet(false)} onApply={(f) => {
         setFilters(f);
