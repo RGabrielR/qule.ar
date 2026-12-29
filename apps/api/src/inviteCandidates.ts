@@ -14,6 +14,7 @@ import { isOnline, onlineUsers } from "./shared.js";
  * filtros (distancia, edad, en línea, con foto, "ya chateamos" y favoritos).
  *
  * - Quien está en incógnito no aparece nunca, tampoco si se busca su nombre.
+ * - Quien apagó las invitaciones a grupos, tampoco.
  * - Buscar por nombre pide INVITE_SEARCH_MIN letras: con menos se podría listar a toda la gente letra por letra.
  * - La distancia se filtra por los mismos tramos que se muestran, como en Gente: nunca por el número exacto.
  * - La base filtra, ordena y devuelve solo la página que se muestra.
@@ -51,6 +52,7 @@ export async function inviteCandidates(me: Me, groupId: string, f: ReturnType<ty
   const conds = [
     sql`p.user_id <> ${me.userId}`,
     sql`p.incognito = false`,
+    sql`p.group_invites = true`,
     sql`p.suspended_at is null`,
     sql`not exists (select 1 from block b where b.blocker_id = ${me.userId} and b.blocked_id = p.user_id)`,
     sql`not exists (select 1 from block b where b.blocker_id = p.user_id and b.blocked_id = ${me.userId})`,

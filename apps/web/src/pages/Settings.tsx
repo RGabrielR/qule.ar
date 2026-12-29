@@ -170,7 +170,7 @@ export function Settings() {
     }
   }
 
-  function updatePrivacy(json: { incognito?: boolean; showDistance?: boolean; showAge?: boolean; hideExplicit?: boolean }) {
+  function updatePrivacy(json: { incognito?: boolean; showDistance?: boolean; showAge?: boolean; hideExplicit?: boolean; groupInvites?: boolean }) {
     return change(async () => {
       await api("/me/privacy", { method: "PUT", json });
       resetGrid();
@@ -264,6 +264,15 @@ export function Settings() {
               onChange={(e) => updatePrivacy({ showAge: e.currentTarget.checked })}
             />
             <span><b>Mostrar mi edad.</b> Si lo apagás, tu edad queda oculta y tu perfil aparece solo en búsquedas sin filtro de edad.</span>
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={me.profile.groupInvites}
+              disabled={busy}
+              onChange={(e) => updatePrivacy({ groupInvites: e.currentTarget.checked })}
+            />
+            <span><b>Recibir invitaciones a grupos.</b> Si lo apagás, no te pueden invitar. Vos podés pedir entrar a los grupos que quieras.</span>
           </label>
           {me.profile.hasLocation && (
             <button
