@@ -24,6 +24,7 @@ const dir = path.join(env.DATA_DIR, "uploads");
 await Promise.all([
   mkdir(path.join(dir, "thumbs"), { recursive: true }),
   mkdir(path.join(dir, "report-captures"), { recursive: true }),
+  mkdir(path.join(dir, "age-documents"), { recursive: true }),
   mkdir(path.join(dir, "group-audio"), { recursive: true }),
 ]);
 const THUMB_PX = 480;
@@ -130,6 +131,33 @@ export function readReportCapture(key: string) {
 
 export async function deleteReportCapture(key: string) {
   if (REPORT_CAPTURE_RE.test(key)) await deleteBlob(key);
+}
+
+/** Documentos para verificar la edad (ver ageDocument.ts). Nunca salen por /api/files: esa ruta no acepta esta clave. */
+const AGE_DOCUMENT_RE = /^age-documents\/[0-9a-f-]{36}\.webp$/;
+
+export async function saveAgeDocument(input: ArrayBuffer): Promise<string> {
+  const invalid = (cause?: unknown) => new InvalidImageError("No pudimos leer esa imagen", { cause });
+  const photo = sharp(Buffer.from(input), { limitInputPixels: MAX_INPUT_PIXELS });
+  const meta = await photo.metadata().catch((cause) => { throw invalid(cause); });
+  if (!["jpeg", "png", "webp"].includes(meta.format) || (meta.pages ?? 1) > 1) throw invalid();
+  // Lo justo para leer una fecha. Al recodificar se van los metadatos, incluida la ubicación.
+  const bytes = await photo.autoOrient().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 85 }).toBuffer().catch((cause) => { throw invalid(cause); });
+  const key = `age-documents/${crypto.randomUUID()}.webp`;
+  await putBlob(key, bytes, "image/webp");
+  return key;
+}
+
+export function readAgeDocument(key: string) {
+  return AGE_DOCUMENT_RE.test(key) ? getBlob(key) : null;
+}
+
+/** Borra el documento y confirma que ya no está. Con false hay que reintentar. */
+export async function deleteAgeDocument(key: string): Promise<boolean> {
+  if (!AGE_DOCUMENT_RE.test(key)) return true;
+  await deleteBlob(key);
+  return getRawBlob(key).then((left) => left === null, () => false);
 }
 
 const VIDEO_RE = /^[0-9a-f-]{36}\.mp4$/;

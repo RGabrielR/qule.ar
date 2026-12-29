@@ -52,6 +52,8 @@ export const LIMITS = {
   suggestion: { max: 5, windowMs: DAY, message: "Ya mandaste varias sugerencias hoy. ¡Gracias! Mañana podés seguir." },
   /** Pedidos de revisión de una suspensión (igual hay uno por suspensión y una sola ampliación) */
   appeal: { max: 5, windowMs: HOUR, message: "Probá de nuevo en un rato." },
+  /** Mandar o borrar el documento para verificar la edad (igual hay un tope de intentos por suspensión) */
+  ageDocument: { max: 10, windowMs: HOUR, message: "Probá de nuevo en un rato." },
 } satisfies Record<string, Rule>;
 
 /** Cuenta una acción y corta con 429 si la persona pasó el límite. Con varios procesos, cuenta en todos juntos. */

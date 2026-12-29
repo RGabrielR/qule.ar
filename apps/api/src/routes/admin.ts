@@ -30,6 +30,8 @@ import { dropPolls } from "../polls.js";
 import { deleteAccount } from "../deleteAccount.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
+import { ageAdminRoutes } from "./ageDocument.js";
+import { minorSuspensions } from "../ageDocument.js";
 
 const { report, profile, session, groupMessage, directMessage, conversation, pushSubscription, user, group, appeal, staffPermission, modAction, reportMute } = schema;
 
@@ -85,6 +87,7 @@ adminRoutes.use("/admin/*", requireUser, requireAccess("owner", ...STAFF_PERMISS
 adminRoutes.route("/admin/reports/:id/photo-verification", reportPhotoRoutes);
 // Corregir la marca de fotos explícitas (no es un reporte ni una medida)
 adminRoutes.route("/admin/explicit", explicitAdminRoutes);
+adminRoutes.route("/admin/age", ageAdminRoutes);
 
 adminRoutes.get("/admin/stats", async (c) => {
   const count = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
@@ -94,6 +97,8 @@ adminRoutes.get("/admin/stats", async (c) => {
     openReports: await count(db.select({ n: sql<number>`count(*)::int` }).from(report).where(eq(report.status, "open"))),
     suspended: await count(db.select({ n: sql<number>`count(*)::int` }).from(profile).where(activeSuspension())),
     openAppeals: await count(db.select({ n: sql<number>`count(*)::int` }).from(appeal).where(eq(appeal.status, "open"))),
+    openAgeDocuments: await count(db.select({ n: sql<number>`count(*)::int` }).from(schema.ageDocument)
+      .where(and(isNotNull(schema.ageDocument.fileKey), eq(schema.ageDocument.status, "pending")))),
   });
 });
 
@@ -791,6 +796,13 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
     .orderBy(desc(profile.suspendedAt));
   const people = await authorsFor(rows.map((r) => r.id), { realAge: true });
   const pending = await pendingReview(rows.map((r) => r.id));
+  // A quién ya se le ofrece verificar la edad: por un reporte sobre menores, o porque moderación se lo ofreció
+  const suspensions = rows.map((r) => ({ userId: r.id, suspendedAt: r.at! }));
+  const minors = await minorSuspensions(suspensions);
+  const documents = rows.length ? await db.select({ userId: schema.ageDocument.userId, at: schema.ageDocument.suspendedAt, status: schema.ageDocument.status })
+    .from(schema.ageDocument).where(inArray(schema.ageDocument.userId, rows.map((r) => r.id))) : [];
+  const ageStatus = new Map(suspensions.map(({ userId, suspendedAt }) =>
+    [userId, documents.find((d) => d.userId === userId && d.at.getTime() === suspendedAt.getTime())?.status ?? (minors.has(userId) ? "requested" : null)]));
   return c.json(rows.map((r) => ({
     ...people.get(r.id)!,
     reason: r.reason,
@@ -799,6 +811,7 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
     preventive: pending.get(r.id) === "preventive",
     automatic: pending.get(r.id) === "automatic",
     suspendedByMe: r.by === me.id,
+    ageStatus: ageStatus.get(r.id) ?? null,
   })));
 });
 
@@ -1008,7 +1021,7 @@ adminRoutes.post("/admin/team", requireAccess("owner"), async (c) => {
     throw new HTTPException(400, { message: "Verificar fotos también requiere el permiso Reportes" });
   }
   await grant(u.id, perms, me.id);
-  const names: Record<string, string> = { reports: "Reportes", sanctions: "Suspensiones", appeals: "Revisiones", photoVerification: "Verificar fotos" };
+  const names: Record<string, string> = { reports: "Reportes", sanctions: "Suspensiones", appeals: "Revisiones", photoVerification: "Verificar fotos", ageVerification: "Verificar edad", suggestions: "Sugerencias" };
   await logAction(me.id, perms.length ? "Cambió permisos" : "Sacó todos los permisos", u.id, perms.map((p) => names[p]).join(", ") || null);
   return c.json({ ok: true });
 });
@@ -1050,8 +1063,13 @@ adminRoutes.post("/admin/people", requireAccess("owner"), async (c) => {
     .orderBy(desc(user.createdAt)).limit(LIMIT + 1);
   const page = rows.slice(0, LIMIT);
   const ids = page.map((r) => r.id);
-  const [people, open] = await Promise.all([
+  const [people, documents, open] = await Promise.all([
     authorsFor(ids, { realAge: true }),
+    // Los documentos de edad ya revisados que siguen guardados (ver ageDocument.ts)
+    db.select({ id: schema.ageDocument.id, userId: schema.ageDocument.userId, status: schema.ageDocument.status, reviewedAt: schema.ageDocument.reviewedAt })
+      .from(schema.ageDocument).where(and(
+        inArray(schema.ageDocument.userId, ids.concat("")), inArray(schema.ageDocument.status, ["approved", "rejected"]), isNotNull(schema.ageDocument.fileKey),
+      )).orderBy(desc(schema.ageDocument.reviewedAt)),
     ids.length
       ? db.select({ id: report.targetUserId, n: sql<number>`count(*)::int` }).from(report)
         .where(and(inArray(report.targetUserId, ids), eq(report.status, "open"))).groupBy(report.targetUserId)
@@ -1073,6 +1091,7 @@ adminRoutes.post("/admin/people", requireAccess("owner"), async (c) => {
         suspendReason: suspended ? r.suspendReason : null,
         hidden: hidden.has(r.id),
         openReports: openBy.get(r.id) ?? 0,
+        ageDocuments: documents.filter((d) => d.userId === r.id).map((d) => ({ id: d.id, approved: d.status === "approved", reviewedAt: d.reviewedAt?.toISOString() ?? null })),
       }] : [];
     }),
     more: rows.length > LIMIT,

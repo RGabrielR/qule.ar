@@ -212,6 +212,22 @@ export function suspendedMail(to: string, start?: Date, end?: Date | null): Mail
   };
 }
 
+/** Moderación le ofrece verificar su edad a alguien que ya estaba suspendido. El detalle se lee en la app. */
+export function ageRequestedMail(to: string): Mail {
+  return {
+    to,
+    subject: `Podés verificar tu edad en ${APP_NAME}`,
+    text: `Tu cuenta de ${APP_NAME} está suspendida y podés pedir que confirmemos tu edad. Entrá con tu cuenta para ver cómo. Es opcional y privado.\n\n${env.APP_URL}`,
+    html: layout({
+      title: "Podés verificar tu edad",
+      preview: "Entrá con tu cuenta para ver cómo.",
+      paragraphs: ["Tu cuenta está suspendida y podés pedir que confirmemos tu edad. Entrá con tu cuenta para ver cómo.", "Es opcional y privado."],
+      button: { label: `Entrar a ${APP_NAME}`, url: env.APP_URL },
+      reason: ACCOUNT_REASON,
+    }),
+  };
+}
+
 /**
  * Ya se revisó el pedido. Si se levantó la suspensión, lo dice (la cuenta ya anda y la pantalla de suspensión
  * no se ve más). Si se mantuvo, no dice nada más: la respuesta se lee en la app.

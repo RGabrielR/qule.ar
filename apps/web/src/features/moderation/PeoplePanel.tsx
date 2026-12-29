@@ -6,6 +6,7 @@ import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
 import { StaffDialog } from "../../components/StaffDialog";
 import { PERMISSION_LABELS } from "../../staff";
+import { AgeDocumentDialog, type KeptAgeDocument } from "./AgeDocumentDialog";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 
 export type Person = Author & {
@@ -19,6 +20,8 @@ export type Person = Author & {
   /** Oculta de la app por reportes urgentes de varias personas, mientras nadie los revise. */
   hidden: boolean;
   openReports: number;
+  /** Documentos con los que verificó su edad, ya revisados y todavía guardados. */
+  ageDocuments?: KeptAgeDocument[];
 };
 type Filter = "all" | "staff" | "suspended" | "hidden";
 
@@ -42,6 +45,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
   const [error, setError] = useState("");
   const [staffing, setStaffing] = useState<Person | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
+  const [ageDocument, setAgeDocument] = useState<{ document: KeptAgeDocument; userId: string; name: string } | null>(null);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
 
@@ -114,6 +118,11 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
                 {!p.owner && !p.suspendedAt && <button className="btn btn--small" onClick={() => setStaffing(p)}>Permisos</button>}
                 {!p.owner && !p.suspendedAt && <button className="btn btn--small btn--danger" onClick={() => onSuspend(p, reload)}>Suspender</button>}
                 {p.suspendedAt && <button className="btn btn--small" onClick={() => void unsuspend(p)}>Reactivar cuenta</button>}
+                {p.ageDocuments?.map((d) => (
+                  <button key={d.id} className="btn btn--small" onClick={() => setAgeDocument({ document: d, userId: p.id, name: p.name })}>
+                    {d.approved ? "Documento de edad" : "Documento rechazado"}
+                  </button>
+                ))}
                 {!p.owner && <button className="btn btn--small btn--ghost btn--dangertext" onClick={() => setDeleting(p)}>Borrar cuenta</button>}
               </div>
             </li>
@@ -121,6 +130,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
         </ul>
       ))}
       {result?.more && <p className="muted small">Hay más resultados: afiná la búsqueda.</p>}
+      {ageDocument && <AgeDocumentDialog {...ageDocument} onClose={(deleted) => { setAgeDocument(null); if (deleted) reload(); }} />}
       {deleting && <DeleteAccountDialog userId={deleting.id} name={deleting.name} onClose={(deleted) => { setDeleting(null); if (deleted) reload(); }} />}
       {staffing && <StaffDialog userId={staffing.id} name={staffing.name} onClose={() => { setStaffing(null); reload(); }} />}
     </div>

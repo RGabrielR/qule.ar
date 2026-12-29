@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 23 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -39,6 +39,8 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 
 **Para ya:** si avisás que estás con ganas ahora, durante media hora mostramos en Gente y en tu perfil ese aviso, con el texto y las fotos que pongas. Lo ve cualquier persona de la app, salvo quienes bloqueaste o te bloquearon. Al terminar borramos el texto y las fotos, y al día siguiente, también el registro de que lo usaste. Si alguien lo reporta mientras está activo, queda una copia para moderación (mirá el punto 6).
 
+**Un documento, solo si querés verificar tu edad:** si suspendemos tu cuenta porque parece de una persona menor, podés mandarnos una foto de tu DNI, pasaporte u otro documento para mostrar que tenés 18 años o más. **Es opcional:** también podés pedir una revisión sin mandarla. Alcanza con el frente, donde se ven tu foto y tu fecha de nacimiento, y te pedimos que tapes el resto. La usamos solo para eso y la ve una persona (ninguna IA ni otra empresa). Después de responderte queda guardada, asociada a tu cuenta, por si hay que volver a revisar tu edad (mirá el punto 6).
+
 **El buzón de sugerencias:** si nos mandás un error o una idea desde **Yo**, guardamos el texto, pero **no quién lo mandó**. Lo lee alguien del equipo y, si puede servirle a la comunidad, lo publica en GitHub sin datos personales. Si no, lo borra.
 
 **Datos técnicos:**
@@ -76,6 +78,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 - **Otras personas de la app:** ven tu perfil, tus fotos públicas y tu distancia aproximada, si no la ocultaste. Tus álbumes privados los ve solo quien vos elijas. **Los audios** los puede escuchar quien está en el grupo. Desde la app, **solo vos podés guardar o compartir los tuyos**. Igual, alguien podría grabarlos con otro dispositivo, y eso no lo podemos controlar.
 - **Moderación:** para revisar un reporte, quien modera puede ver o escuchar el mensaje o el perfil reportado, y la copia que se guarda al reportarlo (mirá el punto 6).
+- **Quien verifica edades:** mientras espera la revisión, el documento para verificar tu edad lo ven solo las personas del equipo que tienen ese permiso. Después, solo la administración general. Cada vez que alguien lo abre queda registrado quién, cuándo y por qué, y eso lo pueden ver también quienes verifican edades.
 - **Quienes mantienen el servidor:** técnicamente pueden acceder a la base de datos y a los archivos. Hoy los mensajes **no están cifrados de punta a punta**: los privados, las fotos, los videos y los datos de salud se guardan cifrados, pero la clave está en el mismo servidor y la app los descifra ahí para mostrártelos. Solo acceden cuando hace falta para arreglar un problema o por una orden judicial.
 - **Proveedores que usamos para que la app funcione:**
   - **Cloudflare** (Estados Unidos): por ahí pasa el tráfico entre tu celu y el servidor, para que la conexión sea segura y para proteger la app de ataques. Técnicamente, el contenido pasa por sus equipos.
@@ -96,6 +99,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 - **Las fotos temporales** se borran del servidor después de verse.
 - **Si moderación da de baja un grupo**, desaparece para todo el mundo pero queda guardado **90 días** como prueba, y solo lo ve moderación. Después se borra del todo. Lo mismo pasa si su dueño lo borra mientras tiene reportes.
 - **Los grupos que ya no usa nadie se cierran solos:** si un grupo queda **sin integrantes**, o **nadie escribe en 90 días**, se borra con sus mensajes, fotos y audios. A quien lo administra le avisamos una semana antes. Si el grupo es prueba de un reporte, queda guardado para moderación como en el punto anterior.
+- **Si mandás un documento para verificar tu edad**, se guarda cifrado **mientras tengas la cuenta**, lo aprobemos o no, con el resultado, quién lo revisó y cuándo. Si mandás otro después de un rechazo, reemplaza al anterior. Se borra si borrás tu cuenta, si nadie lo revisa en **30 días** o si la suspensión termina antes de que lo revisemos. Podés borrarlo vos mientras espera y, después, pedirnos que lo borremos en privacidad@qule.ar: no cambia el resultado. Puede quedar una copia cifrada en los backups hasta 14 días.
 - **Si alguien reporta un mensaje o un perfil**, guardamos una copia de lo reportado (el texto, las fotos y los audios) para que moderación lo pueda revisar aunque después se borre.
   - Si moderación **descarta** el reporte, la copia se borra.
   - Si el reporte **terminó en una medida** (borrar el mensaje o suspender la cuenta), la copia se conserva como registro y como prueba, aunque después se borre la cuenta. Solo la ve moderación, y se entrega a una autoridad únicamente si una orden judicial lo pide. La ley permite no borrar datos cuando hacerlo perjudicaría derechos de otras personas o cuando hay obligación de conservarlos (Ley 25.326, art. 16, inc. 5).
@@ -132,7 +136,7 @@ Para pedir cualquiera de estas cosas, escribinos a **[privacidad@qule.ar](mailto
 
 ## 9. Menores de edad
 
-qule.ar es solo para mayores de 18 años. No juntamos datos de menores a propósito. Si nos enteramos de que una cuenta es de una persona menor, la borramos.
+qule.ar es solo para mayores de 18 años. No juntamos datos de menores a propósito. Si hay indicios de que una cuenta es de una persona menor, la suspendemos enseguida: deja de verse y de poder usarse, y guardamos solo lo que haga falta como prueba de un reporte (mirá el punto 6). Si fue un error, podés pedir una revisión y, si querés, verificar tu edad con un documento (mirá el punto 2).
 
 ## 10. Cambios
 
