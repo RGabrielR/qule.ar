@@ -5,3 +5,5 @@ data
 .git
 *.log
 .DS_Store
+# Solo las usa la carga de datos de prueba, que se corre desde el repo (docs/STAGING.md)
+apps/api/src/seed/fotos
