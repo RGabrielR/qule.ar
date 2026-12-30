@@ -50,7 +50,7 @@ export function StaffDialog({ userId, name, onClose }: { userId: string; name: s
           <>
             <p className="muted">
               {perms.length
-                ? <>Listo. <UserName name={name} /> ya puede entrar a Moderación con estos permisos.</>
+                ? <>Listo. <UserName name={name} /> ya tiene estos permisos.</>
                 : <>Listo. <UserName name={name} /> ya no tiene permisos de moderación.</>}
             </p>
             <button className="btn btn--primary" onClick={() => close()}>Listo</button>

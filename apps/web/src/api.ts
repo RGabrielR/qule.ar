@@ -118,7 +118,7 @@ export type Profile = {
 /** Tipos de aviso que se pueden apagar. Tienen que coincidir con NOTIFY_KINDS de la API (push.ts). */
 export type NotifyKind = "mensajes" | "toques" | "respuestas" | "grupos" | "solicitudes" | "reportes" | "moderacion" | "moderacion_urgente";
 
-export type StaffAccess = "owner" | "reports" | "sanctions" | "appeals" | "photoVerification" | "suggestions";
+export type StaffAccess = "owner" | "reports" | "sanctions" | "appeals" | "photoVerification" | "suggestions" | "dev";
 
 /** Pedido de revisión de una suspensión, como lo ve la persona suspendida. */
 export type Appeal = {
@@ -131,7 +131,7 @@ export type Appeal = {
 };
 
 export type Me = {
-  /** isAdmin: entra al panel de moderación. access: qué puede hacer ahí ("owner" es la administración general). */
+  /** isAdmin: entra al panel de moderación. access: sus permisos del equipo ("owner" es la administración general). */
   /** emailVerified: si confirmó el mail. listed: si aparece en Gente (las cuentas nuevas, recién al confirmarlo). */
   user: { id: string; email: string; name: string; isAdmin: boolean; access: StaffAccess[]; emailVerified: boolean; listed: boolean };
   profile: (Profile & {

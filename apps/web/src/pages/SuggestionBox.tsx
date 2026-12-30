@@ -25,7 +25,7 @@ export function SuggestionBox() {
     setState("sending");
     setError("");
     try {
-      await api("/suggestions", { method: "POST", json: { kind, body } });
+      await api("/suggestions", { method: "POST", json: { kind, body, aiNotice: true } }); // aiNotice: este formulario avisa que la puede leer una IA
       setBody("");
       setState("done");
     } catch (err) {
@@ -62,9 +62,9 @@ export function SuggestionBox() {
             <span>Contanos</span>
             <textarea className="input" rows={7} maxLength={SUGGESTION_MAX} placeholder={PLACEHOLDERS[kind]} value={body} onChange={(e) => setBody(e.target.value)} />
           </label>
+          <p className="small">La lee el equipo, que puede ayudarse con una IA. No pongas nombres ni datos personales.</p>
           <p className="muted small">
-            No guardamos quién lo manda, así que no te podemos responder. Puede publicarse en el foro del proyecto: no pongas
-            nombres ni datos personales. Para avisar sobre una persona, usá Reportar en su perfil.
+            No guardamos quién lo manda, así que no te podemos responder. Puede publicarse en el foro del proyecto. Para avisar sobre una persona, usá Reportar en su perfil.
           </p>
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn btn--primary" disabled={state === "sending" || body.trim().length < SUGGESTION_MIN}>{state === "sending" ? "Mandando…" : "Mandar"}</button>

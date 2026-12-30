@@ -46,6 +46,7 @@ export function MyProfileOverview() {
             <Link to="/favoritos" className="quicklink"><StarIcon size={18} /> Favoritos</Link>
             <Link to="/yo/sugerencias" className="quicklink quicklink--wide">Sugerencias y errores</Link>
             {me.user.isAdmin && <Link to="/admin" className="quicklink quicklink--wide">Moderación</Link>}
+            {me.user.access.length > 0 && <Link to="/devs" className="quicklink quicklink--wide">Para devs</Link>}
           </nav>
         </section>
 

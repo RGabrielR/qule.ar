@@ -24,6 +24,7 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "test:e2e": "playwright test",
     "pretest:e2e": "npm run build",
+    "sugerencias": "node scripts/sugerencias.mjs",
     "placas": "node scripts/placas/generar.mjs"
   },
   "devDependencies": {

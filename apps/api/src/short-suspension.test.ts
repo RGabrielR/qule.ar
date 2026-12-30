@@ -52,6 +52,8 @@ test("con el permiso Reportes se puede suspender por un plazo corto", async (t) 
   const [mod, ana, tito, equipo] = [await account("Mod"), await account("Ana"), await account("Tito"), await account("Equipo")];
   await db.insert(schema.staffPermission).values([
     { userId: mod.id, permission: "reports" }, { userId: equipo.id, permission: "suggestions" },
+    // Ser dev no protege; moderar sí, aunque además sea dev
+    { userId: equipo.id, permission: "dev" }, { userId: tito.id, permission: "dev" },
   ]);
   let n = 0;
   const report = async (target: Account, reporter: Account | null, reason = "acoso") => {

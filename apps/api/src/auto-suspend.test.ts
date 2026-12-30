@@ -76,6 +76,8 @@ test("suspensión automática por reportes de varias personas", async (t) => {
   await db.insert(schema.staffPermission).values([
     { userId: mod.id, permission: "sanctions" },
     { userId: team.id, permission: "reports" },
+    // Solo dev: no modera, así que se suspende como cualquiera
+    { userId: tito.id, permission: "dev" },
   ]);
   // Todas las cuentas tienen un mes, salvo "Nueva", recién creada
   await db.update(schema.user).set({ createdAt: ago(24 * 30) });
