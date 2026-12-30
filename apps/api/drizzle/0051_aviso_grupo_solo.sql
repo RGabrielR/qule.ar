@@ -1,0 +1,1 @@
+ALTER TABLE "group" ADD COLUMN "alone_warned_at" timestamp with time zone;
