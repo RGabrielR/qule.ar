@@ -167,6 +167,7 @@ storyRoutes.get("/stories/mine", async (c) => {
 /** El feed de historias vigentes, agrupado por persona. Las propias van primero, y después las de gente más cercana. */
 storyRoutes.get("/stories", async (c) => {
   const me = c.get("user");
+  await limit(me.id, "stories");
   const now = new Date();
   c.header("Cache-Control", "no-store");
 

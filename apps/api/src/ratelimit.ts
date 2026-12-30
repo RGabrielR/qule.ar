@@ -30,6 +30,8 @@ export const LIMITS = {
   upload: { max: 60, windowMs: HOUR, message: "Subiste muchas fotos. Probá de nuevo en un rato." },
   /** Guardar audios de grupos (cada uno se arma como video en el momento) */
   audioSave: { max: 20, windowMs: HOUR, message: "Guardaste muchos audios. Probá de nuevo en un rato." },
+  /** Abrir Historias o pedir más. Lo que se repite solo mientras se revisa una foto va aparte (GET /stories/mine) */
+  stories: { max: 60, windowMs: MIN, message: "Actualizaste muchas veces. Probá de nuevo en un momento." },
   /** Historias: además hay un cupo de 10 vigentes por persona (ver routes/stories.ts) */
   storyUpload: { max: 20, windowMs: HOUR, message: "Subiste muchas historias. Probá de nuevo en un rato." },
   /** Reaccionar a historias (cambiar o sacar la reacción también cuenta) */

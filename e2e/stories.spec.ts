@@ -414,8 +414,8 @@ async function publishStory(
 /** Las demás personas ven una historia recién cuando la revisó el detector (en las pruebas, uno de mentira). */
 async function waitUntilChecked(api: Awaited<ReturnType<typeof request.newContext>>) {
   await expect.poll(async () => {
-    const { people } = await (await api.get("/api/stories")).json() as { people: { mine?: true; stories: { checking?: true }[] }[] };
-    return people.find((person) => person.mine)?.stories.some((story) => story.checking);
+    const { stories } = await (await api.get("/api/stories/mine")).json() as { stories: { checking?: true }[] };
+    return stories.length ? stories.some((story) => story.checking) : undefined;
   }, { intervals: [100, 250], timeout: 15_000 }).toBe(false);
 }
 

@@ -85,4 +85,10 @@ test("historias: el feed pagina a todas las personas, sin saltear ni repetir", a
   await db.delete(schema.story).where(eq(schema.story.authorId, near.people.at(-1)!.id));
   assert.deepEqual((await feed(`?after=${near.nextCursor}`)).people.map((p) => p.id), expected);
   assert.equal((await app.request("/api/stories?after=cualquiera", { headers: { cookie } })).status, 400);
+
+  // Tiene un tope por minuto y por persona, como Gente. Lo que se repite solo mientras se revisa una foto no cuenta
+  const statuses: number[] = [];
+  for (let i = 0; i < 61; i += 1) statuses.push((await app.request("/api/stories", { headers: { cookie } })).status);
+  assert.equal(statuses.at(-1), 429);
+  assert.equal((await app.request("/api/stories/mine", { headers: { cookie } })).status, 200);
 });
