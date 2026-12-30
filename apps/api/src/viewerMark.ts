@@ -22,11 +22,22 @@ const escapeXml = (text: string) => text.replace(/[<>&'"]/g, (ch) => `&#${ch.cha
  * Se dibuja un azulejo chico con el texto ya inclinado, que se repite por la foto sin que se noten las uniones. No
  * depende del tamaño de la foto, solo del de la letra: el mismo sirve para casi todas las fotos que mira una persona.
  */
-export async function burnViewerMark(image: Buffer, label: string): Promise<Buffer> {
+export async function burnViewerMark(image: Buffer, label: string, format: MarkedFormat = "webp"): Promise<Buffer> {
+  if (format === "jpeg") {
+    // El JPEG no guarda transparencia: lo transparente queda con el fondo del visor
+    const marked = await withViewerMark(image, label, (input) => input.flatten({ background: palette.mediaBg }));
+    return (marked ?? sharp(image)).jpeg({ quality: 80, optimiseCoding: false }).toBuffer();
+  }
   const marked = await withViewerMark(image, label);
   // effort bajo: se codifica al mirarla, y la diferencia de peso es mínima
   return marked ? marked.webp({ quality: 82, effort: 1 }).toBuffer() : image;
 }
+
+/**
+ * En qué sale la foto marcada. Comprimir es lo que más procesador lleva: `jpeg` usa cerca de la mitad en total, a cambio
+ * de pesar hasta un tercio más. Conviene cuando se marca en cada vista y la copia no se guarda (las historias).
+ */
+export type MarkedFormat = "webp" | "jpeg";
 
 /** Lo mismo, en píxeles sin codificar: para seguir con la marca invisible sin codificar la foto dos veces. */
 export async function viewerMarkedPixels(image: Buffer, label: string): Promise<Buffer | Raw> {
@@ -34,8 +45,8 @@ export async function viewerMarkedPixels(image: Buffer, label: string): Promise<
   return marked ? raw(marked.toColourspace("srgb")) : image;
 }
 
-async function withViewerMark(image: Buffer, label: string): Promise<Sharp | null> {
-  const input = sharp(image, { limitInputPixels: MAX_PIXELS }).rotate();
+async function withViewerMark(image: Buffer, label: string, prepare = (input: Sharp) => input): Promise<Sharp | null> {
+  const input = prepare(sharp(image, { limitInputPixels: MAX_PIXELS }).rotate());
   const { width = 0, height = 0, orientation } = await input.metadata();
   // Con la orientación de la cámara, ancho y alto pueden venir cruzados
   const [w, h] = orientation && orientation >= 5 ? [height, width] : [width, height];

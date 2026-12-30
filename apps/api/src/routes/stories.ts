@@ -266,15 +266,17 @@ storyRoutes.get("/stories/:id/photo", async (c) => {
   const read = () => readImage(row.key, variant);
   // A quien no la publicó le llega con su nombre escrito (ver viewerMark.ts). Las miniaturas van sin marca para que
   // la grilla cargue rápido; la foto completa siempre sale marcada. Como desaparece, la copia marcada no se guarda.
-  const body = row.authorId === viewer || variant === "thumb"
-    ? await read()
-    : await markedPhoto({ fileKey: row.key, label: await heldLabel(viewer, viewerLabel), keep: false, read });
+  // Por eso sale en JPEG: se marca en cada vista, y así lleva cerca de la mitad de procesador.
+  const marked = row.authorId !== viewer && variant !== "thumb";
+  const body = marked
+    ? await markedPhoto({ fileKey: row.key, label: await heldLabel(viewer, viewerLabel), format: "jpeg", keep: false, read })
+    : await read();
   if (!body) return c.notFound();
   // La historia puede vencerse o borrarse mientras se lee y se marca. Se vuelve a comprobar antes de responder.
   const [current] = await db.select().from(story).where(eq(story.id, id));
   if (!current || current.key !== row.key || !(await canViewStory(viewer, current))) return c.notFound();
 
-  return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
+  return c.body(new Uint8Array(body), 200, { "Content-Type": marked ? "image/jpeg" : "image/webp", "Cache-Control": "no-store" });
 });
 
 /** Borra una historia propia. */

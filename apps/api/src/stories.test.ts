@@ -119,12 +119,17 @@ test("historias: feed, permisos, vencimiento, cupo y borrado", async (t) => {
   // ---- La foto se sirve solo con sesión, sin caché y con miniatura ----
   const photo = await app.request(betoOne.url, { headers: { cookie: ana.cookie } });
   assert.equal(photo.status, 200);
-  assert.equal(photo.headers.get("content-type"), "image/webp");
+  // A otra persona le llega marcada y en JPEG; la miniatura y la propia salen como se guardaron
+  assert.equal(photo.headers.get("content-type"), "image/jpeg");
+  assert.equal((await sharp(Buffer.from(await photo.arrayBuffer())).metadata()).format, "jpeg");
   assert.match(photo.headers.get("cache-control") ?? "", /no-store/);
   const thumb = await app.request(betoOne.thumb, { headers: { cookie: ana.cookie } });
   assert.equal(thumb.status, 200);
+  assert.equal(thumb.headers.get("content-type"), "image/webp");
   assert.equal((await app.request(betoOne.url)).status, 401);
-  assert.equal((await app.request(betoOne.url, { headers: { cookie: beto.cookie } })).status, 200);
+  const own = await app.request(betoOne.url, { headers: { cookie: beto.cookie } });
+  assert.equal(own.status, 200);
+  assert.equal(own.headers.get("content-type"), "image/webp");
 
   // ---- Incógnito, suspensión y bloqueos quitan a la persona del feed y su foto deja de servirse ----
   const setProfile = (userId: string, values: Partial<typeof schema.profile.$inferInsert>) =>
