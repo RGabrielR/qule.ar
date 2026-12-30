@@ -1,5 +1,5 @@
 {
-  "id": "d42720b5-4605-4885-83d0-9cd694db54c0",
+  "id": "fab7eaba-774f-402d-b6cf-1fcd42ffbf8a",
   "prevId": "56bea69b-607a-4e0f-9040-1418631d09ef",
   "version": "7",
   "dialect": "postgresql",
@@ -1281,12 +1281,6 @@
         "removed_reason": {
           "name": "removed_reason",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "alone_warned_at": {
-          "name": "alone_warned_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

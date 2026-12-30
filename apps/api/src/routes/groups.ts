@@ -1,5 +1,6 @@
 import { GROUP_TAG_COUNT, GROUP_TOPIC_TAGS, GROUP_ZONE_TAGS, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
 import { classifyGroup, parseGroupSearch, type GroupSearchTerm } from "@mortero/shared/groupTopics";
+import { promptQuote } from "@mortero/shared/nightPrompts";
 import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
@@ -27,10 +28,10 @@ import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateG
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
 import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../groupAttachments.js";
-import { burnViewerMark } from "../viewerMark.js";
+import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
-import { canEnterDirectly, hasOpenEntry, nochebuenaGroupId } from "../openEntry.js";
+import { canEnterDirectly, closingOf, hasOpenEntry, isResting, nextOpenDay, nochebuenaGroupId, restingMessage } from "../openEntry.js";
 import { dropPolls, POLL_QUESTION_MAX, pollOptionsInput, pollTotals } from "../polls.js";
 
 const { group, groupMember, groupMessage, groupJoinRequest, groupInvite, groupPoll, groupPollVote, profile, user } = schema;
@@ -46,8 +47,19 @@ const canModerate = (role: string | null | undefined) => role === "owner" || rol
 export const groupRoutes = new Hono<AppEnv>();
 groupRoutes.use("/groups/*", requireUser, requireProfile);
 groupRoutes.use("/groups", requireUser, requireProfile);
+// Mientras "Nadie brinda solo" descansa (ver nochebuenaRest.ts) no se lee, no se escribe y no se entra, tampoco siendo
+// parte o administrándolo. Queda lo que depende solo de cada persona: irse, silenciarlo o cancelar su pedido.
+const WHILE_RESTING = new Set(["leave", "notifications", "requests/mine"]);
+groupRoutes.use("/groups/:id/*", async (c, next) => {
+  const action = c.req.path.split("/groups/")[1]?.split("/").slice(1).join("/");
+  if (action && !WHILE_RESTING.has(action) && isResting(c.req.param("id"))) throw new HTTPException(403, { message: restingMessage() });
+  await next();
+});
 
 // ---------- Helpers ----------
+
+/** ¿Contesta una consigna? Solo se puede en "Nadie brinda solo", que es donde salen. */
+const isNightPromptQuote = (groupId: string, replyToId: string) => groupId === nochebuenaGroupId() && promptQuote(replyToId) !== null;
 
 async function membership(groupId: string, userId: string) {
   const [g] = await db.select().from(group).where(eq(group.id, groupId));
@@ -260,6 +272,12 @@ export async function closeGroup(groupId: string, reason: string) {
 
 // ---------- Listados ----------
 
+/** "Nadie brinda solo" no aparece en ninguna lista mientras descansa (ver nochebuenaRest.ts). */
+function notResting() {
+  const id = nochebuenaGroupId();
+  return id && isResting(id) ? ne(group.id, id) : undefined;
+}
+
 /**
  * Mis grupos, como los chats: el general fijo arriba y después el del mensaje más nuevo. Con solicitudes
  * pendientes si modero y si hay mensajes sin leer. Todo sale de la fila del grupo y la de la membresía
@@ -274,7 +292,7 @@ groupRoutes.get("/groups", async (c) => {
     })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
-    .where(and(eq(groupMember.userId, u.id), isNull(group.removedAt)))
+    .where(and(eq(groupMember.userId, u.id), isNull(group.removedAt), notResting()))
     .orderBy(desc(group.isGeneral), sql`${group.lastMessageAt} desc nulls last`, asc(group.name));
   const ids = rows.map((r) => r.id);
   const counts = await memberCounts(ids);
@@ -359,6 +377,8 @@ groupRoutes.get("/groups/all", async (c) => {
   // Los que se sugieren al terminar el registro: con mensajes en los últimos días, así el pedido no queda en un grupo quieto
   if (c.req.query("activos") === "1") conds.push(gt(group.lastMessageAt, new Date(Date.now() - ACTIVE_DAYS * 86_400_000)));
   conds.push(...tagConditions(tags));
+  const awake = notResting();
+  if (awake) conds.push(awake);
   // Cuenta con el índice de la clave de group_member (group_id, user_id)
   const members = sql<number>`(select count(*)::int from ${groupMember} where ${groupMember.groupId} = ${group.id})`;
   const page = await db.select({ g: group, n: members, near: search?.near ?? sql<boolean>`false` }).from(group).where(and(...conds))
@@ -456,6 +476,9 @@ groupRoutes.get("/groups/:id", async (c) => {
     cooldownUntil: state?.cooldownUntil ?? null,
     openEntry,
     directEntry: canModerate(member?.role) && hasOpenEntry(g.id) ? (g.directEntryPaused ? "paused" : "open") : null,
+    // "Nadie brinda solo" entre noche y noche: se agradece y se dice cuándo vuelve, también a quien es parte
+    resting: isResting(g.id) ? { back: nextOpenDay() } : null,
+    closing: member ? closingOf(g.id) : null,
     pendingCount: pending,
     photoPilot: Boolean(member && groupPhotoPilot(g)),
     // Las fotos se habilitan solas al cumplir el criterio (ver groupPhotoRollout.ts)
@@ -1226,7 +1249,9 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
     }
     // Respuesta a otro mensaje: tiene que ser del mismo grupo y estar publicado
     let replyToId: string | null = null;
-    if (typeof raw?.replyToId === "string" && raw.replyToId) {
+    if (typeof raw?.replyToId === "string" && isNightPromptQuote(groupId, raw.replyToId)) {
+      replyToId = raw.replyToId; // Contesta una consigna de "Nadie brinda solo"
+    } else if (typeof raw?.replyToId === "string" && raw.replyToId) {
       const [orig] = await tx.select({ id: groupMessage.id }).from(groupMessage)
         .where(and(eq(groupMessage.id, raw.replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published")));
       if (!orig) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
@@ -1423,12 +1448,14 @@ groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
   const viewer = c.get("user").id;
   const key = await canOpenGroupAttachment("photo", groupId, messageId, viewer);
   if (!key) return c.notFound();
-  const image = await readImage(key);
-  // El estado puede cambiar mientras se obtiene el archivo del almacenamiento.
-  if (!image || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   // A quien no la mandó le llega con su nombre escrito en la foto (ver viewerMark.ts)
   const [sent] = await db.select({ userId: groupMessage.userId }).from(groupMessage).where(eq(groupMessage.id, messageId));
-  const body = sent?.userId === viewer ? image : await burnViewerMark(image, await viewerLabel(viewer));
+  const read = () => readImage(key);
+  const body = sent?.userId === viewer
+    ? await read()
+    : await markedPhoto({ fileKey: key, label: await heldLabel(viewer, viewerLabel), keep: true, read });
+  // El estado puede cambiar mientras se lee y se marca la foto.
+  if (!body || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp" });
 });
 
@@ -1486,7 +1513,7 @@ groupRoutes.post("/groups/:id/messages/audio", async (c) => {
       return { row: retry, fresh: false };
     }
     if (current.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
-    if (replyToId) {
+    if (replyToId && !isNightPromptQuote(groupId, replyToId)) {
       const [quoted] = await tx.select({ id: groupMessage.id }).from(groupMessage).where(and(
         eq(groupMessage.id, replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"),
       ));
@@ -1546,7 +1573,7 @@ groupRoutes.get("/groups/:id/messages/:mid/audio/video", async (c) => {
     .where(and(eq(schema.groupMessage.id, messageId), eq(schema.groupMessage.userId, viewer)));
   if (!own) throw new HTTPException(403, { message: "Solo podés guardar tus propios audios." });
   await limit(viewer, "audioSave");
-  const video = await groupAudioVideo(key, await viewerLabel(viewer)).catch((error) => {
+  const video = await groupAudioVideo(key, await viewerLabel(viewer, { time: true })).catch((error) => {
     if (error instanceof AudioBusyError) throw new HTTPException(503, { message: error.message });
     throw error;
   });

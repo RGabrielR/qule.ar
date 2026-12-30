@@ -1,3 +1,4 @@
+import { promptQuote } from "@mortero/shared/nightPrompts";
 import { activeSuspension, isSuspended } from "./suspensionStatus.js";
 import { DM_EVENTS, SOCKET_ERRORS } from "@mortero/shared/realtime";
 import type { Server as HttpServer } from "node:http";
@@ -191,7 +192,7 @@ export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSe
       canOpenLinks: created.has(r.userId) && canOpenLinks(r.scheduledAt, created.get(r.userId)!),
       replyTo: q
         ? { id: q.id, authorName: author(q.userId).name, body: q.status === "published" ? (q.audioKey ? "Nota de voz" : q.photoKey ? "Foto" : q.body.slice(0, 160)) : null }
-        : null,
+        : r.replyToId ? promptQuote(r.replyToId) : null,
     };
   });
 }

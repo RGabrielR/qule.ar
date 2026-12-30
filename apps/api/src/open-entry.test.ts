@@ -62,10 +62,11 @@ test("ingreso directo a Nadie brinda solo", async (t) => {
     { groupId: "otro", userId: owner.id, role: "owner" },
   ]);
 
-  await t.test("solo el 24, 25, 31 y 1, en hora de Argentina", () => {
+  await t.test("el 24 y el 25 enteros, y del 31 a las 12 hasta que termina el 1, en hora de Argentina", () => {
     for (const [time, open] of [
       ["2026-12-24T02:59:59Z", false], ["2026-12-24T03:00:00Z", true], ["2026-12-26T02:59:59Z", true], ["2026-12-26T03:00:00Z", false],
-      ["2026-12-31T02:59:59Z", false], ["2026-12-31T03:00:00Z", true], ["2027-01-02T02:59:59Z", true], ["2027-01-02T03:00:00Z", false],
+      ["2026-12-31T03:00:00Z", false], ["2026-12-31T14:59:59Z", false], ["2026-12-31T15:00:00Z", true],
+      ["2027-01-02T02:59:59Z", true], ["2027-01-02T03:00:00Z", false],
       ["2027-12-24T15:00:00Z", false],
     ] as const) assert.equal(isOpenEntryDay(new Date(time)), open, time);
   });
@@ -181,7 +182,7 @@ test("ingreso directo a Nadie brinda solo", async (t) => {
     t.mock.timers.setTime(new Date("2027-01-02T15:00:00Z").getTime());
     try {
       assert.equal((await (await owner.call("GET", `/groups/${groupId}`)).json()).directEntry, null);
-      assert.equal((await owner.call("PUT", `/groups/${groupId}/direct-entry`, { paused: true })).status, 404);
+      assert.equal((await owner.call("PUT", `/groups/${groupId}/direct-entry`, { paused: true })).status, 403);
     } finally {
       t.mock.timers.setTime(NYE.getTime());
     }

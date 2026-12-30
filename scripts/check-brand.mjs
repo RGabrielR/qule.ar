@@ -32,7 +32,9 @@ const COLOR = /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?(?:[0-9a-fA-F]{2})?\b|\b(?:rgba
 for (const dir of ["apps/web/src", "apps/api/src", "packages"]) {
   for (const file of walk(join(root, dir))) {
     const name = rel(file);
-    const lines = readFileSync(file, "utf8").split("\n");
+    // Con \r?\n: en Windows git deja los archivos con CRLF, y con el \r al final de cada línea no se borraban los
+    // comentarios (//.*$ no llega al final), así que un "(#263)" de un comentario se tomaba como color
+    const lines = readFileSync(file, "utf8").split(/\r?\n/);
     lines.forEach((line, i) => {
       const where = `${name}:${i + 1}`;
       if (!COLOR_EXCEPTIONS[name]) {
@@ -59,7 +61,7 @@ const LAYOUT_VARS = new Set([
 ]);
 for (const name of readdirSync(join(root, "apps/web/src"))) {
   if (!name.endsWith(".css")) continue;
-  readFileSync(join(root, "apps/web/src", name), "utf8").split("\n").forEach((line, i) => {
+  readFileSync(join(root, "apps/web/src", name), "utf8").split(/\r?\n/).forEach((line, i) => {
     for (const m of line.matchAll(/(?:^|[{;])\s*(--[a-z0-9-]+)\s*:/g)) {
       if (!LAYOUT_VARS.has(m[1])) errors.push(`apps/web/src/${name}:${i + 1}  ${m[1]} se define en packages/brand, no en el CSS`);
     }
