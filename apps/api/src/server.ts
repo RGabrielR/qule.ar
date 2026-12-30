@@ -28,6 +28,7 @@ import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
+import { devRoutes } from "./routes/devs.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
 import { sweepParaYa } from "./paraYa.js";
 import { canonicalRedirect, sameOriginWrites, securityHeaders } from "./security.js";
@@ -162,6 +163,7 @@ app.route("/api", appealRoutes);
 app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
 app.route("/api", suggestionRoutes);
+app.route("/api", devRoutes);
 app.route("/api", paraYaRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 

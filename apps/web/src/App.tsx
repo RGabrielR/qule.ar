@@ -19,6 +19,7 @@ import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
 import { Groups } from "./pages/Groups";
 import { groupAuthPath, groupIdFromPath, groupIdFromSearch, groupPath } from "./features/groups/groupLink";
+import { devAuthPath, devPathFromSearch, isDevPath } from "./features/suggestions/devLink";
 import { Inbox } from "./pages/Inbox";
 import { Conversation } from "./pages/Conversation";
 import { ProfilePage } from "./pages/Profile";
@@ -51,6 +52,9 @@ const EditProfile = lazyPage(() => import("./pages/MyProfile").then((m) => m.Edi
 const Settings = lazyPage(() => import("./pages/Settings").then((m) => m.Settings));
 const BlockedPeople = lazyPage(() => import("./pages/BlockedPeople").then((m) => m.BlockedPeople));
 const SuggestionBox = lazyPage(() => import("./pages/SuggestionBox").then((m) => m.SuggestionBox));
+const DevSuggestions = lazyPage(() => import("./pages/DevSuggestions").then((m) => m.DevSuggestions));
+const DevAuthorize = lazyPage(() => import("./pages/DevAuthorize").then((m) => m.DevAuthorize));
+const DevSuggestionPage = lazyPage(() => import("./pages/DevSuggestions").then((m) => m.DevSuggestionPage));
 const MyReports = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReports));
 const MyReport = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReport));
 
@@ -134,6 +138,11 @@ export function App() {
           <Route element={<RequirePermission allows={(me) => me.user.isAdmin} />}>
             <Route path="/admin" element={<Admin />} />
           </Route>
+          <Route element={<RequirePermission allows={(me) => me.user.access.length > 0} />}>
+            <Route path="/devs" element={<DevSuggestions />} />
+            <Route path="/devs/autorizar/:hash" element={<DevAuthorize />} />
+            <Route path="/devs/:id" element={<DevSuggestionPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
@@ -153,7 +162,7 @@ function LoginRoute() {
   const { me } = useMe();
   const { search } = useLocation();
   const groupId = groupIdFromSearch(search);
-  const destination = groupId ? groupPath(groupId) : "/";
+  const destination = devPathFromSearch(search) ?? (groupId ? groupPath(groupId) : "/");
   return me ? <Navigate to={destination} replace /> : <Login callbackURL={destination} />;
 }
 
@@ -162,7 +171,7 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   const loc = useLocation();
   const onboarding = loc.pathname === "/bienvenida";
   const groupId = onboarding ? groupIdFromSearch(loc.search) : groupIdFromPath(loc.pathname);
-  if (!me) return <Navigate to={groupAuthPath("/entrar", groupId)} replace state={{ from: loc.pathname }} />;
+  if (!me) return <Navigate to={isDevPath(loc.pathname) ? devAuthPath(loc.pathname) : groupAuthPath("/entrar", groupId)} replace state={{ from: loc.pathname }} />;
   if (!me.user.listed) {
     return <VerifyEmail key={me.user.id} email={me.user.email} callbackURL={groupId ? groupPath(groupId) : "/"} reload={reload} />;
   }

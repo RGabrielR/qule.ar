@@ -25,7 +25,7 @@ import { AUTO_SUSPENDED, pendingAutoSuspensions } from "../autoSuspend.js";
 import { keepEvidence, purgeSuspendedContent } from "../suspension.js";
 import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatus.js";
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
-import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
+import { accessFor, grant, isOwner, logAction, moderates, MODERATION_PERMISSIONS, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
 import { dropPolls } from "../polls.js";
 import { deleteAccount } from "../deleteAccount.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
@@ -80,7 +80,7 @@ adminRoutes.delete("/push/subscribe", requireUser, async (c) => {
 // ---------- Moderación ----------
 // Cada ruta pide su permiso (ver staff.ts). Para entrar al panel alcanza con tener alguno.
 
-adminRoutes.use("/admin/*", requireUser, requireAccess("owner", ...STAFF_PERMISSIONS));
+adminRoutes.use("/admin/*", requireUser, requireAccess("owner", ...MODERATION_PERMISSIONS));
 
 adminRoutes.route("/admin/reports/:id/photo-verification", reportPhotoRoutes);
 // Corregir la marca de fotos explícitas (no es un reporte ni una medida)
@@ -686,8 +686,8 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
   const [t] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, target));
   if (!t) throw new HTTPException(404, { message: "Esa cuenta no existe" });
   if (isOwner(t)) throw new HTTPException(403, { message: "No se puede suspender a la administración general" });
-  if ((await accessFor(t)).length > 0 && !mine.includes("owner")) {
-    throw new HTTPException(403, { message: "Solo la administración general puede suspender a alguien del equipo" });
+  if ((await moderates(t)) && !mine.includes("owner")) {
+    throw new HTTPException(403, { message: "Solo la administración general puede suspender a alguien del equipo de moderación" });
   }
   if (photoReportId) {
     if (!full || !mine.includes("reports") || !mine.includes("photoVerification")) {
@@ -1008,7 +1008,7 @@ adminRoutes.post("/admin/team", requireAccess("owner"), async (c) => {
     throw new HTTPException(400, { message: "Verificar fotos también requiere el permiso Reportes" });
   }
   await grant(u.id, perms, me.id);
-  const names: Record<string, string> = { reports: "Reportes", sanctions: "Suspensiones", appeals: "Revisiones", photoVerification: "Verificar fotos" };
+  const names: Record<string, string> = { reports: "Reportes", sanctions: "Suspensiones", appeals: "Revisiones", photoVerification: "Verificar fotos", suggestions: "Sugerencias", dev: "Devs" };
   await logAction(me.id, perms.length ? "Cambió permisos" : "Sacó todos los permisos", u.id, perms.map((p) => names[p]).join(", ") || null);
   return c.json({ ok: true });
 });

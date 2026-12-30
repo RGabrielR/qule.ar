@@ -1,6 +1,6 @@
 ## Qué cambia
 
-<!-- Contalo en dos o tres líneas. Si cierra un issue: "Cierra #N" -->
+<!-- Contalo en dos o tres líneas. Si cierra un issue: "Cierra #N". Si sale de una sugerencia de la app: "Sugerencia: https://qule.ar/devs/…", sin copiar el texto -->
 
 ## Cómo lo probé
 

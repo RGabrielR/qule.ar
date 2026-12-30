@@ -5,8 +5,8 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { limit } from "../ratelimit.js";
-import { can, logAction, requireAccess, STAFF_PERMISSIONS } from "../staff.js";
-import { addSuggestion, discardSuggestion, githubReady, listSuggestions, MAX_LISTED, publishSuggestion } from "../suggestions.js";
+import { can, logAction, MODERATION_PERMISSIONS, requireAccess } from "../staff.js";
+import { addSuggestion, discardSuggestion, githubReady, listSuggestions, MAX_LISTED, passToDevs, publishSuggestion } from "../suggestions.js";
 
 export const suggestionRoutes = new Hono<AppEnv>();
 
@@ -21,8 +21,8 @@ suggestionRoutes.post("/suggestions", requireUser, requireProfile, async (c) => 
 });
 
 // requireUser y que sea del equipo ya lo piden adminRoutes para todo /admin/*; acá se repite para no depender del orden
-// Leerlo, cualquiera del equipo; publicar y descartar, solo con el permiso Sugerencias
-suggestionRoutes.use("/admin/suggestions", requireUser, requireAccess(...STAFF_PERMISSIONS));
+// Leerlo, cualquiera de moderación; publicar, pasar a devs y descartar, solo con el permiso Sugerencias
+suggestionRoutes.use("/admin/suggestions", requireUser, requireAccess(...MODERATION_PERMISSIONS));
 suggestionRoutes.use("/admin/suggestions/:id/*", requireUser, requireAccess("suggestions"));
 suggestionRoutes.use("/admin/suggestions/:id", requireUser, requireAccess("suggestions"));
 
@@ -33,9 +33,21 @@ suggestionRoutes.get("/admin/suggestions", async (c) => {
   return c.json({ ...list, canManage, githubReady: githubReady() });
 });
 
+const reviewed = z.object({ title: z.string().trim().min(5).max(SUGGESTION_TITLE_MAX), body: text });
+
+/** Pasa a devs el texto tal como lo dejó quien lo revisó. */
+suggestionRoutes.post("/admin/suggestions/:id/devs", async (c) => {
+  const r = reviewed.safeParse(await c.req.json().catch(() => null));
+  if (!r.success) throw new HTTPException(400, { message: "Falta el título o el texto" });
+  const id = c.req.param("id");
+  if (!(await passToDevs(id, r.data.title, r.data.body))) throw new HTTPException(409, { message: "Esa sugerencia ya la revisó otra persona" });
+  await logAction(c.get("user").id, "pasó una sugerencia a devs", id);
+  return c.json({ ok: true });
+});
+
 /** Publica el texto tal como lo dejó quien lo revisó. */
 suggestionRoutes.post("/admin/suggestions/:id/publish", async (c) => {
-  const r = z.object({ title: z.string().trim().min(5).max(SUGGESTION_TITLE_MAX), body: text }).safeParse(await c.req.json().catch(() => null));
+  const r = reviewed.safeParse(await c.req.json().catch(() => null));
   if (!r.success) throw new HTTPException(400, { message: "Falta el título o el texto" });
   if (!githubReady()) throw new HTTPException(503, { message: "Falta configurar GitHub en el servidor" });
   const id = c.req.param("id");
@@ -46,7 +58,7 @@ suggestionRoutes.post("/admin/suggestions/:id/publish", async (c) => {
     console.error("Buzón de sugerencias", (e as Error).message);
     throw new HTTPException(502, { message: "GitHub no respondió. Probá de nuevo en un rato." });
   }
-  if (!url) throw new HTTPException(409, { message: "Esa sugerencia ya se publicó o la está publicando otra persona" });
+  if (!url) throw new HTTPException(409, { message: "Esa sugerencia ya la revisó otra persona o la está publicando" });
   await logAction(c.get("user").id, "publicó una sugerencia", id, url);
   return c.json({ url });
 });

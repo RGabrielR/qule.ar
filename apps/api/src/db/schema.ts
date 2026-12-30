@@ -607,7 +607,8 @@ export const wrappedTally = pgTable("wrapped_tally", {
 
 /**
  * Buzón de sugerencias (ver suggestions.ts). A propósito no guarda quién lo mandó. Lo que se descarta se borra; de lo
- * que se publica en GitHub quedan el título y el link, sin el texto original.
+ * que se publica en GitHub quedan el título y el link, sin el texto original. Lo que se pasa a devs (ver devs.ts) queda
+ * con el título y el texto que dejó quien lo revisó.
  */
 export const suggestion = pgTable("suggestion", {
   id: text("id").primaryKey(),
@@ -619,8 +620,20 @@ export const suggestion = pgTable("suggestion", {
   // Alguien del equipo la está publicando (ver publishSuggestion)
   claimedAt: timestamp("claimed_at", { withTimezone: true }),
   publishedAt: timestamp("published_at", { withTimezone: true }),
+  // Pasada a devs: cuándo, quién del equipo la está haciendo (no quién la mandó) y cuándo se terminó
+  devAt: timestamp("dev_at", { withTimezone: true }),
+  assigneeId: text("assignee_id").references(() => user.id, { onDelete: "set null" }),
+  doneAt: timestamp("done_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("suggestion_pending_idx").on(t.createdAt).where(sql`${t.publishedAt} is null`)]);
+
+/** La clave con la que el agente de IA de un dev entra a las sugerencias (ver devs.ts). Una por persona, dura un día; solo el hash. */
+export const devKey = pgTable("dev_key", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  hash: text("hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * "Para ya" (ver paraYa.ts): quién avisó que está con ganas ahora. Dura media hora y se puede una vez por día.

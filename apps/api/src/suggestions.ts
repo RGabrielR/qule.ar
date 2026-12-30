@@ -3,7 +3,7 @@
 // - No se guarda quién lo mandó: la tabla no tiene ninguna columna que lo diga. El límite de envíos se cuenta en memoria.
 // - Nada se publica solo. El repositorio es público y en un texto libre puede haber nombres, teléfonos o una falla de
 //   seguridad, así que lo lee el equipo de moderación, y solo quien tiene el permiso "suggestions" lo edita si hace
-//   falta y lo publica o lo descarta.
+//   falta y lo publica, lo pasa a devs (ver devs.ts) o lo descarta.
 // - Al publicarlo se abre una discusión en GitHub y el texto original se borra de la base.
 import { SUGGESTION_LABELS, type SuggestionKind } from "@mortero/shared/suggestions";
 import { and, asc, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
@@ -30,32 +30,42 @@ export async function addSuggestion(kind: SuggestionKind, body: string) {
  * límite más grande: así, si alguien publica o descarta mientras tanto, no se saltea ninguna.
  */
 export async function listSuggestions(limit = PAGE) {
-  const [pending, [count], published] = await Promise.all([
+  const [waiting, [count], published] = await Promise.all([
     db.select({ id: suggestion.id, kind: suggestion.kind, body: suggestion.body, createdAt: suggestion.createdAt }).from(suggestion)
-      .where(isNull(suggestion.publishedAt)).orderBy(asc(suggestion.createdAt), asc(suggestion.id)).limit(limit),
-    db.select({ n: sql<number>`count(*)::int` }).from(suggestion).where(isNull(suggestion.publishedAt)),
+      .where(pending()).orderBy(asc(suggestion.createdAt), asc(suggestion.id)).limit(limit),
+    db.select({ n: sql<number>`count(*)::int` }).from(suggestion).where(pending()),
     db.select({ id: suggestion.id, title: suggestion.title, url: suggestion.url, publishedAt: suggestion.publishedAt }).from(suggestion)
       .where(isNotNull(suggestion.publishedAt)).orderBy(desc(suggestion.publishedAt)).limit(10),
   ]);
-  return { pending, total: count!.n, published };
+  return { pending: waiting, total: count!.n, published };
 }
 
-/** Borra una sugerencia sin publicar. */
+/** Borra una sugerencia sin publicar ni pasar a devs. */
 export async function discardSuggestion(id: string) {
-  const [gone] = await db.delete(suggestion).where(and(eq(suggestion.id, id), isNull(suggestion.publishedAt), claimable()))
+  const [gone] = await db.delete(suggestion).where(and(eq(suggestion.id, id), pending(), claimable()))
     .returning({ id: suggestion.id });
   return Boolean(gone);
 }
 
+/** Falta revisarla: ni publicada ni pasada a devs. */
+const pending = () => and(isNull(suggestion.publishedAt), isNull(suggestion.devAt));
 const claimable = () => or(isNull(suggestion.claimedAt), lt(suggestion.claimedAt, new Date(Date.now() - CLAIM_MS)));
 
 export type Publisher = (title: string, body: string) => Promise<string>;
+
+/** La pasa a devs con el texto que dejó quien la revisó. false si ya no estaba para revisar. */
+export async function passToDevs(id: string, title: string, body: string) {
+  const [row] = await db.update(suggestion).set({ title: stripInvisible(title), body: stripInvisible(body), devAt: new Date() })
+    .where(and(eq(suggestion.id, id), pending(), claimable()))
+    .returning({ id: suggestion.id });
+  return Boolean(row);
+}
 
 /** Publica en GitHub. null si no existe, ya se publicó o la está publicando otra persona del equipo. */
 export async function publishSuggestion(id: string, title: string, text: string, publish: Publisher = createDiscussion) {
   // Primero se reserva, así dos personas que tocan Publicar a la vez no abren dos discusiones
   const [row] = await db.update(suggestion).set({ claimedAt: new Date() })
-    .where(and(eq(suggestion.id, id), isNull(suggestion.publishedAt), claimable()))
+    .where(and(eq(suggestion.id, id), pending(), claimable()))
     .returning({ kind: suggestion.kind });
   if (!row) return null;
   let url: string;
@@ -70,13 +80,21 @@ export async function publishSuggestion(id: string, title: string, text: string,
 }
 
 /**
+ * Saca lo que no se ve: caracteres invisibles o de dirección, etiquetas Unicode y códigos de control (que en una
+ * terminal pueden borrar o disfrazar texto). Ahí se pueden esconder instrucciones para una IA.
+ */
+export function stripInvisible(text: string) {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu, "");
+}
+
+/**
  * Deja el texto como texto: que no arme títulos, imágenes ni HTML, que no mencione a nadie (@alguien le manda un aviso
  * a esa persona) y que no se enganche con otros issues (#12). El comentario vacío corta la mención sin verse.
  */
 export function plainForGithub(text: string) {
-  return text
-    .replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "")
-    .replace(/\r\n?/g, "\n")
+  return stripInvisible(text)
     .replace(/[\\`*_[\]<>|~!&#]/g, "\\$&")
     .replace(/@|\\#/g, "$&<!-- -->");
 }

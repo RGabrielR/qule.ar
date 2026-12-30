@@ -22,9 +22,11 @@ test("Buzón de sugerencias: anónimo, se publica una sola vez y lo descartado s
   await addSuggestion("error", "No me anda el chat, le pasa también a @alguien");
   await addSuggestion("idea", "Estaría bueno un modo claro");
 
-  // Nada en la base dice quién la mandó
+  // Nada en la base dice quién la mandó (assigneeId es quién la programa, y arranca vacío)
   const [row] = await db.select().from(schema.suggestion);
-  assert.deepEqual(Object.keys(row!).sort(), ["body", "claimedAt", "createdAt", "id", "kind", "publishedAt", "title", "url"]);
+  assert.deepEqual(Object.keys(row!).sort(), ["assigneeId", "body", "claimedAt", "createdAt", "devAt", "doneAt", "id", "kind", "publishedAt", "title", "url"]);
+
+  assert.equal(row!.assigneeId, null);
 
   const [bug, idea] = (await listSuggestions()).pending;
   assert.equal(bug!.kind, "error");

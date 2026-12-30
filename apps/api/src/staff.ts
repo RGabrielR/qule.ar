@@ -12,6 +12,8 @@
 //   · photoVerification: verificar fotos de los reportes junto con el permiso reports.
 //   · suggestions: publicar o descartar lo que llega al buzón de sugerencias. Leerlo, puede cualquiera del equipo.
 //     Nadie ve quién las mandó: no se guarda.
+//   · dev: tomar las sugerencias que el equipo ya revisó y pasó a devs (ver devs.ts). No entra a Moderación ni lee el
+//     buzón sin revisar. Con este solo permiso, la cuenta se modera como la de cualquiera.
 // Nadie con permisos chicos ve mails, IPs ni datos de salud, ni puede tocar grupos o permisos.
 import { eq, inArray, sql } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
@@ -21,9 +23,11 @@ import { env } from "./env.js";
 import type { AppEnv } from "./lib.js";
 import { pushTo } from "./push.js";
 
-export const STAFF_PERMISSIONS = ["reports", "sanctions", "appeals", "photoVerification", "suggestions"] as const;
+export const STAFF_PERMISSIONS = ["reports", "sanctions", "appeals", "photoVerification", "suggestions", "dev"] as const;
 export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
 export type Access = StaffPermission | "owner";
+/** Los que abren el panel de Moderación: todos menos dev, que solo entra a la sección para devs. */
+export const MODERATION_PERMISSIONS = STAFF_PERMISSIONS.filter((p) => p !== "dev");
 
 const { staffPermission, user, modAction } = schema;
 
@@ -33,12 +37,15 @@ type U = { id: string; email: string; emailVerified: boolean };
 export const isOwner = (u: U) =>
   env.ADMIN_USER_IDS.includes(u.id) || (u.emailVerified && env.ADMIN_EMAILS.includes(u.email.toLowerCase()));
 
-/** Todo lo que puede esta cuenta. Vacío: no entra al panel. */
+/** Todo lo que puede esta cuenta. Vacío: no es del equipo. */
 export async function accessFor(u: U): Promise<Access[]> {
   if (isOwner(u)) return ["owner", ...STAFF_PERMISSIONS];
   const rows = await db.select({ p: staffPermission.permission }).from(staffPermission).where(eq(staffPermission.userId, u.id));
   return STAFF_PERMISSIONS.filter((p) => rows.some((r) => r.p === p));
 }
+
+/** ¿Modera? Solo a quien modera (y a la administración general) no lo puede suspender el resto del equipo ni la app sola. */
+export const moderates = async (u: U) => (await accessFor(u)).some((a) => a !== "dev");
 
 export const can = async (u: U, a: Access) => (await accessFor(u)).includes(a);
 

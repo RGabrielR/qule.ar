@@ -1923,6 +1923,9 @@ html:has(.legal) { overscroll-behavior: none; }
 
 /* ---------- Buzón de sugerencias ---------- */
 .suggestion__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.suggestion__link { color: inherit; text-decoration: none; }
+.suggestion__title { font-size: var(--text-lg); font-weight: 600; overflow-wrap: anywhere; }
+.suggestion__code { padding: 16px; border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--title-2xl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ---------- Para ya ---------- */
 .paraya-mark { margin-inline-start: auto; width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
