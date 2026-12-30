@@ -21,8 +21,8 @@ export const MAX_LISTED = 1000;
 
 export const githubReady = () => Boolean(env.SUGGESTIONS_GITHUB_TOKEN);
 
-export async function addSuggestion(kind: SuggestionKind, body: string) {
-  await db.insert(suggestion).values({ id: newId(), kind, body });
+export async function addSuggestion(kind: SuggestionKind, body: string, aiNotice = false) {
+  await db.insert(suggestion).values({ id: newId(), kind, body, aiNotice });
 }
 
 /**
@@ -31,7 +31,7 @@ export async function addSuggestion(kind: SuggestionKind, body: string) {
  */
 export async function listSuggestions(limit = PAGE) {
   const [waiting, [count], published] = await Promise.all([
-    db.select({ id: suggestion.id, kind: suggestion.kind, body: suggestion.body, createdAt: suggestion.createdAt }).from(suggestion)
+    db.select({ id: suggestion.id, kind: suggestion.kind, body: suggestion.body, aiNotice: suggestion.aiNotice, createdAt: suggestion.createdAt }).from(suggestion)
       .where(pending()).orderBy(asc(suggestion.createdAt), asc(suggestion.id)).limit(limit),
     db.select({ n: sql<number>`count(*)::int` }).from(suggestion).where(pending()),
     db.select({ id: suggestion.id, title: suggestion.title, url: suggestion.url, publishedAt: suggestion.publishedAt }).from(suggestion)
@@ -53,12 +53,17 @@ const claimable = () => or(isNull(suggestion.claimedAt), lt(suggestion.claimedAt
 
 export type Publisher = (title: string, body: string) => Promise<string>;
 
-/** La pasa a devs con el texto que dejó quien la revisó. false si ya no estaba para revisar. */
+/**
+ * La pasa a devs con el texto que dejó quien la revisó. "gone" si ya no estaba para revisar; "no-notice" si quien la
+ * mandó no vio el aviso de que la puede leer una IA (son las de antes del aviso o de una app sin actualizar).
+ */
 export async function passToDevs(id: string, title: string, body: string) {
   const [row] = await db.update(suggestion).set({ title: stripInvisible(title), body: stripInvisible(body), devAt: new Date() })
-    .where(and(eq(suggestion.id, id), pending(), claimable()))
+    .where(and(eq(suggestion.id, id), pending(), claimable(), eq(suggestion.aiNotice, true)))
     .returning({ id: suggestion.id });
-  return Boolean(row);
+  if (row) return "ok" as const;
+  const [old] = await db.select({ id: suggestion.id }).from(suggestion).where(and(eq(suggestion.id, id), pending(), eq(suggestion.aiNotice, false)));
+  return old ? "no-notice" as const : "gone" as const;
 }
 
 /** Publica en GitHub. null si no existe, ya se publicó o la está publicando otra persona del equipo. */

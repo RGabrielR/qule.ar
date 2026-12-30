@@ -1,5 +1,5 @@
 {
-  "id": "73ebfa9f-9451-4f65-ace7-deec79224e6a",
+  "id": "10fccd23-4f54-45bb-a6b5-347cf3c9cd85",
   "prevId": "56bea69b-607a-4e0f-9040-1418631d09ef",
   "version": "7",
   "dialect": "postgresql",
@@ -4036,6 +4036,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "ai_notice": {
+          "name": "ai_notice",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "title": {
           "name": "title",

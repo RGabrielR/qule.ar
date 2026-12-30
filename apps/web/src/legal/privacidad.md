@@ -39,7 +39,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 
 **Para ya:** si avisás que estás con ganas ahora, durante media hora mostramos en Gente y en tu perfil ese aviso, con el texto y las fotos que pongas. Lo ve cualquier persona de la app, salvo quienes bloqueaste o te bloquearon. Al terminar borramos el texto y las fotos, y al día siguiente, también el registro de que lo usaste. Si alguien lo reporta mientras está activo, queda una copia para moderación (mirá el punto 6).
 
-**El buzón de sugerencias:** si nos mandás un error o una idea desde **Yo**, guardamos el texto, pero **no quién lo mandó**. Lo lee alguien del equipo y, si puede servirle a la comunidad, lo publica en GitHub o lo pasa a quienes programan la app (que pueden leerlo con herramientas de inteligencia artificial), siempre sin datos personales. Si no, lo borra.
+**El buzón de sugerencias:** si nos mandás un error o una idea desde **Yo**, guardamos el texto, pero **no quién lo mandó**. Lo lee alguien del equipo, que puede ayudarse con herramientas de inteligencia artificial: no pongas nombres ni datos personales. Si puede servirle a la comunidad, lo publica en GitHub o lo pasa a quienes programan la app (que también pueden usar esas herramientas), siempre sin datos personales. Si no, lo borra. Lo que se mandó antes de que el formulario avisara esto no se pasa a quienes programan.
 
 **Datos técnicos:**
 

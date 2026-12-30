@@ -615,6 +615,8 @@ export const suggestion = pgTable("suggestion", {
   kind: text("kind").notNull(), // error | mejora | idea
   // Cifrado: es texto libre y puede traer datos personales. null cuando ya se publicó.
   body: encryptedMessageText("body"),
+  // Si el formulario le avisó a quien la mandó que la puede leer una IA. Sin eso no se pasa a devs.
+  aiNotice: boolean("ai_notice").notNull().default(false),
   title: text("title"),
   url: text("url"),
   // Alguien del equipo la está publicando (ver publishSuggestion)

@@ -87,12 +87,20 @@ test("Moderación pasa una sugerencia a devs aunque falte configurar GitHub", as
       sent = route.request().postDataJSON();
       return route.fulfill({ json: { ok: true } });
     }
-    const pending = sent ? [] : [{ id, kind: "idea", body: "Lo pide Juan: un modo claro", createdAt: new Date().toISOString() }];
+    const old = { id: "vieja", kind: "idea", body: "De antes del aviso", aiNotice: false, createdAt: new Date().toISOString() };
+    const pending = sent ? [] : [{ ...old, id, body: "Lo pide Juan: un modo claro", aiNotice: true }, old];
     return route.fulfill({ json: { pending, total: pending.length, canManage: true, published: [], githubReady: false } });
   });
 
   await page.goto("/admin");
-  const review = page.getByRole("button", { name: "Revisar", exact: true });
+  // La de antes del aviso de IA se puede revisar, pero no pasar a devs
+  const old = page.getByRole("listitem").filter({ hasText: "Se mandó antes del aviso de IA" });
+  await old.getByRole("button", { name: "Revisar", exact: true }).click();
+  await old.getByLabel("Título").fill("De antes");
+  await expect(old.getByRole("button", { name: "Pasar a devs" })).toBeDisabled();
+  await old.getByRole("button", { name: "Cancelar" }).click();
+
+  const review = page.getByRole("button", { name: "Revisar", exact: true }).first();
   await expect(review).toBeVisible();
   const missing = page.getByText(/falta configurarlo en el servidor/);
   await expect(missing).toHaveCount(0);

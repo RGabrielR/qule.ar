@@ -261,7 +261,7 @@ Quien administra en general (las cuentas de `ADMIN_USER_IDS` o `ADMIN_EMAILS` en
 | Sugerencias | Publicar en GitHub, pasar a devs o descartar lo que llega al buzón. Leerlo, lo puede todo el equipo de moderación |
 | Devs | Tomar las sugerencias que se pasaron a devs, desde **Yo → Para devs** o con un agente de IA. No entra a Moderación ni lee el buzón sin revisar |
 
-**Antes de pasar una sugerencia a devs** sacá nombres, teléfonos y cualquier dato de una persona, igual que para publicarla: quien programa puede leerla con una IA de otra empresa. Si se escapó algo, borrala desde Para devs.
+**Antes de pasar una sugerencia a devs** sacá nombres, teléfonos y cualquier dato de una persona, igual que para publicarla: quien programa puede leerla con una IA de otra empresa. Si se escapó algo, borrala desde Para devs. Las que se mandaron antes de que el formulario avisara que las puede leer una IA (el panel lo dice en cada una) no se pueden pasar a devs, y tampoco hay que leerlas con una IA: se publican sin datos personales o se descartan.
 
 **Suspensiones cortas.** Quien tiene el permiso Reportes, sin Suspensiones, puede suspender una cuenta por horas o por hasta **3 días**. Sirve para frenar a alguien en el momento, por ejemplo ante insultos o acoso en un grupo. La cuenta vuelve sola al vencer el plazo y conserva su contenido.
 

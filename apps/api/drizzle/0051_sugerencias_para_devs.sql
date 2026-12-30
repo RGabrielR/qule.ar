@@ -6,6 +6,7 @@ CREATE TABLE "dev_key" (
 	CONSTRAINT "dev_key_hash_unique" UNIQUE("hash")
 );
 --> statement-breakpoint
+ALTER TABLE "suggestion" ADD COLUMN "ai_notice" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "suggestion" ADD COLUMN "dev_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "suggestion" ADD COLUMN "assignee_id" text;--> statement-breakpoint
 ALTER TABLE "suggestion" ADD COLUMN "done_at" timestamp with time zone;--> statement-breakpoint

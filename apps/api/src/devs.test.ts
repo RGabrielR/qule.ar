@@ -55,7 +55,7 @@ test("Sección para devs: solo llega lo revisado, la toma una persona y la clave
   }
 
   const ids = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"];
-  await db.insert(schema.suggestion).values(ids.map((id) => ({ id, kind: "idea", body: "Lo pide Juan, 11 5555 5555: un modo claro" })));
+  await db.insert(schema.suggestion).values(ids.map((id, i) => ({ id, kind: "idea", body: "Lo pide Juan, 11 5555 5555: un modo claro", aiNotice: i === 0 })));
   const url = `/devs/suggestions/${ids[0]}`;
 
   // Sin revisar no llega a devs, y con el permiso Devs no se entra a Moderación ni al buzón
@@ -77,6 +77,15 @@ test("Sección para devs: solo llega lo revisado, la toma una persona y la clave
   assert.equal(await publishSuggestion(ids[0], "Otra vez", "Otra vez", async () => "https://example.test/1"), null);
   const seen = (await call(ana.auth, "GET", url)).json;
   assert.deepEqual([seen.title, seen.body, seen.assignee, seen.mine], ["Modo claro", "Un modo claro[2J para la app", null, false]);
+
+  // La que se mandó sin ver el aviso de IA no pasa y sigue en el buzón; el formulario nuevo la marca y el viejo no
+  assert.equal((await call(editor.auth, "POST", `/admin/suggestions/${ids[1]}/devs`, pass)).status, 409);
+  for (const extra of [{}, { aiNotice: true }]) {
+    assert.equal((await call(persona.auth, "POST", "/suggestions", { kind: "error", body: "El chat no anda", ...extra })).status, 200);
+  }
+  const waiting = (await call(editor.auth, "GET", "/admin/suggestions")).json.pending as { id: string; kind: string; aiNotice: boolean }[];
+  assert.ok(waiting.some((s) => s.id === ids[1] && !s.aiNotice));
+  assert.deepEqual(waiting.filter((s) => s.kind === "error").map((s) => s.aiNotice).sort(), [false, true]);
 
   // El link no abre sin sesión ni para quien no es del equipo
   assert.equal((await call({}, "GET", url)).status, 401);

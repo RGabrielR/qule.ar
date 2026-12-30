@@ -24,7 +24,7 @@ test("Buzón de sugerencias: anónimo, se publica una sola vez y lo descartado s
 
   // Nada en la base dice quién la mandó (assigneeId es quién la programa, y arranca vacío)
   const [row] = await db.select().from(schema.suggestion);
-  assert.deepEqual(Object.keys(row!).sort(), ["assigneeId", "body", "claimedAt", "createdAt", "devAt", "doneAt", "id", "kind", "publishedAt", "title", "url"]);
+  assert.deepEqual(Object.keys(row!).sort(), ["aiNotice", "assigneeId", "body", "claimedAt", "createdAt", "devAt", "doneAt", "id", "kind", "publishedAt", "title", "url"]);
 
   assert.equal(row!.assigneeId, null);
 

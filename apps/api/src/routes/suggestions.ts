@@ -13,10 +13,10 @@ export const suggestionRoutes = new Hono<AppEnv>();
 const text = z.string().trim().min(SUGGESTION_MIN, "Contanos un poco más").max(SUGGESTION_MAX);
 
 suggestionRoutes.post("/suggestions", requireUser, requireProfile, async (c) => {
-  const r = z.object({ kind: z.enum(SUGGESTION_KINDS), body: text }).safeParse(await c.req.json().catch(() => null));
+  const r = z.object({ kind: z.enum(SUGGESTION_KINDS), body: text, aiNotice: z.boolean().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!r.success) throw new HTTPException(400, { message: "Elegí de qué se trata y contanos un poco más" });
   await limit(c.get("user").id, "suggestion");
-  await addSuggestion(r.data.kind, r.data.body);
+  await addSuggestion(r.data.kind, r.data.body, r.data.aiNotice);
   return c.json({ ok: true });
 });
 
@@ -40,7 +40,9 @@ suggestionRoutes.post("/admin/suggestions/:id/devs", async (c) => {
   const r = reviewed.safeParse(await c.req.json().catch(() => null));
   if (!r.success) throw new HTTPException(400, { message: "Falta el título o el texto" });
   const id = c.req.param("id");
-  if (!(await passToDevs(id, r.data.title, r.data.body))) throw new HTTPException(409, { message: "Esa sugerencia ya la revisó otra persona" });
+  const passed = await passToDevs(id, r.data.title, r.data.body);
+  if (passed === "no-notice") throw new HTTPException(409, { message: "Se mandó antes del aviso de IA, así que no se puede pasar a devs" });
+  if (passed === "gone") throw new HTTPException(409, { message: "Esa sugerencia ya la revisó otra persona" });
   await logAction(c.get("user").id, "pasó una sugerencia a devs", id);
   return c.json({ ok: true });
 });
