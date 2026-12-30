@@ -5,8 +5,9 @@ import { readOrCreateDevFile } from "./devFile.js";
 import { env } from "./env.js";
 
 /**
- * Cifrado de datos sensibles en la base: estado serológico y fecha del último test, mensajes privados y las
- * copias de los reportes.
+ * Cifrado de datos sensibles en la base: estado serológico y fecha del último test, mensajes privados, los reportes
+ * (la copia del mensaje, lo que cuenta quien reporta y la resolución), los pedidos de revisión de una suspensión, el
+ * Registro de moderación y los mensajes al pedir entrar a un grupo, entre otros (ver db/schema.ts).
  * AES-256-GCM con la clave DATA_KEY. Quien vea la base o un backup sin la clave no puede leerlos.
  *
  * Formato guardado: "v1:" + base64(iv de 12 bytes | tag de 16 bytes | texto cifrado).

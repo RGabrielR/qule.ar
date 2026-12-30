@@ -216,13 +216,12 @@ export async function checkMinorSignals(
   const isGroup = "groupId" in target;
   // No repite: si hay una alerta abierta, o una ya resuelta con el mismo texto (por ejemplo, descartada), no crea otra
   const text = Object.values(fields).filter(Boolean).join("\n");
-  // La copia del texto está cifrada: se trae y se compara acá (son pocas alertas por persona o grupo)
-  const prev = await db.select({ status: report.status, body: report.messageBody }).from(report)
+  // El detalle y la copia del texto están cifrados: se traen y se comparan acá (son pocas alertas por persona o grupo)
+  const prev = (await db.select({ status: report.status, body: report.messageBody, details: report.details }).from(report)
     .where(and(
       sql`${report.reporterId} is null`,
-      sql`${report.details} like ${AUTO_DETAILS_PREFIX + "%"}`,
       isGroup ? eq(report.groupId, target.groupId) : eq(report.targetUserId, target.userId),
-    ));
+    ))).filter((r) => r.details?.startsWith(AUTO_DETAILS_PREFIX));
   if (prev.some((r) => r.status === "open" || r.body === text)) return;
   await db.insert(report).values({
     id: crypto.randomUUID(),
@@ -294,15 +293,14 @@ export function forbiddenGroupText(...texts: (string | null | undefined)[]) {
 /** Quien intentó crear o editar un grupo que sugiere menores: alerta urgente sobre esa persona (una sola mientras esté abierta). */
 export async function reportMinorGroupAttempt(user: { id: string; name: string }, hit: string, text: string) {
   // No repite: si ya hay una alerta abierta por esto sobre la misma persona, no crea otra en cada intento
-  const [dup] = await db.select({ id: report.id }).from(report)
+  // El detalle está cifrado: se compara después de leerlo (son pocas alertas abiertas por persona)
+  const open = await db.select({ details: report.details }).from(report)
     .where(and(
       sql`${report.reporterId} is null`,
       eq(report.targetUserId, user.id),
       eq(report.status, "open"),
-      sql`${report.details} like ${AUTO_DETAILS_PREFIX + ": intentó crear o editar un grupo%"}`,
-    ))
-    .limit(1);
-  if (dup) return;
+    ));
+  if (open.some((r) => r.details?.startsWith(`${AUTO_DETAILS_PREFIX}: intentó crear o editar un grupo`))) return;
   await db.insert(report).values({
     id: crypto.randomUUID(),
     reporterId: null,
