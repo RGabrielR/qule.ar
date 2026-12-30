@@ -176,6 +176,8 @@ export const radii = {
 
 /** Capas: qué va encima de qué. */
 export const zIndex = {
+  /** Adornos detrás del contenido, dentro de un contenedor con `isolation: isolate`. */
+  behind: -1,
   raised: 1,
   sticky: 2,
   menu: 5,
@@ -213,6 +215,16 @@ export const motion = {
    * 400 ms es lo que usa Android (ViewConfiguration.DEFAULT_LONG_PRESS_TIMEOUT); iOS no publica un valor fijo.
    */
   "dur-hold": "400ms",
+  /** Una vuelta de una reacción animada (las de Año Nuevo): el gesto y un descanso. */
+  "dur-reaction": "2s",
+  /** Lo que tarda una estrellita en cruzar la pantalla (Año Nuevo). Es fondo: tiene que ser lento. */
+  "dur-star-fall": "16s",
+  /** La lluvia corta: a las 12 y cuando alguien reacciona con Brindis. */
+  "dur-star-shower": "3s",
+  /** El "¡Feliz 2027!" de las 12: aparece, se queda y se va. */
+  "dur-midnight": "8s",
+  /** Cada fuego artificial de las 12: sube, se abre y se apaga. */
+  "dur-firework": "2.2s",
   /** Separación entre elementos que entran escalonados. */
   stagger: "35ms",
   /** Pulso de los esqueletos mientras se espera (una ida; vuelve con `alternate`). */
@@ -333,12 +345,44 @@ function christmasVars(): Record<string, string> {
     "xmas-green": christmas.green,
     "xmas-gold": christmas.gold,
     "xmas-wire": "#3d5a48",
-    "xmas-green-soft": alpha(christmas.green, 0.24),
-    "xmas-green-line": alpha(christmas.green, 0.45),
+    "festive-soft": alpha(christmas.green, 0.24),
+    "festive-line": alpha(christmas.green, 0.45),
     // El brillo de cada foquito de las lucecitas (ChristmasLights)
     "shadow-xmas-red": `0 0 3px ${christmas.red}`,
     "shadow-xmas-gold": `0 0 3px ${christmas.gold}`,
     "shadow-xmas-green": `0 0 3px ${christmas.green}`,
+  };
+}
+
+/**
+ * Año Nuevo (31/12 y 1/1): el mismo grupo y el mismo aviso, con la clase anio-nuevo. Una noche violeta, de la familia
+ * del fondo de siempre, y un dorado champán suave para lo que se toca y para las estrellitas que caen.
+ */
+const newYear = { gold: "#eac26b", gold2: "#f4d797", violet: "#8f7ae0" };
+function newYearVars(): Record<string, string> {
+  return {
+    accent: newYear.gold,
+    "accent-2": newYear.gold2,
+    "accent-ink": "#1f1505",
+    "accent-ink-muted": alpha("#1f1505", 0.72),
+    "accent-soft": alpha(newYear.gold, 0.16),
+    "accent-glow": alpha(newYear.gold, 0.2),
+    "accent-line": alpha(newYear.gold, 0.5),
+    bg: "#0f0b1c",
+    surface: "#171229",
+    "surface-2": "#201938",
+    "surface-3": "#2b2249",
+    line: "#362c57",
+    star: newYear.gold2,
+    // Los fuegos artificiales de las 12: de colores, y claros para que se vean sobre la noche
+    "firework-red": "#ff5a6e",
+    "firework-orange": "#ff9d47",
+    "firework-green": "#5fe3a1",
+    "firework-blue": "#5cc8ff",
+    "firework-violet": "#b79bff",
+    "firework-pink": "#ff7fd0",
+    "festive-soft": alpha(newYear.violet, 0.24),
+    "festive-line": alpha(newYear.violet, 0.45),
   };
 }
 
@@ -350,6 +394,7 @@ export function tokensCss(): string {
     block(":root", { ...globalVars(), ...themeVars(themes[DEFAULT_THEME]) }),
     ...others.map((n) => block(`:root[data-theme="${n}"]`, themeVars(themes[n]))),
     block(".navidad", christmasVars()),
+    block(".anio-nuevo", newYearVars()),
     "",
   ].join("\n\n");
 }

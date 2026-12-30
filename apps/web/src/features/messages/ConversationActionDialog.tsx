@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DialogFocus } from "../../components/DialogFocus";
 import { UserName } from "../../components/UserName";
+import { backdropClick } from "../../components/backdropClick";
 
 export function ConversationActionDialog({ action, name, count = 1, onConfirm, onClose }: {
   action: "remove" | "block";
@@ -28,7 +29,7 @@ export function ConversationActionDialog({ action, name, count = 1, onConfirm, o
   }
 
   return (
-    <div className="sheet-backdrop" onClick={close}>
+    <div className="sheet-backdrop" {...backdropClick(close)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="chat-action-title" onClick={(event) => event.stopPropagation()}>
         <DialogFocus onClose={close} />
         <h2 id="chat-action-title">{blocking ? <>¿Bloquear a <UserName name={name ?? "esta cuenta"} />?</> : count > 1 ? `¿Vaciar ${count} chats?` : "¿Vaciar este chat?"}</h2>

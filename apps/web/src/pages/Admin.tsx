@@ -21,6 +21,7 @@ import { ReportDesk } from "../features/moderation/ReportDesk";
 import { SuggestionDesk } from "../features/suggestions/SuggestionDesk";
 import { useDesktop } from "../features/desktop/useDesktop";
 import type { Report } from "../features/moderation/types";
+import { backdropClick } from "../components/backdropClick";
 
 type Suspended = Author & {
   reason: string | null;
@@ -443,7 +444,7 @@ function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onC
     }
   }
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" {...backdropClick(onClose)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="suspend-title" onClick={(e) => e.stopPropagation()}>
         <DialogFocus onClose={onClose} />
         <h2 id="suspend-title">Suspender a <UserName name={target.name} /></h2>
@@ -494,7 +495,7 @@ function RemoveGroupDialog({ report, onClose, onDone }: { report: Report; onClos
     }
   }
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" {...backdropClick(onClose)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="remove-title" onClick={(e) => e.stopPropagation()}>
         <DialogFocus onClose={onClose} />
         <h2 id="remove-title">Dar de baja «{report.group?.name}»</h2>
@@ -535,7 +536,7 @@ function ResolveAppealDialog({ appeal, decision, onClose, onDone }: {
     }
   }
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" {...backdropClick(onClose)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="appeal-title" onClick={(e) => e.stopPropagation()}>
         <DialogFocus onClose={onClose} />
         <h2 id="appeal-title">{lift ? "Levantar" : "Mantener"} la suspensión de <UserName name={appeal.person.name} /></h2>

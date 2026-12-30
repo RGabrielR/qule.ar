@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="280 170 480 380">
+<!-- Galera de Año Nuevo que lleva la "q" del nombre el 31/12 y el 1/1, en lugar del gorro (ver components/Wordmark.tsx). -->
+<path d="M388 214 C388 196 652 196 652 214 L632 452 H408 Z" fill="#eac26b"/>
+<path d="M590 201 C628 203 652 207 652 214 L632 452 H572 Z" fill="#c99a3f"/>
+<ellipse cx="520" cy="214" rx="132" ry="24" fill="#f4d797"/>
+<path d="M402 376 H638 L632 452 H408 Z" fill="#6d56c9"/>
+<path d="M580 376 H638 L632 452 H574 Z" fill="#523fa3"/>
+<path d="M428 246 L438 352" fill="none" stroke="#fbeecb" stroke-width="16" stroke-linecap="round"/>
+<path d="M300 452 C300 428 380 436 520 436 C660 436 740 428 740 452 C740 494 650 516 520 516 C390 516 300 494 300 452 Z" fill="#eac26b"/>
+<path d="M300 452 C330 486 420 496 520 496 C620 496 710 486 740 452 C740 494 650 516 520 516 C390 516 300 494 300 452 Z" fill="#c99a3f"/>
+</svg>
