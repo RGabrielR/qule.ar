@@ -1,0 +1,1 @@
+ALTER TABLE "group" ADD COLUMN "topics_set_at" timestamp with time zone;

@@ -298,6 +298,9 @@ export const group = pgTable("group", {
   name: text("name").notNull(),
   description: text("description"),
   tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  // Cuándo se revisaron sus temas y su zona (solas al crearlo, o a mano por el dueño). null = falta pasar las reglas
+  // de groupTopics.ts (ver groupAutoTags.ts). Después de eso no se tocan más solas.
+  topicsSetAt: timestamp("topics_set_at", { withTimezone: true }),
   ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }),
   isGeneral: boolean("is_general").notNull().default(false),
   // Foto del grupo (la pone el dueño). El general no tiene: muestra el logo de la app.
