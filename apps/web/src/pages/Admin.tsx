@@ -1,4 +1,6 @@
 import { SuspensionTiming } from "../features/moderation/SuspensionTiming";
+import { isMinorReason } from "@mortero/shared/reports";
+import { SHORT_SUSPENSION_DAYS } from "@mortero/shared/suspension";
 import { EMPTY_DURATION, parseSuspensionDuration, SuspensionDurationField } from "../features/moderation/SuspensionDurationField";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -16,8 +18,10 @@ import { ReportSpamAlerts, type ReportSpamData } from "../features/moderation/Re
 import { ReportGroups } from "../features/moderation/ReportGroups";
 import { ExplicitReviews } from "../features/moderation/ExplicitReviews";
 import { ReportDesk } from "../features/moderation/ReportDesk";
+import { SuggestionDesk } from "../features/suggestions/SuggestionDesk";
 import { useDesktop } from "../features/desktop/useDesktop";
 import type { Report } from "../features/moderation/types";
+import { backdropClick } from "../components/backdropClick";
 
 type Suspended = Author & {
   reason: string | null;
@@ -31,7 +35,7 @@ type Suspended = Author & {
 };
 type RemovedGroup = { id: string; name: string; description: string | null; removedAt: string; reason: string | null; purgeAt: string };
 type Stats = { users: number; groups: number; openReports: number; suspended: number; openAppeals: number };
-type Tab = "open" | "closed" | "reporters" | "suspended" | "appeals" | "explicit" | "people" | "groups" | "team" | "log";
+type Tab = "open" | "closed" | "reporters" | "suspended" | "appeals" | "explicit" | "suggestions" | "people" | "groups" | "team" | "log";
 
 type AdminAppeal = {
   id: string;
@@ -63,6 +67,8 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
   { id: "appeals", label: "Revisiones", need: ["appeals"] },
   { id: "suspended", label: "Suspendidas", need: ["sanctions", "appeals"] },
   { id: "explicit", label: "Fotos tapadas", need: ["reports"] },
+  // Leer el buzón, todo el equipo; publicar y descartar, solo con el permiso Sugerencias (ver SuggestionDesk)
+  { id: "suggestions", label: "Sugerencias", need: ["reports", "sanctions", "appeals", "photoVerification", "suggestions"] },
   { id: "people", label: "Personas", need: ["owner"] },
   { id: "groups", label: "Grupos de baja", need: ["owner"] },
   { id: "team", label: "Equipo", need: ["owner"] },
@@ -118,6 +124,7 @@ export function Admin() {
       else if (tab === "team") setTeam(await api<TeamMember[]>("/admin/team"));
       else if (tab === "log") setLog(await api<LogEntry[]>("/admin/log"));
       else if (tab === "people") { /* La pestaña Personas carga sus propios datos */ }
+      else if (tab === "suggestions") { /* Sugerencias también */ }
       else if (tab === "explicit") { /* Fotos tapadas también */ }
       else if (tab === "groups") setRemoved(await api<RemovedGroup[]>("/admin/groups/removed"));
       else if (tab === "reporters") { /* Ya se cargó arriba */ }
@@ -146,7 +153,8 @@ export function Admin() {
 
   const suspendReport = (r: Report) => {
     if (r.target?.id) setSuspending({
-      url: `/admin/users/${r.target.id}/suspend`, name: r.target.name, reason: `Reportes por ${r.reason}`, preventive: !has("sanctions"),
+      url: `/admin/users/${r.target.id}/suspend`, name: r.target.name, reason: `Reportes por ${r.reason}`,
+      preventive: !has("sanctions") && isMinorReason(r.reason), short: !has("sanctions") && !isMinorReason(r.reason),
     });
   };
 
@@ -359,6 +367,8 @@ export function Admin() {
 
       {tab === "explicit" && <ExplicitReviews />}
 
+      {tab === "suggestions" && <SuggestionDesk />}
+
       {tab === "people" && (
         <PeoplePanel onSuspend={(p, done) => setSuspending({ url: `/admin/users/${p.id}/suspend`, name: p.name, reason: "", preventive: false, done })} />
       )}
@@ -410,14 +420,15 @@ export function Admin() {
 /**
  * A quién se suspende: la persona reportada, o quien satura el canal de reportes (ver ReportSpamAlerts). `url` es la
  * ruta que suspende: en la alerta va con su identificador, porque el equipo no ve de qué cuenta es.
+ * `short`: con el permiso Reportes, sin Suspensiones. Solo se puede elegir un plazo corto.
  */
-type SuspendTarget = { url: string; name: string; reason: string; preventive: boolean; done?: () => void };
+type SuspendTarget = { url: string; name: string; reason: string; preventive: boolean; short?: boolean; done?: () => void };
 
 function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onClose: () => void; onDone: () => void }) {
-  const { preventive } = target;
+  const { preventive, short = false } = target;
   const [reason, setReason] = useState(target.reason);
   const [durationInput, setDuration] = useState(EMPTY_DURATION);
-  const duration = preventive ? null : parseSuspensionDuration(durationInput);
+  const duration = preventive ? null : parseSuspensionDuration(durationInput, short);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit() {
@@ -433,12 +444,15 @@ function SuspendDialog({ target, onClose, onDone }: { target: SuspendTarget; onC
     }
   }
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" {...backdropClick(onClose)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="suspend-title" onClick={(e) => e.stopPropagation()}>
         <DialogFocus onClose={onClose} />
         <h2 id="suspend-title">Suspender a <UserName name={target.name} /></h2>
         <p className="muted small">Se cierran sus sesiones y sus reportes abiertos. Durante la suspensión, la cuenta no puede usar la app ni aparece en Gente.</p>
-        {!preventive && <SuspensionDurationField value={durationInput} onChange={setDuration} disabled={busy} />}
+        {!preventive && <SuspensionDurationField value={durationInput} onChange={setDuration} disabled={busy} short={short} />}
+        {short && (
+          <p className="muted small">Con el permiso Reportes podés suspender hasta {SHORT_SUSPENSION_DAYS} días. Si hace falta más, no la suspendas: dejá el reporte abierto y avisale a alguien con el permiso Suspensiones, porque al suspender se cierran sus reportes.</p>
+        )}
         {duration === null && (
           <p className="muted small">Se borran sus mensajes en grupos y lo que subió, incluidas las fotos que mandó por privado. Se conservan las pruebas de los reportes. Si reactivás la cuenta, lo borrado no vuelve.</p>
         )}
@@ -481,7 +495,7 @@ function RemoveGroupDialog({ report, onClose, onDone }: { report: Report; onClos
     }
   }
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" {...backdropClick(onClose)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="remove-title" onClick={(e) => e.stopPropagation()}>
         <DialogFocus onClose={onClose} />
         <h2 id="remove-title">Dar de baja «{report.group?.name}»</h2>
@@ -522,7 +536,7 @@ function ResolveAppealDialog({ appeal, decision, onClose, onDone }: {
     }
   }
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" {...backdropClick(onClose)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="appeal-title" onClick={(e) => e.stopPropagation()}>
         <DialogFocus onClose={onClose} />
         <h2 id="appeal-title">{lift ? "Levantar" : "Mantener"} la suspensión de <UserName name={appeal.person.name} /></h2>

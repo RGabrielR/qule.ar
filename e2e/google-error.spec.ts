@@ -35,7 +35,7 @@ test("si antes cerró el aviso para confirmar el mail, vuelve a aparecer", async
 });
 
 for (const theme of ["oscuro", "penumbra"]) {
-  test(`dentro de Instagram avisa que Google puede no andar; en un navegador común, no (${theme})`, async ({ browser, baseURL }) => {
+  test(`dentro de otra app ofrece abrir en Chrome o copiar el link en vez de Google (${theme})`, async ({ browser, baseURL }) => {
     const open = async (userAgent?: string) => {
       const page = await browser.newPage({ baseURL, userAgent, viewport: { width: 375, height: 812 } });
       // En las pruebas Google está apagado: se hace de cuenta que está prendido
@@ -45,14 +45,32 @@ for (const theme of ["oscuro", "penumbra"]) {
       });
       await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
       await page.goto("/entrar");
-      await expect(page.getByRole("button", { name: "Seguir con Google" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Entrar" })).toBeVisible();
       return page;
     };
-    const inside = await open("Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 Instagram 350.0");
-    await expect(inside.getByRole("note")).toContainText("Estás en el navegador de otra app");
-    expect(await inside.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-    await inside.close();
+    // Instagram en Android: abrir en Chrome, con la misma dirección
+    const instagram = await open("Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 Instagram 350.0");
+    await expect(instagram.getByRole("note")).toContainText("Estás en el navegador de otra app");
+    await expect(instagram.getByRole("button", { name: "Seguir con Google" })).toHaveCount(0);
+    const chrome = instagram.getByRole("link", { name: "Abrir en Chrome" });
+    await expect(chrome).toHaveAttribute("href", /^intent:\/\/[^#]+\/entrar#Intent;scheme=https;package=com\.android\.chrome;/);
+    await expect(instagram.getByRole("button", { name: "Probar igual con Google" })).toBeVisible();
+    expect(await instagram.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await instagram.screenshot({ path: test.info().outputPath(`instagram-android-${theme}.png`) });
+    await instagram.close();
+    // Un WebView genérico de Android también cuenta
+    const webview = await open("Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36");
+    await expect(webview.getByRole("link", { name: "Abrir en Chrome" })).toBeVisible();
+    await webview.close();
+    // Instagram en iPhone: copiar el link para abrirlo en Safari
+    const iphone = await open("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0");
+    await expect(iphone.getByRole("note")).toContainText("abrir en Safari");
+    await expect(iphone.getByRole("button", { name: "Copiar el link" })).toBeVisible();
+    await expect(iphone.getByRole("link", { name: "Abrir en Chrome" })).toHaveCount(0);
+    await iphone.close();
+    // En un navegador común, el botón de siempre
     const common = await open();
+    await expect(common.getByRole("button", { name: "Seguir con Google" })).toBeVisible();
     await expect(common.getByText("Estás en el navegador de otra app")).toHaveCount(0);
     await common.close();
   });

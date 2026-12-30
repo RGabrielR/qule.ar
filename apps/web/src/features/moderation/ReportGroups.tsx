@@ -1,4 +1,5 @@
 import { isMinorReason } from "@mortero/shared/reports";
+import { SHORT_SUSPENSION_DAYS } from "@mortero/shared/suspension";
 import { SuspensionTiming } from "./SuspensionTiming";
 import { useMemo, useState } from "react";
 import { ReportPhotos } from "./ReportPhotos";
@@ -239,7 +240,7 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
       <ReportPhotos reports={g.reports} />
 
       {g.reports.length === 1 ? (
-        notes[0]?.details && <Note r={notes[0]} />
+        (notes[0]?.details || notes[0]?.profileText) && <Note r={notes[0]} />
       ) : notes.length > 0 && (
         <details className="rcard__notes">
           <summary className="muted small">Ver {notes.length === 1 ? "el comentario" : `los ${notes.length} motivos y comentarios`}</summary>
@@ -266,8 +267,8 @@ export function GroupCard({ g, has, act, onSuspend, onRemoveGroup, onRefresh, as
           {isOpen && has("owner") && r.group?.id && !r.group.removedAt && (
             <button type="button" className="btn btn--small btn--danger" onClick={() => onRemoveGroup(open[0])}>Dar de baja el grupo</button>
           )}
-          {generalSuspension && (has("sanctions") || (has("reports") && preventive)) && !r.group && r.target?.id && !r.targetSuspendedAt && (
-            <button type="button" className="btn btn--small btn--danger" onClick={() => onSuspend(generalSuspension)}>Suspender</button>
+          {generalSuspension && has("sanctions", "reports") && !r.group && r.target?.id && !r.targetSuspendedAt && (
+            <button type="button" className="btn btn--small btn--danger" onClick={() => onSuspend(generalSuspension)}>{preventive || has("sanctions") ? "Suspender" : `Suspender hasta ${SHORT_SUSPENSION_DAYS} días`}</button>
           )}
         </div>
       )}
@@ -329,6 +330,7 @@ function Note({ r, withMeta }: { r: Report; withMeta?: boolean }) {
     <p className="small rcard__note">
       {withMeta && <><b>{r.reason}</b> · <span className="muted">{fmt(r.createdAt)}{who && <> · <UserName name={who} /></>}</span>{r.details && <br />}</>}
       {r.details ? <span className="rcard__details">“{r.details}”</span> : !withMeta && <span className="muted">Sin comentario</span>}
+      {r.profileText && <><br /><span className="muted">Texto reportado:</span> <span className="rcard__details">“{r.profileText}”</span></>}
     </p>
   );
 }

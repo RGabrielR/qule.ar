@@ -1,7 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
-import { Admin } from "./pages/Admin";
 import { Suspended } from "./pages/Suspended";
 import { Login } from "./pages/Login";
 import { NotifyBanner } from "./components/NotifyBanner";
@@ -9,32 +8,22 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { TermsBanner } from "./components/TermsBanner";
 import { VerifyEmail } from "./pages/VerifyEmail";
 import { useHidePrivateMediaWhenAway } from "./features/photos/Watermark";
-import { Legal } from "./pages/Legal";
 import { Logo } from "./components/Logo";
 import { TAB_PATHS, useTabSwipe } from "./features/navigation/useTabSwipe";
 import { unreadGroups } from "./features/groups/useLiveGroups";
 import { useForgetPageIntent } from "./features/navigation/pageTransition";
 import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
-import { ForgotPassword, ResetPassword } from "./pages/Password";
-import { Onboarding } from "./pages/Onboarding";
 import { useChatViewport } from "./features/messages/useChatViewport";
 import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
 import { Groups } from "./pages/Groups";
-import { GroupInfo } from "./pages/GroupInfo";
-import { GroupEdit } from "./pages/GroupEdit";
-import { GroupInvitations } from "./pages/GroupInvitations";
-import { GroupRequests } from "./pages/GroupRequests";
 import { groupAuthPath, groupIdFromPath, groupIdFromSearch, groupPath } from "./features/groups/groupLink";
 import { Inbox } from "./pages/Inbox";
 import { Conversation } from "./pages/Conversation";
 import { ProfilePage } from "./pages/Profile";
-import { EditProfile } from "./pages/MyProfile";
-import { MyReport, MyReports } from "./pages/MyReports";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
-import { Settings } from "./pages/Settings";
-import { BlockedPeople } from "./pages/BlockedPeople";
+import { ParaYa } from "./pages/ParaYa";
 import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
 import { Wordmark } from "./components/Wordmark";
 import { SplitView, ThreadWithAside } from "./features/desktop/SplitView";
@@ -43,7 +32,31 @@ import { Nearby, type GridView } from "./pages/Nearby";
 import { Favorites, Toques, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
 import { useUnseenToques } from "./features/toques/useUnseenToques";
+import { forgetSavedGrid } from "./features/nearby/savedGrid";
 import { useLocationSync } from "./location";
+import { lazyPage } from "./components/lazyPage";
+
+// Pantallas que bajan aparte: no hacen falta para entrar ni para Gente, Grupos, Mensajes y Yo.
+const Admin = lazyPage(() => import("./pages/Admin").then((m) => m.Admin));
+const Legal = lazyPage(() => import("./pages/Legal").then((m) => m.Legal));
+const Onboarding = lazyPage(() => import("./pages/Onboarding").then((m) => m.Onboarding));
+const WelcomeSteps = lazyPage(() => import("./features/welcome/WelcomeSteps").then((m) => m.WelcomeSteps));
+const ForgotPassword = lazyPage(() => import("./pages/Password").then((m) => m.ForgotPassword));
+const ResetPassword = lazyPage(() => import("./pages/Password").then((m) => m.ResetPassword));
+const GroupInfo = lazyPage(() => import("./pages/GroupInfo").then((m) => m.GroupInfo));
+const GroupEdit = lazyPage(() => import("./pages/GroupEdit").then((m) => m.GroupEdit));
+const GroupInvitations = lazyPage(() => import("./pages/GroupInvitations").then((m) => m.GroupInvitations));
+const GroupRequests = lazyPage(() => import("./pages/GroupRequests").then((m) => m.GroupRequests));
+const EditProfile = lazyPage(() => import("./pages/MyProfile").then((m) => m.EditProfile));
+const Settings = lazyPage(() => import("./pages/Settings").then((m) => m.Settings));
+const BlockedPeople = lazyPage(() => import("./pages/BlockedPeople").then((m) => m.BlockedPeople));
+const SuggestionBox = lazyPage(() => import("./pages/SuggestionBox").then((m) => m.SuggestionBox));
+const MyReports = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReports));
+const MyReport = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReport));
+
+/** Las de todos los días se bajan un rato después de entrar, así al tocarlas abren al instante. */
+const EVERYDAY = [GroupInfo, EditProfile, Settings, GroupRequests, GroupInvitations, GroupEdit];
+const PRELOAD_AFTER_MS = 4000;
 
 type MeState = { me: Me | null; loading: boolean; reload: () => Promise<void> };
 const MeContext = createContext<MeState>({ me: null, loading: true, reload: async () => {} });
@@ -60,6 +73,7 @@ export function App() {
       if (e instanceof ApiError && e.status === 401) {
         setMe(null);
         closeSocket();
+        forgetSavedGrid();
       }
     } finally {
       setLoading(false);
@@ -85,10 +99,13 @@ export function App() {
         <Route path="/terminos" element={<Legal doc="terminos" />} />
         <Route path="/privacidad" element={<Legal doc="privacidad" />} />
         <Route path="/bienvenida" element={<RequireAuth><Onboarding /></RequireAuth>} />
+        {/* Apenas se crea el perfil: foto, ubicación y grupos. Todo se puede saltear */}
+        <Route path="/empezar" element={<RequireAuth needProfile><WelcomeSteps /></RequireAuth>} />
         <Route element={<RequireAuth needProfile><Shell /></RequireAuth>}>
           <Route path="/" element={<Navigate to="/cerca" replace />} />
           <Route path="/cerca" element={<PeopleView />} />
           <Route path="/cerca/nuevos" element={<PeopleView view="nuevos" />} />
+          <Route path="/cerca/para-ya" element={<PeopleView view="para-ya" />} />
           <Route path="/cerca/toques" element={<PeopleView view="toques" />} />
           {/* En compu, la lista queda a la izquierda y lo abierto a la derecha (ver features/desktop/SplitView.tsx) */}
           <Route path="/grupos" element={<SplitView list={<Groups />} empty={GROUPS_EMPTY} />}>
@@ -110,6 +127,7 @@ export function App() {
           <Route path="/yo/editar" element={<EditProfile />} />
           <Route path="/yo/configuracion" element={<Settings />} />
           <Route path="/yo/configuracion/bloqueadas" element={<BlockedPeople />} />
+          <Route path="/yo/sugerencias" element={<SuggestionBox />} />
           <Route path="/visitas" element={<Views />} />
           <Route path="/favoritos" element={<Favorites />} />
           <Route path="/toques" element={<Navigate to="/cerca/toques" replace />} />
@@ -150,7 +168,7 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   }
   if (me.profile?.suspendedAt) return <Suspended me={me} onReload={reload} />;
   if (needProfile && !me.profile) return <Navigate to={groupAuthPath("/bienvenida", groupId)} replace />;
-  if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/yo/editar?nuevo=1"} replace />;
+  if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/empezar"} replace />;
   return <>{children}</>;
 }
 
@@ -176,10 +194,11 @@ function GroupRoute() {
 
 const UnseenToquesContext = createContext(0);
 
-/** Gente: las pestañas Todos, Nuevos y Toques. */
-function PeopleView({ view = "todos" }: { view?: GridView | "toques" }) {
+/** Gente: las pestañas Todos, Nuevos, Para ya y Toques. */
+function PeopleView({ view = "todos" }: { view?: GridView | "toques" | "para-ya" }) {
   const unseen = useContext(UnseenToquesContext);
   const tabs = <PeopleTabs unseen={unseen} />;
+  if (view === "para-ya") return <ParaYa tabs={tabs} />;
   // Con key, cada pestaña de la grilla arranca de cero (su propia consulta, posición y caché)
   return view === "toques" ? <Toques tabs={tabs} /> : <Nearby key={view} view={view} tabs={tabs} />;
 }
@@ -206,6 +225,11 @@ function ShellContent() {
 
   // Si compartiste tu ubicación, se mantiene al día mientras usás la app (por si te moviste o te fuiste de viaje)
   useLocationSync(!!me?.profile?.hasLocation);
+
+  useEffect(() => {
+    const timer = setTimeout(() => EVERYDAY.forEach((page) => page.preload()), PRELOAD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Avisos en vivo de grupos. Los contadores y las listas comparten los mismos pedidos.
   useEffect(() => {
@@ -249,6 +273,13 @@ function ShellContent() {
   const desktop = useDesktop();
   const inThread = !desktop && (/^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname));
   const chatShell = useChatViewport(inThread);
+  // Tocar Gente estando en Gente sube al principio, como en las apps nativas
+  function onNearbyTab(event: MouseEvent) {
+    if (loc.pathname !== TAB_PATHS[0] || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelector(".nearby-page")?.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+  }
   const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
   const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
 
@@ -271,7 +302,7 @@ function ShellContent() {
       {!inThread && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
-          <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item">
+          <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item" onClick={onNearbyTab}>
             <GridIcon /> <span>Gente</span>
             {toques > 0 && <b className="badge" aria-label={toques === 1 ? "1 toque nuevo" : `${toques > 99 ? "99+" : toques} toques nuevos`}>{toques > 99 ? "99+" : toques}</b>}
           </NavLink>

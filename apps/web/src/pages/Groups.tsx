@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { loadedCount, useRememberScroll } from "../features/navigation/viewMemory";
 import { api, getSocket, ROLE_LABEL, upload, type GroupListing, type MyGroup } from "../api";
 import { GroupAvatar } from "../components/GroupAvatar";
+import { isNewYear, useNochebuenaGroup } from "../features/awareness/christmas";
 import { PhotoPicker, type PreparedGroupPhoto } from "../components/GroupPhoto";
 import { GROUP_EVENTS, useTabData } from "../features/navigation/tabData";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
@@ -16,10 +17,13 @@ import { DialogFocus } from "../components/DialogFocus";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { SkeletonRows } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
-import { GroupMenuRow } from "../features/groups/GroupMenuRow";
+import { GroupRow } from "../features/groups/GroupRow";
+import { GroupSelectionBar } from "../features/groups/GroupSelectionBar";
+import { inBatches } from "../inBatches";
 import { LeaveGroupDialog } from "../features/groups/LeaveGroupDialog";
 import { setGroupMuted } from "../features/groups/groupNotifications";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
+import { backdropClick } from "../components/backdropClick";
 
 /** Tiene que coincidir con EXPLORE_PAGE en apps/api/src/routes/groups.ts */
 const GROUPS_PAGE = 60;
@@ -32,6 +36,8 @@ export function Groups() {
   // Dentro de Mis grupos: los grupos (como los chats, el del mensaje más nuevo arriba) o lo que espera respuesta
   const mineView = ver === "solicitudes" ? "pending" : "groups";
   const { groups: mine, invites, refreshGroups, markGroupMuted } = useTabData();
+  const nochebuenaGroup = useNochebuenaGroup();
+  const hatted = isNewYear() ? nochebuenaGroup : null;
   const pending = pendingTotal(mine, invites);
   const [all, setAll] = useState<GroupListing[] | null>(null);
   const [resultKey, setResultKey] = useState<string | null>(null);
@@ -60,18 +66,33 @@ export function Groups() {
   const [returning] = useState(() => loadedCount.get(searchKey) > 0);
   const arriveMine = useArrival(mine?.map((g) => g.id));
   const arriveAll = useArrival(visible?.map((g) => g.id), { quietFirst: returning });
-  // Mantener apretado un grupo de la lista: Silenciar / Salir, sin entrar al grupo
+  // El menú del clic derecho (Silenciar / Salir) en compu
   const positionMenu = useMessageMenuPosition(pageRef);
   const [leaving, setLeaving] = useState<MyGroup | null>(null);
   const [muteError, setMuteError] = useState(false);
+  // Grupos seleccionados al mantener apretado uno de Mis grupos (null: no se está seleccionando), como en Mensajes
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const selecting = selected != null && tab === "mine" && mineView === "groups";
+  const exitSelection = useCallback(() => setSelected(null), []);
+  const toggle = (id: string) => setSelected((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    // Al sacar el último se sale de la selección
+    return next.size ? next : null;
+  });
+  const chosen = selecting ? mine?.filter((g) => selected?.has(g.id)) ?? [] : [];
 
-  async function toggleMuted(g: MyGroup) {
+  // Al cambiar de solapa se sale de la selección
+  useEffect(() => { setSelected(null); }, [tab, mineView]);
+
+  async function setMuted(groups: MyGroup[], muted: boolean) {
     setMuteError(false);
-    markGroupMuted(g.id, !g.muted);
+    const changing = groups.filter((g) => g.muted !== muted);
+    for (const g of changing) markGroupMuted(g.id, muted);
     try {
-      await setGroupMuted(g.id, !g.muted);
+      await inBatches(changing, (g) => setGroupMuted(g.id, muted));
     } catch {
-      markGroupMuted(g.id, g.muted);
+      for (const g of changing) markGroupMuted(g.id, !muted);
       setMuteError(true);
     }
   }
@@ -131,11 +152,18 @@ export function Groups() {
   }, [tab, searchKey, loadAll]);
 
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
-      <header className="topbar">
-        <h1 className="topbar__title">Grupos</h1>
-        <button className="btn btn--small btn--primary" onClick={() => setCreating(true)}><PlusIcon /> Crear</button>
-      </header>
+    <div className="page" ref={pageRef}>
+      {selecting ? (
+        <GroupSelectionBar groups={chosen} total={mine?.length ?? 0} onExit={exitSelection}
+          onSelectAll={() => setSelected(new Set(mine?.map((g) => g.id)))}
+          onMute={(muted) => { void setMuted(chosen, muted); exitSelection(); }}
+          onLeave={(g) => { setLeaving(g); exitSelection(); }} />
+      ) : (
+        <header className="topbar">
+          <h1 className="topbar__title">Grupos</h1>
+          <button className="btn btn--small btn--primary" onClick={() => setCreating(true)}><PlusIcon /> Crear</button>
+        </header>
+      )}
       {pullRefresh}
       {muteError && <div className="notice notice--error" role="alert">No se pudieron cambiar los avisos del grupo. Probá de nuevo.</div>}
 
@@ -146,6 +174,7 @@ export function Groups() {
         <button role="tab" aria-selected={tab === "all"} onClick={() => setParams({ ver: "todos" })}>Todos los grupos</button>
       </div>
 
+      <div className={`page__body ${enter}`}>
       {tab === "mine" ? (
         <>
         <div className="gsubtabs" role="tablist" aria-label="Mis grupos">
@@ -159,13 +188,14 @@ export function Groups() {
         {mine == null ? <GroupsSkeleton /> : mineView === "pending" ? (
           <PendingTab groups={mine} invites={invites ?? []} onChange={() => refreshGroups("refresh")} />
         ) : (
-        <ul className="glist">
+        <ul className={`glist ${selecting ? "glist--selecting" : ""}`}>
           {mine.map((g) => {
             const { className, style } = arriveMine(g.id);
             return (
-              <GroupMenuRow key={g.id} group={g} className={className} style={style} positionMenu={positionMenu}
-                onAction={(action) => action === "leave" ? setLeaving(g) : void toggleMuted(g)}>
-                <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear />
+              <GroupRow key={g.id} group={g} className={className} style={style} positionMenu={positionMenu}
+                selecting={selecting} selected={selecting && !!selected?.has(g.id)} onSelect={() => toggle(g.id)}
+                onAction={(action) => action === "leave" ? setLeaving(g) : void setMuted([g], !g.muted)}>
+                <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear hat={g.id === hatted} />
                 <div className="gcard__text">
                   <div className="gcard__top">
                     <b>{g.name}</b>
@@ -184,12 +214,12 @@ export function Groups() {
                   </span>
                 )}
                 {g.unread && <span className="gcard__unread" role="img" aria-label="Mensajes nuevos" />}
-              </GroupMenuRow>
+              </GroupRow>
             );
           })}
           {mine.length <= 1 && (
             <li className="empty empty--inline">
-              <p className="muted">Todavía estás solo en el general. Mirá <button className="linkbtn" onClick={() => setParams({ ver: "todos" })}>todos los grupos</button> o creá uno.</p>
+              <p className="muted">Por ahora solo estás en el general. Mirá <button className="linkbtn" onClick={() => setParams({ ver: "todos" })}>todos los grupos</button> o creá uno.</p>
             </li>
           )}
         </ul>
@@ -216,7 +246,7 @@ export function Groups() {
                 const { className, style } = arriveAll(g.id);
                 return (
                 <li key={g.id} className={`gcard gcard--static ${className}`} style={style}>
-                  <GroupAvatar name={g.name} photo={g.photo} appear />
+                  <GroupAvatar name={g.name} photo={g.photo} appear hat={g.id === hatted} />
                   <div className="gcard__text">
                     <Link className="gcard__details" to={`/grupos/${g.id}${g.role ? "/info" : ""}`}>
                       <b>{g.name}</b>
@@ -242,6 +272,7 @@ export function Groups() {
           )}
         </>
       )}
+      </div>
 
       {tab === "all" && tagFilterOpen && (
         <GroupTagFilter initial={tags} onClose={() => setTagFilterOpen(false)} onApply={(next) => {
@@ -275,6 +306,8 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Mientras se crea no se puede cerrar: el grupo se crearía igual aunque se haya tocado Cancelar
+  const close = () => { if (!busy) onClose(); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -286,6 +319,8 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
       // El grupo ya está creado: si la foto falla, se puede volver a poner desde la info del grupo
       if (photo) await upload(`/groups/${id}/photo`, photo.file, photo.aiFields).catch(() => {});
       refreshGroups("refresh");
+      // En compu la lista sigue montada al lado del chat: si no se cierra acá, la hoja queda abierta
+      onClose();
       nav(`/grupos/${id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -294,9 +329,9 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" {...backdropClick(close)}>
       <form className="sheet sheet--tall" role="dialog" aria-modal aria-labelledby="create-title" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <DialogFocus onClose={onClose} />
+        <DialogFocus onClose={close} />
         <div className="sheet__head">
           <h2 id="create-title">Crear un grupo</h2>
         </div>
@@ -315,7 +350,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
           {error && <p className="error" role="alert">{error}</p>}
         </div>
         <div className="row sheet__foot">
-          <button type="button" className="btn" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn" disabled={busy} onClick={close}>Cancelar</button>
           <button className="btn btn--primary" disabled={busy || preparingPhoto || name.trim().length < 3}>{busy ? "Creando…" : "Crear grupo"}</button>
         </div>
       </form>

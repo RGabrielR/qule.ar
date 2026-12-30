@@ -14,6 +14,7 @@ import { slowModeText } from "../features/groups/groupRules";
 import { useTabData } from "../features/navigation/tabData";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { GroupAvatar } from "../components/GroupAvatar";
+import { isNewYear, useNochebuenaGroup } from "../features/awareness/christmas";
 import { Skeleton, SkeletonRows, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { useInstalledAndroidBack } from "../useSectionBack";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
@@ -23,6 +24,7 @@ export function GroupInfo() {
   const { id = "" } = useParams();
   const { me } = useMe();
   const blurOf = useExplicitBlur();
+  const nochebuenaGroup = useNochebuenaGroup();
   const { refreshGroups, markGroupMuted } = useTabData();
   const nav = useNavigate();
   const location = useLocation();
@@ -123,13 +125,13 @@ export function GroupInfo() {
   useInstalledAndroidBack(Boolean(location.state?.fromDirectInvitations && !reporting), goBack);
 
   if (location.hash === "#solicitudes") return <Navigate to={`/grupos/${id}/solicitudes`} replace />;
-  if (!info) return <div className={`page ${enter}`}><GroupInfoSkeleton /></div>;
+  if (!info) return <div className="page"><GroupInfoSkeleton /></div>;
   const showChatLink = Boolean(info.role && !location.state?.fromGroupChat);
   const canManageGroup = isMod && !info.isGeneral;
   const hasPendingRequests = canManageGroup && info.pendingCount > 0;
 
   return (
-    <div className={`page ${enter}`}>
+    <div className="page">
       <header className="topbar topbar--thread">
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         <h1 className="topbar__grow topbar__title topbar__title--sm">{info.isGeneral ? "# " : ""}<UserName name={info.name} /></h1>
@@ -158,8 +160,9 @@ export function GroupInfo() {
         )}
       </header>
 
+      <div className={`page__body ${enter}`}>
       <section className="section group-head">
-        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" hat={isNewYear() && info.id === nochebuenaGroup} />
         {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
       </section>
 
@@ -293,6 +296,7 @@ export function GroupInfo() {
           <p className="muted">Este es el chat de toda la app: todo el mundo está acá y no se puede salir. Si alguien molesta, bloquealo o reportalo desde su perfil.</p>
         </section>
       )}
+      </div>
     </div>
   );
 }

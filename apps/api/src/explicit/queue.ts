@@ -29,16 +29,21 @@ export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE):
     .where(pendingPhotos).orderBy(desc(photo.createdAt)).limit(1);
   if (!next) return false;
   let score: number | null = null;
+  let labels: Record<string, number> | null = null;
   try {
     const image = await readImage(next.key);
-    if (image) score = (await detect(image)).score;
+    if (image) {
+      const found = await detect(image);
+      score = found.score;
+      labels = found.labels ?? null;
+    }
   } catch (e) {
     console.error("Fotos explícitas: no se pudo revisar una foto", e);
   }
   // Si no se pudo leer o revisar, queda revisada sin marca (score null): mejor una foto sin tapar que reintentar
   // para siempre la misma. Si moderación la revisó mientras tanto, su decisión no se pisa.
   await db.update(photo)
-    .set({ explicitCheckedAt: new Date(), explicitScore: score, explicit: score != null && score >= minScore })
+    .set({ explicitCheckedAt: new Date(), explicitScore: score, explicitLabels: labels, explicit: score != null && score >= minScore })
     .where(and(eq(photo.id, next.id), isNull(photo.explicitCheckedAt), isNull(photo.explicitReviewedAt)));
   return true;
 }

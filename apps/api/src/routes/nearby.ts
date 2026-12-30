@@ -6,17 +6,23 @@ import { z } from "zod";
 import { DISTANCE_STEPS, NEARBY_PAGE_SIZE } from "@mortero/shared/nearby";
 import { db, schema } from "../db/index.js";
 import { HAS_PLACE } from "../db/schema.js";
-import { boundingBox, distanceFilterKm, distanceLabel, snapToCell, visibleKm } from "../geo.js";
+import { boundingBox, CURRENT_LOCATION, distanceFilterKm, distanceLabel, snapToCell, STALE_LOCATION_HOURS, visibleKm } from "../geo.js";
 import { ageFrom, blurFor, firstPublicPhotos, imageUrl, thumbUrl, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { autoHiddenUsers } from "../moderation.js";
 import { isOnline } from "../realtime.js";
 import { hit } from "../shared.js";
 import { unlistedUsers } from "../verification.js";
 import { limit } from "../ratelimit.js";
+import { activeParaYa } from "../paraYa.js";
 
 const { profile } = schema;
 
 const MAX_OFFSET = 2000;
+/**
+ * Cuántas personas trae Postgres para ordenar en memoria. Con ubicación son las más cercanas (ver nearbyPage);
+ * se puede cambiar por entorno solo para probarlo con pocos perfiles.
+ */
+const CANDIDATES = Number(process.env.NEARBY_CANDIDATES) || 3000;
 /** Cuánto tiempo después de cerrar la app se te sigue mostrando como "hace un rato". */
 const RECENT_MS = 15 * 60_000;
 /** Cuántos días se ve una cuenta en la pestaña Nuevos de Gente. */
@@ -37,6 +43,8 @@ const MAX_CELL_CHANGES_PER_HOUR = 20;
  * Guarda la ubicación redondeada a la celda. La posición exacta no se guarda ni se loguea.
  * `auto`: la manda la app sola para mantenerla al día. Si la persona borró su ubicación, se ignora:
  * volver a aparecer en la grilla siempre lo decide ella, tocando "Compartir".
+ * Devuelve `changed`: si cambió de celda, para que la web sepa si vale la pena volver a pedir la grilla. Pasado el
+ * límite también dice que sí, así no se nota que se ignoró.
  */
 nearbyRoutes.put("/me/location", async (c) => {
   const u = c.get("user");
@@ -45,16 +53,15 @@ nearbyRoutes.put("/me/location", async (c) => {
     .safeParse(await c.req.json());
   if (!r.success) throw new HTTPException(400, { message: "Ubicación inválida" });
   const me = c.get("profile")!;
-  if (r.data.auto && (me.cellLat == null || me.cellLng == null)) return c.json({ ok: true });
+  if (r.data.auto && (me.cellLat == null || me.cellLng == null)) return c.json({ ok: true, changed: false });
   const cell = snapToCell(r.data.lat, r.data.lng);
-  if (me.cellLat !== cell.lat || me.cellLng !== cell.lng) {
-    if (!(await hit(`cell:${u.id}`, MAX_CELL_CHANGES_PER_HOUR, 3_600_000))) return c.json({ ok: true });
-  }
+  const changed = me.cellLat !== cell.lat || me.cellLng !== cell.lng;
+  if (changed && !(await hit(`cell:${u.id}`, MAX_CELL_CHANGES_PER_HOUR, 3_600_000))) return c.json({ ok: true, changed });
   await db
     .update(profile)
     .set({ cellLat: cell.lat, cellLng: cell.lng, locationUpdatedAt: new Date() })
     .where(eq(profile.userId, u.id));
-  return c.json({ ok: true });
+  return c.json({ ok: true, changed });
 });
 
 /** Borra la ubicación: dejás de aparecer en la grilla. */
@@ -126,6 +133,10 @@ const filtersSchema = z.object({
   favorites: z.enum(["1"]).optional(),
   // Pestaña Nuevos: cuentas de los últimos NEW_DAYS días con foto de perfil. No es un filtro de perfil (no va a Mensajes).
   nuevos: z.enum(["1"]).optional(),
+  // Pestaña Para ya: quienes lo tienen activo ahora (ver paraYa.ts)
+  paraya: z.enum(["1"]).optional(),
+  // Solo en Para ya: de más cerca a más lejos, o primero quien avisó hace menos
+  orden: z.enum(["cerca", "recientes"]).optional().catch(undefined),
   offset: z.coerce.number().int().min(0).max(MAX_OFFSET).default(0),
   limit: z.coerce.number().int().min(1).max(NEARBY_PAGE_SIZE).default(NEARBY_PAGE_SIZE),
 }).transform((f) => ordered(ordered(ordered(f, "ageMin", "ageMax"), "heightMin", "heightMax"), "weightMin", "weightMax"));
@@ -183,7 +194,7 @@ export async function chatPeopleMatching(meId: string, f: NearbyFilters): Promis
   return (result as unknown as { rows: { user_id: string }[] }).rows.map((r) => r.user_id);
 }
 
-type Candidate = { user_id: string; cell_lat: number | null; cell_lng: number | null; show_distance: boolean; seen: number };
+type Candidate = { user_id: string; cell_lat: number | null; cell_lng: number | null; show_distance: boolean; seen: number; posted?: number };
 
 /**
  * Grilla de gente cerca, de la más cercana a la más lejana.
@@ -197,7 +208,7 @@ nearbyRoutes.get("/nearby", async (c) => {
   return c.json(await nearbyPage(c.get("profile")!, filtersSchema.parse(c.req.query())));
 });
 
-type Me = { userId: string; cellLat: number | null; cellLng: number | null; showDistance: boolean; hideExplicit?: boolean };
+type Me = { userId: string; cellLat: number | null; cellLng: number | null; showDistance: boolean; hideExplicit?: boolean; locationUpdatedAt?: Date | null };
 
 /** Una página de la grilla para `me`. Separada de la ruta para poder probarla sin sesión (ver nearby.test.ts). */
 export async function nearbyPage(me: Me, f: NearbyFilters) {
@@ -215,12 +226,22 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     sql`not exists (select 1 from block b where b.blocker_id = ${u.id} and b.blocked_id = p.user_id)`,
     sql`not exists (select 1 from block b where b.blocker_id = p.user_id and b.blocked_id = ${u.id})`,
   ];
-  conds.push(...profileFilterConds(u.id, f));
+  // En Para ya, "con foto" se mira más abajo: también valen las que subió ahí
+  conds.push(...profileFilterConds(u.id, f.paraya ? { ...f, withPhoto: undefined } : f));
   if (f.nuevos) {
     conds.push(sql`p.created_at > ${new Date(Date.now() - NEW_DAYS * 86_400_000).toISOString()}::timestamptz`);
     // Recién aparece cuando sube una foto al perfil: así no se llena de cuentas vacías
     conds.push(sql`exists (select 1 from photo ph where ph.user_id = p.user_id and ph.is_private = false)`);
   }
+
+  if (f.paraya) {
+    conds.push(sql`p.user_id in (select py.user_id from para_ya py where py.expires_at > now())`);
+    if (f.withPhoto) {
+      conds.push(sql`(exists (select 1 from photo ph where ph.user_id = p.user_id and ph.is_private = false)
+        or exists (select 1 from para_ya_photo pp where pp.user_id = p.user_id))`);
+    }
+  }
+  const byNewest = Boolean(f.paraya) && f.orden === "recientes";
 
   // Filtro de distancia. Sale de la distancia que se ve (visibleKm), así que solo vale si mostrás la tuya y tenés
   // ubicación; si no, se ignora, igual que en la pantalla, que lo apaga. Con el filtro puesto quedan afuera todas
@@ -234,10 +255,23 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     const box = boundingBox(me.cellLat!, me.cellLng!, limitKm);
     conds.push(
       sql`p.show_distance = true`,
+      CURRENT_LOCATION,
       sql`p.cell_lat between ${box.minLat} and ${box.maxLat}`,
       sql`p.cell_lng between ${box.minLng} and ${box.maxLng}`,
     );
   }
+
+  // Quien tiene la ubicación vieja (ver hasStaleLocation en geo.ts) cuenta como sin ubicación: en la caja del filtro,
+  // en este orden y en las celdas que se traen.
+  // Con ubicación, Postgres trae las más cercanas y no las que entraron más recientemente: si no, con muchas cuentas,
+  // alguien a 2 km que no entra hace unos días quedaba afuera, y aparecía recién al achicar la lista con un filtro
+  // (issue #404). Es una cuenta aproximada (plana, por celda) que solo elige quiénes entran; el orden exacto se hace
+  // en memoria. Quien no muestra su distancia va al final, igual que abajo.
+  const proximity = meHasLoc && me.showDistance
+    ? sql`(case when p.show_distance and p.cell_lat is not null and p.cell_lng is not null and ${CURRENT_LOCATION}
+        then power(p.cell_lat - ${me.cellLat}, 2) + power((p.cell_lng - ${me.cellLng}) * ${Math.cos((me.cellLat! * Math.PI) / 180)}, 2)
+        end) asc nulls last,`
+    : sql``;
 
   // Sin pasar por el ORM: son miles de filas chicas y convertirlas una por una era lo que más tiempo llevaba
   const [hidden, unlisted, favorites, result] = await Promise.all([
@@ -247,11 +281,13 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     unlistedUsers(),
     db.select({ id: schema.favorite.favoriteId }).from(schema.favorite).where(eq(schema.favorite.userId, u.id)),
     db.execute(sql`
-      select p.user_id, p.cell_lat, p.cell_lng, p.show_distance, (extract(epoch from p.last_seen_at) * 1000)::float8 as seen
+      select p.user_id, case when ${CURRENT_LOCATION} then p.cell_lat end as cell_lat,
+        case when ${CURRENT_LOCATION} then p.cell_lng end as cell_lng, p.show_distance, (extract(epoch from p.last_seen_at) * 1000)::float8 as seen
+        ${byNewest ? sql`, (select (extract(epoch from py.started_at) * 1000)::float8 from para_ya py where py.user_id = p.user_id) as posted` : sql``}
       from profile p
       where ${sql.join(conds, sql` and `)}
-      order by p.last_seen_at desc
-      limit 3000`),
+      order by ${proximity} p.last_seen_at desc
+      limit ${CANDIDATES}`),
   ]);
   const rows = (result as unknown as { rows: Candidate[] }).rows;
   const favs = new Set(favorites.map((r) => r.id));
@@ -262,34 +298,41 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
     .map((p) => {
       const km = visibleKm(me, { cellLat: p.cell_lat, cellLng: p.cell_lng, showDistance: p.show_distance });
       const on = isOnline(p.user_id);
-      return { id: p.user_id, seen: p.seen, km, online: on, recent: on || now - p.seen < RECENT_MS };
+      return { id: p.user_id, seen: p.seen, posted: p.posted ?? 0, km, online: on, recent: on || now - p.seen < RECENT_MS };
     })
     .filter((x) => !f.online || x.online)
     .filter((x) => limitKm == null || (x.km != null && x.km < limitKm));
 
   // Primero la distancia (por celda; quien no tiene ubicación va al final); a igual distancia, quien está en línea va antes
+  // (en Para ya se puede pedir primero a quien avisó hace menos)
   const far = Number.POSITIVE_INFINITY;
   candidates.sort((a, b) =>
+    (byNewest ? b.posted - a.posted : 0) ||
     (a.km ?? far) - (b.km ?? far) ||
     Number(b.online) - Number(a.online) ||
-    b.seen - a.seen);
+    b.seen - a.seen ||
+    // Al final el id, para que el orden no dependa de cómo devuelve las filas Postgres (y las páginas no se pisen)
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const page = candidates.slice(f.offset, f.offset + f.limit);
   const end = f.offset + page.length;
   const nextOffset = end < candidates.length && end <= MAX_OFFSET ? end : null;
   const ids = page.map((x) => x.id);
-  const [details, first] = await Promise.all([
+  const [details, first, ready] = await Promise.all([
     ids.length
       ? db.select({ userId: profile.userId, displayName: profile.displayName, birthdate: profile.birthdate, showAge: profile.showAge })
           .from(profile).where(inArray(profile.userId, ids))
       : [],
     firstPublicPhotos(ids),
+    activeParaYa(ids),
   ]);
   const byId = new Map(details.map((d) => [d.userId, d]));
 
   return {
     needLocation: false,
     hasLocation: meHasLoc,
+    // Mi ubicación no se actualiza hace rato: la pantalla me pide actualizarla (ver hasStaleLocation en geo.ts)
+    staleLocation: meHasLoc && me.locationUpdatedAt != null && now - me.locationUpdatedAt.getTime() > STALE_LOCATION_HOURS * 3_600_000,
     hasMore: nextOffset !== null,
     nextOffset,
     total: candidates.length,
@@ -311,6 +354,7 @@ export async function nearbyPage(me: Me, f: NearbyFilters) {
         favorite: favs.has(id),
         // Si cualquiera de los dos eligió esconder la distancia, km es null (ver visibleKm)
         distance: km != null ? distanceLabel(km) : null,
+        ...(ready.has(id) && { paraYa: ready.get(id) }),
       }];
     }),
   };

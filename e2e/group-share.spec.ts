@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
@@ -27,7 +27,7 @@ test("comparte el grupo con el sistema y recupera el destino al iniciar sesión"
       },
     });
   });
-  const name = "Caminatas para compartir";
+  const name = uniqueName("Caminatas para compartir");
   const { id, url } = await createGroup(page, origin, name);
   await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("test:share") ?? "null")))
     .toEqual({ title: name, url, active: true });
@@ -60,7 +60,7 @@ test("copia el enlace cuando hace falta y vuelve al grupo después de completar 
       value: { writeText: async (url: string) => sessionStorage.setItem("test:clipboard", url) },
     });
   });
-  const name = "Grupo compartido por enlace";
+  const name = uniqueName("Grupo compartido por enlace");
   const { id, url } = await createGroup(page, origin, name);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "penumbra");
   await expect(page.getByRole("status").getByText("Enlace copiado.", { exact: true })).toBeVisible();

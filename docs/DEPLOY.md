@@ -77,9 +77,17 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 `ALBUM_WATERMARK_KEY` activa el piloto de fotos de álbumes privados compartidos. Consultá la [guía para configurarlo y verificar una copia](ALBUM-WATERMARK.md).
 
+`NOCHEBUENA_GROUP_ID` es el id del grupo de Nochebuena compartida (el que sale en la dirección, `/grupos/<id>`). Con él, el 24, el 25, el 31 de diciembre desde las 12 y el 1 de enero (hora de Argentina) aparece el aviso "Nadie brinda solo" arriba de Gente, y ese grupo se ve con colores de Navidad del 20/12 al 6/1 (el 31 y el 1, de Año Nuevo). El 24, el 25, el 31 desde las 12 y el 1 además se entra sin que nadie acepte la solicitud (ver "Ingreso directo" en [MODERACION.md](MODERACION.md)). El 26/12 a las 17 y el 2/1 a las 2, el grupo se vacía y se oculta solo hasta la próxima fecha: se borran los mensajes y la gente queda adentro (ver "Entre noche y noche" en [MODERACION.md](MODERACION.md)). Si se despliega después de esa hora, se vacía al arrancar, sin el aviso previo. Fuera de esas fechas no cambia nada más.
+
+**Las fechas se cargan a mano cada año**, en `OPENINGS` (`apps/api/src/openEntry.ts`). Después del 2/1 a las 2, el grupo queda oculto para todo el mundo, también para quien lo administra, hasta que se despliegue una versión con las fechas de las fiestas siguientes. No se borra: la gente sigue adentro y lo encuentra cuando vuelve. Si se borra `NOCHEBUENA_GROUP_ID`, deja de descansar y vuelve a aparecer en Grupos como uno más, así que conviene dejarla puesta.
+
 ### Links peligrosos en los chats
 
 En producción, el API baja cada 6 horas dos listas públicas de sitios de phishing ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)) y las guarda en `DATA_DIR/link-lists`. Al tocar un link de un chat, la web le pregunta al API si figura: si figura, no se abre. El link no sale del servidor ni se guarda. Ocupa unos 20 MB de memoria por proceso. `LINK_LISTS=off` lo apaga; `LINK_LISTS=on` lo prende fuera de producción. El servidor necesita salida a internet hacia esos dos sitios.
+
+### Buzón de sugerencias
+
+Lo que la gente manda desde Yo → Sugerencias y errores se lee en Moderación → Sugerencias: lo ve todo el equipo, y publicar o descartar pide el permiso Sugerencias. Para publicarlo como discusión en GitHub hace falta `SUGGESTIONS_GITHUB_TOKEN`: un token fine-grained, solo para el repositorio, con el permiso Discussions (read and write). Las discusiones salen a nombre de la cuenta dueña del token. `SUGGESTIONS_GITHUB_REPO` y `SUGGESTIONS_GITHUB_CATEGORY` cambian dónde se publican (por defecto, `RGabrielR/qule.ar` e `ideas`).
 
 ### Confirmar el mail y chequeo anti-bots
 
@@ -162,6 +170,20 @@ docker logs -f mortero-fotos   # tiene que decir "Fotos explícitas: revisando (
 - **Cuándo marca:** `EXPLICIT_MIN_SCORE` (por defecto 0.5) es qué tan seguro tiene que estar el modelo. El puntaje queda guardado en `photo.explicit_score`, para poder ajustar el umbral.
 - `EXPLICIT_CHECK` en el API queda sin poner (en producción el API no corre el modelo). En desarrollo corre adentro del API si bajaste el modelo con `npm run model --workspace api`; sin el modelo, no revisa nada.
 - Moderación corrige al modelo en el panel, pestaña **Fotos tapadas** (permiso Reportes): ve los pedidos de revisión y las últimas fotos marcadas. Lo que decide moderación, el modelo no lo pisa.
+
+### Configuración privada de moderación (opcional)
+
+Los umbrales de moderación (cuántos reportes ocultan o suspenden una cuenta, cuándo los reportes de alguien dejan de contar, qué tan seguro tiene que estar el detector de fotos) y las señales automáticas (palabras que alertan sobre menores o frenan grupos de venta) tienen valores por defecto en el código. Cada instancia los puede ajustar sin publicarlos: si las reglas exactas fueran públicas, sería fácil esquivarlas.
+
+- Armá un JSON como `docs/moderacion-config.example.json`, fuera del repo, y montalo de solo lectura en **los dos** contenedores (el API y el de fotos):
+
+  ```bash
+  -v ~/mortero/moderacion.json:/config/moderacion.json:ro -e MODERATION_CONFIG=/config/moderacion.json
+  ```
+
+- Los umbrales del archivo reemplazan a los de por defecto. Los patrones **se suman** a los del código, nunca los sacan.
+- Al arrancar, el log dice cuántos valores cargó ("Moderación: configuración privada cargada (N umbrales, M patrones)"), nunca cuáles.
+- Si el archivo no es válido, la app no arranca y dice qué campo falla. `EXPLICIT_MIN_SCORE`, si está puesto, sigue ganándole al archivo.
 
 ## 5. nginx y HTTPS
 

@@ -11,8 +11,7 @@ const byRecent = (a: ConversationSummary, b: ConversationSummary) =>
 /**
  * Los chats más viejos que la primera página de la bandeja. La bandeja en vivo trae los INBOX_LIMIT más recientes;
  * estos se piden de a una página cuando la persona toca "Cargar chats anteriores". Si un chat viejo recibe un mensaje,
- * pasa a la lista en vivo y deja de mostrarse acá. Cuando la lista en vivo se vacía (bloqueo, reconexión), se
- * empieza de nuevo.
+ * pasa a la lista en vivo y deja de mostrarse acá. Con un bloqueo, se sacan los que ya no se pueden ver.
  */
 export function useOlderChats(live: ConversationSummary[] | null) {
   const [older, setOlder] = useState<Older>(NONE);
@@ -39,6 +38,44 @@ export function useOlderChats(live: ConversationSummary[] | null) {
     };
     socket.on(DM_EVENTS.settings, onSettings);
     return () => { socket.off(DM_EVENTS.settings, onSettings); };
+  }, []);
+
+  // Alguien bloqueó (vos o la otra persona): se vuelven a pedir por detrás los que ya estaban cargados, y se sacan los
+  // que el servidor ya no manda. El resto queda igual, así la lista no salta
+  const shown = useRef({ live, older: older.items });
+  useEffect(() => { shown.current = { live, older: older.items }; });
+  useEffect(() => {
+    const socket = getSocket();
+    const onAccess = async () => {
+      const { live, older } = shown.current;
+      const mine = generation.current;
+      const end = [...older].sort(byRecent).at(-1);
+      let cursor = live?.at(-1);
+      if (!end || !cursor) return;
+      const allowed = new Set<string>();
+      try {
+        for (;;) {
+          const query = new URLSearchParams({ before: cursor.lastMessageAt, beforeId: cursor.id });
+          const page: ConversationSummary[] = await api(`/conversations?${query}`, { cache: "no-store" });
+          for (const c of page) allowed.add(c.id);
+          const last = page.at(-1);
+          if (!last || page.length < INBOX_LIMIT || byRecent(last, end) >= 0) break;
+          cursor = last;
+        }
+      } catch {
+        return;
+      }
+      if (mine !== generation.current) return;
+      const gone = new Set(older.filter((c) => !allowed.has(c.id)).map((c) => c.id));
+      setOlder((current) => ({ ...current, items: current.items.filter((c) => !gone.has(c.id)) }));
+    };
+    socket.on(DM_EVENTS.access, onAccess);
+    // Sin conexión se pudo perder el aviso de un bloqueo
+    socket.io.on("reconnect", onAccess);
+    return () => {
+      socket.off(DM_EVENTS.access, onAccess);
+      socket.io.off("reconnect", onAccess);
+    };
   }, []);
 
   const chats = useMemo(() => {

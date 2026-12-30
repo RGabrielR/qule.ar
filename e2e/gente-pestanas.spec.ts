@@ -31,7 +31,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await signIn(page, viewer);
 
     const tabs = page.getByRole("navigation", { name: "Vistas de Gente" });
-    await expect(tabs.getByRole("link")).toHaveText(["Todos", "Nuevos", "Toques"]);
+    await expect(tabs.getByRole("link")).toHaveText(["Todos", "Nuevos", "Para ya", "Toques"]);
     await expect(tabs.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
 
     // Todos: la grilla de siempre, con o sin foto

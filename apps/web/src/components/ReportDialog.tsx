@@ -2,7 +2,7 @@ import { isMinorReason, reasonLabel } from "@mortero/shared/reports";
 import { useEffect, useState } from "react";
 import { api, upload } from "../api";
 import { UserName } from "./UserName";
-import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, REPORT_REASONS, URGENT_REASONS } from "../options";
+import { REPORT_DETAILS_MAX, reportDetailsMin, REPORT_REASONS, URGENT_REASONS } from "../options";
 import { DialogFocus } from "./DialogFocus";
 import { useSheetExit } from "./useSheetExit";
 
@@ -13,12 +13,14 @@ type Props = {
   name: string;
   messageId?: string;
   messageKind?: "group" | "dm";
+  /** Texto con el que arranca el detalle (por ejemplo, desde Moderación, qué foto se está reportando). */
+  initialDetails?: string;
   onClose: () => void;
 };
 
-export function ReportDialog({ userId, groupId, name, messageId, messageKind, onClose }: Props) {
+export function ReportDialog({ userId, groupId, name, messageId, messageKind, initialDetails = "", onClose }: Props) {
   const [reason, setReason] = useState<string>("");
-  const [details, setDetails] = useState("");
+  const [details, setDetails] = useState(initialDetails);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
 
   const [capturesEnabled, setCapturesEnabled] = useState(false);
@@ -26,7 +28,8 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
   const [error, setError] = useState("");
   const { close, backdrop } = useSheetExit(onClose);
   const text = details.trim();
-  const missing = REPORT_DETAILS_MIN - text.length;
+  const min = reportDetailsMin(reason);
+  const missing = min - text.length;
   const showCapture = capturesEnabled && Boolean(userId) && !groupId && Boolean(reason) && !isMinorReason(reason);
 
   useEffect(() => {
@@ -95,7 +98,7 @@ export function ReportDialog({ userId, groupId, name, messageId, messageKind, on
               />
               <span id="report-details-hint">
                 {missing > 0
-                  ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${REPORT_DETAILS_MIN} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
+                  ? text ? `${missing === 1 ? "Falta 1 carácter" : `Faltan ${missing} caracteres`}.` : `Al menos ${min} caracteres: qué hizo, dónde y cuándo. Nos ayuda a decidir bien.`
                   : "Gracias, con esto lo podemos revisar mejor."}
               </span>
             </label>

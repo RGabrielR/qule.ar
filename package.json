@@ -23,10 +23,11 @@
     "legal:hash": "node scripts/check-legal.mjs --write",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "test:e2e": "playwright test",
-    "pretest:e2e": "npm run build"
+    "pretest:e2e": "npm run build",
+    "placas": "node scripts/placas/generar.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "stylelint": "^18.1.0"
+    "@playwright/test": "^1.66.0",
+    "stylelint": "^18.2.0"
   }
 }

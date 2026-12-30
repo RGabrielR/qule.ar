@@ -3,8 +3,12 @@ import { ApiError } from "../api";
 
 const PREVIEW_WIDTH = 320;
 const PREVIEW_HEIGHT = 400;
-const ASPECT_RATIO = PREVIEW_WIDTH / PREVIEW_HEIGHT;
-const MAX_OUTPUT_HEIGHT = 1200;
+/** Las fotos del perfil van en 4:5, la forma de la portada. Las del álbum conservan la proporción de la foto. */
+const PROFILE_RATIO = PREVIEW_WIDTH / PREVIEW_HEIGHT;
+/** El lado más largo del marco de una foto del álbum: alcanza para verse nítido en pantallas densas. */
+const ALBUM_PREVIEW_SIDE = 800;
+/** El lado más largo de la foto que se sube: el servidor la guarda de este tamaño como mucho. */
+const MAX_OUTPUT_SIDE = 1200;
 
 type View = { x: number; y: number; zoom: number };
 type Crop = { x: number; y: number; width: number; height: number };
@@ -23,15 +27,21 @@ function clamp(value: number, max: number) {
   return Math.max(0, Math.min(value, max));
 }
 
-function getCrop(image: HTMLImageElement, { x, y, zoom }: View): Crop {
-  const width = Math.min(image.naturalWidth, image.naturalHeight * ASPECT_RATIO) / zoom;
-  const height = width / ASPECT_RATIO;
+function getCrop(image: HTMLImageElement, { x, y, zoom }: View, ratio: number): Crop {
+  const width = Math.min(image.naturalWidth, image.naturalHeight * ratio) / zoom;
+  const height = width / ratio;
   return {
     x: clamp(x * image.naturalWidth - width / 2, image.naturalWidth - width),
     y: clamp(y * image.naturalHeight - height / 2, image.naturalHeight - height),
     width,
     height,
   };
+}
+
+/** Achica el recorte, sin agrandarlo, para que el lado más largo no pase de `side`. */
+function fitInside({ width, height }: Crop, side: number) {
+  const scale = Math.min(1, side / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
 function drawCrop(canvas: HTMLCanvasElement, image: HTMLImageElement, crop: Crop) {
@@ -43,9 +53,7 @@ function drawCrop(canvas: HTMLCanvasElement, image: HTMLImageElement, crop: Crop
 
 async function exportCrop(image: HTMLImageElement, crop: Crop, originalName: string) {
   const canvas = document.createElement("canvas");
-  const units = Math.max(1, Math.floor(Math.min(crop.height, MAX_OUTPUT_HEIGHT) / 5));
-  canvas.width = units * 4;
-  canvas.height = units * 5;
+  Object.assign(canvas, fitInside(crop, MAX_OUTPUT_SIDE));
   drawCrop(canvas, image, crop);
   // PNG evita comprimir dos veces: el servidor guarda el resultado en WebP.
   const blob = await new Promise<Blob>((resolve, reject) => {
@@ -71,6 +79,10 @@ export function PhotoCrop({ image, fileName, notice, number, total, isPrivate, o
   const [previewFailed, setPreviewFailed] = useState(false);
   const [view, setView] = useState<View>({ x: 0.5, y: 0.5, zoom: 1 });
   const [error, setError] = useState("");
+  const ratio = isPrivate ? image.naturalWidth / image.naturalHeight : PROFILE_RATIO;
+  const preview = isPrivate
+    ? fitInside(getCrop(image, { x: 0.5, y: 0.5, zoom: 1 }, ratio), ALBUM_PREVIEW_SIDE)
+    : { width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT };
   const [busy, setBusy] = useState(false);
 
   useLayoutEffect(() => {
@@ -82,17 +94,17 @@ export function PhotoCrop({ image, fileName, notice, number, total, isPrivate, o
   useLayoutEffect(() => {
     if (!previewRef.current) return;
     try {
-      drawCrop(previewRef.current, image, getCrop(image, view));
+      drawCrop(previewRef.current, image, getCrop(image, view, ratio));
     } catch {
       setPreviewFailed(true);
       setError("No pudimos mostrar esta imagen. Probá con otra.");
     }
-  }, [image, view]);
+  }, [image, view, ratio]);
 
   function movePhoto(dx: number, dy: number) {
     if (previewFailed || busy) return;
     setView((current) => {
-      const crop = getCrop(image, current);
+      const crop = getCrop(image, current, ratio);
       const x = clamp(crop.x - dx * crop.width, image.naturalWidth - crop.width);
       const y = clamp(crop.y - dy * crop.height, image.naturalHeight - crop.height);
       return {
@@ -129,7 +141,7 @@ export function PhotoCrop({ image, fileName, notice, number, total, isPrivate, o
     setBusy(true);
     setError("");
     try {
-      const cropped = await exportCrop(image, getCrop(image, view), fileName);
+      const cropped = await exportCrop(image, getCrop(image, view, ratio), fileName);
       if (dialogRef.current?.open) await onUpload(cropped);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo subir la foto. Probá de nuevo.");
@@ -150,9 +162,9 @@ export function PhotoCrop({ image, fileName, notice, number, total, isPrivate, o
       </header>
       <canvas
         ref={previewRef}
-        className="photo-crop__preview"
-        width={PREVIEW_WIDTH}
-        height={PREVIEW_HEIGHT}
+        className={`photo-crop__preview${isPrivate ? " photo-crop__preview--whole" : ""}`}
+        width={preview.width}
+        height={preview.height}
         tabIndex={0}
         aria-label="Encuadre de la foto"
         aria-describedby="photo-crop-help"
@@ -161,7 +173,11 @@ export function PhotoCrop({ image, fileName, notice, number, total, isPrivate, o
         onPointerMove={drag}
         onLostPointerCapture={() => { pointer.current = null; }}
       />
-      <p id="photo-crop-help" className="muted small">Arrastrá la foto o movela con las flechas.</p>
+      <p id="photo-crop-help" className="muted small">
+        {isPrivate
+          ? "Se sube entera. Si querés recortarla, usá el zoom y arrastrala, o movela con las flechas."
+          : "Arrastrá la foto o movela con las flechas."}
+      </p>
       <label className="photo-crop__zoom">
         <span>Zoom</span>
         <input

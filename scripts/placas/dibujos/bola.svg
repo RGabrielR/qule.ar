@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>Bola de boliche</title>
+<defs>
+<linearGradient id="g" x1="0" y1="20" x2="0" y2="240" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#ffb000"/>
+<stop offset=".55" stop-color="#ff6a1a"/>
+<stop offset="1" stop-color="#ff1a55"/>
+</linearGradient>
+</defs>
+<path d="M128 0V48" stroke="#f7ead9" stroke-width="5"/>
+<rect x="112" y="44" width="32" height="18" rx="5" fill="#f7ead9"/>
+<circle cx="128" cy="146" r="88" fill="url(#g)"/>
+<path d="M104.2 93.6L128.0 94.4L128.0 123.5L98.1 122.6Z" fill="#f7ead9"/>
+<path d="M157.9 122.6L191.1 119.7L194.9 148.7L159.7 151.7Z" fill="#f7ead9"/>
+<path d="M61.1 148.7L96.3 151.7L98.1 180.7L64.9 177.8Z" fill="#f7ead9"/>
+<path d="M128.0 181.5L157.9 180.7L151.8 209.7L128.0 210.6Z" fill="#f7ead9"/>
+<g fill="none" stroke="#1a0d08" stroke-width="3.4">
+<ellipse cx="128" cy="146" rx="31.68" ry="88"/>
+<ellipse cx="128" cy="146" rx="66.88" ry="88"/>
+<path d="M61.88862730210482 87.91999999999999Q128 100.91999999999999 194.11137269789518 87.91999999999999"/>
+<path d="M44.929677983048606 116.96Q128 129.95999999999998 211.0703220169514 116.96"/>
+<path d="M40 146Q128 159 216 146"/>
+<path d="M44.929677983048606 175.04Q128 188.04 211.0703220169514 175.04"/>
+<path d="M61.88862730210482 204.08Q128 217.08 194.11137269789518 204.08"/>
+<path d="M128 58V234"/>
+</g>
+<path fill="#f7ead9" d="M34 52Q37.08 70.92 56 74Q37.08 77.08 34 96Q30.92 77.08 12 74Q30.92 70.92 34 52Z"/>
+<path fill="#f7ead9" d="M226 76Q228.24 89.76 242 92Q228.24 94.24 226 108Q223.76 94.24 210 92Q223.76 89.76 226 76Z"/>
+<path fill="#f7ead9" d="M222 194Q225.36 214.64 246 218Q225.36 221.36 222 242Q218.64 221.36 198 218Q218.64 214.64 222 194Z"/>
+</svg>

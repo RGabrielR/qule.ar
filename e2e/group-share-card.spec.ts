@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -22,7 +22,7 @@ test("el link de un grupo se ve como tarjeta en el chat grupal y en el privado",
   const member = await createAccount(origin, "Miembro Tarjeta");
   await signIn(page, owner);
 
-  const name = "Caminatas del río";
+  const name = uniqueName("Caminatas del río");
   const description = "Salidas tranquilas por la costanera, todos los sábados.";
   const created = await page.request.post("/api/groups", { data: { name, description }, headers });
   await expect(created).toBeOK();

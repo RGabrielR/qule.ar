@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { MAX_AGE, MIN_AGE } from "@mortero/shared/age";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, authClient } from "../api";
 import { useMe } from "../App";
@@ -8,9 +9,9 @@ import { Logo } from "../components/Logo";
 import { Markdown } from "../components/Markdown";
 import terminos from "../legal/terminos.md?raw";
 
-function maxBirthdate() {
+function yearsAgo(years: number) {
   const d = new Date();
-  d.setFullYear(d.getFullYear() - 18);
+  d.setFullYear(d.getFullYear() - years);
   return d.toISOString().slice(0, 10);
 }
 
@@ -20,11 +21,28 @@ export function Onboarding() {
   const [birthdate, setBirthdate] = useState("");
   const [adult, setAdult] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
-  // Los términos se leen acá mismo; el tilde de aceptarlos se habilita recién cuando se abren
+  // Los términos se leen acá mismo. Si alguien va directo al tilde, se abren solos: antes el tilde estaba
+  // desactivado hasta abrirlos, y al tocarlo parecía roto.
   const [showTerms, setShowTerms] = useState(false);
   const [openedTerms, setOpenedTerms] = useState(false);
+  const [openedByCheck, setOpenedByCheck] = useState(false);
+  const acceptRef = useRef<HTMLLabelElement>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Al abrirse arriba del tilde, los términos lo empujan hacia abajo: se lo deja a la vista
+  useEffect(() => {
+    if (openedByCheck) acceptRef.current?.scrollIntoView({ block: "nearest" });
+  }, [openedByCheck]);
+
+  function toggleAccept(checked: boolean) {
+    setAcceptTerms(checked);
+    if (checked && !openedTerms) {
+      setShowTerms(true);
+      setOpenedTerms(true);
+      setOpenedByCheck(true);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -54,7 +72,7 @@ export function Onboarding() {
         </label>
         <label className="field">
           <span>Fecha de nacimiento</span>
-          <input className="input" type="date" required max={maxBirthdate()} value={birthdate} onChange={(e) => setBirthdate(e.target.value)} />
+          <input className="input" type="date" required min={yearsAgo(MAX_AGE + 1)} max={yearsAgo(MIN_AGE)} value={birthdate} onChange={(e) => setBirthdate(e.target.value)} />
           <small className="muted">Solo mostramos tu edad. La fecha no se puede cambiar después.</small>
         </label>
         <label className="check">
@@ -88,12 +106,11 @@ export function Onboarding() {
             </div>
           )}
         </div>
-        <label className={`check ${openedTerms ? "" : "check--disabled"}`}>
-          <input type="checkbox" disabled={!openedTerms} checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
+        <label className="check" ref={acceptRef}>
+          <input type="checkbox" checked={acceptTerms} onChange={(e) => toggleAccept(e.target.checked)} />
           <span>
             Leí los Términos y condiciones y la <Link to="/privacidad" target="_blank">Política de privacidad</Link>, y los
             acepto. Entiendo que {APP_NAME} está en beta y que la uso bajo mi propia responsabilidad.
-            {!openedTerms && <small className="muted check__hint">Para aceptarlos, primero abrí los términos.</small>}
           </span>
         </label>
         {error && <p className="error" role="alert">{error}</p>}

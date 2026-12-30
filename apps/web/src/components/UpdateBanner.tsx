@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 
 /** Sello de este build, lo pone vite.config.ts. */
 declare const __APP_VERSION__: string;
+export const THIS_VERSION = __APP_VERSION__;
 
 /** Cada cuánto se fija, mientras la app está a la vista. */
 const CHECK_EVERY_MS = 15 * 60_000;
 /** Si la app estuvo en segundo plano más que esto, al volver se actualiza sola, sin preguntar. */
 const AUTO_RELOAD_AFTER_MS = 30 * 60_000;
 
-async function latestVersion(): Promise<string | null> {
+export async function latestVersion(): Promise<string | null> {
   try {
     const res = await fetch("/version.json", { cache: "no-store" });
     if (!res.ok) return null;
@@ -36,7 +37,7 @@ export function UpdateBanner() {
 
     async function check(autoReload = false) {
       const v = await latestVersion();
-      if (stopped || !v || v === __APP_VERSION__) return;
+      if (stopped || !v || v === THIS_VERSION) return;
       if (autoReload) {
         window.location.reload();
         return;

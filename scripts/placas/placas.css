@@ -1,0 +1,62 @@
+/* Estilo de las placas para redes. Los colores y las letras vienen de packages/brand (los pone generar.mjs). */
+:root { --logo: linear-gradient(180deg, #fcb000, #fc5917 50%, #fc0c4e); }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1080px; background: var(--bg); color: var(--text); font-family: var(--body), sans-serif; overflow: hidden; }
+.slide { position: relative; height: 100%; padding: 70px 76px; display: flex; flex-direction: column; overflow: hidden; isolation: isolate; }
+.glow { position: absolute; border-radius: 50%; filter: blur(90px); z-index: -1; }
+.glow--a { width: 720px; height: 720px; background: #fc5917; top: -260px; right: -240px; opacity: .55; }
+.glow--b { width: 560px; height: 560px; background: #fc0c4e; bottom: -260px; left: -220px; opacity: .35; }
+.glow--c { width: 520px; height: 520px; background: #fcb000; bottom: 120px; right: -260px; opacity: .25; }
+.grain { position: absolute; inset: 0; z-index: -1; opacity: .07; background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 6px 6px; }
+.grad { background: var(--logo); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.top { display: flex; align-items: center; gap: 16px; }
+.top img { width: 64px; height: 64px; object-fit: contain; }
+.wm { font-family: var(--display); font-weight: 800; font-size: 38px; letter-spacing: -1px; }
+.wm span { color: var(--accent); }
+.pill { margin-left: auto; font-weight: 700; font-size: 20px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink); background: var(--logo); padding: 12px 22px; border-radius: 999px; }
+
+h1 { font-family: var(--display); font-weight: 800; letter-spacing: -.02em; line-height: .92; margin-top: 18px; padding-bottom: .12em; margin-bottom: -.12em; }
+h1 .grad { display: inline-block; padding: 0 .04em .14em 0; margin-bottom: -.14em; }
+.cover { margin-top: 70px; }
+.nov { margin-top: 64px; }
+.lis { margin-top: 44px; }
+h3 { font-size: 20px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent2); }
+.lead { margin-top: 34px; font-size: 36px; line-height: 1.35; color: var(--muted); }
+.lead b { color: var(--text); font-weight: 600; }
+.kick { font-family: var(--display); font-weight: 800; font-size: 50px; letter-spacing: -1px; margin-top: 64px; display: flex; align-items: center; gap: 20px; }
+.chip { font-family: var(--body); font-weight: 600; font-size: 26px; letter-spacing: 0; padding: 9px 16px; border-radius: 999px; background: var(--accentSoft); border: 2px solid var(--accentLine); color: var(--accent2); }
+.by { font-size: 42px; font-weight: 600; margin-top: 20px; }
+.fondo { position: absolute; right: -20px; bottom: 130px; font-family: var(--display); font-weight: 800; font-size: 430px; line-height: .8; letter-spacing: -18px; color: transparent; -webkit-text-stroke: 3px var(--accent2); opacity: .28; z-index: -1; }
+
+.hero { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 30px 0 34px; }
+.hero .dibujo { height: 100%; max-width: 100%; filter: drop-shadow(0 30px 50px rgba(0, 0, 0, .5)); }
+
+.datos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 34px; }
+.dato { background: var(--surface); border: 2px solid var(--line); border-radius: 26px; padding: 24px 28px; }
+.dato b { display: block; font-size: 29px; line-height: 1.15; margin: 8px 0; }
+.dato p { font-size: 24px; line-height: 1.35; color: var(--muted); }
+
+.filas { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; margin: 34px 0; }
+.fila { flex: 1; min-height: 0; display: flex; align-items: center; gap: 30px; background: var(--surface); border: 2px solid var(--line); border-radius: 28px; padding: 0 30px; }
+.fila .dibujo { width: 92px; height: 84px; flex: none; }
+.fila b { display: block; font-family: var(--display); font-weight: 800; font-size: 41px; letter-spacing: -1px; line-height: 1.08; }
+.fila small { display: block; font-size: 23px; line-height: 1.2; color: var(--muted); }
+
+.foot { display: flex; justify-content: space-between; align-items: center; font-size: 22px; color: var(--muted); }
+.foot b { color: var(--text); }
+.dots { display: flex; gap: 10px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--surface3); }
+.dots i.on { width: 34px; border-radius: 999px; background: var(--accent); }
+
+/* 9:16: los botones de TikTok y de las historias tapan arriba y abajo */
+.f9x16 .slide { padding: 210px 76px 330px; }
+.f9x16 .glow--a { top: -120px; }
+.f9x16 .glow--b { bottom: -160px; }
+.f9x16 .glow--c { bottom: 420px; }
+.f9x16 .hero { padding: 50px 0; }
+.f9x16 .kick { font-size: 56px; margin-top: 80px; }
+.f9x16 .by { font-size: 48px; }
+.f9x16 .cover { margin-top: 90px; }
+.f9x16 .fondo { bottom: 340px; }
+.f9x16 .fila .dibujo { width: 104px; height: 96px; }

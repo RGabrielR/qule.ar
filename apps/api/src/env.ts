@@ -13,6 +13,11 @@ export const env = {
   // Listas públicas de sitios de phishing y estafas para avisar en los links de los chats (ver linkSafety.ts).
   // Prendido en producción. LINK_LISTS=off lo apaga; LINK_LISTS=on lo prende en desarrollo (baja de internet).
   LINK_LISTS: (process.env.LINK_LISTS ?? (process.env.NODE_ENV === "production" ? "on" : "off")) === "on",
+  // Buzón de sugerencias (ver suggestions.ts): token de GitHub que puede crear discusiones en ese repositorio. Sin token,
+  // las sugerencias se leen en el panel pero no se pueden publicar.
+  SUGGESTIONS_GITHUB_TOKEN: process.env.SUGGESTIONS_GITHUB_TOKEN,
+  SUGGESTIONS_GITHUB_REPO: process.env.SUGGESTIONS_GITHUB_REPO ?? "RGabrielR/qule.ar",
+  SUGGESTIONS_GITHUB_CATEGORY: process.env.SUGGESTIONS_GITHUB_CATEGORY ?? "ideas",
   BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "solo-para-desarrollo-cambiar-en-produccion",
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
@@ -37,7 +42,9 @@ export const env = {
   // Encabezado del que sale la IP real de cada persona (límite de intentos y sesiones). Tiene que ser uno que el
   // proxy de adelante pise siempre: cf-connecting-ip con el túnel de Cloudflare, x-real-ip con el nginx de deploy/.
   CLIENT_IP_HEADER: (process.env.CLIENT_IP_HEADER ?? "cf-connecting-ip").toLowerCase(),
-  // Solo grupos incluidos explícitamente en el piloto. Vacío lo deja apagado.
+  // Fotos en todos los grupos que cumplen el criterio de groupPhotoRollout.ts. Apagado, valen solo los de la lista.
+  GROUP_PHOTO_AUTO: process.env.GROUP_PHOTO_AUTO === "true",
+  // Grupos que tienen fotos aunque no cumplan el criterio.
   GROUP_PHOTO_PILOT_IDS: (process.env.GROUP_PHOTO_PILOT_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean),
   GROUP_AUDIO_PILOT_IDS: (process.env.GROUP_AUDIO_PILOT_IDS ?? "").split(",").map((id) => id.trim()).filter((id) => id && id !== "general"),
   // Dónde se guardan fotos y videos: "disk" (por defecto, en DATA_DIR/uploads) o "s3" (Cloudflare R2 u otro

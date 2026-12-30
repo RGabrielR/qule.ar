@@ -96,12 +96,13 @@ export function BlockedPeople() {
   const nobody = list != null && list.q === "" && list.total === 0 && leaving.size === 0;
 
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" aria-label="Volver a Configuración" onClick={goBack}><BackIcon /></button>
         <h1 className="topbar__title">Personas bloqueadas</h1>
       </header>
 
+      <div className={`page__body ${enter}`}>
       {!nobody && (
         <div className="searchbar form">
           <input className="input" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={query} maxLength={60}
@@ -142,6 +143,7 @@ export function BlockedPeople() {
           {failed ? <ListError onRetry={() => void load(list.q, list.rows.length)} /> : list.hasMore && <div ref={sentinelRef} className="blocked__more" aria-hidden />}
         </>
       )}
+      </div>
     </div>
   );
 }

@@ -21,13 +21,14 @@ export function Legal({ doc }: { doc: keyof typeof DOCS }) {
   }, [doc]);
 
   return (
-    <div className={`legal ${enter}`}>
+    <div className="legal">
       <header className="legal__top">
         <button className="iconbtn" aria-label="Volver" onClick={() => { markBack(); if (history.length > 1) nav(-1); else nav("/"); }}>
           <BackIcon />
         </button>
         <Wordmark />
       </header>
+      <div className={`page__body ${enter}`}>
       <article className="legal__body">
         <Markdown source={DOCS[doc]} />
       </article>
@@ -36,6 +37,7 @@ export function Legal({ doc }: { doc: keyof typeof DOCS }) {
         {" · "}
         <Link to={me ? "/" : "/entrar"}>{me ? "Volver a la app" : "Entrar"}</Link>
       </footer>
+      </div>
     </div>
   );
 }

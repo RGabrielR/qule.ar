@@ -5,6 +5,7 @@ import { UserName } from "./UserName";
 import { Avatar } from "./Avatar";
 import { GroupAvatar } from "./GroupAvatar";
 import { GroupIcon } from "./Icons";
+import { INVITE_SEARCH_MIN } from "@mortero/shared/nearby";
 import { DialogFocus } from "./DialogFocus";
 import { useSheetExit } from "./useSheetExit";
 
@@ -40,7 +41,6 @@ const DISTANCES: { km: number | null; label: string }[] = [
   { km: 10, label: "10 km" },
   { km: 25, label: "25 km" },
   { km: 50, label: "50 km" },
-  { km: 200, label: "200 km" },
 ];
 
 type CandidateFilters = { maxKm: number | null; online: boolean; withPhoto: boolean; chatted: boolean; favorites: boolean; showMembers: boolean; ageMin: string; ageMax: string };
@@ -79,6 +79,10 @@ export function InvitePeopleSheet({ groupId, groupName, onClose, onChange }: {
   const [error, setError] = useState("");
   const { close, backdrop } = useSheetExit(onClose);
 
+  // Con una o dos letras todavía no se busca
+  const name = q.trim();
+  const tooShort = name.length > 0 && [...name].length < INVITE_SEARCH_MIN;
+
   const load = useCallback(
     (query: string, filters: CandidateFilters) =>
       api<InviteCandidates>(candidatesUrl(groupId, query, filters, 0))
@@ -88,15 +92,16 @@ export function InvitePeopleSheet({ groupId, groupName, onClose, onChange }: {
   );
 
   useEffect(() => {
-    const t = setTimeout(() => load(q, f), q || f.ageMin || f.ageMax ? 300 : 0);
+    if (tooShort) return;
+    const t = setTimeout(() => load(name, f), name || f.ageMin || f.ageMax ? 300 : 0);
     return () => clearTimeout(t);
-  }, [q, f, load]);
+  }, [name, tooShort, f, load]);
 
   async function more() {
     if (!data) return;
     setLoadingMore(true);
     try {
-      const next = await api<InviteCandidates>(candidatesUrl(groupId, q, f, data.people.length));
+      const next = await api<InviteCandidates>(candidatesUrl(groupId, name, f, data.people.length));
       setData({ ...next, people: [...data.people, ...next.people.filter((p) => !data.people.some((x) => x.id === p.id))] });
     } finally {
       setLoadingMore(false);
@@ -161,7 +166,7 @@ export function InvitePeopleSheet({ groupId, groupName, onClose, onChange }: {
         )}
 
         <div className="invite-count muted small" role="status">
-          {data ? `${data.total} ${data.total === 1 ? "persona" : "personas"}${data.hasLocation ? ", de la más cerca a la más lejos" : ""}` : "Buscando…"}
+          {tooShort ? `Escribí al menos ${INVITE_SEARCH_MIN} letras para buscar.` : data ? `${data.total} ${data.total === 1 ? "persona" : "personas"}${data.hasLocation ? ", de la más cerca a la más lejos" : ""}` : "Buscando…"}
           {active && <button type="button" className="linkbtn small" onClick={() => { setF(NO_FILTERS); setMoreFilters(false); }}>Sacar filtros</button>}
         </div>
         {data && !data.hasLocation && f.maxKm != null && (
@@ -170,7 +175,7 @@ export function InvitePeopleSheet({ groupId, groupName, onClose, onChange }: {
         {error && <p className="error" role="alert">{error}</p>}
 
         <ul className="members invite-list">
-          {data?.people.map((p) => (
+          {!tooShort && data?.people.map((p) => (
             <li key={p.id} className="member">
               <Link to={`/perfil/${p.id}`} className="member__who">
                 <Avatar src={p.photo} name={p.name} size={40} />
@@ -188,11 +193,11 @@ export function InvitePeopleSheet({ groupId, groupName, onClose, onChange }: {
               <InviteAction state={p.state} onInvite={() => invite(p)} />
             </li>
           ))}
-          {data && data.people.length === 0 && (
-            <li className="muted">{q ? "No encontramos a nadie con ese nombre y esos filtros." : "No hay nadie con esos filtros. Probá ampliar la distancia."}</li>
+          {!tooShort && data && data.people.length === 0 && (
+            <li className="muted">{name ? "No encontramos a nadie con ese nombre y esos filtros." : "No hay nadie con esos filtros. Probá ampliar la distancia."}</li>
           )}
         </ul>
-        {data?.hasMore && (
+        {!tooShort && data?.hasMore && (
           <button className="btn btn--ghost" disabled={loadingMore} onClick={more}>{loadingMore ? "Cargando…" : "Ver más gente"}</button>
         )}
         <p className="muted small">La persona recibe la invitación y elige si entra.</p>

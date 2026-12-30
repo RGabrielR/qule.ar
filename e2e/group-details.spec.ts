@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
 test("los detalles conservan el origen al abrirse desde Grupos o desde el chat", async ({ page, baseURL }) => {
   const owner = await createAccount(baseURL!, "Ana Grupos");
   await signIn(page, owner);
-  const name = "Caminatas de fin de semana por la ciudad";
+  const name = uniqueName("Caminatas de fin de semana por la ciudad");
   const created = await page.request.post("/api/groups", {
     data: { name }, headers: { Origin: baseURL! },
   });
@@ -178,7 +178,7 @@ test("las invitaciones se envían y cancelan desde su pantalla", async ({ page, 
 test("al abrir Invitaciones directo, Atrás pasa por Detalles y vuelve al chat", async ({ page, browser, baseURL }) => {
   const owner = await createAccount(baseURL!, "Ana Entrada directa");
   await signIn(page, owner);
-  const name = "Grupo para volver atrás";
+  const name = uniqueName("Grupo para volver atrás");
   const created = await page.request.post("/api/groups", { data: { name }, headers: { Origin: baseURL! } });
   await expect(created).toBeOK();
   const { id } = await created.json();

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -26,7 +26,7 @@ test("solicitudes vuelve a la pantalla de origen y abre desde un aviso", async (
   const applicant = await createAccount(baseURL!, "Sol Solicitudes");
   const headers = { Origin: baseURL! };
   await signIn(page, owner);
-  const name = "Caminatas de fin de semana por la ciudad";
+  const name = uniqueName("Caminatas de fin de semana por la ciudad");
   const response = await page.request.post("/api/groups", { data: { name }, headers });
   await expect(response).toBeOK();
   const { id } = await response.json();
@@ -95,7 +95,7 @@ test("el puntito de solicitudes vuelve al cerrar el menú mientras haya pendient
   const applicant = await createAccount(baseURL!, "Sol Menú");
   const headers = { Origin: baseURL! };
   await signIn(page, owner);
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo del indicador" }, headers });
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Grupo del indicador") }, headers });
   await expect(created).toBeOK();
   const { id } = await created.json();
   const groupPath = `/api/groups/${id}`;
@@ -146,7 +146,7 @@ test("silenciar y reactivar guarda el estado y un error conserva la opción ante
   const owner = await createAccount(baseURL!, "Ana Avisos");
   const headers = { Origin: baseURL! };
   await signIn(page, owner);
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo de avisos" }, headers });
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Grupo de avisos") }, headers });
   await expect(created).toBeOK();
   const { id } = await created.json();
   const chat = `/grupos/${id}`;
@@ -181,7 +181,8 @@ test("el acceso a solicitudes se habilita al pasar de miembro a moderador", asyn
   const member = await createAccount(baseURL!, "Sol Permisos");
   const headers = { Origin: baseURL! };
   await signIn(page, owner);
-  const created = await page.request.post("/api/groups", { data: { name: "Grupo de permisos" }, headers });
+  const groupName = uniqueName("Grupo de permisos");
+  const created = await page.request.post("/api/groups", { data: { name: groupName }, headers });
   await expect(created).toBeOK();
   const { id } = await created.json();
   const chat = `/grupos/${id}`;
@@ -201,7 +202,7 @@ test("el acceso a solicitudes se habilita al pasar de miembro a moderador", asyn
     const requests = memberPage.getByRole("link", { name: "Solicitudes", exact: true });
     const options = memberPage.getByRole("button", { name: /^Opciones del grupo/ });
     await memberPage.goto(`${chat}/info`);
-    await expect(memberPage.getByRole("heading", { name: "Grupo de permisos" })).toBeVisible();
+    await expect(memberPage.getByRole("heading", { name: groupName })).toBeVisible();
     await options.click();
     await expect(requests).toHaveCount(0);
     await memberPage.goto(`${chat}/solicitudes`);

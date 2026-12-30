@@ -118,7 +118,7 @@ export type Profile = {
 /** Tipos de aviso que se pueden apagar. Tienen que coincidir con NOTIFY_KINDS de la API (push.ts). */
 export type NotifyKind = "mensajes" | "toques" | "respuestas" | "grupos" | "solicitudes" | "reportes" | "moderacion" | "moderacion_urgente";
 
-export type StaffAccess = "owner" | "reports" | "sanctions" | "appeals" | "photoVerification";
+export type StaffAccess = "owner" | "reports" | "sanctions" | "appeals" | "photoVerification" | "suggestions";
 
 /** Pedido de revisión de una suspensión, como lo ve la persona suspendida. */
 export type Appeal = {
@@ -165,6 +165,8 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   photos: string[];
   /** Cuáles de `photos` se ven borrosas, en el mismo orden. */
   photosBlur: boolean[];
+  /** Los ids de `photos`, en el mismo orden (para avisar que una debería estar tapada). */
+  photoIds: string[];
   /** Para cada foto de `photos`, si está hecha con IA. */
   photosAi: AiOrigin[];
   isMe: boolean;
@@ -182,7 +184,13 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   myShares: { albumId: string; expiresAt: string | null }[];
   // El último toque que le mandé, si fue hace menos de 12 horas
   myToque: { kind: string; at: string } | null;
+  paraYa?: ParaYa | null;
 };
+
+/** Un "para ya" activo: hasta cuándo, y lo que puso. */
+export type ParaYa = { until: string; text: string | null; photos: Media[] };
+/** El mío: si está activo y si todavía tengo el turno de hoy. */
+export type MyParaYa = { active: ParaYa | null; available: boolean };
 
 export type NearbyPerson = {
   id: string;
@@ -197,6 +205,7 @@ export type NearbyPerson = {
   recent: boolean;
   distance: string | null;
   favorite: boolean;
+  paraYa?: ParaYa;
 };
 
 /** Encuesta de un grupo: solo totales, nunca quién votó qué. myVote es mi opción (null si no voté). */
@@ -291,13 +300,23 @@ export type GroupListing = {
   role: Role | null;
   pending: boolean;
   cooldownUntil: string | null;
+  /** Se entra en el momento, sin que nadie acepte (ver openEntry.ts en el API). */
+  openEntry?: boolean;
 };
 
 export type GroupInfo = GroupListing & {
   photoPilot?: boolean;
+  /** Las fotos se habilitan solas cuando el grupo crece (ver @mortero/shared/groupPhotos). */
+  photoAuto?: boolean;
   photoUploadsPaused?: boolean;
   audioPilot?: boolean;
   audioUploadsPaused?: boolean;
+  /** Solo para quien administra, y solo los días de ingreso directo: si está abierto o lo cortaron. */
+  directEntry?: "open" | "paused" | null;
+  /** "Nadie brinda solo" entre noche y noche: cuándo vuelve (fecha y hora ISO) o null si terminó. */
+  resting?: { back: string | null } | null;
+  /** Para quien es parte de "Nadie brinda solo": cuándo se vacía y cuándo vuelve (ver RestNotice). */
+  closing?: { at: string; back: string | null } | null;
   isGeneral: boolean;
   pendingMessage: string | null;
   muted: boolean;

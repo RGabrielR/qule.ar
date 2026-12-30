@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 for (const theme of ["oscuro", "penumbra"]) {
   test(`la @ de las menciones en ${theme}`, async ({ page, browser, baseURL }, testInfo) => {
@@ -11,7 +11,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     const other = await browser.newPage({ baseURL });
     try {
       await signIn(other, owner);
-      const name = "Grupo con arroba";
+      const name = uniqueName("Grupo con arroba");
       const created = await other.request.post("/api/groups", { data: { name }, headers });
       const { id } = await created.json();
       const applied = await page.request.post(`/api/groups/${id}/requests`, { data: {}, headers });

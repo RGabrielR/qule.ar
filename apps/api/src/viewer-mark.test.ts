@@ -30,3 +30,25 @@ test("dos personas reciben copias distintas de la misma foto", async () => {
   ]);
   assert.notDeepEqual(ana, beto);
 });
+
+test("la marca cubre toda la foto: no queda ningún pedazo grande sin nombre para recortar", async () => {
+  for (const [width, height] of [[900, 1200], [1200, 500], [480, 480]] as const) {
+    const original = await photo(width, height);
+    for (const label of ["Al · seed-ana0 · 27/11", "Un nombre bastante largo de veras · seed-ana0 · 27/11"]) {
+      const [a, b] = await Promise.all([original, await burnViewerMark(original, label)].map((img) => sharp(img).raw().toBuffer()));
+      const third = Math.round(Math.min(width, height) / 3);
+      const strip = Math.round(Math.min(width, height) / 15);
+      // Pedazos cuadrados, y franjas finitas a lo ancho y a lo alto: los espacios entre nombres no tienen que alinearse
+      for (const [w, h] of [[third, third], [width, strip], [strip, height]]) {
+        for (let top = 0; top + h <= height; top += h) for (let left = 0; left + w <= width; left += w) {
+          let changed = 0;
+          for (let y = top; y < top + h; y++) for (let x = left; x < left + w; x++) {
+            const i = (y * width + x) * 3;
+            if (Math.abs(a[i] - b[i]) > 16) changed++;
+          }
+          assert.ok(changed > w * h * 0.02, `${width}x${height} «${label}», ${w}x${h} en ${left},${top}: ${(100 * changed / w / h).toFixed(1)} %`);
+        }
+      }
+    }
+  }
+});

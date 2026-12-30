@@ -108,6 +108,16 @@ export const canOpenLinks = (sentAt: Date, accountCreatedAt: Date) =>
   sentAt.getTime() - accountCreatedAt.getTime() >= LINKS_MIN_ACCOUNT_AGE_MS;
 
 /**
+ * Si no se le puede escribir a alguien porque su cuenta está suspendida. A quien le escribe se le dice solo que el
+ * perfil no está disponible, igual que en el perfil: nunca que está suspendido.
+ */
+export async function isUnavailable(userId: string) {
+  const [p] = await db.select({ suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil })
+    .from(profile).where(eq(profile.userId, userId));
+  return !p || isSuspended(p);
+}
+
+/**
  * Nombre, edad y foto principal (pública) de varios usuarios. La edad va null si la persona eligió no mostrarla,
  * salvo con `realAge` (solo moderación: ante un reporte por menor de edad, la edad declarada es clave para decidir).
  */

@@ -6,6 +6,7 @@ import { disconnectUser } from "./realtime.js";
 import { reportCounts } from "./reportSpam.js";
 import { keepEvidence } from "./suspension.js";
 import { accessFor, isOwner, notifyStaff } from "./staff.js";
+import { threshold } from "./moderationConfig.js";
 
 /**
  * Suspensión automática: cuando muchas personas distintas reportan a la misma cuenta por lo mismo y moderación no
@@ -22,10 +23,11 @@ import { accessFor, isOwner, notifyStaff } from "./staff.js";
  *   Si nadie descarta los reportes ni actúa, la cuenta se suspende sola.
  * - A la administración general y al equipo no se los suspende solos: se avisa a la administración general.
  */
-export const AUTO_SUSPEND_REPORTERS = 5;
-export const AUTO_SUSPEND_DAYS = 21;
-export const AUTO_SUSPEND_GRACE_HOURS = 24;
-export const AUTO_SUSPEND_REPORTER_MIN_AGE_HOURS = 48;
+// Valores por defecto: cada instancia los puede ajustar en su configuración privada (moderationConfig.ts)
+export const AUTO_SUSPEND_REPORTERS = threshold("autoSuspendReporters", 5);
+export const AUTO_SUSPEND_DAYS = threshold("autoSuspendDays", 21);
+export const AUTO_SUSPEND_GRACE_HOURS = threshold("autoSuspendGraceHours", 24);
+export const AUTO_SUSPEND_REPORTER_MIN_AGE_HOURS = threshold("autoSuspendReporterMinAgeHours", 48);
 /** Motivos que no cuentan para la suspensión automática. */
 const NOT_COUNTED = "otro";
 /** Acción en el registro (sin persona: la hizo la app). La suspensión queda pendiente de revisión, como la preventiva. */

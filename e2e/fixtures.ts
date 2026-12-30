@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, request, type Page } from "@playwright/test";
 
+/** Los nombres de grupo no se repiten (ver groupNameKey en el API): cada prueba arma el suyo. */
+/** Hasta 40 caracteres, el máximo del nombre de un grupo. */
+export const uniqueName = (base: string) => `${base.slice(0, 35).trimEnd()} ${randomUUID().slice(0, 4)}`;
+
 export async function createAccount(baseURL: string, name: string) {
   const id = randomUUID();
   const account = {
@@ -40,6 +44,10 @@ export async function logIn(page: Page, account: Awaited<ReturnType<typeof creat
 
 export async function openProfile(page: Page, account: Awaited<ReturnType<typeof createAccount>>) {
   await page.getByRole("link", { name: "Gente", exact: true }).click();
+  // El cartel para activar avisos aparece un momento después y puede tapar el perfil: si está en el medio, se cierra.
+  const banner = page.getByRole("region", { name: "Activar avisos" });
+  await page.addLocatorHandler(banner, () => banner.getByRole("button", { name: "Ahora no" }).click());
   await page.getByRole("link", { name: new RegExp(`^${account.name}(?:,|$)`) }).click();
+  await page.removeLocatorHandler(banner);
   await expect(page.getByRole("heading", { name: account.name, exact: true })).toBeVisible();
 }

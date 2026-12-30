@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 test.use({
   serviceWorkers: "block",
@@ -55,7 +55,7 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     }, theme);
     const account = await createAccount(baseURL!, "Voz de prueba");
     await signIn(page, account);
-    const created = await page.request.post("/api/groups", { headers: { origin: baseURL! }, data: { name: "Piloto de prueba" } });
+    const created = await page.request.post("/api/groups", { headers: { origin: baseURL! }, data: { name: uniqueName("Piloto de prueba") } });
     await expect(created).toBeOK();
     const { id } = await created.json();
     const { user } = await (await page.request.get("/api/me")).json();

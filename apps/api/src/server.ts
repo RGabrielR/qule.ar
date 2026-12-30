@@ -27,11 +27,17 @@ import { appealRoutes } from "./routes/appeals.js";
 import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
-import { canonicalRedirect, securityHeaders } from "./security.js";
+import { suggestionRoutes } from "./routes/suggestions.js";
+import { paraYaRoutes } from "./routes/paraYa.js";
+import { sweepParaYa } from "./paraYa.js";
+import { canonicalRedirect, sameOriginWrites, securityHeaders } from "./security.js";
 import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
 import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
+import { enableGroupPhotos } from "./groupPhotoRollout.js";
+import { sweepGroups } from "./groupCleanup.js";
+import { restNochebuenaGroup } from "./nochebuenaRest.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
 import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
@@ -59,11 +65,34 @@ if (leader) {
   await sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e));
   setInterval(() => sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e)), 60_000).unref();
 
+  // "Para ya" que ya terminaron: se borran el texto y las fotos
+  await sweepParaYa().catch((e) => console.error("sweepParaYa", e));
+  setInterval(() => sweepParaYa().catch((e) => console.error("sweepParaYa", e)), 60_000).unref();
+
   // Grupos dados de baja hace más de 90 días: se borran del todo (sus reportes conservan la copia)
   await purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e));
   // Grupos que ya existían con nombres que ahora no se permiten: van a moderación (no se repite si ya se revisó)
   await scanExistingGroups().catch((e) => console.error("scanExistingGroups", e));
   setInterval(() => purgeRemovedGroups().catch((e) => console.error("purgeRemovedGroups", e)), 6 * 3_600_000).unref();
+  // Grupos que quedaron sin nadie o sin mensajes hace 90 días: se cierran solos (avisando antes; ver groupCleanup.ts)
+  const groupSweep = () => sweepGroups().then((n) => n && console.log(`Grupos cerrados por falta de uso: ${n}`))
+    .catch((e) => console.error("sweepGroups", e));
+  setInterval(groupSweep, 6 * 3_600_000).unref();
+  // "Nadie brinda solo", pasada cada noche de las fiestas: se vacía y descansa hasta la próxima (ver nochebuenaRest.ts)
+  const festiveRest = () => restNochebuenaGroup()
+    .then((r) => r && console.log(`Nadie brinda solo se vació: ${r.messages} mensajes (${r.kept} quedan como prueba)`))
+    .catch((e) => console.error("restNochebuenaGroup", e));
+  await festiveRest();
+  // Cada minuto, para que se vacíe a la hora que avisó el chat. Si no es momento, ni consulta la base
+  setInterval(festiveRest, 60_000).unref();
+
+  // Grupos que ya tienen el tamaño y la antigüedad para mandar fotos (ver groupPhotoRollout.ts)
+  if (env.GROUP_PHOTO_AUTO) {
+    const groupPhotos = () => enableGroupPhotos().then((n) => n && console.log(`Grupos con fotos nuevos: ${n}`))
+      .catch((e) => console.error("enableGroupPhotos", e));
+    await groupPhotos();
+    setInterval(groupPhotos, 3_600_000).unref();
+  }
 
   // Cuentas reportadas por lo mismo por varias personas, sin que nadie lo revise en un día: se suspenden solas
   const autoSuspend = () => runAutoSuspensions()
@@ -116,6 +145,8 @@ app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(i
 // Si entran por otra dirección (www, el túnel provisorio viejo) o por http, van al dominio principal con https (ver security.ts)
 app.use("*", canonicalRedirect(env.APP_URL));
 
+// Antes que todo lo demás del API, login incluido
+app.use("/api/*", sameOriginWrites(env.APP_URL));
 app.use("/api/*", limitApiBody);
 app.use("/api/auth/sign-in/social", logGoogleLogin);
 app.use("/api/auth/callback/google", logGoogleLogin);
@@ -130,6 +161,8 @@ app.route("/api", toqueRoutes);
 app.route("/api", appealRoutes);
 app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
+app.route("/api", suggestionRoutes);
+app.route("/api", paraYaRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)

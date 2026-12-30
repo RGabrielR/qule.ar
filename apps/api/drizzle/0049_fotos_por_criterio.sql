@@ -1,0 +1,1 @@
+ALTER TABLE "group" ADD COLUMN "photos_enabled_at" timestamp with time zone;

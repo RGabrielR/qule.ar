@@ -36,7 +36,7 @@ Las controla `npm run lint` (stylelint + `scripts/check-brand.mjs`) y corre en c
 
 1. **En el CSS no hay valores sueltos** de color, radio, sombra, capa (`z-index`), familia o tamaño de letra. Se usa la variable: `var(--danger)`, `var(--radius-xl)`, `var(--text-sm)`.
 2. **Si falta una variable, se agrega en `packages/brand`**, con un nombre por uso (`--queue-soft`), no por valor (`--amarillo-claro`). Y se suma a esta guía.
-3. **Las variables de la marca no se definen en el CSS.** En `styles.css` solo hay variables de layout (`--tabbar-h`, `--tabbar-inset`, `--safe-b`, `--composer-action-height`, `--people-grid-columns`, y en compu `--sidebar-w` y `--split-list-w`) y las que eligen la entrada de cada pantalla (`--enter`, `--enter-time`, `--enter-ease`), que toman sus valores de los tokens de movimiento. El alto de las acciones del chat coincide con el mínimo del campo de mensaje. La cantidad de columnas de Gente se usa también para calcular cuántos perfiles cargar.
+3. **Las variables de la marca no se definen en el CSS.** En `styles.css` solo hay variables de layout (`--tabbar-h`, `--tabbar-inset`, `--safe-b`, `--composer-action-height`, `--people-grid-columns`, y en compu `--sidebar-w` y `--split-list-w`). El alto de las acciones del chat coincide con el mínimo del campo de mensaje. La cantidad de columnas de Gente se usa también para calcular cuántos perfiles cargar.
 4. **Sin colores en TS/TSX.** La única excepción es la "G" de Google (`components/GoogleMark.tsx`).
 5. **Sin `style={{ … }}` para cosas fijas.** Un margen va en una clase de `styles.css`. `style` queda para valores que se calculan en el momento (el tamaño de un avatar, una barra de progreso).
 6. **Pesos de letra que se cargan:** Inter 400, 500, 600 y 700; Bricolage Grotesque 600 y 800. Si hace falta otro, se agrega en `fonts` (`packages/brand`) para que se cargue de verdad.
@@ -80,6 +80,10 @@ No hay modo claro "blanco": rompería lo discreto de la app. Hay dos oscuros:
 
 Se elige en **Yo → Configuración → Apariencia** y se guarda en el dispositivo. Solo cambian los colores de la tabla de arriba: el acento y los colores de estado son los mismos. Para sumar un tema se agrega en `themes` (`packages/brand`) con los mismos siete colores.
 
+### Las fiestas
+
+El grupo "Nadie brinda solo" y su aviso cambian de colores con una clase, igual en los dos temas: `.navidad` (rojo y verde pino) y `.anio-nuevo` (noche violeta y dorado champán, el 31/12 y el 1/1). Pisan el fondo, el acento y los bordes de siempre, y suman `--festive-soft` y `--festive-line` para lo secundario. `--star` es el color de las estrellitas y `--firework-*` los de los fuegos artificiales de las 12. Están en `packages/brand`.
+
 ## Tipografía
 
 - **Bricolage Grotesque** (`var(--display)`, 800) para el logo en texto y los títulos grandes.
@@ -104,14 +108,14 @@ Tamaños (`font-size: var(--…)`):
 - **Sombras**: `--shadow-pop` (menús, toasts, carteles flotantes), `--shadow-icon` (íconos sobre fotos, con `filter: drop-shadow()`), `--shadow-ring-ok` (el puntito de en línea).
 - **Logo en texto** (`Wordmark`): `--logo-cream` (`#f9eee2`) para el nombre y `--logo-gradient` (el degradé del mate) para ".ar", igual que en [`docs/marca`](marca/README.md). Solo para el logo: no se usan en botones ni en textos.
 - **Desenfoque de fotos explícitas** (`filter: blur(var(--…))`): `--explicit-blur-tile` 16 px en la grilla, `--explicit-blur-cover` 28 px en la portada del perfil, `--explicit-blur-avatar` 6 px en las fotitos redondas (chat general, mensajes, grupos). Es el único `blur` permitido en `filter`; la foto se agranda un poco (`scale(1.2)`) para que no se vean los bordes.
-- **Capas** (`z-index: var(--z-…)`), de abajo hacia arriba: `raised` · `sticky` · `menu` · `sheet` · `toast` · `viewer` · `lightbox`.
+- **Capas** (`z-index: var(--z-…)`), de abajo hacia arriba: `behind` (adornos detrás del contenido, dentro de un contenedor con `isolation: isolate`) · `raised` · `sticky` · `menu` · `sheet` · `toast` · `viewer` · `lightbox`.
 - La grilla de gente es de fotos cuadradas, sin espacio entre ellas, con el nombre y el estado encima.
 
 ## Movimiento
 
-Las animaciones hacen que la app se sienta fluida, como una app instalada y no como una web. Las curvas y duraciones están en `motion` (`packages/brand`): `--ease-out`, `--ease-in-out`, `--ease-sheet`, `--dur-press`, `--dur-fast`, `--dur-base`, `--dur-page`, `--dur-sheet`, `--stagger`, `--dur-pulse` (el pulso de los esqueletos) y `--dur-hold` (mantener apretado para abrir un menú). No se escriben curvas ni duraciones sueltas.
+Las animaciones hacen que la app se sienta fluida, como una app instalada y no como una web. Las curvas y duraciones están en `motion` (`packages/brand`): `--ease-out`, `--ease-in-out`, `--ease-sheet`, `--dur-press`, `--dur-fast`, `--dur-base`, `--dur-page`, `--dur-sheet`, `--stagger`, `--dur-pulse` (el pulso de los esqueletos) y `--dur-hold` (mantener apretado para abrir un menú o seleccionar). No se escriben curvas ni duraciones sueltas.
 
-- **Cambio de pantalla:** el encabezado queda quieto y solo aparece su contenido (título, flecha) con un fundido. Lo de abajo entra desde la derecha (`.page--forward`); al volver con el botón de la app, desde la izquierda y sin fundido (`.page--back`). Lo arma `usePageTransition()` en `features/navigation/pageTransition.ts`; la clase se saca sola al terminar la entrada. El gesto de volver del sistema no se anima: Safari ya hace el suyo.
+- **Cambio de pantalla:** el encabezado queda quieto y solo aparece su contenido (título, flecha) con un fundido. Lo de abajo va en `.page__body`, después del encabezado, y entra desde la derecha (`.page--forward`); al volver con el botón de la app, desde la izquierda y sin fundido (`.page--back`). Lo arma `usePageTransition()` en `features/navigation/pageTransition.ts`; la clase se saca sola al terminar la entrada. El gesto de volver del sistema no se anima: Safari ya hace el suyo.
 - **Cambio de pestaña:** no desliza. El encabezado, las solapas y la barra de abajo quedan quietos; el título y los botones del encabezado aparecen con un fundido y el contenido se asienta con un fundido y un acercamiento mínimo (`.page--tab`, `tab-in`; `useTabTransition()`). Entre solapas de la misma pestaña (Gente: Todos, Nuevos y Toques) el encabezado no se funde.
 - **Contenido que llega:** sube y aparece (`rise-in`), escalonado por `--stagger` dentro de cada tanda (`useArrival` en `components/useArrival.ts`); en las grillas de fotos, en diagonal y sin subir (`tile-in`). Lo que ya estaba guardado al abrir la pantalla no se anima, y cada fila se anima una sola vez. Las fotos aparecen con un fundido al terminar de cargar (`photoAppear`), sin fundido si ya estaban en caché.
 - **No repetir lo ya visto:** la entrada completa de una lista va la primera vez y cuando se fuerza (tirar para actualizar, otros filtros). Al volver a una pantalla, lo guardado aparece al instante y se revalida por detrás; solo lo nuevo entra animado.
@@ -122,6 +126,7 @@ Las animaciones hacen que la app se sienta fluida, como una app instalada y no c
 - **Avisos:** suben (`rise-in`) o bajan desde arriba (`drop-in`). **Contadores:** `pop-in` al aparecer o cambiar.
 - **Listas:** `useArrival` (`components/useArrival.ts`) y la clase `.arrive`; fotos con `photoAppear` (`components/photoAppear.ts`) o `<Avatar appear>`; esperas con `components/Skeleton.tsx`.
 - Para esperar a que termine una animación desde TS: `motionMs("--dur-base")` (`src/motion.ts`), nunca milisegundos escritos a mano.
+- **Reacciones animadas y adornos de las fiestas:** una vuelta dura `--dur-reaction` y tiene un descanso. En un mensaje se mueven dos veces y paran; solo el selector sigue. Las estrellitas de Año Nuevo tardan `--dur-star-fall` en cruzar la pantalla: son fondo, no tienen que llamar la atención. La lluvia corta por delante (`--dur-star-shower`) es solo para dos momentos: las 12 (`--dur-midnight` dura el saludo, con fuegos artificiales de `--dur-firework` sin destellos de pantalla completa y dos mates que brindan) y un Brindis, y por los ajenos cae como mucho una cada 30 segundos. Los últimos 10 segundos antes de las 12 van en grande (`--display-xl`), con un salto corto por número.
 - Solo `transform`, `scale` y `opacity`. Nada de `scale(0)`: lo que aparece arranca de 0,85 o más.
 - Con movimiento reducido (`prefers-reduced-motion`), todo pasa a fundidos simples.
 - Lo que se repite muchas veces por minuto (escribir, pasar fotos rápido) no se anima o se anima casi nada.

@@ -176,6 +176,8 @@ export const radii = {
 
 /** Capas: qué va encima de qué. */
 export const zIndex = {
+  /** Adornos detrás del contenido, dentro de un contenedor con `isolation: isolate`. */
+  behind: -1,
   raised: 1,
   sticky: 2,
   menu: 5,
@@ -213,6 +215,16 @@ export const motion = {
    * 400 ms es lo que usa Android (ViewConfiguration.DEFAULT_LONG_PRESS_TIMEOUT); iOS no publica un valor fijo.
    */
   "dur-hold": "400ms",
+  /** Una vuelta de una reacción animada (las de Año Nuevo): el gesto y un descanso. */
+  "dur-reaction": "2s",
+  /** Lo que tarda una estrellita en cruzar la pantalla (Año Nuevo). Es fondo: tiene que ser lento. */
+  "dur-star-fall": "16s",
+  /** La lluvia corta: a las 12 y cuando alguien reacciona con Brindis. */
+  "dur-star-shower": "3s",
+  /** El "¡Feliz 2027!" de las 12: aparece, se queda y se va. */
+  "dur-midnight": "8s",
+  /** Cada fuego artificial de las 12: sube, se abre y se apaga. */
+  "dur-firework": "2.2s",
   /** Separación entre elementos que entran escalonados. */
   stagger: "35ms",
   /** Pulso de los esqueletos mientras se espera (una ida; vuelve con `alternate`). */
@@ -309,6 +321,71 @@ function globalVars(): Record<string, string> {
 const block = (selector: string, vars: Record<string, string>) =>
   `${selector} {\n${Object.entries(vars).map(([k, v]) => `  --${k}: ${v};`).join("\n")}\n}`;
 
+/**
+ * Navidad: los colores del grupo de Nochebuena compartida y su aviso en Gente (clase navidad). Rojo del gorro de la
+ * "q" (apenas más oscuro, para que el blanco encima llegue a 4,5 de contraste) y un verde pino oscuro, para que siga
+ * siendo discreto como el resto de la app.
+ */
+const christmas = { red: "#e2263a", red2: "#f5505f", green: "#2f9e5b", gold: "#f5c451" };
+function christmasVars(): Record<string, string> {
+  return {
+    accent: christmas.red,
+    "accent-2": christmas.red2,
+    "accent-ink": "#ffffff",
+    "accent-ink-muted": alpha("#ffffff", 0.72),
+    "accent-soft": alpha(christmas.red, 0.16),
+    "accent-glow": alpha(christmas.red, 0.2),
+    "accent-line": alpha(christmas.red, 0.5),
+    bg: "#0a1410",
+    surface: "#0f1c16",
+    "surface-2": "#15271e",
+    "surface-3": "#1d3328",
+    line: "#24392e",
+    "xmas-red": christmas.red,
+    "xmas-green": christmas.green,
+    "xmas-gold": christmas.gold,
+    "xmas-wire": "#3d5a48",
+    "festive-soft": alpha(christmas.green, 0.24),
+    "festive-line": alpha(christmas.green, 0.45),
+    // El brillo de cada foquito de las lucecitas (ChristmasLights)
+    "shadow-xmas-red": `0 0 3px ${christmas.red}`,
+    "shadow-xmas-gold": `0 0 3px ${christmas.gold}`,
+    "shadow-xmas-green": `0 0 3px ${christmas.green}`,
+  };
+}
+
+/**
+ * Año Nuevo (31/12 y 1/1): el mismo grupo y el mismo aviso, con la clase anio-nuevo. Una noche violeta, de la familia
+ * del fondo de siempre, y un dorado champán suave para lo que se toca y para las estrellitas que caen.
+ */
+const newYear = { gold: "#eac26b", gold2: "#f4d797", violet: "#8f7ae0" };
+function newYearVars(): Record<string, string> {
+  return {
+    accent: newYear.gold,
+    "accent-2": newYear.gold2,
+    "accent-ink": "#1f1505",
+    "accent-ink-muted": alpha("#1f1505", 0.72),
+    "accent-soft": alpha(newYear.gold, 0.16),
+    "accent-glow": alpha(newYear.gold, 0.2),
+    "accent-line": alpha(newYear.gold, 0.5),
+    bg: "#0f0b1c",
+    surface: "#171229",
+    "surface-2": "#201938",
+    "surface-3": "#2b2249",
+    line: "#362c57",
+    star: newYear.gold2,
+    // Los fuegos artificiales de las 12: de colores, y claros para que se vean sobre la noche
+    "firework-red": "#ff5a6e",
+    "firework-orange": "#ff9d47",
+    "firework-green": "#5fe3a1",
+    "firework-blue": "#5cc8ff",
+    "firework-violet": "#b79bff",
+    "firework-pink": "#ff7fd0",
+    "festive-soft": alpha(newYear.violet, 0.24),
+    "festive-line": alpha(newYear.violet, 0.45),
+  };
+}
+
 /** Todas las variables CSS de la marca. Lo usa vite.config.ts; no hace falta llamarlo a mano. */
 export function tokensCss(): string {
   const others = (Object.keys(themes) as ThemeName[]).filter((n) => n !== DEFAULT_THEME);
@@ -316,6 +393,8 @@ export function tokensCss(): string {
     "/* Generado por @mortero/brand (packages/brand/src/index.ts). No editar a mano. */",
     block(":root", { ...globalVars(), ...themeVars(themes[DEFAULT_THEME]) }),
     ...others.map((n) => block(`:root[data-theme="${n}"]`, themeVars(themes[n]))),
+    block(".navidad", christmasVars()),
+    block(".anio-nuevo", newYearVars()),
     "",
   ].join("\n\n");
 }

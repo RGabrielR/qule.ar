@@ -1,4 +1,4 @@
-import { REPORT_DETAILS_MAX, REPORT_DETAILS_MIN, isMinorReason } from "@mortero/shared/reports";
+import { REPORT_DETAILS_MAX, reportDetailsMin, isMinorReason } from "@mortero/shared/reports";
 import { isSuspended } from "../suspensionStatus.js";
 import { DM_EVENTS, INBOX_LIMIT, READ_RECEIPT_LIMIT, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notExists, or, sql, type SQLWrapper } from "drizzle-orm";
@@ -9,10 +9,10 @@ import { z } from "zod";
 import { aiOriginOf, aiOut, type AiOrigin } from "../aiOrigin.js";
 import { db, schema } from "../db/index.js";
 import {
-  ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv, type ReactionSummary,
+  ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, isUnavailable, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv, type ReactionSummary,
 } from "../lib.js";
 import { emitToGroupRoom, emitToUser, isOnline } from "../realtime.js";
-import { distanceLabel, visibleKm } from "../geo.js";
+import { currentCell, distanceLabel, visibleKm } from "../geo.js";
 import { deleteImage, deleteReportCapture, InvalidImageError, MAX_UPLOAD_BYTES, saveImage, saveReportCapture } from "../storage.js";
 import { albumAccess, markAlbumNoticesRevoked, recordView } from "./premium.js";
 import { myRecentToque } from "./toques.js";
@@ -28,6 +28,7 @@ import { isMutedReporter, REPORT_SPAM_TARGETS, reportSpamStatus } from "../repor
 import { notifyStaff } from "../staff.js";
 import { warnIfReachingAutoSuspend } from "../autoSuspend.js";
 import { pollReportText } from "../polls.js";
+import { activeParaYa, paraYaKeys } from "../paraYa.js";
 
 const { profile, photo, block, report, conversation, conversationSettings, directMessage } = schema;
 
@@ -37,6 +38,34 @@ for (const p of ["/users/*", "/conversations", "/conversations/*", "/blocks", "/
 }
 
 // ---------- Perfiles de otras personas ----------
+
+/**
+ * "Esta foto debería estar tapada": quien tiene tapadas las fotos explícitas ve una que el modelo no marcó y avisa.
+ * Moderación la revisa en Fotos tapadas (status=flagged); si decide que sí, queda tapada para todos los que eligieron
+ * taparlas, y la decisión sirve para calibrar el modelo (ver explicit/calibration.ts). No es un reporte: no suma
+ * en el historial de nadie. Si moderación ya decidió sobre esa foto, el aviso queda anotado pero no la vuelve a abrir.
+ */
+socialRoutes.post("/users/:id/photos/:photoId/explicit-flag", async (c) => {
+  const me = c.get("user");
+  const owner = c.req.param("id");
+  if (owner === me.id) throw new HTTPException(400, { message: "Es tu foto" });
+  // Avisa quien eligió tapar las fotos explícitas: es a quien le tendría que haber llegado tapada
+  if (!c.get("profile")?.hideExplicit) throw new HTTPException(403, { message: "Para avisar, prendé \"Tapar fotos explícitas\" en Configuración" });
+  if (await isBlocked(me.id, owner)) return c.notFound();
+  const [p] = await db.select({ id: photo.id, explicit: photo.explicit, reviewedAt: photo.explicitReviewedAt }).from(photo)
+    .where(and(eq(photo.id, c.req.param("photoId")), eq(photo.userId, owner), eq(photo.isPrivate, false), eq(photo.kind, "photo")));
+  if (!p) return c.notFound();
+  await limit(me.id, "explicitFlag");
+  // Si ya está tapada o moderación ya decidió, no se guarda nada: el aviso no cambiaría nada (datos mínimos)
+  if (p.explicit || p.reviewedAt) return c.json({ ok: true });
+  const [added] = await db.insert(schema.explicitFlag).values({ photoId: p.id, userId: me.id })
+    .onConflictDoNothing().returning({ photoId: schema.explicitFlag.photoId });
+  if (added) {
+    await db.update(photo).set({ explicitFlaggedAt: new Date() })
+      .where(and(eq(photo.id, p.id), isNull(photo.explicitFlaggedAt), isNull(photo.explicitReviewedAt)));
+  }
+  return c.json({ ok: true });
+});
 
 socialRoutes.get("/users/:id", async (c) => {
   const me = c.get("user");
@@ -60,7 +89,7 @@ socialRoutes.get("/users/:id", async (c) => {
   // Lista explícita de campos públicos: nunca la fecha de nacimiento ni la celda de ubicación
   const mine = c.get("profile")!;
   await recordView(me.id, mine.incognito, id);
-  const km = id === me.id ? null : visibleKm(mine, p);
+  const km = id === me.id ? null : visibleKm(mine, currentCell(p));
   // En incógnito no se muestra si estás en línea
   const on = !p.incognito && isOnline(id);
   const [fav] = await db.select().from(schema.favorite)
@@ -87,6 +116,8 @@ socialRoutes.get("/users/:id", async (c) => {
     hivStatus: p.hivStatus,
     lastTested: p.lastTested,
     photos: photos.map((x) => imageUrl(x.key)),
+    // Para avisar que una foto debería estar tapada (ver POST /users/:id/photos/:photoId/explicit-flag)
+    photoIds: photos.map((x) => x.id),
     // Cuáles se ven borrosas, en el mismo orden (si eligió tapar las fotos explícitas; las propias nunca)
     photosBlur: photos.map((x) => blurFor(mine, id, x.explicit)),
     // Para cada foto de `photos`, si está hecha con IA ("generated", "edited" o null)
@@ -116,6 +147,8 @@ socialRoutes.get("/users/:id", async (c) => {
     myToque: id === me.id ? null : await myRecentToque(me.id, id),
     sharedUntil: [...myGrants.values()].find((x) => x)?.toISOString() ?? null,
     distance: km != null ? distanceLabel(km) : null,
+    // Si ahora está en "para ya": hasta cuándo, el texto y las fotos
+    paraYa: (await activeParaYa([id], { own: id === me.id })).get(id) ?? null,
   });
 });
 
@@ -324,6 +357,8 @@ socialRoutes.post("/conversations", async (c) => {
   const [existing] = await db.select({ id: conversation.id }).from(conversation)
     .where(and(eq(conversation.userA, key.userA), eq(conversation.userB, key.userB)));
   if (existing) return c.json({ id: existing.id });
+  // Con una cuenta suspendida la charla que ya había se puede seguir leyendo, pero no se abre una nueva
+  if (isSuspended(p)) throw new HTTPException(404, { message: "Perfil no disponible" });
   await limit(me.id, "newChat");
   await db.insert(conversation).values({ id: newId(), ...key }).onConflictDoNothing();
   const [conv] = await db
@@ -337,11 +372,12 @@ socialRoutes.get("/conversations/:id", async (c) => {
   const me = c.get("user");
   const { conv, otherId } = await myConversation(c.req.param("id"), me.id);
   if (await isBlocked(me.id, otherId)) return c.notFound();
-  const [authors, [settings]] = await Promise.all([
+  const [authors, [settings], unavailable] = await Promise.all([
     authorsFor([otherId], { presence: true }),
     db.select({ muted: conversationSettings.muted }).from(conversationSettings).where(settingsFor(me.id, conv.id)),
+    isUnavailable(otherId),
   ]);
-  return c.json({ id: conv.id, other: authors.get(otherId), muted: settings?.muted ?? false });
+  return c.json({ id: conv.id, other: authors.get(otherId), muted: settings?.muted ?? false, ...(unavailable && { unavailable }) });
 });
 
 socialRoutes.put("/conversations/:id/notifications", async (c) => {
@@ -452,6 +488,8 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
     const [message] = await serializeDms([existing]);
     return c.json({ ...message, ...senderKey(existing, me.id), canOpenLinks: canOpenLinks(existing.createdAt, me.createdAt) });
   }
+  // Va después de buscar el mensaje repetido: si ya se había guardado, el reintento recibe esa confirmación
+  if (await isUnavailable(otherId)) throw new HTTPException(404, { message: "Este perfil no está disponible." });
   const multipart = (c.req.header("content-type") ?? "").includes("multipart/form-data");
   let body: string | null = null;
   let photoKey: string | null = null;
@@ -692,15 +730,17 @@ socialRoutes.post("/reports", async (c) => {
       userId: z.string().optional(),
       groupId: z.string().optional(),
       reason: z.enum(REPORT_REASONS),
-      details: z.string().trim().min(REPORT_DETAILS_MIN).max(REPORT_DETAILS_MAX),
+      details: z.string().trim().max(REPORT_DETAILS_MAX),
       messageId: z.string().optional(),
       messageKind: z.enum(["group", "dm"]).optional(),
     })
     .safeParse(body);
+  const tooShort = (reason: string) => new HTTPException(400, { message: `Contanos qué pasó, con al menos ${reportDetailsMin(reason)} caracteres` });
   if (!r.success) {
     const badReason = r.error.issues.some((issue) => issue.path[0] === "reason");
-    throw new HTTPException(400, { message: badReason ? "Elegí un motivo" : `Contanos qué pasó, con al menos ${REPORT_DETAILS_MIN} caracteres` });
+    throw badReason ? new HTTPException(400, { message: "Elegí un motivo" }) : tooShort(String(body?.reason));
   }
+  if (r.data.details.length < reportDetailsMin(r.data.reason)) throw tooShort(r.data.reason);
   const { userId: maybeUser, groupId, ...rest } = r.data;
 
   if (file !== undefined) {
@@ -776,6 +816,14 @@ socialRoutes.post("/reports", async (c) => {
     // Perfil reportado por algo urgente (por ejemplo, una foto de una persona menor): sus fotos públicas quedan como prueba
     const pics = await db.select({ key: photo.key }).from(photo).where(and(eq(photo.userId, userId), eq(photo.isPrivate, false)));
     evidenceKeys = pics.map((p) => p.key);
+  }
+  if (!rest.messageId) {
+    // Su "para ya" dura media hora: si está activo, lo que se ve queda como prueba del reporte
+    const ready = (await activeParaYa([userId])).get(userId);
+    if (ready && !(await isBlocked(me.id, userId))) {
+      messageBody = ready.text;
+      evidenceKeys = [...evidenceKeys, ...(await paraYaKeys(userId))];
+    }
   }
   const [target] = await db.select({ name: profile.displayName }).from(profile).where(eq(profile.userId, userId));
   let captureKey: string | null = null;

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, openProfile, signIn } from "./fixtures";
+import { createAccount, openProfile, signIn, uniqueName } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -14,7 +14,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(page).toHaveURL(/\/mensajes\/[^/]+$/);
     const privateChat = page.url();
     const created = await page.request.post("/api/groups", {
-      data: { name: "Grupo de prueba del chat" },
+      data: { name: uniqueName("Grupo de prueba del chat") },
       headers: { Origin: baseURL! },
     });
     await expect(created).toBeOK();

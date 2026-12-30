@@ -4,6 +4,7 @@ import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
 import { db, schema } from "./db/index.js";
 import { readOrCreateDevFile } from "./devFile.js";
 import { env } from "./env.js";
+import { isSuspended } from "./suspensionStatus.js";
 
 const { conversationSettings, profile, pushSubscription } = schema;
 
@@ -20,6 +21,17 @@ export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 export async function wantsNotice(userId: string, kind: NotifyKind): Promise<boolean> {
   const [p] = await db.select({ prefs: profile.notifyPrefs }).from(profile).where(eq(profile.userId, userId));
   return p?.prefs?.[kind] !== false;
+}
+
+/**
+ * Si se le puede mandar un aviso. A una cuenta suspendida no: no puede entrar a ver de qué se trata, y sus
+ * suscripciones quedan guardadas para que, si la suspensión vence o se levanta, le vuelvan a llegar sin hacer nada.
+ */
+export async function canNotify(userId: string, kind?: NotifyKind): Promise<boolean> {
+  const [p] = await db.select({ prefs: profile.notifyPrefs, suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil })
+    .from(profile).where(eq(profile.userId, userId));
+  if (isSuspended(p)) return false;
+  return !kind || p?.prefs?.[kind] !== false;
 }
 
 /**
@@ -59,7 +71,7 @@ const MODERATION_LOOK = { icon: "/aviso-moderacion-192.png", badge: "/badge-mode
  */
 export async function pushTo(userId: string, { kind, ...payload }: PushPayload): Promise<number> {
   if (!pushEnabled) return 0;
-  if (kind && !(await wantsNotice(userId, kind))) return 0;
+  if (!(await canNotify(userId, kind))) return 0;
   const subs = await db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId));
   const body = JSON.stringify(kind?.startsWith("moderacion") ? { ...payload, ...MODERATION_LOOK } : payload);
   let sent = 0;

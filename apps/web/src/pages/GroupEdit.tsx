@@ -1,3 +1,4 @@
+import { GROUP_PHOTO_CRITERIA } from "@mortero/shared/groupPhotos";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { api, ApiError, getSocket, type GroupInfo } from "../api";
@@ -6,6 +7,8 @@ import { GroupPhotoSetting } from "../components/GroupPhoto";
 import { BackIcon } from "../components/Icons";
 import { GroupSettings } from "../features/groups/GroupSettings";
 import { useTabData } from "../features/navigation/tabData";
+
+const PHOTO_RULES = [...GROUP_PHOTO_CRITERIA].reverse().map(({ members, days }) => `${members} integrantes y ${days} días`).join(", o ");
 
 export function GroupEdit() {
   const { id = "" } = useParams();
@@ -101,6 +104,16 @@ export function GroupEdit() {
             setGroup((prev) => prev?.id === id ? { ...prev, name, tags } : prev);
             refreshGroups("refresh");
           }} />
+          {(current.photoPilot || current.photoAuto) && (
+            <section className="section" aria-labelledby="group-chat-photos">
+              <h2 id="group-chat-photos" className="section__title">Fotos en el chat</h2>
+              <p className="muted small">
+                {current.photoPilot
+                  ? "Están habilitadas. Podés pausarlas cuando quieras desde el menú del chat."
+                  : `Se habilitan solas cuando el grupo llega a ${PHOTO_RULES}.`}
+              </p>
+            </section>
+          )}
           <section className="section stack">
             {confirmDelete ? (
               <div className="confirm confirm--danger">

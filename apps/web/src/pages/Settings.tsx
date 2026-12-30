@@ -13,6 +13,7 @@ import { getTheme, setTheme } from "../theme";
 import { forgetReplies, hasLearned } from "../features/replies/learnedReplies";
 import { repliesEnabled, setRepliesEnabled } from "../features/replies/replyPreference";
 import { staffNotices } from "../features/moderation/notices";
+import { resetGrid } from "./Nearby";
 
 const NOTICES: { kind: NotifyKind; label: string; hint?: string }[] = [
   { kind: "reportes", label: "Respuestas de Moderación" },
@@ -204,6 +205,7 @@ export function Settings() {
   function updatePrivacy(json: { incognito?: boolean; showDistance?: boolean; showAge?: boolean; hideExplicit?: boolean }) {
     return change(async () => {
       await api("/me/privacy", { method: "PUT", json });
+      resetGrid();
       await reload();
     });
   }
@@ -211,6 +213,7 @@ export function Settings() {
   function clearLocation() {
     return change(async () => {
       await api("/me/location", { method: "DELETE" });
+      resetGrid();
       await reload();
     });
   }
@@ -233,12 +236,13 @@ export function Settings() {
   }
 
   return (
-    <div className={`page ${enter}`} ref={pageRef}>
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Mi perfil"><BackIcon /></button>
         <h1 className="topbar__title">Configuración</h1>
       </header>
 
+      <div className={`page__body ${enter}`}>
       <ThemeSetting />
       <NotificationsSetting prefs={me.profile.notifyPrefs ?? {}} staff={(me.user.access ?? []).length > 0} owner={(me.user.access ?? []).includes("owner")} />
       <RepliesSetting userId={me.user.id} />
@@ -342,6 +346,7 @@ export function Settings() {
           <Link to="/terminos">Términos</Link> · <Link to="/privacidad">Privacidad</Link>.
         </p>
       </section>
+      </div>
     </div>
   );
 }

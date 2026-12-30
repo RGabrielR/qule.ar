@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, signIn, uniqueName } from "./fixtures";
 
 for (const theme of ["oscuro", "penumbra"]) {
   test(`menciones de grupo en ${theme}`, async ({ page, browser, baseURL }) => {
@@ -8,7 +8,7 @@ for (const theme of ["oscuro", "penumbra"]) {
     const member = await createAccount(baseURL!, "Álex Menciones");
     await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
     await signIn(page, owner);
-    const name = "Grupo de menciones";
+    const name = uniqueName("Grupo de menciones");
     const created = await page.request.post("/api/groups", { data: { name }, headers });
     await expect(created).toBeOK();
     const { id } = await created.json();

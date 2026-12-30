@@ -1,9 +1,10 @@
-import { MINOR_REASONS, isMinorReason } from "@mortero/shared/reports";
+import { MINOR_REASONS, URGENT_REASONS, isMinorReason } from "@mortero/shared/reports";
 import { GENERAL_PACE_SECONDS, GENERAL_PACES } from "@mortero/shared/generalPace";
-import { formatSuspensionHours, MAX_SUSPENSION_AMOUNT, SUSPENSION_UNITS, type SuspensionDuration } from "@mortero/shared/suspension";
+import { formatSuspensionHours, isShortSuspension, MAX_SUSPENSION_AMOUNT, SHORT_SUSPENSION_DAYS, SUSPENSION_UNITS, type SuspensionDuration } from "@mortero/shared/suspension";
 import { DM_EVENTS } from "@mortero/shared/realtime";
 // Notificaciones push y panel de moderación.
 import { and, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import sharp from "sharp";
@@ -19,13 +20,14 @@ import { serveRangedMedia } from "../rangedMedia.js";
 import { AUTO_DETAILS_PREFIX, autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, isUrgent, releaseEvidence, REMOVED_GROUP_DAYS } from "../moderation.js";
 import { canVerifyReportPhoto, reportPhotoRoutes, requireVerifiedPhotoAction } from "./reportPhotos.js";
 import { removeGroup } from "./groups.js";
-import { alertKey, dismissableReportsBy, mutedReporterList, mutedReporters, REPORT_SPAM_IGNORED, REPORTS_MUTED, REPORTS_UNMUTED, reportSpamAlerts, resolveAlert, resolveMuted } from "../reportSpam.js";
+import { alertKey, dismissableReportsBy, mutedReporterList, mutedReporters, REPORT_SPAM_IGNORED, reportCounts, REPORTS_MUTED, REPORTS_UNMUTED, reportSpamAlerts, resolveAlert, resolveMuted } from "../reportSpam.js";
 import { AUTO_SUSPENDED, pendingAutoSuspensions } from "../autoSuspend.js";
 import { keepEvidence, purgeSuspendedContent } from "../suspension.js";
 import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatus.js";
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
 import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
 import { dropPolls } from "../polls.js";
+import { deleteAccount } from "../deleteAccount.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
 
@@ -190,6 +192,8 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
       reporterMuted: Boolean(r.reporterId && muted.has(r.reporterId)),
       reason: r.reason,
       details: r.details,
+      // Reporte de una persona (sin mensaje): copia del texto reportado, por ejemplo el de su "para ya"
+      profileText: !r.messageId && !r.groupId ? r.messageBody : null,
       status: r.status,
       resolution: r.resolution,
       createdAt: r.createdAt.toISOString(),
@@ -234,6 +238,41 @@ adminRoutes.get("/admin/reports", requireAccess("reports", "sanctions"), async (
   }
   // Lo más nuevo primero; el panel agrupa, ordena y filtra (y avisa arriba si hay urgentes)
   return c.json(out);
+});
+
+/** Historial paginado de la mesa de escritorio. Solo administración general puede atribuir reportes a una cuenta. */
+adminRoutes.get("/admin/reports/:id/history", requireAccess("reports", "sanctions"), async (c) => {
+  const query = z.object({ direction: z.enum(["received", "sent"]), before: z.string().min(1).max(100).optional() })
+    .safeParse(c.req.query());
+  if (!query.success) throw new HTTPException(400, { message: "Historial inválido" });
+  const { direction, before } = query.data;
+  if (direction === "sent" && !isOwner(c.get("user"))) {
+    throw new HTTPException(403, { message: "No tenés permiso para ver quién reportó" });
+  }
+  const [topic] = await db.select({ target: report.targetUserId, group: report.groupId })
+    .from(report).where(eq(report.id, c.req.param("id")));
+  if (!topic) return c.notFound();
+  const subject = direction === "sent"
+    ? !topic.group && topic.target && eq(report.reporterId, topic.target)
+    : topic.group ? eq(report.groupId, topic.group) : topic.target && eq(report.targetUserId, topic.target);
+  if (!subject) return c.json({ items: [], next: null });
+
+  const cursor = alias(report, "history_cursor");
+  const cursorRow = before && db.select({ createdAt: cursor.createdAt, id: cursor.id })
+    .from(cursor).where(eq(cursor.id, before));
+  const rows = await db.select({
+    id: report.id,
+    reason: report.reason,
+    details: report.details,
+    status: report.status,
+    resolution: report.resolution,
+    createdAt: report.createdAt,
+    targetName: direction === "sent" ? report.targetName : sql<null>`null`,
+  }).from(report).where(and(subject, cursorRow ? sql`(${report.createdAt}, ${report.id}) < (${cursorRow})` : undefined))
+    .orderBy(desc(report.createdAt), desc(report.id)).limit(21);
+  const items = rows.slice(0, 20);
+  c.header("Cache-Control", "no-store");
+  return c.json({ items, next: rows.length > items.length ? items.at(-1)?.id ?? null : null });
 });
 
 // ---------- Fotos reportadas, pixeladas ----------
@@ -573,12 +612,14 @@ adminRoutes.get("/admin/reports/:id/audio-evidence", requireAccess("reports"), a
 
 // Suspensión preventiva: quien tiene solo el permiso Reportes puede suspender ante un reporte abierto por menor de edad,
 // para no dejar la cuenta activa hasta que aparezca alguien con Suspensiones. Después otra persona la confirma o la levanta.
+// Ante cualquier otro reporte abierto, puede hacer una suspensión corta: vence sola y no borra contenido (ver suspendAccount).
 // Se marca en el registro (sin migración): está pendiente si la última de estas acciones sobre la cuenta es la preventiva.
 type StaffUser = Parameters<typeof accessFor>[0] & { id: string };
 const SUSPENDED = "Suspendió una cuenta";
 const PREVENTIVE = "Suspendió una cuenta de forma preventiva (menor de edad)";
 const CONFIRMED = "Confirmó una suspensión preventiva";
 const KEPT_ON_APPEAL = "Mantuvo una suspensión al revisarla";
+const ACCOUNT_DELETED_ON_REQUEST = "Borró una cuenta por pedido de supresión (Ley 25.326)";
 
 /**
  * De estas cuentas suspendidas, cuáles tienen una suspensión que nadie revisó todavía: la preventiva (menor de edad)
@@ -613,12 +654,16 @@ adminRoutes.post("/admin/users/:id/suspend", requireAccess("sanctions", "reports
 async function suspendAccount(admin: StaffUser, target: string, reason: string, duration?: SuspensionDuration | null, photoReportId?: string) {
   if (target === admin.id) throw new HTTPException(400, { message: "No podés suspenderte a vos" });
   const mine = await accessFor(admin);
-  const preventive = !mine.includes("sanctions");
+  // Con el permiso Reportes: sin plazo es la preventiva; con plazo, una suspensión corta
+  const full = mine.includes("sanctions");
+  const preventive = !full && !duration;
+  if (!full && duration && !isShortSuspension(duration)) {
+    throw new HTTPException(403, { message: `Con el permiso Reportes podés suspender hasta ${SHORT_SUSPENSION_DAYS} días. Si hace falta más, dejá el reporte abierto para alguien con el permiso Suspensiones` });
+  }
   if (preventive) {
-    if (duration) throw new HTTPException(403, { message: "La suspensión preventiva queda pendiente de revisión" });
     const [minor] = await db.select({ id: report.id }).from(report)
       .where(and(eq(report.targetUserId, target), eq(report.status, "open"), inArray(report.reason, [...MINOR_REASONS]))).limit(1);
-    if (!minor) throw new HTTPException(403, { message: "Con el permiso Reportes solo podés suspender ante un reporte abierto que involucre a menores" });
+    if (!minor) throw new HTTPException(403, { message: "Con el permiso Reportes, sin plazo solo podés suspender ante un reporte abierto que involucre a menores" });
     // Los reportes por menor de edad cuentan siempre, aunque vengan de cuentas cuyos reportes no cuentan (reportSpam.ts)
   }
   // Con un plazo, la cuenta volvería sola y su reporte quedaría cerrado: ante un posible menor, no.
@@ -629,6 +674,14 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
       throw new HTTPException(400, { message: "Tiene un reporte abierto que involucra a menores: suspendela sin plazo o, si no corresponde, descartá antes ese reporte" });
     }
   }
+  // La corta necesita un reporte abierto que cuente (ver reportSpam.ts) y que no haya mandado la misma persona que modera:
+  // nadie reporta y suspende por su cuenta. Como al suspender se cierran los reportes, para repetirla hace falta uno nuevo.
+  if (!full && duration) {
+    const [other] = await db.select({ id: report.id }).from(report)
+      .where(and(eq(report.targetUserId, target), eq(report.status, "open"), reportCounts,
+        or(isNull(report.reporterId), ne(report.reporterId, admin.id)))).limit(1);
+    if (!other) throw new HTTPException(403, { message: "Con el permiso Reportes solo podés suspender ante un reporte abierto que haya mandado otra persona" });
+  }
   // Que una cuenta de moderación (o una robada) no pueda dejar afuera del panel a quien administra.
   const [t] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, target));
   if (!t) throw new HTTPException(404, { message: "Esa cuenta no existe" });
@@ -637,7 +690,7 @@ async function suspendAccount(admin: StaffUser, target: string, reason: string, 
     throw new HTTPException(403, { message: "Solo la administración general puede suspender a alguien del equipo" });
   }
   if (photoReportId) {
-    if (preventive || !mine.includes("reports") || !mine.includes("photoVerification")) {
+    if (!full || !mine.includes("reports") || !mine.includes("photoVerification")) {
       throw new HTTPException(403, { message: "No tenés permiso para aplicar esta medida" });
     }
     const r = await requireVerifiedPhotoAction(photoReportId, admin.id, target);
@@ -690,6 +743,27 @@ adminRoutes.post("/admin/users/:id/unsuspend", requireAccess("sanctions"), async
     .set({ status: "lifted", response: "Reactivamos tu cuenta.", reviewedBy: admin.id, reviewedAt: new Date() })
     .where(and(eq(appeal.userId, target), eq(appeal.status, "open")));
   await logAction(admin.id, "Reactivó una cuenta", target);
+  return c.json({ ok: true });
+});
+
+/**
+ * Pedido de supresión (Ley 25.326, art. 16): la administración general borra una cuenta con el mismo código que
+ * "Borrar mi cuenta". Antes hay que verificar que el pedido llegó desde el mail de la cuenta. Si tiene reportes
+ * urgentes abiertos, primero se resuelven: puede hacer falta conservar datos (art. 16 inc. 5).
+ */
+adminRoutes.post("/admin/users/:id/delete", requireAccess("owner"), async (c) => {
+  const admin = c.get("user");
+  const target = c.req.param("id");
+  const body = z.object({ confirm: z.literal("borrar") }).safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) throw new HTTPException(400, { message: "Falta confirmar el borrado" });
+  const [t] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, target));
+  if (!t) throw new HTTPException(404, { message: "Esa cuenta no existe" });
+  if (t.id === admin.id || isOwner(t)) throw new HTTPException(403, { message: "No se puede borrar desde acá una cuenta de la administración general" });
+  const [urgent] = await db.select({ id: report.id }).from(report)
+    .where(and(eq(report.targetUserId, target), eq(report.status, "open"), inArray(report.reason, [...URGENT_REASONS]))).limit(1);
+  if (urgent) throw new HTTPException(409, { message: "Tiene reportes urgentes abiertos: resolvelos antes de borrar la cuenta" });
+  await deleteAccount(target);
+  await logAction(admin.id, ACCOUNT_DELETED_ON_REQUEST, target);
   return c.json({ ok: true });
 });
 

@@ -51,9 +51,11 @@ export function useLiveInbox(
     requests.current.clear();
     initialChanges.current.clear();
   }, []);
+  // Cambió a qué chats se tiene acceso (un bloqueo) o se volvió a conectar: se pide la bandeja de nuevo por detrás,
+  // sin vaciarla. Vaciarla mostraba el esqueleto y la lista volvía arriba de todo
   const reset = useCallback(() => {
     cancelRequests();
-    load("clear");
+    load("refresh");
   }, [cancelRequests, load]);
 
   useEffect(() => {
