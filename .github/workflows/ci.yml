@@ -11,6 +11,15 @@ on:
 permissions:
   contents: read
 
+# Un push nuevo a un PR corta la corrida anterior de ese PR. En main y staging corren todas: cada una es su propio grupo.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  # Sin esto, npm ci baja 245 MB para placas NVIDIA (CUDA) que el modelo de fotos no usa, y falla si nuget.org no responde
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -43,9 +52,18 @@ jobs:
         run: docker run --rm --entrypoint node qule-ci --import tsx --test src/group-audio.test.ts
       - name: Videos de los álbumes
         run: docker run --rm --entrypoint node qule-ci --import tsx --test src/video-upload.test.ts
+      - name: El modelo de fotos carga dentro de la imagen
+        run: docker run --rm --entrypoint node qule-ci --import tsx -e "import('./src/explicit/nudenet.ts').then((m) => m.loadNudeNet('models/nudenet-320n.onnx')).then(() => console.log('Modelo OK'))"
 
+  # Repartidas en tres máquinas: es lo que más tarda. Cada una levanta su propio servidor con su base.
   e2e:
+    name: e2e (${{ matrix.parte }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      # Si falla una parte, las otras terminan igual: así se ven todas las fallas juntas
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -54,11 +72,11 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.parte }}/3
         env:
           APP_URL: https://qule-staging.example.test/
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.parte }}
           path: test-results/
