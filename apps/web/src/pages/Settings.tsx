@@ -10,6 +10,8 @@ import { useSectionBack } from "../useSectionBack";
 import { useRememberScroll } from "../features/navigation/viewMemory";
 import { disablePush, enablePush, pushHelp, pushState, testPush, type PushState } from "../push";
 import { getTheme, setTheme } from "../theme";
+import { forgetReplies, hasLearned } from "../features/replies/learnedReplies";
+import { repliesEnabled, setRepliesEnabled } from "../features/replies/replyPreference";
 import { staffNotices } from "../features/moderation/notices";
 import { resetGrid } from "./Nearby";
 
@@ -139,6 +141,36 @@ function ThemeSetting() {
   );
 }
 
+function RepliesSetting({ userId }: { userId: string }) {
+  const [on, setOn] = useState(repliesEnabled);
+  const [learned, setLearned] = useState(() => hasLearned(userId));
+  const [forgotten, setForgotten] = useState(false);
+  function toggle() {
+    setRepliesEnabled(!on);
+    setOn(!on);
+  }
+  function forget() {
+    forgetReplies();
+    setLearned(false);
+    setForgotten(true);
+  }
+  return (
+    <section className="section">
+      <div className="setting">
+        <div>
+          <h2 className="section__title section__title--tight">Respuestas sugeridas</h2>
+          <p className="muted small">En los chats privados te proponemos respuestas cortas. Aprenden de lo que más repetís, quedan solo en tu dispositivo y nunca se mandan solas.</p>
+        </div>
+        <button className={`switch ${on ? "switch--on" : ""}`} role="switch" aria-checked={on} aria-label="Respuestas sugeridas" onClick={toggle}>
+          <span />
+        </button>
+      </div>
+      {learned && <p className="small hint"><button type="button" className="linkbtn" onClick={forget}>Borrar lo que aprendieron</button></p>}
+      <p className="muted small" role="status">{forgotten && "Listo, se borró lo que aprendieron."}</p>
+    </section>
+  );
+}
+
 export function Settings() {
   const { me, reload } = useMe();
   const enter = usePageTransition();
@@ -213,6 +245,7 @@ export function Settings() {
       <div className={`page__body ${enter}`}>
       <ThemeSetting />
       <NotificationsSetting prefs={me.profile.notifyPrefs ?? {}} staff={(me.user.access ?? []).length > 0} owner={(me.user.access ?? []).includes("owner")} />
+      <RepliesSetting userId={me.user.id} />
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <section className="section">
         <h2 className="section__title">Fotos</h2>
