@@ -5,6 +5,13 @@ const READ_BATCH_MS = 250;
 const READ_RETRY_DELAYS_MS = [500, 1_000];
 type ReadBatch = { messageIds: string[]; beforeId?: string };
 
+/** Con la app en segundo plano o el celular bloqueado, nadie está leyendo aunque el chat siga abierto. */
+const isReading = () => document.visibilityState === "visible";
+
+/**
+ * Junta los "leído" de un chat y los manda de a tandas. Lo que llega mientras no se está mirando espera: se marca al
+ * volver, o al abrir el chat de nuevo si se cerró antes.
+ */
 export function batchReadReceipts(conversationId: string) {
   const pendingIds = new Set<string>();
   let beforeId: string | undefined;
@@ -12,6 +19,8 @@ export function batchReadReceipts(conversationId: string) {
   let sending = false;
   let closed = false;
   let deferredBatch: ReadBatch | undefined;
+  const unseenIds = new Set<string>();
+  let unseenBeforeId: string | undefined;
 
   async function sendBatch(batch: ReadBatch) {
     for (const delay of [...READ_RETRY_DELAYS_MS, null]) {
@@ -69,13 +78,32 @@ export function batchReadReceipts(conversationId: string) {
     }
   }
 
+  function onVisibilityChange() {
+    if (!isReading() || (!unseenBeforeId && !unseenIds.size)) return;
+    restoreDeferredBatch();
+    for (const id of unseenIds) pendingIds.add(id);
+    beforeId = unseenBeforeId ?? beforeId;
+    unseenIds.clear();
+    unseenBeforeId = undefined;
+    armTimer();
+  }
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
   return {
     schedule(...messageIds: string[]) {
+      if (!isReading()) {
+        for (const id of messageIds) unseenIds.add(id);
+        return;
+      }
       restoreDeferredBatch();
       for (const id of messageIds) pendingIds.add(id);
       armTimer();
     },
     includeOlderMessages(oldestLoadedId: string) {
+      if (!isReading()) {
+        unseenBeforeId = oldestLoadedId;
+        return;
+      }
       restoreDeferredBatch();
       beforeId = oldestLoadedId;
       armTimer();
@@ -83,6 +111,7 @@ export function batchReadReceipts(conversationId: string) {
     close() {
       if (closed) return;
       closed = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       restoreDeferredBatch();
       flush();
     },
