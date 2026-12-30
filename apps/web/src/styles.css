@@ -447,7 +447,8 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 /* Foto explícita tapada en una fotito (chat, toques, mensajes; ver features/explicit) */
 .avatar--blur { position: relative; overflow: hidden; }
 .avatar--blur img { width: 100%; height: 100%; object-fit: cover; display: block; filter: blur(var(--explicit-blur-avatar)); transform: scale(1.2); }
-.avatar--empty { display: grid; place-items: center; font-weight: 700; color: var(--accent-2); background: var(--accent-soft); }
+/* La inicial de quien no tiene foto va en neutro: el naranja queda para lo que se toca (discusión #517) */
+.avatar--empty { display: grid; place-items: center; font-weight: 700; color: var(--muted); background: var(--surface-2); }
 
 /* Esqueletos (components/Skeleton.tsx): aparecen si la espera pasa de un instante y laten despacio */
 .skeleton-wait { animation: fade-in var(--dur-base) var(--ease-out) var(--dur-fast) backwards; }
@@ -702,7 +703,7 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 @media (prefers-reduced-motion: reduce) { .profile__skeleton { animation: none; } }
 .profile__photo::after { content: ""; position: absolute; inset: auto 0 0; height: 45%; background: linear-gradient(transparent, var(--scrim-strong)); pointer-events: none; }
 .profile__photo > .iconbtn--float { z-index: var(--z-sticky); }
-.profile__nophoto { width: 100%; height: 100%; display: grid; place-items: center; font-family: var(--display); font-size: var(--display-xl); color: var(--accent); background: var(--accent-soft); }
+.profile__nophoto { width: 100%; height: 100%; display: grid; place-items: center; font-family: var(--display); font-size: var(--display-xl); color: var(--muted); background: var(--surface-2); }
 /* El nombre aparece con un fundido cuando llega (al pasar de un perfil a otro no se vuelve a animar) */
 .profile__name { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: var(--z-raised); display: flex; flex-direction: column; pointer-events: none; animation: fade-in var(--dur-base) var(--ease-out) backwards; }
 .profile__name h1 { font-family: var(--display); font-size: var(--title-3xl); font-weight: 800; letter-spacing: -0.02em; min-width: 0; overflow-wrap: anywhere; }
@@ -1017,7 +1018,7 @@ a.gcard:active { background: var(--surface); }
 /* La foto entra con un fundido al cargar (photoAppear) y crece apenas con el mouse encima */
 .tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .tile:hover img { transform: scale(1.03); } }
-.tile__empty { width: 100%; height: 100%; display: grid; place-items: center; font-family: var(--display); font-size: var(--display-md); font-weight: 800; color: var(--accent); background: var(--accent-soft); }
+.tile__empty { width: 100%; height: 100%; display: grid; place-items: center; font-family: var(--display); font-size: var(--display-md); font-weight: 800; color: var(--muted); background: var(--surface-2); }
 .tile::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, var(--scrim-fade)); pointer-events: none; }
 .tile__info { position: absolute; left: 7px; right: 7px; bottom: 6px; z-index: var(--z-raised); display: flex; flex-direction: column; line-height: 1.2; }
 .tile__name { font-weight: 600; font-size: var(--text-sm); display: flex; align-items: center; gap: 5px; min-width: 0; }
