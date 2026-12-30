@@ -6,6 +6,8 @@ const KEY = "mortero:respuestas-aprendidas";
 const MINE = "Todo piola, ¿vos qué onda?";
 
 const row = (page: Page) => page.getByRole("group", { name: "Respuestas sugeridas" });
+/** Vienen apagadas: se prenden como lo hace Configuración. */
+const turnOn = (page: Page) => page.evaluate(() => localStorage.setItem("mortero:respuestas-sugeridas", "si"));
 const saved = (page: Page) => page.evaluate((key) => localStorage.getItem(key), KEY);
 
 /** `other` le escribe a quien está en `page`, que le contesta `reply`. Deja abierta esa charla. */
@@ -38,6 +40,7 @@ test("sugiere lo que repetís y se borra desde Configuración", async ({ page, b
   const ana = await createAccount(baseURL!, "Ana Aprende");
   const tomi = await createAccount(baseURL!, "Tomi Aprende");
   await signIn(page, ana);
+  await turnOn(page);
   const sent: string[] = [];
   page.on("request", (r) => { const body = r.postData(); if (body) sent.push(body); });
   await teach(page, baseURL!);
@@ -57,6 +60,7 @@ test("sugiere lo que repetís y se borra desde Configuración", async ({ page, b
 test("se borra al cerrar sesión y no pasa a otra cuenta", async ({ page, baseURL }) => {
   const ana = await createAccount(baseURL!, "Ana Cierra");
   await signIn(page, ana);
+  await turnOn(page);
   await teach(page, baseURL!);
   const habits = await saved(page);
   await page.goto("/yo/configuracion");
@@ -68,6 +72,7 @@ test("se borra al cerrar sesión y no pasa a otra cuenta", async ({ page, baseUR
   const beto = await createAccount(baseURL!, "Beto Otro");
   const tomi = await createAccount(baseURL!, "Tomi Otro");
   await signIn(page, beto);
+  await turnOn(page);
   await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [KEY, habits]);
   await exchange(page, baseURL!, tomi, "cómo estás?");
   await expect(row(page).getByRole("button").first()).toHaveText("Todo bien, ¿vos qué tal?");
@@ -77,6 +82,7 @@ test("se borra al cerrar sesión y no pasa a otra cuenta", async ({ page, baseUR
 test("se borra al borrar la cuenta", async ({ page, baseURL }) => {
   const ana = await createAccount(baseURL!, "Ana Borra");
   await signIn(page, ana);
+  await turnOn(page);
   await teach(page, baseURL!);
   await page.goto("/yo/configuracion");
   await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
@@ -90,10 +96,11 @@ test("no guarda datos ni aprende con las sugerencias apagadas", async ({ page, b
   const ana = await createAccount(baseURL!, "Ana Cuida");
   const sol = await createAccount(baseURL!, "Sol Cuida");
   await signIn(page, ana);
+  await turnOn(page);
   await exchange(page, baseURL!, sol, "cómo estás?", "Bien, escribime al 1155554444");
   await exchange(page, baseURL!, sol, "qué buscás?", "todo bien");
   expect(await saved(page)).toBeNull();
-  await page.evaluate(() => localStorage.setItem("mortero:respuestas-sugeridas", "no"));
+  await page.evaluate(() => localStorage.removeItem("mortero:respuestas-sugeridas"));
   await exchange(page, baseURL!, sol, "cómo estás?", MINE);
   expect(await saved(page)).toBeNull();
 });

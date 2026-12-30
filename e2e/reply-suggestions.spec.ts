@@ -3,8 +3,16 @@ import { createAccount, openProfile, signIn } from "./fixtures";
 
 type Account = Awaited<ReturnType<typeof createAccount>>;
 
+/** Vienen apagadas: acá se prenden como lo hace Configuración, salvo que ya se haya elegido en la prueba. */
+const turnOn = (page: Page) => page.addInitScript(() => {
+  if (sessionStorage.getItem("prendidas")) return;
+  sessionStorage.setItem("prendidas", "1");
+  localStorage.setItem("mortero:respuestas-sugeridas", "si");
+});
+
 /** Ana abre un chat con Sol; Sol le escribe por el API desde su propia sesión. */
-async function openChat(page: Page, baseURL: string) {
+async function openChat(page: Page, baseURL: string, { on = true } = {}) {
+  if (on) await turnOn(page);
   const ana = await createAccount(baseURL, "Ana Sugerida");
   const sol = await createAccount(baseURL, "Sol Sugerida");
   await signIn(page, ana);
@@ -124,23 +132,25 @@ test("si no hay una buena sugerencia no aparece nada", async ({ page, baseURL })
   }
 });
 
-test("se apaga y se prende en Configuración", async ({ page, baseURL }) => {
-  const { say } = await openChat(page, baseURL!);
+test("vienen apagadas, y se prenden y se apagan en Configuración", async ({ page, baseURL }) => {
+  const { say } = await openChat(page, baseURL!, { on: false });
   const chat = page.url();
   await say("hola");
-  await expect(row(page)).toBeVisible();
+  await expect(page.locator(".bubble", { hasText: "hola" })).toBeVisible();
+  await expect(row(page)).toHaveCount(0);
   await page.goto("/yo/configuracion");
   const toggle = page.getByRole("switch", { name: "Respuestas sugeridas" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await page.goto(chat);
+  await expect(row(page)).toBeVisible();
+  await page.goto("/yo/configuracion");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await page.goto(chat);
   await expect(page.locator(".bubble", { hasText: "hola" })).toBeVisible();
   await expect(row(page)).toHaveCount(0);
-  await page.goto("/yo/configuracion");
-  await toggle.click();
-  await page.goto(chat);
-  await expect(row(page)).toBeVisible();
 });
 
 test.describe("con el dedo", () => {
