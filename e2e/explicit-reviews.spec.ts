@@ -24,7 +24,7 @@ async function openReviews(page: Page, baseURL: string, count: number) {
   await page.route((url) => url.pathname.startsWith("/api/files/prueba-"), (route) => route.fulfill({ body: image, contentType: "image/png" }));
   await page.route((url) => url.pathname === "/api/admin/explicit/calibration", (route) => route.fulfill({ json: {
     decisions: 40, explicit: 20, goal: 150, current: { threshold: 0.5, tappedWrongly: 3, missed: 2 }, suggested: { threshold: 0.5, tappedWrongly: 3, missed: 2 },
-    doubtful: { from: 0.4, decisions: 12, explicit: 9, pending: 333 }, missedLabels: [],
+    doubtful: { from: 0.25, decisions: 12, explicit: 9, pending: 333 }, missedLabels: [],
   } }));
   await page.route((url) => url.pathname === "/api/admin/explicit", async (route) => {
     if (route.request().method() === "GET") {
@@ -127,10 +127,10 @@ for (const theme of ["oscuro", "penumbra"]) {
     await page.getByRole("button", { name: "Dudosas", exact: true }).click();
     await expect(why).toBeVisible();
     await expect(page.locator(".explicit-reviews__grid .profile__cover-media--blur")).toHaveCount(4);
-    await expect(page.getByText("Dudosas (desde 40%): 12 decididas, 9 explícitas. Faltan 333.")).toBeAttached();
+    await expect(page.getByText("Dudosas (desde 25%): 12 decididas, 9 explícitas. Faltan 333.")).toBeAttached();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     await answer(page, 2, "Sí").click();
-    await page.getByText("Dudosas (desde 40%)").scrollIntoViewIfNeeded();
+    await page.getByText("Dudosas (desde 25%)").scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath(`dudosas-${theme}.png`) });
     await page.getByRole("region", { name: "Tanda sin mandar" }).getByRole("button", { name: "Mandar" }).click();
     await expect(page.getByText("Se guardó 1 foto.")).toBeVisible();

@@ -13,9 +13,8 @@ import { EXPLICIT_LABELS } from "./nudenet.js";
  */
 export const CALIBRATION_GOAL = 150;
 
-/** Cuánto por debajo del puntaje mínimo llega el tramo de las "dudosas": las que el modelo casi marca. */
-const DOUBTFUL_BAND = 0.1;
-export const doubtfulFrom = (minScore: number) => Math.max(0, Math.round((minScore - DOUBTFUL_BAND) * 100) / 100);
+/** Desde qué puntaje una foto sin marcar es "dudosa": la mitad del mínimo. Si se baja el mínimo, el tramo se achica con él. */
+export const doubtfulFrom = (minScore: number) => Math.round(minScore * 50) / 100;
 
 export type Decision = { score: number; explicit: boolean; labels: Record<string, number> | null };
 

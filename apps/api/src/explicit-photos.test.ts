@@ -50,10 +50,10 @@ test("calibración: cuántas tapa de más, cuántas se escapan y qué puntaje m�
   // En las que se escaparon, el modelo vio sobre todo "culo cubierto"
   assert.deepEqual(s.missedLabels, [{ label: "BUTTOCKS_COVERED", count: 2 }, { label: "BUTTOCKS_EXPOSED", count: 1 }]);
   assert.deepEqual(s.wronglyLabels, [{ label: "BUTTOCKS_EXPOSED", count: 1 }]);
-  // Dudosas: de 40% (incluido) a 50%. El tramo acompaña al puntaje mínimo
-  assert.deepEqual(s.doubtful, { from: 0.4, decisions: 1, explicit: 1 });
-  assert.deepEqual(summarize(rows, 0.4).doubtful, { from: 0.3, decisions: 1, explicit: 1 });
-  assert.equal(summarize(rows, 0.05).doubtful.from, 0);
+  // Dudosas: de 25% (incluido) a 50%. El tramo acompaña al puntaje mínimo
+  assert.deepEqual(s.doubtful, { from: 0.25, decisions: 2, explicit: 2 });
+  assert.deepEqual(summarize(rows, 0.4).doubtful, { from: 0.2, decisions: 1, explicit: 1 });
+  assert.equal(summarize(rows, 0.25).doubtful.from, 0.13);
 });
 
 test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", async (t) => {
@@ -247,19 +247,19 @@ test("la marca de foto explícita solo tapa la foto a quien eligió no verlas", 
     await upload(mira.cookie, "green"), await upload(mira.cookie, "green")];
   while (await checkNext(testDetector)) { /* revisa todo lo pendiente */ }
   const score = (id: string, explicitScore: number, more = {}) => db.update(schema.photo).set({ explicitScore, ...more }).where(eq(schema.photo.id, id));
-  await score(d1, 0.42);
+  await score(d1, 0.25);
   await score(d2, 0.48);
-  await score(low, 0.39);
+  await score(low, 0.24);
   await score(marked2, 0.5, { explicit: true });
   await score(priv, 0.45, { isPrivate: true });
   const doubtful = async () => ((await (await json(mod.cookie, "/admin/explicit?status=doubtful")).json()) as { id: string }[]).map((p) => p.id);
   const band = async () => ((await (await json(mod.cookie, "/admin/explicit/calibration")).json()) as { doubtful: object }).doubtful;
   assert.equal((await json(tapa.cookie, "/admin/explicit?status=doubtful")).status, 403);
   assert.deepEqual(await doubtful(), [d2, d1]);
-  assert.deepEqual(await band(), { from: 0.4, decisions: 0, explicit: 0, pending: 2 });
+  assert.deepEqual(await band(), { from: 0.25, decisions: 0, explicit: 0, pending: 2 });
   assert.deepEqual(await (await send(mod.cookie, [{ id: d1, explicit: false }, { id: d2, explicit: true }])).json(), { saved: 2, skipped: 0 });
   assert.deepEqual(await doubtful(), []);
-  assert.deepEqual(await band(), { from: 0.4, decisions: 2, explicit: 1, pending: 0 });
+  assert.deepEqual(await band(), { from: 0.25, decisions: 2, explicit: 1, pending: 0 });
   assert.deepEqual((await db.select().from(schema.photo).where(eq(schema.photo.id, d2)))[0].explicit, true);
 
   // La decisión de moderación no la pisa el modelo
