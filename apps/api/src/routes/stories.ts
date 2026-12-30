@@ -12,6 +12,7 @@ import { deleteImageUnlessEvidence } from "../moderation.js";
 import { deleteFileDurably } from "../deletions.js";
 import { activeSuspension } from "../suspensionStatus.js";
 import { limit } from "../ratelimit.js";
+import { contentType } from "../fileType.js";
 import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import {
@@ -64,7 +65,7 @@ storyRoutes.post("/stories", async (c) => {
   const storyAi = await aiOriginOf(bytes, form.ai);
   let key: string;
   try {
-    key = await saveImage(bytes);
+    key = await saveImage(bytes, "jpeg");
   } catch {
     throw new HTTPException(400, { message: "No pudimos leer esa imagen" });
   }
@@ -276,7 +277,7 @@ storyRoutes.get("/stories/:id/photo", async (c) => {
   const [current] = await db.select().from(story).where(eq(story.id, id));
   if (!current || current.key !== row.key || !(await canViewStory(viewer, current))) return c.notFound();
 
-  return c.body(new Uint8Array(body), 200, { "Content-Type": marked ? "image/jpeg" : "image/webp", "Cache-Control": "no-store" });
+  return c.body(new Uint8Array(body), 200, { "Content-Type": marked ? "image/jpeg" : variant ? "image/webp" : contentType(row.key), "Cache-Control": "no-store" });
 });
 
 /** Borra una historia propia. */

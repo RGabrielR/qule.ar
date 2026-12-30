@@ -19,6 +19,7 @@ import { issueChallenge } from "../botCheck.js";
 import { needsEmailVerification } from "../verification.js";
 import { hasAlbumAccess } from "./premium.js";
 import { parseWatermarkKey, type Watermark } from "../albumWatermark.js";
+import { contentType } from "../fileType.js";
 import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { defaultAlbum, MAX_ALBUM_ITEMS, myAlbums, renumberPhotos } from "../albums.js";
@@ -156,7 +157,8 @@ async function sendImage(
     : await read();
   if (!body) return c.notFound();
   return c.body(new Uint8Array(body), 200, {
-    "Content-Type": "image/webp",
+    // Las marcadas y las miniaturas salen siempre en WebP
+    "Content-Type": visibleMark || variant ? "image/webp" : contentType(key),
     "Cache-Control": noStore ? "no-store" : "private, max-age=31536000, immutable",
   });
 }

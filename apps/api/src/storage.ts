@@ -7,7 +7,9 @@ import { promisify } from "node:util";
 import path from "node:path";
 import sharp from "sharp";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
+import { palette } from "./brand.js";
 import { env } from "./env.js";
+import { contentType, IMAGE_KEY } from "./fileType.js";
 import { decryptBlob, decryptRange, encryptBlob, HEADER, isEncryptedBlob, plainSize } from "./fileCrypt.js";
 import { createS3 } from "./s3.js";
 import { clustered } from "./shared.js";
@@ -72,7 +74,7 @@ async function getBlob(key: string): Promise<Buffer | null> {
 }
 
 export async function deleteThumb(key: string) {
-  if (!KEY_RE.test(key)) return;
+  if (!IMAGE_KEY.test(key)) return;
   await deleteBlob(`thumbs/${key}`);
   await deleteBlob(`thumbs/cover-${key}`);
 }
@@ -104,8 +106,11 @@ async function deleteBlobStrict(key: string) {
 export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
 /**
- * Normaliza la imagen: la rota según EXIF, la achica y la pasa a WebP.
+ * Normaliza la imagen: la rota según EXIF, la achica y la pasa a WebP, o a JPEG si se pide.
  * Re-codificar con sharp descarta TODOS los metadatos (incluida la ubicación GPS de la foto).
+ *
+ * El JPEG puede ocupar casi el doble en fotos sin grano, pero abrirlo lleva mucho menos procesador. Conviene en las
+ * historias: se abren para marcarlas en cada vista, y como se borran al día casi no ocupan.
  */
 /**
  * Tope de píxeles de una imagen subida (40 megapíxeles: cualquier cámara de celu entra con margen). Una imagen
@@ -115,19 +120,21 @@ const MAX_INPUT_PIXELS = 40_000_000;
 
 export class InvalidImageError extends Error {}
 
-export async function saveImage(input: ArrayBuffer | Buffer): Promise<string> {
-  const out = await sharp(Buffer.isBuffer(input) ? input : Buffer.from(input), { limitInputPixels: MAX_INPUT_PIXELS })
+export async function saveImage(input: ArrayBuffer | Buffer, format: "webp" | "jpeg" = "webp"): Promise<string> {
+  const image = sharp(Buffer.isBuffer(input) ? input : Buffer.from(input), { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
-    .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 82 })
+    .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true });
+  // El JPEG no guarda transparencia: lo transparente queda con el fondo del visor
+  const out = await (format === "jpeg"
+    ? image.flatten({ background: palette.mediaBg }).jpeg({ quality: 82, mozjpeg: true, progressive: false }) // el progresivo tarda más en abrirse
+    : image.webp({ quality: 82 }))
     .toBuffer()
     .catch((cause) => { throw new InvalidImageError("No pudimos leer esa imagen", { cause }); });
-  const key = `${crypto.randomUUID()}.webp`;
-  await putBlob(key, out, "image/webp");
+  const key = `${crypto.randomUUID()}.${format === "jpeg" ? "jpg" : "webp"}`;
+  await putBlob(key, out, contentType(key));
   return key;
 }
 
-const KEY_RE = /^[0-9a-f-]{36}\.webp$/;
 const REPORT_CAPTURE_RE = /^report-captures\/[0-9a-f-]{36}\.webp$/;
 
 export async function saveReportCapture(input: ArrayBuffer): Promise<string> {
@@ -152,10 +159,10 @@ const GROUP_AUDIO_RE = /^group-audio\/[0-9a-f-]{36}\.m4a$/;
 export const isGroupAudioKey = (key: string) => GROUP_AUDIO_RE.test(key);
 
 export async function readImage(key: string, size?: "thumb" | "cover"): Promise<Buffer | null> {
-  if (!KEY_RE.test(key)) return null;
+  if (!IMAGE_KEY.test(key)) return null;
   try {
     if (!size) return await getBlob(key);
-    // La miniatura se genera la primera vez que se pide y queda guardada
+    // La miniatura se genera la primera vez que se pide y queda guardada. Siempre es WebP, aunque la foto sea JPEG
     const thumbnailKey = size === "cover" ? `thumbs/cover-${key}` : `thumbs/${key}`;
     const saved = await getBlob(thumbnailKey);
     if (saved) return saved;
@@ -183,7 +190,7 @@ export async function deleteStoredFileStrict(key: string) {
     await deleteBlobStrict(key);
     return;
   }
-  if (!KEY_RE.test(key)) return;
+  if (!IMAGE_KEY.test(key)) return;
   await deleteBlobStrict(key);
   await deleteBlobStrict(`thumbs/${key}`);
   await deleteBlobStrict(`thumbs/cover-${key}`);

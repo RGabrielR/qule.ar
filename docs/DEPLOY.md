@@ -280,7 +280,7 @@ Por defecto, las fotos y los videos se guardan en el disco del servidor (volumen
    ```
 3. **Recreá el contenedor** (paso 4). Desde ese momento, lo nuevo va al bucket. Lo viejo se sigue leyendo del disco mientras no esté en el bucket, así que no se corta nada.
 4. **Pasá lo que ya estaba:** `docker exec mortero-app node --import tsx src/storage-migrate.ts`. Se puede correr varias veces: lo que ya está en el bucket se saltea. Las miniaturas no se suben, porque se regeneran solas.
-5. **Cuando confirmes que todo se ve bien,** podés borrar las fotos del disco (`uploads/*.webp` y `uploads/*.mp4` dentro del volumen). El backup de las fotos (sección 6) deja de hacer falta para lo que está en R2. Si querés una copia aparte, activá el versionado o una regla de retención en el bucket.
+5. **Cuando confirmes que todo se ve bien,** podés borrar las fotos del disco (`uploads/*.webp`, `uploads/*.jpg` y `uploads/*.mp4` dentro del volumen). El backup de las fotos (sección 6) deja de hacer falta para lo que está en R2. Si querés una copia aparte, activá el versionado o una regla de retención en el bucket.
 
 Para volver al disco: sacá `STORAGE=s3` y recreá el contenedor. Lo que se subió mientras estaba en R2 queda solo en el bucket, así que antes bajalo con `rclone` o similar.
 

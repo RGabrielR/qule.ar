@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -18,9 +18,15 @@ test("la cola durable reintenta los archivos que no se pudieron borrar", async (
 
   // Si el archivo se puede borrar en el momento, no queda nada anotado.
   const png = await sharp({ create: { width: 20, height: 20, channels: 3, background: "violet" } }).png().toBuffer();
-  const key = await saveImage(png);
-  await deleteFileDurably(key, "prueba");
-  assert.equal(await readImage(key), null);
+  // Las historias se guardan en JPEG: se borran igual, con su miniatura.
+  for (const format of ["webp", "jpeg"] as const) {
+    const key = await saveImage(png, format);
+    assert.ok(await readImage(key, "thumb"));
+    await deleteFileDurably(key, "prueba");
+    assert.equal(await readImage(key), null);
+    const left = await readdir(join(dir, "uploads"), { recursive: true });
+    assert.deepEqual(left.filter((name) => name.includes(key)), []);
+  }
   assert.equal((await db.select().from(schema.fileDeletion)).length, 0);
 
   // Si falla, queda anotado con el error y sin intentos todavía.

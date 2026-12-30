@@ -23,7 +23,7 @@ test("reportar una historia: evidencia, panel y borrado", async (t) => {
   const { socialRoutes } = await import("./routes/social.js");
   const { adminRoutes } = await import("./routes/admin.js");
   const { readImage } = await import("./storage.js");
-  const app = new Hono().route("/", storyRoutes).route("/", socialRoutes).route("/", adminRoutes);
+  const app = new Hono().route("/", storyRoutes).route("/", socialRoutes).route("/", adminRoutes).route("/", (await import("./routes/me.js")).meRoutes);
   const { and, eq } = await import("drizzle-orm");
 
   const DAY = 24 * 3_600_000;
@@ -126,6 +126,13 @@ test("reportar una historia: evidencia, panel y borrado", async (t) => {
   assert.equal(closed.status, "actioned");
   assert.equal(closed.resolution, "Historia borrada");
   assert.ok(await readImage(stored.key));
+  // Moderación puede abrir esa prueba: la foto sale en JPEG, como se guardó, y su miniatura en WebP
+  for (const [query, type] of [["", "image/jpeg"], ["?s=thumb", "image/webp"]]) {
+    const file = await app.request(`/files/${stored.key}${query}`, { headers: { cookie: mod.cookie } });
+    assert.equal(file.status, 200);
+    assert.equal(file.headers.get("content-type"), type);
+  }
+  assert.equal((await app.request(`/files/${stored.key}`, { headers: { cookie: ana.cookie } })).status, 404);
 
   // Ya no aparece en el feed.
   const feed = await app.request("/stories", { headers: { cookie: ana.cookie } });
