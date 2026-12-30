@@ -2,6 +2,7 @@ import { useState } from "react";
 import { inBatches } from "../../inBatches";
 import { api, type ConversationSummary } from "../../api";
 import { ReportDialog } from "../../components/ReportDialog";
+import { dropFromGrid } from "../../pages/Nearby";
 import { useTabData } from "../navigation/tabData";
 import { ConversationActionDialog } from "./ConversationActionDialog";
 
@@ -82,7 +83,11 @@ export function useConversationActions(onExit?: () => void) {
       ? api(`/conversations/${chat.id}`, { method: "DELETE" })
       : api("/blocks", { method: "POST", json: { userId: otherId } });
     const hide = () => hideConversations((c) => action === "remove" ? c.id === chat.id : c.other?.id === otherId);
-    const refresh = () => { if (action === "remove") refreshConversations("refresh"); else refreshAfterBlock(); };
+    const refresh = () => {
+      if (action === "remove") return void refreshConversations("refresh");
+      if (otherId) dropFromGrid(otherId);
+      refreshAfterBlock();
+    };
     setFailed(null);
     if (onExit) {
       await request();

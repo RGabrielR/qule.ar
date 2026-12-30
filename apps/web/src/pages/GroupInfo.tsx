@@ -14,6 +14,7 @@ import { slowModeText } from "../features/groups/groupRules";
 import { useTabData } from "../features/navigation/tabData";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { GroupAvatar } from "../components/GroupAvatar";
+import { isNewYear, useNochebuenaGroup } from "../features/awareness/christmas";
 import { Skeleton, SkeletonRows, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { useInstalledAndroidBack } from "../useSectionBack";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
@@ -23,6 +24,7 @@ export function GroupInfo() {
   const { id = "" } = useParams();
   const { me } = useMe();
   const blurOf = useExplicitBlur();
+  const nochebuenaGroup = useNochebuenaGroup();
   const { refreshGroups, markGroupMuted } = useTabData();
   const nav = useNavigate();
   const location = useLocation();
@@ -160,7 +162,7 @@ export function GroupInfo() {
 
       <div className={`page__body ${enter}`}>
       <section className="section group-head">
-        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" hat={isNewYear() && info.id === nochebuenaGroup} />
         {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
       </section>
 

@@ -9,6 +9,7 @@ import { useMe } from "../App";
 import { useTabData } from "../features/navigation/tabData";
 import { InviteToGroups } from "../components/Invite";
 import { ReportDialog } from "../components/ReportDialog";
+import { ExplicitFlagDialog } from "../features/explicit/ExplicitFlagDialog";
 import { FavoriteNote } from "../features/favorites/FavoriteNote";
 import { ConversationActionDialog } from "../features/messages/ConversationActionDialog";
 import { StaffDialog } from "../components/StaffDialog";
@@ -23,6 +24,7 @@ import { usePageTransition } from "../features/navigation/pageTransition";
 import { useSectionBack } from "../useSectionBack";
 import { ToquePicker } from "../features/profile/ToquePicker";
 import { Skeleton, SkeletonText, SkeletonWait } from "../components/Skeleton";
+import { dropFromGrid } from "./Nearby";
 
 export function ProfilePage() {
   const { id = "" } = useParams();
@@ -44,19 +46,23 @@ function ProfileView({ id }: { id: string }) {
   const [favAddedFor, setFavAddedFor] = useState<string | null>(null);
   const [staffing, setStaffing] = useState(false);
   const { me } = useMe();
-  // "Esta foto debería estar tapada" (ver features/explicit): el aviso de que llegó a moderación
+  // "¿Es explícita?" (ver features/explicit): la foto por la que se está preguntando, y el aviso de que llegó a moderación
+  const [flagging, setFlagging] = useState<{ photoId: string; done: (sent: boolean) => void } | null>(null);
   const [flagNotice, setFlagNotice] = useState("");
-  async function flagPhoto(index: number) {
+  /** Abre la confirmación; se resuelve al cerrarla, con si se mandó el aviso o no. */
+  function askFlag(index: number) {
     const photoId = p?.photoIds[index];
-    if (!p || !photoId) return false;
-    try {
-      await api(`/users/${p.id}/photos/${photoId}/explicit-flag`, { method: "POST" });
-      setFlagNotice("Gracias por avisar. Ya te la tapamos y moderación la va a revisar.");
-      return true;
-    } catch (e) {
-      setFlagNotice((e as Error).message);
-      return false;
-    }
+    if (!photoId) return Promise.resolve(false);
+    return new Promise<boolean>((done) => setFlagging({ photoId, done }));
+  }
+  function closeFlag(sent: boolean) {
+    flagging?.done(sent);
+    setFlagging(null);
+  }
+  async function sendFlag() {
+    await api(`/users/${id}/photos/${flagging!.photoId}/explicit-flag`, { method: "POST" });
+    setFlagNotice("Gracias por avisar. Ya te la tapamos y moderación la va a revisar.");
+    closeFlag(true);
   }
   const isOwner = Boolean(me?.user.access?.includes("owner"));
   const { refreshAfterBlock, setConversationFavorite } = useTabData();
@@ -65,7 +71,7 @@ function ProfileView({ id }: { id: string }) {
   const [viewing, setViewing] = useState<{ items: Media[]; start: number; title: string; ownerName?: string; fromChat?: boolean } | null>(null);
   const [toquePicker, setToquePicker] = useState(false);
   const [toqueMsg, setToqueMsg] = useState("");
-  const swipe = useProfileSwipe(id, viewing == null && !reporting && !staffing);
+  const swipe = useProfileSwipe(id, viewing == null && !reporting && !staffing && !flagging);
   const swipeProps = { ref: swipe.page, ...swipe.handlers };
   const swipeClass = swipe.active ? " profile--swipe" : "";
 
@@ -127,6 +133,7 @@ function ProfileView({ id }: { id: string }) {
 
   async function doBlock() {
     await api("/blocks", { method: "POST", json: { userId: id } });
+    dropFromGrid(id);
     refreshAfterBlock();
     nav(-1);
   }
@@ -151,22 +158,24 @@ function ProfileView({ id }: { id: string }) {
           <div className="row">
             <button className="btn btn--primary btn--grow" onClick={message}>Mandar mensaje</button>
             <button
-              className={`btn btn--icon btn--toque ${p.myToque ? "btn--toque-sent" : ""}`}
+              className={`btn btn--icon btn--labeled btn--toque ${p.myToque ? "btn--toque-sent" : ""}`}
               onClick={() => (p.myToque ? setToqueMsg(`Ya le mandaste un toque (${reactionLabel(p.myToque.kind)}). Vas a poder mandarle otro en unas horas.`) : setToquePicker(!toquePicker))}
               aria-expanded={toquePicker}
               aria-label={p.myToque ? `Ya le mandaste un toque: ${reactionLabel(p.myToque.kind)}` : "Mandar un toque"}
               title="Mandar un toque"
             >
-              {p.myToque ? <ReactionIcon kind={p.myToque.kind} size={24} /> : <img src="/reacciones/toque.svg" alt="" width={24} height={24} />}
+              {p.myToque ? <ReactionIcon kind={p.myToque.kind} size={20} /> : <img src="/reacciones/toque.svg" alt="" width={20} height={20} />}
+              <span aria-hidden>Toque</span>
             </button>
             <button
-              className={`btn btn--icon ${p.favorite ? `btn--fav btn--fav-tab ${favAddedFor === p.id ? "btn--fav-tab-in" : ""}` : ""}`}
+              className={`btn btn--icon btn--labeled ${p.favorite ? `btn--fav btn--fav-tab ${favAddedFor === p.id ? "btn--fav-tab-in" : ""}` : ""}`}
               onClick={toggleFavorite}
               aria-pressed={p.favorite}
               aria-label={p.favorite ? "Sacar de favoritos" : "Agregar a favoritos"}
               title="Favoritos (privado: no se entera)"
             >
               <StarIcon filled={p.favorite} />
+              <span aria-hidden>Favorito</span>
             </button>
           </div>
         )}
@@ -231,6 +240,7 @@ function ProfileView({ id }: { id: string }) {
       {reporting && <ReportDialog userId={p.id} name={p.displayName} onClose={() => setReporting(false)} />}
       {/* La misma hoja de abajo que al bloquear desde Mensajes */}
       {confirmBlock && <ConversationActionDialog action="block" name={p.displayName} onConfirm={doBlock} onClose={() => setConfirmBlock(false)} />}
+      {flagging && <ExplicitFlagDialog name={p.displayName} onConfirm={sendFlag} onClose={() => closeFlag(false)} />}
       {staffing && <StaffDialog userId={p.id} name={p.displayName} onClose={() => setStaffing(false)} />}
     </>
   );
@@ -252,7 +262,7 @@ function ProfileView({ id }: { id: string }) {
         status={p ?? undefined}
         back={<button className="iconbtn iconbtn--float" onClick={goBack} aria-label="Volver"><BackIcon /></button>}
         aside={swipe.active && <ProfileSwitcher swipe={swipe} className="profile-switch--cover" />}
-        onFlag={p && !p.isMe && me?.profile?.hideExplicit ? flagPhoto : undefined}
+        onFlag={p && !p.isMe && me?.profile?.hideExplicit ? askFlag : undefined}
       />
       {content ?? <ProfileSkeleton />}
       </div>

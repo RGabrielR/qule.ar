@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { EyeOffIcon } from "../../components/Icons";
+import { EyeOffIcon, FlagIcon } from "../../components/Icons";
 
 /**
  * Fotos explícitas tapadas (discusión #255). Un modelo que corre en nuestro servidor marca las fotos con genitales
@@ -19,18 +18,14 @@ export function ExplicitVeil({ onReveal }: { onReveal: () => void }) {
 }
 
 /**
- * Sobre una foto de perfil ajeno sin tapar, para quien tiene tapadas las fotos explícitas: "esta debería estar
- * tapada". Va a moderación (Fotos tapadas → Avisos) y sirve para calibrar el modelo.
+ * Sobre una foto de perfil ajeno sin tapar, para quien tiene tapadas las fotos explícitas: avisar que esta lo es.
+ * Va con texto porque el ojo tachado solo se leía como "ocultar", y abre una confirmación (ExplicitFlagDialog).
+ * El aviso va a moderación (Fotos tapadas → Avisos) y sirve para calibrar el modelo.
  */
-export function ExplicitFlagButton({ onFlag }: { onFlag: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
+export function ExplicitFlagButton({ onFlag }: { onFlag: () => void }) {
   return (
-    <button
-      type="button" className="iconbtn iconbtn--float profile__flag" disabled={busy}
-      aria-label="Avisar que esta foto debería estar tapada" title="Debería estar tapada"
-      onClick={async () => { setBusy(true); try { await onFlag(); } finally { setBusy(false); } }}
-    >
-      <EyeOffIcon />
+    <button type="button" className="profile__flag" aria-haspopup="dialog" onClick={onFlag}>
+      <FlagIcon /> ¿Es explícita?
     </button>
   );
 }

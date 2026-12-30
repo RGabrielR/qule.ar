@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { loadedCount, useRememberScroll } from "../features/navigation/viewMemory";
 import { api, getSocket, ROLE_LABEL, upload, type GroupListing, type MyGroup } from "../api";
 import { GroupAvatar } from "../components/GroupAvatar";
+import { isNewYear, useNochebuenaGroup } from "../features/awareness/christmas";
 import { PhotoPicker, type PreparedGroupPhoto } from "../components/GroupPhoto";
 import { GROUP_EVENTS, useTabData } from "../features/navigation/tabData";
 import { usePullToRefresh } from "../features/navigation/pullToRefresh";
@@ -23,6 +24,7 @@ import { inBatches } from "../inBatches";
 import { LeaveGroupDialog } from "../features/groups/LeaveGroupDialog";
 import { setGroupMuted } from "../features/groups/groupNotifications";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
+import { backdropClick } from "../components/backdropClick";
 
 /** Tiene que coincidir con EXPLORE_PAGE en apps/api/src/routes/groups.ts */
 const GROUPS_PAGE = 60;
@@ -35,6 +37,8 @@ export function Groups() {
   // Dentro de Mis grupos: los grupos (como los chats, el del mensaje más nuevo arriba) o lo que espera respuesta
   const mineView = ver === "solicitudes" ? "pending" : "groups";
   const { groups: mine, invites, refreshGroups, markGroupMuted } = useTabData();
+  const nochebuenaGroup = useNochebuenaGroup();
+  const hatted = isNewYear() ? nochebuenaGroup : null;
   const pending = pendingTotal(mine, invites);
   const [all, setAll] = useState<GroupListing[] | null>(null);
   const [resultKey, setResultKey] = useState<string | null>(null);
@@ -192,7 +196,7 @@ export function Groups() {
               <GroupRow key={g.id} group={g} className={className} style={style} positionMenu={positionMenu}
                 selecting={selecting} selected={selecting && !!selected?.has(g.id)} onSelect={() => toggle(g.id)}
                 onAction={(action) => action === "leave" ? setLeaving(g) : void setMuted([g], !g.muted)}>
-                <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear />
+                <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear hat={g.id === hatted} />
                 <div className="gcard__text">
                   <div className="gcard__top">
                     <b>{g.name}</b>
@@ -216,7 +220,7 @@ export function Groups() {
           })}
           {mine.length <= 1 && (
             <li className="empty empty--inline">
-              <p className="muted">Todavía estás solo en el general. Mirá <button className="linkbtn" onClick={() => setParams({ ver: "todos" })}>todos los grupos</button> o creá uno.</p>
+              <p className="muted">Por ahora solo estás en el general. Mirá <button className="linkbtn" onClick={() => setParams({ ver: "todos" })}>todos los grupos</button> o creá uno.</p>
             </li>
           )}
         </ul>
@@ -243,7 +247,7 @@ export function Groups() {
                 const { className, style } = arriveAll(g.id);
                 return (
                 <li key={g.id} className={`gcard gcard--static ${className}`} style={style}>
-                  <GroupAvatar name={g.name} photo={g.photo} appear />
+                  <GroupAvatar name={g.name} photo={g.photo} appear hat={g.id === hatted} />
                   <div className="gcard__text">
                     <Link className="gcard__details" to={`/grupos/${g.id}${g.role ? "/info" : ""}`}>
                       <b>{g.name}</b>
@@ -277,7 +281,7 @@ export function Groups() {
           setTagFilterOpen(false);
         }} />
       )}
-      {leaving && <LeaveGroupDialog name={leaving.name} owner={leaving.role === "owner"} open={leaving.openToAll} onClose={() => setLeaving(null)}
+      {leaving && <LeaveGroupDialog name={leaving.name} owner={leaving.role === "owner"} comeback={leaving.openToAll ? "Es un grupo abierto: podés volver cuando quieras." : undefined} onClose={() => setLeaving(null)}
         onConfirm={async () => {
           await api(`/groups/${leaving.id}/leave`, { method: "POST" });
           // "refresh": la lista sigue a la vista mientras llega la nueva, sin el grupo
@@ -327,7 +331,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="sheet-backdrop" onClick={close}>
+    <div className="sheet-backdrop" {...backdropClick(close)}>
       <form className="sheet sheet--tall" role="dialog" aria-modal aria-labelledby="create-title" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <DialogFocus onClose={close} />
         <div className="sheet__head">

@@ -27,11 +27,13 @@ async function addPhotos(baseURL: string, account: Account, colors: string[], ai
 }
 
 const tile = (page: Page, account: Account) => page.getByRole("link", { name: new RegExp(`^${account.name}(?:,|$)`) });
-/** El cartel de avisos queda fijo abajo y, con mucha gente en la grilla, puede tapar la foto que se quiere tocar. */
-async function closeNotifyBanner(page: Page) {
-  const banner = page.getByRole("region", { name: "Activar avisos" });
-  if (await banner.isVisible()) await banner.getByRole("button", { name: "Ahora no" }).click();
-  await expect(banner).toHaveCount(0);
+/**
+ * El cartel de avisos queda fijo abajo y, con mucha gente en la grilla, puede tapar la foto que se quiere tocar.
+ * Aparece un momento después de cargar, así que mirar si está y cerrarlo fallaba si llegaba justo después: se entra
+ * como quien ya eligió «Ahora no». Va antes de signIn.
+ */
+async function hideNotifyBanner(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("mortero:avisos-oculto", String(Date.now())));
 }
 
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -45,6 +47,8 @@ for (const theme of ["oscuro", "penumbra"]) {
     await addPhotos(baseURL!, author, ["red", "orange"]);
     await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
 
+    await hideNotifyBanner(page);
+
     // Cuenta nueva: la opción viene prendida. En la grilla, la foto del autor se ve borrosa.
     await signIn(page, viewer);
     const cell = tile(page, author);
@@ -55,7 +59,6 @@ for (const theme of ["oscuro", "penumbra"]) {
     expect(await noSideScroll(page)).toBe(375);
 
     // En el perfil sigue tapada, con "Ver foto". La segunda (naranja) no está tapada.
-    await closeNotifyBanner(page);
     await cell.click();
     await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
     const cover = page.locator(".profile__photo");
@@ -123,21 +126,44 @@ test("quien tapa las fotos explícitas puede avisar de una que se escapó (375 p
   const author = await createAccount(baseURL!, "Autor Escapada");
   const viewer = await createAccount(baseURL!, "Mira Avisa");
   await addPhotos(baseURL!, author, ["orange"]);
+  await hideNotifyBanner(page);
   await signIn(page, viewer);
-  await closeNotifyBanner(page);
   await tile(page, author).click();
   await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
   const cover = page.locator(".profile__photo");
   await expect(cover.locator(".profile__cover-media--blur")).toHaveCount(0);
 
   await page.screenshot({ path: test.info().outputPath("antes-del-aviso.png") });
+  // Tocar el botón no manda nada: primero pregunta, y se puede cancelar
+  let posts = 0;
+  page.on("request", (r) => { if (r.url().includes("/explicit-flag")) posts++; });
+  const flag = cover.getByRole("button", { name: "¿Es explícita?" });
+  const dialog = page.getByRole("dialog", { name: "¿Esta foto es explícita?" });
+  await flag.click();
+  await expect(dialog).toBeVisible();
+  expect(await noSideScroll(page)).toBe(375);
+  await page.screenshot({ path: test.info().outputPath("confirmar-aviso.png"), animations: "disabled" });
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cover.locator(".profile__cover-media--blur")).toHaveCount(0);
+  await expect(flag).toBeFocused();
+
+  // Si falla, lo dice en la misma hoja y la foto sigue como estaba
+  await page.route("**/explicit-flag", (r) => r.fulfill({ status: 500, json: { error: "Falló" } }), { times: 1 });
+  await flag.click();
+  await dialog.getByRole("button", { name: "Sí, es explícita" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(cover.locator(".profile__cover-media--blur")).toHaveCount(0);
+  expect(posts).toBe(1);
+
   const sent = page.waitForResponse((r) => r.url().includes("/explicit-flag") && r.request().method() === "POST");
-  await cover.getByRole("button", { name: "Avisar que esta foto debería estar tapada" }).click();
+  await dialog.getByRole("button", { name: "Sí, es explícita" }).click();
   expect((await sent).ok()).toBe(true);
   // Se le tapa en el momento y el botón ya no está
   await expect(cover.locator(".profile__cover-media--blur")).toHaveCount(1);
   await expect(cover.getByRole("button", { name: "Ver foto" })).toBeVisible();
-  await expect(cover.getByRole("button", { name: "Avisar que esta foto debería estar tapada" })).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(flag).toHaveCount(0);
   const notice = page.getByRole("status").filter({ hasText: "Gracias por avisar" });
   await expect(notice).toBeVisible();
   await expect.poll(() => notice.evaluate((n) => getComputedStyle(n).opacity)).toBe("1");
@@ -151,25 +177,27 @@ for (const theme of ["oscuro", "penumbra"]) {
     const viewer = await createAccount(baseURL!, "Mira Con IA");
     await addPhotos(baseURL!, author, ["orange", "orange"], "generated");
     await page.addInitScript((value) => localStorage.setItem("mortero:tema", value), theme);
+    await hideNotifyBanner(page);
     await signIn(page, viewer);
-    await closeNotifyBanner(page);
     await tile(page, author).click();
     await expect(page.getByRole("heading", { name: author.name, exact: true })).toBeVisible();
     const cover = page.locator(".profile__photo");
     const chip = cover.locator(".ai-chip--cover");
-    const flag = cover.getByRole("button", { name: "Avisar que esta foto debería estar tapada" });
+    const flag = cover.getByRole("button", { name: "¿Es explícita?" });
     const back = cover.getByRole("button", { name: "Volver" });
     await expect(chip).toBeVisible();
     await expect(flag).toBeVisible();
     const [chipBox, flagBox, backBox] = [await chip.boundingBox(), await flag.boundingBox(), await back.boundingBox()];
-    // Uno al lado del otro: la flecha, el aviso y el botón, sin encimarse
-    expect(chipBox!.x + chipBox!.width).toBeLessThanOrEqual(flagBox!.x);
-    expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(chipBox!.x);
+    // El botón a la derecha de la flecha y el aviso debajo del botón, sin encimarse
+    expect(flagBox!.y + flagBox!.height).toBeLessThanOrEqual(chipBox!.y);
+    expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(flagBox!.x);
     expect(await noSideScroll(page)).toBe(375);
     await page.screenshot({ path: test.info().outputPath(`con-ia-${theme}.png`), animations: "disabled" });
 
     // Al tapar la foto se va el botón y el aviso vuelve al borde
     await flag.click();
+    await page.screenshot({ path: test.info().outputPath(`confirmar-${theme}.png`), animations: "disabled" });
+    await page.getByRole("dialog").getByRole("button", { name: "Sí, es explícita" }).click();
     await expect(cover.getByRole("button", { name: "Ver foto" })).toBeVisible();
     await expect(flag).toHaveCount(0);
     const [alone, photo] = [await chip.boundingBox(), await cover.boundingBox()];

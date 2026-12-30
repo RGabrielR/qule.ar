@@ -89,3 +89,18 @@ test("con la distancia escondida, la barrita lleva a Configuración", async ({ p
   await expect(sheet.getByText(/mostrá la tuya en/)).toBeVisible();
   await expect(sheet.getByRole("link", { name: "Configuración" })).toHaveAttribute("href", "/yo/configuracion");
 });
+
+test("el aviso de ubicación vieja se va cuando la app la actualiza sola, aunque sigas en la misma zona", async ({ page, baseURL }) => {
+  const me = await createAccount(baseURL!, "Dora Quieta");
+  await place(baseURL!, me, -34.6189, -58.4422);
+  // El servidor dice que mi ubicación quedó vieja, y el navegador no la puede actualizar sin preguntar
+  await page.route("**/api/nearby?*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), staleLocation: true } });
+  });
+  await signIn(page, me);
+  const notice = page.getByText("Tu ubicación no se actualiza hace más de 12 horas.");
+  await expect(notice).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("mortero:ubicacion", { detail: { reorders: false } })));
+  await expect(notice).toBeHidden();
+});
