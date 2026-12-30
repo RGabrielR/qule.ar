@@ -87,6 +87,8 @@ let lastPosition: NearbyPosition | undefined;
 // y se revalida por detrás: solo las personas nuevas entran animadas (como en las apps nativas).
 type GridCache = { userId: string; query: string; people: NearbyPerson[]; nextOffset: number | null };
 let gridCache: GridCache | null = null;
+// Si la grilla que se ve tenía arriba el cartel para compartir la ubicación: al volver sigue ahí, y no se corre nada
+let gridLoc: Exclude<LocState, "asking"> = "ok";
 // Cuándo se pidió la grilla al servidor por última vez. Si volvés antes de este tiempo (de un perfil o de otra
 // pestaña), no se vuelve a pedir: casi siempre sería la misma, y reacomodarla se ve como una recarga.
 let gridFetchedAt = 0;
@@ -151,7 +153,11 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const [refreshes, setRefreshes] = useState(0);
   const [nextOffset, setNextOffset] = useState<number | null>(cached?.nextOffset ?? null);
   const [status, setStatus] = useState<Status>(cached ? "ready" : "loading");
-  const [loc, setLoc] = useState<LocState>("ok");
+  const [loc, setLoc] = useState<LocState>(() => {
+    if (!cached) return "ok";
+    return cached === gridCache ? gridLoc : me?.profile?.hasLocation ? "ok" : "none";
+  });
+  useEffect(() => { gridLoc = loc === "asking" ? "none" : loc; }, [loc]);
   const [updating, setUpdating] = useState<"idle" | "busy" | "done">("idle");
   const [refreshDistance, setRefreshDistance] = useState(0);
   const [refreshError, setRefreshError] = useState(false);
