@@ -72,10 +72,21 @@ export function useLiveGroups(
       if (!list || !g || g.mentions.includes(messageId)) return;
       update(list.map((x) => (x.id === groupId ? { ...x, mentions: [...x.mentions, messageId] } : x)));
     };
+    // Un grupo cerrado se abrió: es una novedad para todo el grupo, salvo para quien lo cambió (solo puede el dueño)
+    const onOpen = ({ groupId, openToAll, openedAt }: { groupId: string; openToAll: boolean; openedAt: string | null }) => {
+      invalidatePendingLoad();
+      const list = currentData.current;
+      const g = list?.find((x) => x.id === groupId);
+      if (!list || !g) return;
+      const news = openedAt && openedAt > (g.lastMessageAt ?? "") ? { lastMessageAt: openedAt, unread: g.unread || g.role !== "owner" } : {};
+      update(sortGroups(list.map((x) => (x.id === groupId ? { ...x, openToAll, openedAt, ...news } : x))));
+    };
     socket.on("group:message", onMessage);
+    socket.on("group:open", onOpen);
     socket.on("group:mention", onMention);
     return () => {
       socket.off("group:message", onMessage);
+      socket.off("group:open", onOpen);
       socket.off("group:mention", onMention);
     };
   }, [currentData, invalidatePendingLoad, update, userId]);

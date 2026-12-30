@@ -1,6 +1,6 @@
 import { isMinorReason } from "@mortero/shared/reports";
 import { activeSuspension } from "./suspensionStatus.js";
-import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { env } from "./env.js";
 import { deleteImageUnlessEvidence, isUrgent, REPORT_REASONS } from "./moderation.js";
@@ -58,7 +58,9 @@ export async function canOpenGroupAttachment(kind: GroupAttachment, groupId: str
     .innerJoin(group, and(eq(group.id, m.groupId), isNull(group.removedAt), eq(group.isGeneral, false)))
     .innerJoin(groupMember, and(eq(groupMember.groupId, group.id), eq(groupMember.userId, viewer)))
     .innerJoin(profile, and(eq(profile.userId, m.userId), sql`not ${activeSuspension()}`))
-    .where(and(eq(m.groupId, groupId), eq(m.id, messageId), eq(m.status, "published"), isNull(hidden), isNotNull(key)));
+    .where(and(eq(m.groupId, groupId), eq(m.id, messageId), eq(m.status, "published"), isNull(hidden), isNotNull(key),
+      // Entró directo a un grupo que antes era cerrado: no ve lo de antes (ver groupHistory.ts)
+      or(isNull(groupMember.historyFrom), gte(m.scheduledAt, groupMember.historyFrom))));
   if (!row?.key || (kind === "photo" && !groupPhotoPilot(row.group))) return null;
   const [blocked] = await db.select({ id: block.blockerId }).from(block).where(
     and(inArray(block.blockerId, [row.author, viewer]), inArray(block.blockedId, [row.author, viewer])),

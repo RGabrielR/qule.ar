@@ -309,6 +309,11 @@ export const group = pgTable("group", {
   audioUploadsPaused: boolean("audio_uploads_paused").notNull().default(false),
   // Quien administra "Nadie brinda solo" cortó el ingreso directo: se vuelve a entrar con solicitud (ver openEntry.ts)
   directEntryPaused: boolean("direct_entry_paused").notNull().default(false),
+  // Grupo abierto: lo elige el dueño al crearlo o editarlo y se entra sin que nadie acepte (ver openEntry.ts)
+  openToAll: boolean("open_to_all").notNull().default(false),
+  // La última vez que pasó de cerrado a abierto: quien entra directo ve los mensajes desde ahí (ver groupHistory.ts).
+  // null = nunca se abrió, o nació abierto.
+  openedAt: timestamp("opened_at", { withTimezone: true }),
   // Si la foto del grupo está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
@@ -329,6 +334,8 @@ export const groupMember = pgTable("group_member", {
   // Silenciado: no llegan avisos de mensajes nuevos (las respuestas a tus mensajes sí)
   muted: boolean("muted").notNull().default(false),
   joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  // Desde cuándo ve los mensajes. null = ve todo (ver groupHistory.ts)
+  historyFrom: timestamp("history_from", { withTimezone: true }),
   // Hasta cuándo leyó el grupo: si group.last_message_at es posterior, el grupo tiene mensajes sin leer
   lastReadAt: timestamp("last_read_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_member_user_idx").on(t.userId)]);
