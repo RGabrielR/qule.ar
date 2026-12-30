@@ -1358,6 +1358,11 @@ for (const theme of ["oscuro", "penumbra"]) {
         .map((person) => ({ ...person, stories: person.stories.map((story) => ({ ...story, ...(checking && { checking }) })) }));
       await route.fulfill({ json: { people: own, nextCursor: null } });
     });
+    await page.route("**/api/stories/mine", async (route) => {
+      const response = await route.fetch();
+      const { stories } = await response.json() as { stories: object[] };
+      await route.fulfill({ json: { stories: stories.map((story) => ({ ...story, ...(checking && { checking }) })) } });
+    });
     await page.goto("/historias");
     const meta = page.locator(".story-pager__meta");
     await expect(meta).toHaveText("Revisando la foto · 1 de 1");
@@ -1369,3 +1374,34 @@ for (const theme of ["oscuro", "penumbra"]) {
     await deleteAllStories(baseURL!, account);
   });
 }
+
+test("si la revisión tarda, pregunta cada vez menos y solo por las propias", async ({ page, baseURL }) => {
+  const account = await createAccount(baseURL!, "Historia que Espera");
+  await publish(baseURL!, page, account, ["#4f7cac"]);
+  const { people } = await page.evaluate(() => fetch("/api/stories").then((r) => r.json())) as { people: { mine?: true; stories: object[] }[] };
+  const own = people.filter((person) => person.mine)
+    .map((person) => ({ ...person, stories: person.stories.map((story) => ({ ...story, checking: true })) }));
+  let feeds = 0;
+  let asked = 0;
+  await page.route((url) => url.pathname === "/api/stories", (route) => {
+    feeds += 1;
+    return route.fulfill({ json: { people: own, nextCursor: null } });
+  });
+  await page.route("**/api/stories/mine", (route) => {
+    asked += 1;
+    return route.fulfill({ json: { stories: own[0]!.stories } });
+  });
+  await page.clock.install();
+  await page.goto("/historias");
+  await expect(page.locator(".story-pager__meta")).toHaveText("Revisando la foto · 1 de 1");
+  const opened = feeds;
+  // Unos tres minutos, de a 5 segundos. Preguntando siempre cada 4 serían unas 36 veces
+  for (let i = 0; i < 36; i += 1) {
+    await page.clock.fastForward(5_000);
+    await page.waitForTimeout(30);
+  }
+  expect(asked).toBeGreaterThanOrEqual(4);
+  expect(asked).toBeLessThanOrEqual(10);
+  expect(feeds, "el feed entero no se vuelve a pedir").toBe(opened);
+  await deleteAllStories(baseURL!, account);
+});

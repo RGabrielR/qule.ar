@@ -16,7 +16,7 @@ import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import {
   canViewStory, checkedStories, hiddenStoryAuthors, MAX_ACTIVE_STORIES, nearestFirst, STORY_AUTHOR_CANDIDATES,
-  STORY_AUTHOR_PAGE_SIZE, STORY_TTL_MS, storyIsChecked, storyIsGone, storyOut, type Story, type StoryPerson,
+  STORY_AUTHOR_PAGE_SIZE, STORY_TTL_MS, storyIsChecked, storyIsGone, storyOut, type Story, type StoryOut, type StoryPerson,
 } from "../stories.js";
 
 const { story, storyReaction, profile } = schema;
@@ -148,6 +148,22 @@ async function reactionsBy(userId: string, ids: string[]) {
   return new Map(rows.map((r) => [r.storyId, r.kind]));
 }
 
+/** Las historias vigentes de quien pregunta, también las que el modelo todavía no revisó. */
+const ownStories = (me: string, now: Date) => db.select().from(story)
+  .where(and(eq(story.authorId, me), gt(story.expiresAt, now), isNull(story.hiddenAt)))
+  .orderBy(asc(story.createdAt), asc(story.id));
+
+const ownStoryOut = (row: Story): StoryOut => ({ ...storyOut(row), ...(!storyIsChecked(row) && { checking: true as const }) });
+
+/**
+ * Solo las propias, sin contar reacciones. La web la repite mientras espera que se revise una foto (ver
+ * useOwnStoryCheck.ts), así que tiene que ser liviana: pedir el feed entero cada vez cargaba la base si el modelo se caía.
+ */
+storyRoutes.get("/stories/mine", async (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json({ stories: (await ownStories(c.get("user").id, new Date())).map(ownStoryOut) });
+});
+
 /** El feed de historias vigentes, agrupado por persona. Las propias van primero, y después las de gente más cercana. */
 storyRoutes.get("/stories", async (c) => {
   const me = c.get("user");
@@ -165,9 +181,7 @@ storyRoutes.get("/stories", async (c) => {
     : [];
   const latest = sql`max(${story.createdAt})`;
   const [ownRows, hidden, candidates] = await Promise.all([
-    db.select().from(story)
-      .where(and(eq(story.authorId, me.id), gt(story.expiresAt, now), isNull(story.hiddenAt)))
-      .orderBy(asc(story.createdAt), asc(story.id)),
+    ownStories(me.id, now),
     hiddenStoryAuthors(me.id),
     // Una fila por autora. La fecha va como texto con microsegundos: un Date los pierde.
     db.select({
@@ -222,7 +236,7 @@ storyRoutes.get("/stories", async (c) => {
   const own = ownRows.length ? authors.get(me.id) : undefined;
   if (own) {
     const stories = ownRows.filter((row) => !storyIsGone(row, now.getTime()))
-      .map((row) => ({ ...storyOut(row), reactions: counts.get(row.id) ?? 0, ...(!storyIsChecked(row) && { checking: true as const }) }));
+      .map((row) => ({ ...ownStoryOut(row), reactions: counts.get(row.id) ?? 0 }));
     if (stories.length) people.push({ ...own, mine: true, stories });
   }
   for (const id of ids) {

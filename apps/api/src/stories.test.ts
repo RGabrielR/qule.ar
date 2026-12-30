@@ -62,13 +62,22 @@ test("historias: feed, permisos, vencimiento, cupo y borrado", async (t) => {
     return res.json() as Promise<{ people: { id: string; mine?: boolean; stories: { id: string; explicit?: true; checking?: true }[] }[]; nextCursor: string | null }>;
   }
 
+  const mine = async (who: string) => {
+    const res = await app.request("/api/stories/mine", { headers: { cookie: who } });
+    assert.equal(res.status, 200);
+    return ((await res.json()) as { stories: { id: string; checking?: true }[] }).stories.map((s) => [s.id, s.checking]);
+  };
+
   // ---- Sin sesión no se ve nada ----
   assert.equal((await app.request("/api/stories")).status, 401);
+  assert.equal((await app.request("/api/stories/mine")).status, 401);
 
   // ---- Hasta que el modelo la revisa, la ve solo quien la publicó ----
   const waiting = (await (await post(ana.cookie)).json()).story as { id: string; url: string; thumb: string };
   assert.equal((await feed(ana.cookie)).people[0]?.stories[0]?.checking, true);
   assert.equal((await app.request(waiting.url, { headers: { cookie: ana.cookie } })).status, 200);
+  assert.deepEqual(await mine(ana.cookie), [[waiting.id, true]]);
+  assert.deepEqual(await mine(beto.cookie), [], "las de otra persona no vienen");
   assert.deepEqual((await feed(beto.cookie)).people, []);
   assert.equal((await app.request(waiting.url, { headers: { cookie: beto.cookie } })).status, 404);
   assert.equal((await app.request(waiting.thumb, { headers: { cookie: beto.cookie } })).status, 404);
@@ -86,6 +95,7 @@ test("historias: feed, permisos, vencimiento, cupo y borrado", async (t) => {
   quiet.mock.restore();
   assert.deepEqual((await feed(beto.cookie)).people[0]?.stories.map((s) => [s.id, s.explicit]), [[waiting.id, undefined], [other.id, true]]);
   assert.equal((await feed(ana.cookie)).people[0]?.stories.some((s) => s.checking), false);
+  assert.deepEqual(await mine(ana.cookie), [[waiting.id, undefined], [other.id, undefined]]);
   for (const { id } of [waiting, other]) await app.request(`/api/stories/${id}`, { method: "DELETE", headers: { cookie: ana.cookie } });
 
   // ---- Publicar, ver lo propio primero y agrupar por persona ----
