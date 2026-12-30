@@ -76,6 +76,17 @@ function version(): Plugin {
 // En desarrollo, Vite hace de proxy al API para que todo quede en el mismo origen (cookies de sesión).
 export default defineConfig({
   plugins: [react(), brand(), version()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // React, las rutas y la conexión en vivo casi nunca cambian: en un archivo propio, quien ya los tiene no los
+        // vuelve a bajar en cada actualización
+        codeSplitting: {
+          groups: [{ name: "base", test: /node_modules[\\/](react|react-dom|scheduler|react-router|socket\.io-[a-z]+|engine\.io-[a-z]+|@socket\.io)[\\/]/ }],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

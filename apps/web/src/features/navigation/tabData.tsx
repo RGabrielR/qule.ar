@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useLocation } from "react-router";
 import { api, ApiError, getSocket, type ConversationSummary, type MyGroup, type MyInvite } from "../../api";
 import { useLiveInbox } from "../messages/useLiveInbox";
@@ -84,6 +84,8 @@ function useTabResource<T>(path: string, onUnauthorized: () => void, fallback?: 
 
 type TabData = {
   groups: MyGroup[] | null;
+  /** Las menciones que tenía sin ver cada grupo al abrirlo (ver useLiveGroups). */
+  openedMentions: RefObject<Map<string, string[]>>;
   invites: MyInvite[] | null;
   conversations: ConversationSummary[] | null;
   /** Filas de la bandeja que se están yendo: se muestran saliendo (ver hideConversations). */
@@ -113,7 +115,7 @@ export function useTabData() {
 export function TabDataProvider({ children, onUnauthorized, userId }: { children: ReactNode; onUnauthorized: () => void; userId: string }) {
   const { pathname } = useLocation();
   const [groups, loadGroups, groupsResource] = useTabResource<MyGroup[]>("/groups", onUnauthorized);
-  useLiveGroups(userId, pathname, groups, groupsResource);
+  const openedMentions = useLiveGroups(userId, pathname, groups, groupsResource);
   const [invites, loadInvites] = useTabResource<MyInvite[]>("/invites", onUnauthorized);
   const [conversations, loadConversations, inbox] = useTabResource("/conversations", onUnauthorized, NO_CONVERSATIONS);
   useLiveInbox(userId, inbox, loadConversations, onUnauthorized);
@@ -207,7 +209,7 @@ export function TabDataProvider({ children, onUnauthorized, userId }: { children
 
 
   return (
-    <TabDataContext.Provider value={{ groups, invites, conversations, leavingConversations: leaving.current, refreshGroups, refreshConversations: loadConversations, setConversationFavorite, markGroupMuted, refreshAfterBlock, hideConversations }}>
+    <TabDataContext.Provider value={{ groups, openedMentions, invites, conversations, leavingConversations: leaving.current, refreshGroups, refreshConversations: loadConversations, setConversationFavorite, markGroupMuted, refreshAfterBlock, hideConversations }}>
       {children}
     </TabDataContext.Provider>
   );
