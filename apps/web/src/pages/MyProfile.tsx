@@ -23,6 +23,7 @@ import { aiFieldsFor } from "../features/photos/aiOrigin";
 
 import { SocialUsernameFields } from "../features/profile/SocialUsernames";
 import { dropFromGrid } from "./Nearby";
+import { HowItWorks } from "../components/HowItWorks";
 
 type Form = Omit<Profile, "birthdate" | "age">;
 
@@ -423,8 +424,13 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
       <section className="section">
         <h2 className="section__title"><LockIcon /> Álbumes privados <span className="muted">{privatePhotos.length}/{MAX_ALBUM_ITEMS}</span></h2>
         <p className="muted small lead">
-          Fotos y videos (hasta 1 minuto) que solo ve la gente a la que le compartís cada álbum desde su perfil, por 1 hora, 24 horas, 7 días o sin límite. Podés tener hasta {MAX_ALBUMS} álbumes y {MAX_ALBUM_ITEMS} archivos entre todos, y quitar el acceso cuando quieras. No podemos impedir capturas de pantalla, pero quien mira tus fotos las ve con su nombre encima: si saca una captura, se sabe quién fue.
+          Solo los ve la gente a la que le compartís cada álbum, y le podés quitar el acceso cuando quieras. No podemos impedir capturas, pero quien mira tus fotos las ve con su nombre encima.
         </p>
+        <HowItWorks>
+          <p>Cada álbum se comparte desde el perfil de la persona, por 1 hora, 24 horas, 7 días o sin límite.</p>
+          <p>Entran fotos y videos de hasta 1 minuto. Podés tener hasta {MAX_ALBUMS} álbumes y {MAX_ALBUM_ITEMS} archivos entre todos.</p>
+          <p>Si alguien saca una captura, su nombre queda en la imagen y se sabe quién fue.</p>
+        </HowItWorks>
         {(albums.length ? albums : [null]).map((a) => {
           const items = a ? privatePhotos.filter((p) => p.albumId === a.id) : [];
           const spot = a?.id ?? "private";
