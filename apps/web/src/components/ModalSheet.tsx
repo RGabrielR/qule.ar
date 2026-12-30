@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { backdropClick } from "./backdropClick";
 import { DialogFocus } from "./DialogFocus";
 import { useSheetExit } from "./useSheetExit";
 
@@ -76,7 +77,7 @@ export function ModalSheet({
       }}
       onKeyDown={onKeyDown}
     >
-      <div className="sheet-backdrop" {...backdrop} onClick={requestClose}>
+      <div className="sheet-backdrop" {...backdrop} {...backdropClick(requestClose)}>
         <div className={`sheet ${sheetClassName}`.trim()} onClick={(event) => event.stopPropagation()}>
           <DialogFocus onClose={requestClose} />
           {typeof children === "function" ? children(close) : children}

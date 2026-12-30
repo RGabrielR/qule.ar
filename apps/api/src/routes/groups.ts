@@ -1,4 +1,5 @@
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
+import { promptQuote } from "@mortero/shared/nightPrompts";
 import { activeSuspension, isSuspended } from "../suspensionStatus.js";
 import { GROUP_AUDIO_MAX_BYTES, GROUP_AUDIO_MAX_SECONDS } from "@mortero/shared/groupAudio";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
@@ -27,7 +28,7 @@ import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateG
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
 import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../groupAttachments.js";
-import { burnViewerMark } from "../viewerMark.js";
+import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import { forgetFile } from "../fileCache.js";
 import { canEnterDirectly, closingOf, hasOpenEntry, isResting, nextOpenDay, nochebuenaGroupId, restingMessage } from "../openEntry.js";
@@ -56,6 +57,9 @@ groupRoutes.use("/groups/:id/*", async (c, next) => {
 });
 
 // ---------- Helpers ----------
+
+/** ¿Contesta una consigna? Solo se puede en "Nadie brinda solo", que es donde salen. */
+const isNightPromptQuote = (groupId: string, replyToId: string) => groupId === nochebuenaGroupId() && promptQuote(replyToId) !== null;
 
 async function membership(groupId: string, userId: string) {
   const [g] = await db.select().from(group).where(eq(group.id, groupId));
@@ -1187,7 +1191,9 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
     }
     // Respuesta a otro mensaje: tiene que ser del mismo grupo y estar publicado
     let replyToId: string | null = null;
-    if (typeof raw?.replyToId === "string" && raw.replyToId) {
+    if (typeof raw?.replyToId === "string" && isNightPromptQuote(groupId, raw.replyToId)) {
+      replyToId = raw.replyToId; // Contesta una consigna de "Nadie brinda solo"
+    } else if (typeof raw?.replyToId === "string" && raw.replyToId) {
       const [orig] = await tx.select({ id: groupMessage.id }).from(groupMessage)
         .where(and(eq(groupMessage.id, raw.replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published")));
       if (!orig) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
@@ -1384,12 +1390,14 @@ groupRoutes.get("/groups/:id/messages/:mid/photo", async (c) => {
   const viewer = c.get("user").id;
   const key = await canOpenGroupAttachment("photo", groupId, messageId, viewer);
   if (!key) return c.notFound();
-  const image = await readImage(key);
-  // El estado puede cambiar mientras se obtiene el archivo del almacenamiento.
-  if (!image || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   // A quien no la mandó le llega con su nombre escrito en la foto (ver viewerMark.ts)
   const [sent] = await db.select({ userId: groupMessage.userId }).from(groupMessage).where(eq(groupMessage.id, messageId));
-  const body = sent?.userId === viewer ? image : await burnViewerMark(image, await viewerLabel(viewer));
+  const read = () => readImage(key);
+  const body = sent?.userId === viewer
+    ? await read()
+    : await markedPhoto({ fileKey: key, label: await heldLabel(viewer, viewerLabel), keep: true, read });
+  // El estado puede cambiar mientras se lee y se marca la foto.
+  if (!body || await canOpenGroupAttachment("photo", groupId, messageId, viewer) !== key) return c.notFound();
   return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp" });
 });
 
@@ -1447,7 +1455,7 @@ groupRoutes.post("/groups/:id/messages/audio", async (c) => {
       return { row: retry, fresh: false };
     }
     if (current.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
-    if (replyToId) {
+    if (replyToId && !isNightPromptQuote(groupId, replyToId)) {
       const [quoted] = await tx.select({ id: groupMessage.id }).from(groupMessage).where(and(
         eq(groupMessage.id, replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"),
       ));
@@ -1507,7 +1515,7 @@ groupRoutes.get("/groups/:id/messages/:mid/audio/video", async (c) => {
     .where(and(eq(schema.groupMessage.id, messageId), eq(schema.groupMessage.userId, viewer)));
   if (!own) throw new HTTPException(403, { message: "Solo podés guardar tus propios audios." });
   await limit(viewer, "audioSave");
-  const video = await groupAudioVideo(key, await viewerLabel(viewer)).catch((error) => {
+  const video = await groupAudioVideo(key, await viewerLabel(viewer, { time: true })).catch((error) => {
     if (error instanceof AudioBusyError) throw new HTTPException(503, { message: error.message });
     throw error;
   });

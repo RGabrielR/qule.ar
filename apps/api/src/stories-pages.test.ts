@@ -69,6 +69,12 @@ test("historias: el feed pagina a todas las personas, sin saltear ni repetir", a
   assert.ok(!near.people.some((p) => p.id === "autora-30"), "la distancia escondida no se usa para ordenar");
   assert.match(near.nextCursor!, /^19_autora-\d\d$/, "el cursor no lleva la distancia");
 
+  // Una ubicación vieja no se usa (siguió entrando y no se actualizó), como en Gente. Al actualizarla, vuelve
+  await place("autora-60", -34.601, { locationUpdatedAt: new Date(Date.now() - 13 * 3_600_000), lastSeenAt: new Date() });
+  assert.deepEqual((await feed()).people.slice(0, 3).map((p) => p.id), ["autora-50", "autora-40", "autora-00"]);
+  await place("autora-60", -34.601, { locationUpdatedAt: new Date() });
+  assert.equal((await feed()).people[0]!.id, "autora-60");
+
   // Si yo escondo la mía, tampoco se usan las de las demás
   await place(user.id, -34.6, { showDistance: false });
   assert.deepEqual((await feed()).people.slice(0, 2).map((p) => p.id), seen.slice(0, 2));

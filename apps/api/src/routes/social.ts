@@ -12,7 +12,7 @@ import {
   ageFrom, authorsFor, blurFor, canOpenLinks, messageKey, imageUrl, isBlocked, isUnavailable, mediaOut, newId, reactionsFor, requireProfile, requireUser, serializeDm, type AppEnv, type ReactionSummary,
 } from "../lib.js";
 import { emitToGroupRoom, emitToUser, isOnline } from "../realtime.js";
-import { distanceLabel, visibleKm } from "../geo.js";
+import { currentCell, distanceLabel, visibleKm } from "../geo.js";
 import { InvalidImageError, MAX_UPLOAD_BYTES, saveImage, saveReportCapture } from "../storage.js";
 import { deleteFileDurably } from "../deletions.js";
 import { albumAccess, markAlbumNoticesRevoked, recordView } from "./premium.js";
@@ -91,7 +91,7 @@ socialRoutes.get("/users/:id", async (c) => {
   // Lista explícita de campos públicos: nunca la fecha de nacimiento ni la celda de ubicación
   const mine = c.get("profile")!;
   await recordView(me.id, mine.incognito, id);
-  const km = id === me.id ? null : visibleKm(mine, p);
+  const km = id === me.id ? null : visibleKm(mine, currentCell(p));
   // En incógnito no se muestra si estás en línea
   const on = !p.incognito && isOnline(id);
   const [fav] = await db.select().from(schema.favorite)

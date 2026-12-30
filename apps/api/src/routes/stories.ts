@@ -4,14 +4,15 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { aiOriginOf } from "../aiOrigin.js";
 import { db, schema } from "../db/index.js";
-import { MESSAGE_REACTIONS } from "../db/schema.js";
+import { MESSAGE_REACTIONS, NEW_YEAR_REACTIONS } from "../db/schema.js";
+import { currentLocation } from "../geo.js";
 import { authorsFor, messageKey, newId, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { MAX_UPLOAD_BYTES, readImage, saveImage } from "../storage.js";
 import { deleteImageUnlessEvidence } from "../moderation.js";
 import { deleteFileDurably } from "../deletions.js";
 import { activeSuspension } from "../suspensionStatus.js";
 import { limit } from "../ratelimit.js";
-import { burnViewerMark } from "../viewerMark.js";
+import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
 import {
   canViewStory, checkedStories, hiddenStoryAuthors, MAX_ACTIVE_STORIES, nearestFirst, STORY_AUTHOR_CANDIDATES,
@@ -159,7 +160,7 @@ storyRoutes.get("/stories", async (c) => {
   // Con ubicación se traen las más cercanas, por si alguna vez hay más autoras que el tope. Es una cuenta aproximada
   // (plana, por celda) que solo elige quiénes entran; el orden exacto lo hace nearestFirst. Igual que en Gente.
   const proximity = viewer.showDistance && viewer.cellLat != null && viewer.cellLng != null
-    ? [sql`(case when ${profile.showDistance} then power(${profile.cellLat} - ${viewer.cellLat}, 2)
+    ? [sql`(case when ${profile.showDistance} and ${currentLocation("profile")} then power(${profile.cellLat} - ${viewer.cellLat}, 2)
         + power((${profile.cellLng} - ${viewer.cellLng}) * ${Math.cos((viewer.cellLat * Math.PI) / 180)}, 2) end) asc nulls last`]
     : [];
   const latest = sql`max(${story.createdAt})`;
@@ -173,6 +174,7 @@ storyRoutes.get("/stories", async (c) => {
       authorId: story.authorId,
       latest: sql<string>`to_char(${latest} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       cellLat: profile.cellLat, cellLng: profile.cellLng, showDistance: profile.showDistance,
+      locationUpdatedAt: profile.locationUpdatedAt, lastSeenAt: profile.lastSeenAt,
     })
       .from(story)
       .innerJoin(profile, eq(profile.userId, story.authorId))
@@ -245,17 +247,18 @@ storyRoutes.get("/stories/:id/photo", async (c) => {
   const [row] = await db.select().from(story).where(eq(story.id, id));
   if (!row || !(await canViewStory(viewer, row))) return c.notFound();
 
-  const image = await readImage(row.key, c.req.query("s") === "thumb" ? "thumb" : undefined);
-  if (!image) return c.notFound();
-  // La historia puede vencerse o borrarse mientras se lee el archivo. Se vuelve a comprobar antes de responder.
+  const variant = c.req.query("s") === "thumb" ? "thumb" : undefined;
+  const read = () => readImage(row.key, variant);
+  // A quien no la publicó le llega con su nombre escrito (ver viewerMark.ts). Las miniaturas van sin marca para que
+  // la grilla cargue rápido; la foto completa siempre sale marcada. Como desaparece, la copia marcada no se guarda.
+  const body = row.authorId === viewer || variant === "thumb"
+    ? await read()
+    : await markedPhoto({ fileKey: row.key, label: await heldLabel(viewer, viewerLabel), keep: false, read });
+  if (!body) return c.notFound();
+  // La historia puede vencerse o borrarse mientras se lee y se marca. Se vuelve a comprobar antes de responder.
   const [current] = await db.select().from(story).where(eq(story.id, id));
   if (!current || current.key !== row.key || !(await canViewStory(viewer, current))) return c.notFound();
 
-  // A quien no la publicó le llega con su nombre escrito (ver viewerMark.ts). Las miniaturas van sin marca para que
-  // la grilla cargue rápido; la foto completa siempre sale marcada.
-  const body = row.authorId === viewer || c.req.query("s") === "thumb"
-    ? image
-    : await burnViewerMark(image, await viewerLabel(viewer));
   return c.body(new Uint8Array(body), 200, { "Content-Type": "image/webp", "Cache-Control": "no-store" });
 });
 
@@ -275,7 +278,7 @@ storyRoutes.delete("/stories/:id", async (c) => {
 storyRoutes.put("/stories/:id/reaction", async (c) => {
   const me = c.get("user").id;
   const id = c.req.param("id");
-  const r = z.object({ kind: z.enum(MESSAGE_REACTIONS).nullable() }).safeParse(await c.req.json().catch(() => ({})));
+  const r = z.object({ kind: z.enum([...MESSAGE_REACTIONS, ...NEW_YEAR_REACTIONS]).nullable() }).safeParse(await c.req.json().catch(() => ({})));
   if (!r.success) throw new HTTPException(400, { message: "Reacción inválida" });
   await limit(me, "storyReaction");
   const { kind } = r.data;

@@ -1,9 +1,10 @@
 import { DialogFocus } from "../../components/DialogFocus";
+import { backdropClick } from "../../components/backdropClick";
 
 /** Antes del primer audio: quien graba tiene que saber quién lo escucha y que igual lo pueden grabar. */
 export function AudioNoticeDialog({ onAccept, onClose }: { onAccept: () => void; onClose: () => void }) {
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" {...backdropClick(onClose)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="audio-notice-title" onClick={(event) => event.stopPropagation()}>
         <DialogFocus onClose={onClose} />
         <h2 id="audio-notice-title">Antes de grabar</h2>

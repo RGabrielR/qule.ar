@@ -56,6 +56,7 @@ test("historias: reacciones privadas y respuestas por mensaje", async (t) => {
   // ---- Reaccionar: poner, cambiar y sacar ----
   assert.equal(await react(beto, "de-ana", "fuego"), 200);
   assert.equal(await react(beto, "de-ana", "corazon"), 200);
+  assert.equal(await react(cira, "de-ana", "brindis"), 200, "las de Año Nuevo, que el selector ofrece el 31/12 y el 1/1");
   assert.equal(await react(cira, "de-ana", "risa"), 200);
   assert.deepEqual(await reactors(ana, "de-ana"), [[cira.id, "risa"], [beto.id, "corazon"]]);
   assert.equal((await storyIn(beto, "de-ana"))?.myReaction, "corazon");

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+
 /**
  * Privacidad de ubicación.
  *
@@ -32,6 +34,32 @@ export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: numbe
 }
 
 type Located = { cellLat: number | null; cellLng: number | null; showDistance: boolean };
+
+/**
+ * Ubicación vieja (issue #507): si alguien siguió usando la app más de STALE_LOCATION_HOURS después de su última
+ * ubicación, la app no la pudo actualizar (no le dio permiso, rechazó el cartel o cerró la pestaña antes) y puede
+ * estar en otro lado. Su distancia no se muestra, ni se usa para ordenar ni para filtrar, hasta que la actualice.
+ * Quien no entra hace días no cuenta: la ubicación es de la última vez que estuvo.
+ */
+export const STALE_LOCATION_HOURS = 12;
+
+type Dated = { locationUpdatedAt: Date | null; lastSeenAt: Date };
+
+export function hasStaleLocation(p: Dated): boolean {
+  return p.locationUpdatedAt != null && p.lastSeenAt.getTime() - p.locationUpdatedAt.getTime() > STALE_LOCATION_HOURS * 3_600_000;
+}
+
+/** Lo mismo que hasStaleLocation, al revés y en SQL. `table` es cómo se llama el perfil en la consulta. */
+export const currentLocation = (table: "p" | "profile") => sql.raw(
+  `(${table}.location_updated_at is null or ${table}.last_seen_at - ${table}.location_updated_at <= interval '${STALE_LOCATION_HOURS} hours')`,
+);
+/** Para las consultas que llaman `p` al perfil. */
+export const CURRENT_LOCATION = currentLocation("p");
+
+/** La celda de una persona, o ninguna si quedó vieja (ver hasStaleLocation). */
+export function currentCell<T extends Located & Dated>(p: T): T {
+  return hasStaleLocation(p) ? { ...p, cellLat: null, cellLng: null } : p;
+}
 
 /**
  * Distancia entre dos personas, solo si las dos tienen ubicación y ninguna la escondió. Si alguna la escondió,

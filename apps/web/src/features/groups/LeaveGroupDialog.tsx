@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { DialogFocus } from "../../components/DialogFocus";
+import { backdropClick } from "../../components/backdropClick";
 
-/** Confirmar la salida de un grupo desde la lista (mantener apretado → Salir del grupo). */
-export function LeaveGroupDialog({ name, owner, onConfirm, onClose }: {
+/** Confirmar la salida de un grupo, desde la lista (mantener apretado → Salir del grupo) o desde la pantalla de descanso. */
+export function LeaveGroupDialog({ name, owner, comeback = "Para volver vas a tener que pedir ingreso de nuevo.", onConfirm, onClose }: {
   name: string;
   owner: boolean;
+  /** Qué hace falta para volver, si no alcanza con pedir ingreso. */
+  comeback?: string;
   onConfirm: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -25,12 +28,12 @@ export function LeaveGroupDialog({ name, owner, onConfirm, onClose }: {
   }
 
   return (
-    <div className="sheet-backdrop" onClick={close}>
+    <div className="sheet-backdrop" {...backdropClick(close)}>
       <div className="sheet" role="dialog" aria-modal aria-labelledby="leave-group-title" onClick={(event) => event.stopPropagation()}>
         <DialogFocus onClose={close} />
         <h2 id="leave-group-title">¿Salir de {name}?</h2>
         <p className="muted">
-          Para volver vas a tener que pedir ingreso de nuevo.
+          {comeback}
           {owner && " Como sos el dueño, el grupo pasa a un moderador o al miembro más antiguo. Si no queda nadie, se cierra."}
         </p>
         {error && <p className="error" role="alert">No pudimos sacarte del grupo. Probá de nuevo.</p>}

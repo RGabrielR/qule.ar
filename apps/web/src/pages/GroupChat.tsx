@@ -19,7 +19,7 @@ import { GroupActions } from "../features/groups/GroupActions";
 import { GroupAudioComposer } from "../features/groups/GroupAudioComposer";
 import { SaveAudioDialog } from "../features/groups/SaveAudioDialog";
 import { GroupVoiceMessage } from "../features/groups/GroupVoiceMessage";
-import { slowModeText } from "../features/groups/groupRules";
+import { slowModeRate, slowModeText } from "../features/groups/groupRules";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useMemoryDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
@@ -42,10 +42,15 @@ import { cachedGroup, forgetGroup, rememberGroup } from "../features/groups/grou
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
 import { useTabData } from "../features/navigation/tabData";
 import { WrappedPoll } from "../features/wrapped/WrappedPoll";
-import { isChristmasSeason, useNochebuenaGroup } from "../features/awareness/christmas";
+import { isChristmasSeason, isNewYear, useNochebuenaGroup } from "../features/awareness/christmas";
 import { ChristmasLights } from "../features/awareness/ChristmasLights";
+import { FallingStars } from "../features/awareness/FallingStars";
+import { MidnightMoment } from "../features/awareness/MidnightMoment";
+import { ToastShower } from "../features/awareness/ToastShower";
 import { HelpLine } from "../features/awareness/HelpLine";
+import { isPromptQuote, promptQuoteId } from "@mortero/shared/nightPrompts";
 import { NightPromptCard } from "../features/awareness/NightPromptCard";
+import { RestActions } from "../features/awareness/RestActions";
 import { festiveTime, RestNotice, useRestNotice } from "../features/awareness/RestNotice";
 
 const fmtTime = (iso: string) =>
@@ -97,7 +102,7 @@ function GroupChatThread({ id }: { id: string }) {
   const [pollOpen, setPollOpen] = useState(false);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
+  const [replyTo, setReplyTo] = useState<GroupMessage["replyTo"]>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardAfterSend(inputRef);
   const mentionPicker = useGroupMentionSuggestions(id, draft, (next, caret) => {
@@ -114,9 +119,14 @@ function GroupChatThread({ id }: { id: string }) {
   }
 
   function startReply(m: GroupMessage) {
+    startQuote({ id: m.id, authorName: m.author.name, body: groupQuoteBody(m)?.slice(0, 160) ?? null });
+  }
+
+  /** Escribir citando un mensaje o la consigna del momento. */
+  function startQuote(quote: NonNullable<GroupMessage["replyTo"]>) {
     setMenuFor(null);
     setEditing(null);
-    setReplyTo(m);
+    setReplyTo(quote);
     inputRef.current?.focus({ preventScroll: true });
   }
 
@@ -578,7 +588,7 @@ function GroupChatThread({ id }: { id: string }) {
       message: {
         id: idempotencyKey, idempotencyKey, groupId: id, body, mentions, status: "published", scheduledAt: new Date().toISOString(),
         author: { id: me.user.id, name: me.profile?.displayName ?? me.user.name, photo: me.photos.find((p) => !p.isPrivate)?.thumb ?? null },
-        replyTo: quote ? { id: quote.id, authorName: quote.author.name, body: groupQuoteBody(quote)?.slice(0, 160) ?? null } : null,
+        replyTo: quote,
         reactions: [],
       },
       submit: async () => {
@@ -753,7 +763,15 @@ function GroupChatThread({ id }: { id: string }) {
   if (!info) return <div className="chat" />;
   // El grupo de Nochebuena compartida, en sus fechas, con colores y lucecitas de Navidad
   const christmas = info.id === nochebuenaGroup && isChristmasSeason();
+  // El 31 y el 1 se viste de Año Nuevo: noche con estrellitas que caen en vez de las lucecitas
+  const newYear = christmas && isNewYear();
   const rulesText = slowModeText(info.rules);
+
+  function changeMuted(muted: boolean) {
+    setInfo((current) => current?.id === id ? { ...current, muted } : current);
+    // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
+    markGroupMuted(id, muted);
+  }
 
   // Vista previa para quien todavía no es miembro del grupo, y para todo el mundo mientras el grupo descansa
   if (!isMember || info.resting) {
@@ -764,12 +782,16 @@ function GroupChatThread({ id }: { id: string }) {
           <h1 className="topbar__title topbar__title--sm">{info.name}</h1>
         </header>
         <div className={`preview page__body ${enter}`}>
-          <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" />
+          <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="big" hat={newYear} />
           {info.photo && <AiChip origin={info.photoAi} className="ai-chip--inline" />}
           <h2>{info.name}</h2>
           {info.description && <p className="muted group-description">{info.description}</p>}
           <GroupTagList tags={info.tags} />
-          <p className="muted small">{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"} · {rulesText}</p>
+          {/* Cada dato entero en su renglón: si no entraba, "min" quedaba solo abajo */}
+          <p className="muted small preview__meta">
+            <span>{info.memberCount} {info.memberCount === 1 ? "miembro" : "miembros"}</span>
+            <span>{rulesText}</span>
+          </p>
           {info.resting ? (
             <div className="preview__request">
               <p><b>¡Gracias por participar!</b></p>
@@ -792,13 +814,17 @@ function GroupChatThread({ id }: { id: string }) {
           </div>
           )}
           <p className="small">Los mensajes de este grupo solo los ven sus miembros.</p>
-          {!info.isGeneral && (
+          {isMember && info.resting && (
+            <RestActions key={id} group={info} onMutedChange={changeMuted} onLeft={() => { setInfoTick((t) => t + 1); void refreshGroups("refresh"); }} />
+          )}
+          {/* Mientras descansa no hay nada para reportar: está vacío y el servidor no lo toma */}
+          {!info.isGeneral && !info.resting && (
             <button type="button" className="btn btn--small btn--ghost btn--dangertext" onClick={() => setReportingGroupId(info.id)}>
               Reportar este grupo
             </button>
           )}
         </div>
-        {reportingGroupId === id && (
+        {reportingGroupId === id && !info.resting && (
           <ReportDialog groupId={info.id} name={info.name} onClose={() => setReportingGroupId(null)} />
         )}
       </div>
@@ -806,22 +832,20 @@ function GroupChatThread({ id }: { id: string }) {
   }
 
   return (
-    <div className={`chat${christmas ? " navidad" : ""}`}>
+    <div className={`chat${newYear ? " anio-nuevo" : christmas ? " navidad" : ""}`}>
+      {newYear && <FallingStars />}
       <header className="topbar topbar--thread topbar--linked">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Grupos"><BackIcon /></button>
-        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="sm" />
+        <GroupAvatar name={info.name} photo={info.photo} general={info.isGeneral} size="sm" hat={newYear} />
         <div className="topbar__grow">
           <h1 className="topbar__title topbar__title--sm"><Link className="topbar__link" to={`/grupos/${id}/info`} state={{ fromGroupChat: true }}>{info.isGeneral ? "# " : ""}<UserName name={info.name} /></Link></h1>
-          <p className="topbar__sub"><ClockIcon /> {rulesText}</p>
+          {/* El relojito ya dice "modo lento": sin repetirlo, el ritmo entra entero en el celular */}
+          <p className="topbar__sub" title={rulesText}><ClockIcon /><span className="sr-only">Modo lento: </span>{slowModeRate(info.rules)}</p>
         </div>
         <GroupActions
           key={id}
           group={info}
-          onMutedChange={(muted) => {
-            setInfo((current) => current?.id === id ? { ...current, muted } : current);
-            // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
-            markGroupMuted(id, muted);
-          }}
+          onMutedChange={changeMuted}
           onViewPhotos={info.photoPilot ? () => setViewingPhoto("todas") : undefined}
           onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
           onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
@@ -830,13 +854,15 @@ function GroupChatThread({ id }: { id: string }) {
           onError={(message) => setNotice({ kind: "error", text: message })}
         />
       </header>
-      {christmas && <ChristmasLights />}
+      {christmas && !newYear && <ChristmasLights />}
+      {newYear && <MidnightMoment />}
+      <ToastShower key={id} messages={messages} myId={me?.user.id} />
 
       <div className={`page__body ${enter}`}>
       {info.isGeneral && <WrappedPoll />}
       {christmas && <HelpLine />}
       {closing && <RestNotice closing={closing} />}
-      {christmas && !closing && <NightPromptCard onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />}
+      {christmas && !closing && <NightPromptCard onAnswer={(prompt) => startQuote({ id: promptQuoteId(prompt), authorName: prompt.title, body: prompt.question })} />}
 
       <div className="chat__list" role="log" aria-label="Mensajes del grupo" ref={listRef} onScroll={onScroll}>
         {(quoteWindow?.hasMore ?? hasMore) && (
@@ -886,7 +912,13 @@ function GroupChatThread({ id }: { id: string }) {
                     <time className="gmsg__time">{fmtTime(m.scheduledAt)}</time>
                   </div>
                 )}
-                {m.replyTo && (
+                {m.replyTo && isPromptQuote(m.replyTo.id) && (
+                  <div className="quote quote--static">
+                    <span className="quote__name">{m.replyTo.authorName}</span>
+                    <span className="quote__body">{m.replyTo.body}</span>
+                  </div>
+                )}
+                {m.replyTo && !isPromptQuote(m.replyTo.id) && (
                   <button type="button" className="quote" onClick={() => jumpToQuote(m.replyTo!)}>
                     <span className="quote__name"><UserName name={m.replyTo.authorName} /></span>
                     <span className="quote__body">{m.replyTo.body ?? "Mensaje borrado"}</span>
@@ -1003,8 +1035,8 @@ function GroupChatThread({ id }: { id: string }) {
         {replyTo && !editing && (
           <div className="composer__reply" key={replyTo.id}>
             <div className="quote quote--static">
-              <span className="quote__name">Respondiendo a <UserName name={replyTo.author.name} /></span>
-              <span className="quote__body">{groupQuoteBody(replyTo)}</span>
+              <span className="quote__name">Respondiendo a {isPromptQuote(replyTo.id) ? `la ${replyTo.authorName.replace("Consigna", "consigna")}` : <UserName name={replyTo.authorName} />}</span>
+              <span className="quote__body">{replyTo.body}</span>
             </div>
             <button type="button" className="iconbtn" aria-label="Cancelar respuesta" onClick={() => setReplyTo(null)}>✕</button>
           </div>

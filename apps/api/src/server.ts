@@ -31,7 +31,7 @@ import { storyRoutes } from "./routes/stories.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
 import { sweepParaYa } from "./paraYa.js";
-import { canonicalRedirect, securityHeaders } from "./security.js";
+import { canonicalRedirect, sameOriginWrites, securityHeaders } from "./security.js";
 import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
@@ -157,6 +157,8 @@ app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(i
 // Si entran por otra dirección (www, el túnel provisorio viejo) o por http, van al dominio principal con https (ver security.ts)
 app.use("*", canonicalRedirect(env.APP_URL));
 
+// Antes que todo lo demás del API, login incluido
+app.use("/api/*", sameOriginWrites(env.APP_URL));
 app.use("/api/*", limitApiBody);
 app.use("/api/auth/sign-in/social", logGoogleLogin);
 app.use("/api/auth/callback/google", logGoogleLogin);

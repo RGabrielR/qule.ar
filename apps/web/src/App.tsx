@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
 import { Suspended } from "./pages/Suspended";
@@ -32,6 +32,7 @@ import { Nearby, type GridView } from "./pages/Nearby";
 import { Favorites, Toques, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
 import { useUnseenToques } from "./features/toques/useUnseenToques";
+import { forgetSavedGrid } from "./features/nearby/savedGrid";
 import { useLocationSync } from "./location";
 import { lazyPage } from "./components/lazyPage";
 
@@ -74,6 +75,7 @@ export function App() {
       if (e instanceof ApiError && e.status === 401) {
         setMe(null);
         closeSocket();
+        forgetSavedGrid();
       }
     } finally {
       setLoading(false);
@@ -279,6 +281,13 @@ function ShellContent() {
   const inStoriesRoute = /^\/historias\/?$/.test(loc.pathname);
   const inStoriesFeed = !desktop && inStoriesRoute;
   const chatShell = useChatViewport(inThread);
+  // Tocar Gente estando en Gente sube al principio, como en las apps nativas
+  function onNearbyTab(event: MouseEvent) {
+    if (loc.pathname !== TAB_PATHS[0] || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelector(".nearby-page")?.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+  }
   const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
   const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
 
@@ -301,7 +310,7 @@ function ShellContent() {
       {!inThread && !inStoriesFeed && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
-          <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item">
+          <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item" onClick={onNearbyTab}>
             <GridIcon /> <span>Gente</span>
             {toques > 0 && <b className="badge" aria-label={toques === 1 ? "1 toque nuevo" : `${toques > 99 ? "99+" : toques} toques nuevos`}>{toques > 99 ? "99+" : toques}</b>}
           </NavLink>

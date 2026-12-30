@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, lt, or } from "drizzle-orm";
 import { aiOut, type AiOrigin } from "./aiOrigin.js";
 import { db, schema } from "./db/index.js";
-import { visibleKm } from "./geo.js";
+import { currentCell, visibleKm } from "./geo.js";
 import { blockedWith, type Author } from "./lib.js";
 import { autoHiddenUsers, deleteImageUnlessEvidence } from "./moderation.js";
 import { isSuspended } from "./suspensionStatus.js";
@@ -70,18 +70,19 @@ export const storyIsChecked = (s: Pick<Story, "explicitCheckedAt" | "explicitRev
 export const checkedStories = or(isNotNull(story.explicitCheckedAt), isNotNull(story.explicitReviewedAt));
 
 type Located = Parameters<typeof visibleKm>[0];
-export type StoryAuthor = Located & { authorId: string; latest: string };
+export type StoryAuthor = Parameters<typeof currentCell>[0] & { authorId: string; latest: string };
 
 /**
  * El orden del feed: primero las personas más cercanas y, a igual distancia, la historia más nueva. La distancia sale de
- * `visibleKm`, como en Gente: si alguna de las dos la escondió o no tiene ubicación, no se usa y va al final. El número
- * no sale del servidor, tampoco en el cursor: con él se podría ubicar a alguien moviéndose y comparando.
+ * `visibleKm`, como en Gente: si alguna de las dos la escondió o no tiene ubicación, o la de la autora quedó vieja (ver
+ * hasStaleLocation en geo.ts), no se usa y va al final. El número no sale del servidor, tampoco en el
+ * cursor: con él se podría ubicar a alguien moviéndose y comparando.
  */
 export function nearestFirst(me: Located, authors: StoryAuthor[]): string[] {
   const far = Number.POSITIVE_INFINITY;
   const down = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
   return authors
-    .map((a) => ({ id: a.authorId, latest: a.latest, km: visibleKm(me, a) ?? far }))
+    .map((a) => ({ id: a.authorId, latest: a.latest, km: visibleKm(me, currentCell(a)) ?? far }))
     .sort((a, b) => (a.km === b.km ? 0 : a.km - b.km) || down(a.latest, b.latest) || down(a.id, b.id))
     .map((a) => a.id);
 }
