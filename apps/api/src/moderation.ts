@@ -238,12 +238,26 @@ export async function checkMinorSignals(
 }
 
 // ---------- Nombres y descripciones de grupos que no se permiten ----------
-// Un grupo no se puede crear ni editar con un nombre o una descripción que apunte a menores o a vender cosas o
-// servicios (incluidos masajes y servicios sexuales). Ver los Términos (punto 4) y docs/MODERACION.md.
+// Un grupo no se puede crear ni editar con un nombre o una descripción que apunte a menores, a vender cosas o
+// servicios (incluidos masajes y servicios sexuales) o a llevar gente a Telegram o Zangi. Ver los Términos (punto 4)
+// y docs/MODERACION.md.
 // Las drogas no se filtran por palabras: hablar de consumo cuidado y de reducción de daños está permitido.
 // Vender u ofrecer drogas se reporta a mano ("venta o drogas").
 
-type ForbiddenKind = "menores" | "venta" | "servicios" | "cruising";
+type ForbiddenKind = "menores" | "venta" | "servicios" | "cruising" | "otras apps";
+
+/**
+ * Telegram y Zangi: quien estafa o busca menores suele sacar a la gente de qule.ar hacia esas apps, donde no hay
+ * moderación ni reportes. Se frena el nombre de la app y sus links ("t.me/…", "tg://…"), con o sin tilde o espacios.
+ * Esta lista la usan los nombres de grupo y los mensajes de los grupos (ver offPlatformSignal).
+ */
+const OFF_PLATFORM: Signal[] = [
+  // "telegram", "telegran", "telgram", "telegram.me" o "telegram.dog", pero no "telegrama"
+  { re: /\btele?gr[ae][mn](?!as?\b)\w*/ },
+  { re: /\bt\s?\.\s?me\s?\/\s?[\w+]/ }, // "t.me/grupo", "t . me/+abc"
+  { re: /\btg:\/\// }, // "tg://join?…"
+  { re: /\bzang[iy](?!ef)\w*/ }, // "zangi", "zangy", "zangi.com", pero no "Zangief"
+];
 
 const FORBIDDEN_GROUP: { kind: ForbiddenKind; message: string; patterns: Signal[] }[] = [
   {
@@ -274,6 +288,11 @@ const FORBIDDEN_GROUP: { kind: ForbiddenKind; message: string; patterns: Signal[
       /\b(?:sexo|garch\w*|coger|cogida\w*)\s+en\s+(?:la\s+|el\s+|los\s+|las\s+)?(?:via publica|calle|plazas?|parques?|playas?|banos? publicos?|estaciones?|trenes?|bosques?)\b/,
     ].map((re) => ({ re } as Signal)).concat(extraPatterns("groupPublicSex")),
   },
+  {
+    kind: "otras apps",
+    message: "Los grupos no pueden ser para llevar gente a Telegram o Zangi. Por ahí llegan muchas estafas.",
+    patterns: OFF_PLATFORM.concat(extraPatterns("offPlatform")),
+  },
 ];
 
 const normalize = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -287,6 +306,19 @@ export function forbiddenGroupText(...texts: (string | null | undefined)[]) {
       const hit = findSignal(t, rule.patterns) ?? findSignal(raw.toLowerCase(), rule.patterns);
       if (hit) return { kind: rule.kind, hit, message: rule.message };
     }
+  }
+  return null;
+}
+
+export const OFF_PLATFORM_MESSAGE = "Por seguridad, en los grupos no se puede hablar de Telegram ni de Zangi, ni pasar sus links. Si alguien te quiso estafar por ahí, reportá su perfil o su mensaje.";
+
+/** Si un mensaje de grupo nombra Telegram o Zangi, o trae uno de sus links, devuelve el fragmento. Si no, null. */
+export function offPlatformSignal(...texts: (string | null | undefined)[]): string | null {
+  const patterns = OFF_PLATFORM.concat(extraPatterns("offPlatform"));
+  for (const raw of texts) {
+    if (!raw) continue;
+    const hit = findSignal(normalize(raw), patterns);
+    if (hit) return hit;
   }
   return null;
 }
@@ -334,7 +366,7 @@ export async function scanExistingGroups() {
       id: crypto.randomUUID(),
       reporterId: null,
       groupId: g.id,
-      reason: bad.kind === "menores" ? "menor de edad" : bad.kind === "cruising" ? "otro" : "venta o drogas",
+      reason: bad.kind === "menores" ? "menor de edad" : bad.kind === "cruising" || bad.kind === "otras apps" ? "otro" : "venta o drogas",
       details: `${AUTO_DETAILS_PREFIX}: «${bad.hit}» en un grupo creado antes de las reglas nuevas.`,
       targetName: g.name,
       messageBody: text,
