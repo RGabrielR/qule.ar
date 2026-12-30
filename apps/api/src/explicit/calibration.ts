@@ -13,6 +13,9 @@ import { EXPLICIT_LABELS } from "./nudenet.js";
  */
 export const CALIBRATION_GOAL = 150;
 
+/** Desde qué puntaje una foto sin marcar es "dudosa": la mitad del mínimo. Si se baja el mínimo, el tramo se achica con él. */
+export const doubtfulFrom = (minScore: number) => Math.round(minScore * 50) / 100;
+
 export type Decision = { score: number; explicit: boolean; labels: Record<string, number> | null };
 
 type Errors = { threshold: number; tappedWrongly: number; missed: number };
@@ -29,6 +32,8 @@ const errorsAt = (rows: Decision[], threshold: number): Errors => ({
  * Resumen para moderación y para el PR de calibración.
  * - current: errores con el puntaje mínimo de ahora.
  * - suggested: el puntaje (de 0,05 en 0,05) con menos errores en total; si empata, el más cercano al actual.
+ * - doubtful: de las que el modelo casi marca, cuántas se decidieron y cuántas eran explícitas. Con todas revisadas, dice
+ *   si conviene bajar el puntaje mínimo hasta `from`.
  * - missedLabels: en las explícitas que el modelo no tapó, qué creyó ver. Por ejemplo, "BUTTOCKS_COVERED" en una
  *   foto con el culo al descubierto. Es lo que sirve para mejorar el modelo (o contarle a NudeNet).
  * - wronglyLabels: en las que tapó de más, qué clase explícita creyó ver.
@@ -54,12 +59,15 @@ export function summarize(rows: Decision[], current: number) {
   };
   const top = (labels: Record<string, number>, only?: (l: string) => boolean) =>
     Object.entries(labels).filter(([l]) => !only || only(l)).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const from = doubtfulFrom(current);
+  const doubtful = rows.filter((r) => r.score >= from && r.score < current);
   return {
     decisions: rows.length,
     explicit: rows.filter((r) => r.explicit).length,
     goal: CALIBRATION_GOAL,
     current: now,
     suggested,
+    doubtful: { from, decisions: doubtful.length, explicit: doubtful.filter((r) => r.explicit).length },
     missedLabels: count(rows.filter((r) => r.score < current && r.explicit), (l) => top(l)),
     wronglyLabels: count(rows.filter((r) => r.score >= current && !r.explicit), (l) => top(l, (x) => EXPLICIT_LABELS.has(x))),
   };
