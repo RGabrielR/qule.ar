@@ -97,4 +97,39 @@ test("Grupos: nombres sin repetir y limpieza de los que no usa nadie", async (t)
 
   // Correr de nuevo no hace nada más
   assert.equal(await sweepGroups(now), 0);
+
+  // ---- Una sola persona: se avisa, y a los dos días se cierra ----
+  await db.delete(schema.group).where(eq(schema.group.id, "recien-creado"));
+  const only = async (id: string, data: Partial<typeof schema.group.$inferInsert> = {}, members = [ana.id]) => {
+    await db.insert(schema.group).values({ id, name: id, createdAt: ago(30), ...data });
+    for (const userId of members) await db.insert(schema.groupMember).values({ groupId: id, userId, role: userId === ana.id ? "owner" : "member" });
+  };
+  await only("solo");
+  await only("solo-nuevo", { createdAt: ago(11) });
+  await only("solo-activo", { lastMessageAt: ago(1) });
+  await only("de-a-dos", {}, [ana.id, beto.id]);
+  await only("solo-con-pedido");
+  await db.insert(schema.groupJoinRequest).values({ id: "p1", groupId: "solo-con-pedido", userId: beto.id, createdAt: ago(2) });
+  await only("solo-con-pedido-viejo");
+  await db.insert(schema.groupJoinRequest).values({ id: "p2", groupId: "solo-con-pedido-viejo", userId: beto.id, createdAt: ago(20) });
+  await only("se-suma-alguien");
+  await only("solo-prueba");
+  await db.insert(schema.report).values({ id: "r2", reporterId: beto.id, groupId: "solo-prueba", reason: "otro" });
+
+  const state = async () => new Map((await db.select().from(schema.group)).map((g) => [g.id, g]));
+  assert.equal(await sweepGroups(now), 0, "la primera vez solo se avisa, aunque lleve un mes así");
+  let groups = await state();
+  for (const id of ["solo", "solo-con-pedido-viejo", "se-suma-alguien", "solo-prueba"]) assert.ok(groups.get(id)?.aloneWarnedAt, id);
+  for (const id of ["solo-nuevo", "solo-activo", "de-a-dos", "solo-con-pedido", "general"]) assert.equal(groups.get(id)!.aloneWarnedAt, null, id);
+
+  await db.insert(schema.groupMember).values({ groupId: "se-suma-alguien", userId: beto.id });
+  assert.equal(await sweepGroups(new Date(now.getTime() + DAY)), 0, "todavía no pasaron los dos días");
+  assert.equal((await state()).get("se-suma-alguien")!.aloneWarnedAt, null, "entró alguien: la cuenta vuelve a cero");
+  // Los tres de acá y "por-cerrarse", que también tiene una sola persona
+  assert.equal(await sweepGroups(new Date(now.getTime() + 2 * DAY)), 4);
+  groups = await state();
+  assert.equal(groups.has("solo"), false);
+  assert.equal(groups.has("solo-con-pedido-viejo"), false);
+  assert.ok(groups.get("solo-prueba")!.removedAt, "si es prueba de un reporte, se da de baja en vez de borrarse");
+  for (const id of ["solo-nuevo", "solo-activo", "de-a-dos", "se-suma-alguien", "solo-con-pedido", "general"]) assert.equal(groups.get(id)!.removedAt, null, id);
 });

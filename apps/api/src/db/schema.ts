@@ -320,6 +320,8 @@ export const group = pgTable("group", {
   // guardado 90 días como prueba (ver moderation.ts y docs/MODERACION.md). null = activo.
   removedAt: timestamp("removed_at", { withTimezone: true }),
   removedReason: text("removed_reason"),
+  // Cuándo se le avisó a la única persona que queda que el grupo se va a cerrar (ver groupCleanup.ts)
+  aloneWarnedAt: timestamp("alone_warned_at", { withTimezone: true }),
 }, (t) => [index("group_tags_idx").using("gin", t.tags)]);
 
 export const groupMember = pgTable("group_member", {
