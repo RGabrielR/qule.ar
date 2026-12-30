@@ -6,8 +6,6 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/brand/package.json packages/brand/
 COPY packages/shared/package.json packages/shared/
-# Sin los binarios de onnxruntime para placas NVIDIA (CUDA): son 245 MB de descarga y el modelo corre en el procesador
-ENV ONNXRUNTIME_NODE_INSTALL=skip
 RUN npm ci --no-audit --no-fund
 # onnxruntime (para el modelo de fotos explícitas) trae binarios para todas las plataformas: quedan solo los de esta
 RUN cd node_modules/onnxruntime-node/bin/napi-v6 && rm -rf darwin win32 \
