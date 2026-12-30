@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, separateStart, signIn } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 640 } });
 
@@ -95,6 +95,7 @@ test("bloquear a alguien de los chats anteriores también lo saca de la lista", 
     };
   };
   let blocked = false;
+  await separateStart(page);
   await page.route((url) => url.pathname === "/api/conversations", (route) => {
     const older = new URL(route.request().url()).searchParams.has("before");
     const list = older ? [100, 101, 102] : Array.from({ length: 100 }, (_, i) => i);

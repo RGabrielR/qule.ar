@@ -29,6 +29,7 @@ import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
+import { startRoutes } from "./routes/start.js";
 import { sweepParaYa } from "./paraYa.js";
 import { canonicalRedirect, sameOriginWrites, securityHeaders } from "./security.js";
 import { logGoogleLogin } from "./googleLogin.js";
@@ -163,6 +164,7 @@ app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
 app.route("/api", suggestionRoutes);
 app.route("/api", paraYaRoutes);
+app.route("/api", startRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)

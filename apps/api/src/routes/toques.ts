@@ -72,14 +72,16 @@ toqueRoutes.get("/toques", async (c) => {
   }));
 });
 
-toqueRoutes.get("/toques/unseen", async (c) => {
-  const me = c.get("user");
+/** Cuántas personas me mandaron un toque que todavía no vi. */
+export async function unseenToquesOf(userId: string) {
   const since = new Date(Date.now() - TOQUES_DAYS * 86_400_000);
   const rows = await db.select({ fromId: toque.fromId }).from(toque)
-    .where(and(eq(toque.toId, me.id), isNull(toque.seenAt), gt(toque.createdAt, since)));
-  const blocked = await blockedWith(me.id);
-  return c.json({ count: new Set(rows.map((r) => r.fromId).filter((id) => !blocked.has(id))).size });
-});
+    .where(and(eq(toque.toId, userId), isNull(toque.seenAt), gt(toque.createdAt, since)));
+  const blocked = await blockedWith(userId);
+  return { count: new Set(rows.map((r) => r.fromId).filter((id) => !blocked.has(id))).size };
+}
+
+toqueRoutes.get("/toques/unseen", async (c) => c.json(await unseenToquesOf(c.get("user").id)));
 
 toqueRoutes.post("/toques/seen", async (c) => {
   const me = c.get("user");
