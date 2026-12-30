@@ -6,10 +6,9 @@ import { createAccount, logIn, uniqueName } from "./fixtures";
 const notice = (page: Page) => page.getByRole("region", { name: /^Nadie brinda solo/ });
 
 async function withGroup(page: Page, groupId: string | null) {
-  await page.route("**/api/config", async (route) => {
-    const res = await route.fetch();
-    await route.fulfill({ response: res, json: { ...(await res.json()), nochebuenaGroup: groupId } });
-  });
+  // Se pide una sola vez, antes: pedirla dentro de la ruta fallaba si la página navegaba en el medio
+  const config = await (await page.request.get("/api/config")).json();
+  await page.route("**/api/config", (route) => route.fulfill({ json: { ...config, nochebuenaGroup: groupId } }));
 }
 
 test("El aviso de Nochebuena lleva al grupo y al cerrarlo no vuelve", async ({ page, baseURL }) => {
