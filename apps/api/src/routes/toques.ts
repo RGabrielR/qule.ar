@@ -9,6 +9,7 @@ import { MESSAGE_REACTIONS, NEW_YEAR_REACTIONS, REACTIONS, RETIRED_REACTIONS } f
 import { authorsFor, blockedWith, isBlocked, newId, reactionsFor, requireProfile, requireUser, type AppEnv } from "../lib.js";
 import { limit } from "../ratelimit.js";
 import { emitToGroup, emitToUser } from "../realtime.js";
+import { canSeeMessage } from "../groupHistory.js";
 import { pushTo } from "../push.js";
 
 const { toque, reaction, profile, directMessage, conversation, groupMessage, groupMember } = schema;
@@ -117,6 +118,7 @@ toqueRoutes.put("/reactions/:scope{dm|group}/:messageId", async (c) => {
     if (!m || m.status !== "published") throw new HTTPException(404, { message: "Mensaje no encontrado" });
     const [mem] = await db.select().from(groupMember).where(and(eq(groupMember.groupId, m.groupId), eq(groupMember.userId, me.id)));
     if (!mem) throw new HTTPException(403, { message: "No sos parte de este grupo" });
+    if (!canSeeMessage(mem, m)) throw new HTTPException(404, { message: "Mensaje no encontrado" });
     where = { groupId: m.groupId };
     deliver = (p) => emitToGroup(m.groupId, me.id, "reaction", p);
   }

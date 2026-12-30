@@ -1,5 +1,5 @@
 {
-  "id": "e918d2b6-7eef-425e-b825-b6a8ce7d5c08",
+  "id": "6e2de024-0b44-4431-82f4-ea72dcf45e48",
   "prevId": "56bea69b-607a-4e0f-9040-1418631d09ef",
   "version": "7",
   "dialect": "postgresql",
@@ -1247,6 +1247,12 @@
           "notNull": true,
           "default": false
         },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "photo_ai": {
           "name": "photo_ai",
           "type": "text",
@@ -1673,6 +1679,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "history_from": {
+          "name": "history_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "last_read_at": {
           "name": "last_read_at",

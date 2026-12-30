@@ -52,6 +52,8 @@ En Argentina, una plataforma no responde por lo que publican otras personas **mi
 
 El dueño puede elegir, al crear el grupo o al editarlo, que sea **abierto**: se entra en el momento, sin que nadie acepte la solicitud. Lo puede cambiar cuando quiera; quien ya entró se queda. Las solicitudes que estaban pendientes al abrirlo siguen ahí, y esas personas también pueden entrar solas.
 
+Si el grupo era cerrado, abrirlo no expone lo que se habló antes: **quien entra directo ve los mensajes desde el momento en que se abrió**, y nada de lo anterior (ni historial, ni citas, ni fotos, ni audios). Quienes ya eran parte siguen viendo todo, y a quien aceptan o invitan también le aparece todo, como en cualquier grupo. En el chat queda el aviso "Este grupo ahora es abierto: cualquiera puede entrar" mientras siga abierto. Si se cierra y se vuelve a abrir, para quien entre después cuenta la última apertura. Está en `apps/api/src/groupHistory.ts`.
+
 Siguen pasando por solicitud quienes figuran abajo, en "Siempre pasan por solicitud". El chat general y "Nadie brinda solo" no tienen esta opción.
 
 ### Ingreso directo a "Nadie brinda solo"

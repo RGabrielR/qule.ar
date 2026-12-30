@@ -13,6 +13,7 @@ import { JoinButton } from "../components/JoinButton";
 import { PendingTab, pendingTotal } from "../features/groups/PendingTab";
 import { GroupTagEditor, GroupTagFilter, GroupTagList } from "../features/groups/GroupTags";
 import { OpenGroupSetting } from "../features/groups/OpenGroupSetting";
+import { comebackText } from "../features/groups/openGroup";
 import { ago } from "../ago";
 import { DialogFocus } from "../components/DialogFocus";
 import { useTabTransition } from "../features/navigation/pageTransition";
@@ -281,7 +282,7 @@ export function Groups() {
           setTagFilterOpen(false);
         }} />
       )}
-      {leaving && <LeaveGroupDialog name={leaving.name} owner={leaving.role === "owner"} comeback={leaving.openToAll ? "Es un grupo abierto: podés volver cuando quieras." : undefined} onClose={() => setLeaving(null)}
+      {leaving && <LeaveGroupDialog name={leaving.name} owner={leaving.role === "owner"} comeback={comebackText(leaving)} onClose={() => setLeaving(null)}
         onConfirm={async () => {
           await api(`/groups/${leaving.id}/leave`, { method: "POST" });
           // "refresh": la lista sigue a la vista mientras llega la nueva, sin el grupo

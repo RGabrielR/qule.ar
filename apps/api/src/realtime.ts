@@ -1,4 +1,4 @@
-import { promptQuote } from "@mortero/shared/nightPrompts";
+import { isPromptQuote, promptQuote } from "@mortero/shared/nightPrompts";
 import { activeSuspension, isSuspended } from "./suspensionStatus.js";
 import { DM_EVENTS, SOCKET_ERRORS } from "@mortero/shared/realtime";
 import type { Server as HttpServer } from "node:http";
@@ -11,6 +11,7 @@ import { db, schema } from "./db/index.js";
 import { authorsFor, blockedWith, canOpenLinks, reactionsFor } from "./lib.js";
 import { notifyGroupMessage } from "./groupNotify.js";
 import { markGroupPublished } from "./groupActivity.js";
+import { historyCutsOf, membersWithoutAccess } from "./groupHistory.js";
 import { pollsFor } from "./polls.js";
 import { clustered, reserveSocket } from "./shared.js";
 import { env } from "./env.js";
@@ -143,19 +144,25 @@ export async function emitToGroup(groupId: string, authorId: string, event: stri
   io.to(groupRoom(groupId)).except(blocked).emit(event, payload);
 }
 
-/** viewerId: para quién es (suma su voto en las encuestas). Sin viewerId, como en los eventos en vivo, no va ningún voto. */
+/**
+ * viewerId: para quién es (suma su voto en las encuestas y le tapa las citas a mensajes que no puede ver). Sin viewerId,
+ * como en los eventos en vivo, no va ningún voto y las citas las tapa emitPublishedMessage.
+ */
 export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSelect)[], viewerId?: string) {
   // Mensajes citados (respuestas)
   if (!rows.length) return [];
   const replyIds = [...new Set(rows.map((r) => r.replyToId).filter((x): x is string => Boolean(x)))];
   const senderIds = [...new Set(rows.map((r) => r.userId))];
   // Lo que no depende de nada va todo junto: abrir un grupo eran varias consultas en fila
-  const [{ quoted, authors }, reactions, polls, created] = await Promise.all([
+  const [{ quoted, authors, cuts }, reactions, polls, created] = await Promise.all([
     (async () => {
-      const quoted = replyIds.length
-        ? await db.select().from(groupMessage).where(inArray(groupMessage.id, replyIds))
-        : [];
-      return { quoted, authors: await authorsFor([...senderIds, ...quoted.map((q) => q.userId)]) };
+      const [quoted, cuts] = replyIds.length
+        ? await Promise.all([
+            db.select().from(groupMessage).where(inArray(groupMessage.id, replyIds)),
+            viewerId ? historyCutsOf(viewerId) : new Map<string, Date>(),
+          ])
+        : [[], new Map<string, Date>()];
+      return { quoted, cuts, authors: await authorsFor([...senderIds, ...quoted.map((q) => q.userId)]) };
     })(),
     reactionsFor(rows.filter((r) => r.status === "published").map((r) => r.id)),
     pollsFor(rows.filter((r) => r.status === "published" || r.status === "queued").map((r) => r.id), viewerId),
@@ -172,6 +179,8 @@ export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSe
   };
   return rows.map((r) => {
     const q = r.replyToId ? quotedById.get(r.replyToId) : undefined;
+    const cut = cuts.get(r.groupId);
+    const quote = q && { id: q.id, authorName: author(q.userId).name, body: q.status === "published" ? (q.audioKey ? "Nota de voz" : q.photoKey ? "Foto" : q.body.slice(0, 160)) : null };
     return {
       id: r.id,
       idempotencyKey: r.userId === viewerId ? r.idempotencyKey : undefined,
@@ -190,20 +199,37 @@ export async function serializeGroupMessages(rows: (typeof groupMessage.$inferSe
       reactions: reactions.get(r.id) ?? [],
       poll: polls.get(r.id) ?? null,
       canOpenLinks: created.has(r.userId) && canOpenLinks(r.scheduledAt, created.get(r.userId)!),
-      replyTo: q
-        ? { id: q.id, authorName: author(q.userId).name, body: q.status === "published" ? (q.audioKey ? "Nota de voz" : q.photoKey ? "Foto" : q.body.slice(0, 160)) : null }
+      replyTo: quote
+        ? (cut && q!.scheduledAt < cut ? withoutText(quote) : quote)
         : r.replyToId ? promptQuote(r.replyToId) : null,
     };
   });
+}
+
+/** Una cita a un mensaje de antes de que el grupo se abriera, para quien entró después (ver groupHistory.ts). */
+function withoutText(quote: { id: string; authorName: string }) {
+  return { id: quote.id, authorName: quote.authorName, body: null, beforeOpening: true };
 }
 
 /** La clave de reintento solo vuelve a los dispositivos del remitente. */
 export async function emitPublishedMessage(message: Awaited<ReturnType<typeof serializeGroupMessages>>[number], key: string | null) {
   if (!io) return;
   const authorId = message.author.id;
-  const excluded = [...(await blockedWith(authorId)), authorId].map(userRoom);
-  io.to(groupRoom(message.groupId)).except(excluded).emit("group:message", { ...message, idempotencyKey: undefined });
-  emitToUser(authorId, "group:message", { ...message, idempotencyKey: key });
+  const quote = message.replyTo;
+  const [blocked, cut] = await Promise.all([
+    blockedWith(authorId),
+    quote && !isPromptQuote(quote.id) ? membersWithoutAccess(quote.id) : ([] as string[]),
+  ]);
+  const excluded = [...blocked, authorId].map(userRoom);
+  const forGroup = { ...message, idempotencyKey: undefined };
+  io.to(groupRoom(message.groupId)).except([...excluded, ...cut.map(userRoom)]).emit("group:message", forGroup);
+  if (quote && cut.length) {
+    // Les llega el mensaje, pero sin el texto de lo que cita
+    io.to(cut.map(userRoom)).except(excluded).emit("group:message", { ...forGroup, replyTo: withoutText(quote) });
+  }
+  // Quien contestó, salió y volvió a entrar mientras su respuesta esperaba en la cola tampoco ve lo que citó
+  const own = quote && cut.includes(authorId) ? { ...message, replyTo: withoutText(quote) } : message;
+  emitToUser(authorId, "group:message", { ...own, idempotencyKey: key });
 }
 
 /** Publica los mensajes en cola a los que ya les tocó salir. */

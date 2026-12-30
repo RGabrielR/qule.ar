@@ -11,6 +11,7 @@ import { GroupActionMenu } from "../features/groups/GroupActionMenu";
 import { setGroupMuted } from "../features/groups/groupNotifications";
 import { ReportDialog } from "../components/ReportDialog";
 import { slowModeText } from "../features/groups/groupRules";
+import { comebackText } from "../features/groups/openGroup";
 import { useTabData } from "../features/navigation/tabData";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { GroupAvatar } from "../components/GroupAvatar";
@@ -270,7 +271,7 @@ export function GroupInfo() {
           <div className="stack">
             {confirmLeave ? (
               <div className="confirm">
-                <p>¿Salir de <UserName name={info.name} />? {info.openToAll ? "Es un grupo abierto: podés volver cuando quieras." : "Para volver vas a tener que pedir ingreso de nuevo."}{isOwner && " Como sos el dueño, el grupo pasa a un moderador o al miembro más antiguo. Si no queda nadie, se cierra."}</p>
+                <p>¿Salir de <UserName name={info.name} />? {comebackText(info)}{isOwner && " Como sos el dueño, el grupo pasa a un moderador o al miembro más antiguo. Si no queda nadie, se cierra."}</p>
                 <div className="row">
                   <button className="btn" onClick={() => setConfirmLeave(false)}>Cancelar</button>
                   <button className="btn btn--danger" onClick={() => act(async () => {

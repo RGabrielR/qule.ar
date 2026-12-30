@@ -26,6 +26,7 @@ import { pushTo } from "../push.js";
 import { groupMentionsInput, searchGroupMentions, unreadGroupMentions, validateGroupMentions } from "../groupMentions.js";
 import { notifyGroupMessage } from "../groupNotify.js";
 import { markGroupPublished, markGroupRead } from "../groupActivity.js";
+import { visibleTo } from "../groupHistory.js";
 import { canOpenGroupAttachment, groupAudioPilot, groupPhotoPilot } from "../groupAttachments.js";
 import { heldLabel, markedPhoto } from "../markedPhotos.js";
 import { viewerLabel } from "../viewerLabel.js";
@@ -156,6 +157,10 @@ async function requestStateFor(userId: string, ids: string[]) {
   }
   return map;
 }
+
+/** Cuándo se abrió, para el aviso en el chat. Si nació abierto o ahora está cerrado, null: no hay nada que avisar. */
+const openedAtOut = (g: Pick<typeof group.$inferSelect, "openToAll" | "openedAt">) =>
+  g.openToAll ? g.openedAt?.toISOString() ?? null : null;
 
 /** Avisa a dueño y moderadores (por ejemplo, que hay una solicitud nueva). */
 async function notifyMods(groupId: string, event: string, payload: unknown) {
@@ -289,7 +294,7 @@ groupRoutes.get("/groups", async (c) => {
   const rows = await db
     .select({
       id: group.id, name: group.name, description: group.description, tags: group.tags, isGeneral: group.isGeneral, photoKey: group.photoKey,
-      openToAll: group.openToAll, role: groupMember.role, muted: groupMember.muted, lastMessageAt: group.lastMessageAt, lastReadAt: groupMember.lastReadAt,
+      openToAll: group.openToAll, openedAt: group.openedAt, role: groupMember.role, muted: groupMember.muted, lastMessageAt: group.lastMessageAt, lastReadAt: groupMember.lastReadAt,
     })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
@@ -299,8 +304,9 @@ groupRoutes.get("/groups", async (c) => {
   const counts = await memberCounts(ids);
   const pending = await pendingCounts(rows.filter((r) => canModerate(r.role)).map((r) => r.id));
   const mentions = await unreadGroupMentions(u.id);
-  return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
+  return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, openedAt, ...r }) => ({
     ...r,
+    openedAt: openedAtOut({ openToAll: r.openToAll, openedAt }),
     photo: thumbUrl(photoKey),
     memberCount: counts.get(r.id) ?? 0,
     pendingCount: pending.get(r.id) ?? 0,
@@ -419,6 +425,7 @@ groupRoutes.get("/groups/:id", async (c) => {
     openEntry,
     // Null si no se puede elegir. A quien no puede entrar directo no se le cuenta que para el resto es abierto
     openToAll: (member || openEntry) && canBeOpenToAll(g) ? g.openToAll : null,
+    openedAt: member ? openedAtOut(g) : null,
     directEntry: canModerate(member?.role) && hasOpenEntry(g.id) ? (g.directEntryPaused ? "paused" : "open") : null,
     // "Nadie brinda solo" entre noche y noche: se agradece y se dice cuándo vuelve, también a quien es parte
     resting: isResting(g.id) ? { back: nextOpenDay() } : null,
@@ -458,16 +465,27 @@ groupRoutes.patch("/groups/:id", async (c) => {
   if (data.openToAll !== undefined && !canBeOpenToAll(g)) {
     throw new HTTPException(400, { message: "En este grupo no se puede cambiar cómo se entra" });
   }
-  await db
-    .update(group)
-    .set({
-      ...(data.name !== undefined && { name: data.name }),
-      ...(data.description !== undefined && { description: data.description ?? null }),
-      ...(data.tags !== undefined && { tags: data.tags }),
-      ...(data.openToAll !== undefined && { openToAll: data.openToAll }),
-      ...(data.rules && { spamRules: { ...DEFAULT_SPAM_RULES, ...data.rules } }),
-    })
-    .where(eq(group.id, g.id));
+  const entry = await db.transaction(async (tx) => {
+    // Con el grupo bloqueado, como al entrar o al publicar: la hora de apertura queda después de todo lo que se habló
+    const current = await lockActiveGroup(tx, g.id);
+    const opens = data.openToAll === true && !current.openToAll;
+    const openedAt = opens ? new Date() : current.openedAt;
+    await tx
+      .update(group)
+      .set({
+        ...(data.name !== undefined && { name: data.name }),
+        ...(data.description !== undefined && { description: data.description ?? null }),
+        ...(data.tags !== undefined && { tags: data.tags }),
+        ...(data.openToAll !== undefined && { openToAll: data.openToAll, openedAt }),
+        ...(data.rules && { spamRules: { ...DEFAULT_SPAM_RULES, ...data.rules } }),
+      })
+      .where(eq(group.id, g.id));
+    // El aviso cuenta como algo sin leer: quienes escribieron cuando era cerrado se tienen que enterar
+    if (opens) await markGroupPublished({ groupId: g.id, userId: u.id, scheduledAt: openedAt! }, tx);
+    if (data.openToAll === undefined || data.openToAll === current.openToAll) return null;
+    return { openToAll: data.openToAll, openedAt };
+  });
+  if (entry) emitToGroupRoom(g.id, "group:open", { groupId: g.id, openToAll: entry.openToAll, openedAt: openedAtOut(entry) });
   return c.json({ ok: true });
 });
 
@@ -534,8 +552,10 @@ groupRoutes.post("/groups/:id/requests", async (c) => {
   // A los grupos abiertos, y a "Nadie brinda solo" en las noches fuertes de las fiestas, se entra sin esperar (ver openEntry.ts)
   const entered = await canEnterDirectly(g.id, u.id) && await db.transaction(async (tx) => {
     // Con el grupo bloqueado se vuelve a mirar: si lo acaban de cerrar, este pedido sigue como solicitud
-    if (!isDoorOpen(await lockActiveGroup(tx, g.id))) return false;
-    await addMember(tx, g.id, u.id, null, new Date());
+    const active = await lockActiveGroup(tx, g.id);
+    if (!isDoorOpen(active)) return false;
+    // Nadie revisó este ingreso: si antes era un grupo cerrado, ve desde que se abrió (ver groupHistory.ts)
+    await addMember(tx, g.id, u.id, null, new Date(), active.openedAt);
     return true;
   });
   if (entered) {
@@ -703,7 +723,7 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Bloquea primero el grupo: aceptar una solicitud y aceptar una invitación pueden modificar las mismas filas en distinto orden. */
 async function lockActiveGroup(tx: Transaction, groupId: string) {
   const [active] = await tx.select({
-    id: group.id, isGeneral: group.isGeneral, openToAll: group.openToAll, directEntryPaused: group.directEntryPaused,
+    id: group.id, isGeneral: group.isGeneral, openToAll: group.openToAll, openedAt: group.openedAt, directEntryPaused: group.directEntryPaused,
   }).from(group)
     .where(and(eq(group.id, groupId), isNull(group.removedAt))).for("no key update");
   if (!active) throw new HTTPException(404, { message: "Ese grupo ya no existe" });
@@ -717,9 +737,12 @@ async function lockModerator(tx: Transaction, groupId: string, userId: string) {
   if (!canModerate(member?.role)) throw new HTTPException(403, { message: "Solo dueño o moderadores" });
 }
 
-/** Suma a alguien al grupo y cierra lo que tenía pendiente dentro de la misma transacción. */
-async function addMember(tx: Transaction, groupId: string, userId: string, by: string | null, now: Date) {
-  await tx.insert(groupMember).values({ groupId, userId }).onConflictDoNothing();
+/**
+ * Suma a alguien al grupo y cierra lo que tenía pendiente dentro de la misma transacción.
+ * `historyFrom`: desde cuándo ve los mensajes. Si lo aceptó o lo invitó alguien del grupo, ve todo (null).
+ */
+async function addMember(tx: Transaction, groupId: string, userId: string, by: string | null, now: Date, historyFrom: Date | null = null) {
+  await tx.insert(groupMember).values({ groupId, userId, historyFrom }).onConflictDoNothing();
   await tx
     .update(groupJoinRequest)
     .set({ status: "accepted", resolvedBy: by, resolvedAt: now })
@@ -1088,6 +1111,8 @@ groupRoutes.get("/groups/:id/messages", async (c) => {
   const cursorId = c.req.query("cursorId");
   const blocked = [...blockedSet];
   const conds = [eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published")];
+  const visible = visibleTo(member);
+  if (visible) conds.push(visible);
   if (blocked.length) conds.push(notInArray(groupMessage.userId, blocked));
 
   // El ID desempata cuando dos publicaciones comparten el mismo milisegundo.
@@ -1157,6 +1182,7 @@ groupRoutes.get("/groups/:id/messages/:mid/mentions/:start", async (c) => {
   }).from(groupMessage).where(and(
     eq(groupMessage.id, c.req.param("mid")),
     eq(groupMessage.groupId, groupId),
+    visibleTo(member),
     or(
       eq(groupMessage.status, "published"),
       and(eq(groupMessage.status, "queued"), eq(groupMessage.userId, u.id)),
@@ -1202,7 +1228,7 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
       replyToId = raw.replyToId; // Contesta una consigna de "Nadie brinda solo"
     } else if (typeof raw?.replyToId === "string" && raw.replyToId) {
       const [orig] = await tx.select({ id: groupMessage.id }).from(groupMessage)
-        .where(and(eq(groupMessage.id, raw.replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published")));
+        .where(and(eq(groupMessage.id, raw.replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"), visibleTo(member)));
       if (!orig) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
       replyToId = orig.id;
     }
@@ -1348,6 +1374,8 @@ groupRoutes.get("/groups/:id/photos", async (c) => {
 
   const conds = [eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"), isNotNull(groupMessage.photoKey),
     isNull(groupMessage.photoHiddenAt), sql`not ${activeSuspension()}`];
+  const visible = visibleTo(member);
+  if (visible) conds.push(visible);
   if (blocked.size) conds.push(notInArray(groupMessage.userId, [...blocked]));
   const position = sql`(${groupMessage.scheduledAt}, ${groupMessage.id})`;
   // Se cuenta sobre todas las que puede ver esta persona, no por página: así da lo mismo desde dónde se pida
@@ -1376,7 +1404,7 @@ groupRoutes.get("/groups/:id/photos", async (c) => {
   }
   // El cursor es el mensaje, aunque su foto se haya ocultado o borrado mientras se miraban las demás
   const [anchor] = await db.select({ id: groupMessage.id, at: groupMessage.scheduledAt }).from(groupMessage)
-    .where(and(eq(groupMessage.id, anchorId), eq(groupMessage.groupId, groupId)));
+    .where(and(eq(groupMessage.id, anchorId), eq(groupMessage.groupId, groupId), visible));
   if (!anchor) throw new HTTPException(404, { message: "Esa foto ya no está disponible." });
   const pivot = sql`(${anchor.at.toISOString()}::timestamptz, ${anchor.id}::text)`;
   const empty = { list: [] as (typeof groupMessage.$inferSelect)[], more: false };
@@ -1450,7 +1478,7 @@ groupRoutes.post("/groups/:id/messages/audio", async (c) => {
   });
   const { row, fresh } = await db.transaction(async (tx) => {
     const [current] = await tx.select().from(group).where(eq(group.id, groupId)).for("update");
-    const [currentMember] = await tx.select({ id: groupMember.userId }).from(groupMember)
+    const [currentMember] = await tx.select({ historyFrom: groupMember.historyFrom }).from(groupMember)
       .where(and(eq(groupMember.groupId, groupId), eq(groupMember.userId, u.id))).for("share");
     const [sender] = await tx.select({ suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil }).from(profile).where(eq(profile.userId, u.id)).for("share");
     if (!current || current.removedAt || !groupAudioPilot(current) || !currentMember || !sender || isSuspended(sender)) {
@@ -1464,7 +1492,7 @@ groupRoutes.post("/groups/:id/messages/audio", async (c) => {
     if (current.audioUploadsPaused) throw new HTTPException(409, { message: "El envío de audios está en pausa" });
     if (replyToId && !isNightPromptQuote(groupId, replyToId)) {
       const [quoted] = await tx.select({ id: groupMessage.id }).from(groupMessage).where(and(
-        eq(groupMessage.id, replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"),
+        eq(groupMessage.id, replyToId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"), visibleTo(currentMember),
       ));
       if (!quoted) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
     }
@@ -1621,7 +1649,7 @@ groupRoutes.put("/groups/:id/polls/:mid/vote", async (c) => {
   const { option } = parse(z.object({ option: z.number().int().min(0).nullable() }), await c.req.json().catch(() => ({})));
   const [row] = await db.select({ userId: groupMessage.userId, options: groupPoll.options }).from(groupMessage)
     .innerJoin(groupPoll, eq(groupPoll.messageId, groupMessage.id))
-    .where(and(eq(groupMessage.id, messageId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published")));
+    .where(and(eq(groupMessage.id, messageId), eq(groupMessage.groupId, groupId), eq(groupMessage.status, "published"), visibleTo(member)));
   if (!row) throw new HTTPException(404, { message: "Esa encuesta ya no está" });
   // Quien tiene un bloqueo con quien la creó no la ve, así que tampoco puede votar
   if ((await blockedWith(u.id)).has(row.userId)) throw new HTTPException(404, { message: "Esa encuesta ya no está" });
