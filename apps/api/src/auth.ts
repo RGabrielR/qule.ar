@@ -9,6 +9,7 @@ import { env } from "./env.js";
 import { UNKNOWN_ATTEMPT } from "./googleLogin.js";
 import { resetMail, sendMail, verifyMail } from "./mail.js";
 import { stripBidiControls } from "./names.js";
+import { isSignupBlocked } from "./signupBlock.js";
 import { clustered, hit } from "./shared.js";
 
 export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -66,11 +67,20 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async ({ email, name }) => {
+        before: async ({ email, name }, ctx) => {
           if (isDisposableEmail(email)) {
             throw new APIError("BAD_REQUEST", {
               code: "DISPOSABLE_EMAIL",
               message: "Ese correo es temporal. Usá tu correo habitual.",
+            });
+          }
+          // Quien fue suspendido por algo grave no se registra de nuevo con ese mail ni, por un tiempo, desde esa IP
+          // (ver signupBlock.ts). La IP sale del mismo encabezado que el límite de intentos.
+          const ip = ctx?.request?.headers.get(env.CLIENT_IP_HEADER) ?? ctx?.headers?.get(env.CLIENT_IP_HEADER);
+          if (await isSignupBlocked(email, ip)) {
+            throw new APIError("FORBIDDEN", {
+              code: "SIGNUP_BLOCKED",
+              message: "No pudimos crear la cuenta. Si creés que es un error, escribinos a privacidad@qule.ar.",
             });
           }
           return { data: { name: stripBidiControls(name).trim() || "Cuenta sin nombre" } };

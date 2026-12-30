@@ -358,6 +358,13 @@
       "when": 1797950313183,
       "tag": "0050_ingreso_directo",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798045141545,
+      "tag": "0051_bloqueo_de_registro",
+      "breakpoints": true
     }
   ]
 }
