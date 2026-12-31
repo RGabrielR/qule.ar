@@ -223,11 +223,11 @@ test("las fotitos del chat general y de Toques también se tapan (375 px)", asyn
     await api.dispose();
   }
 
-  // Toques: la foto del autor, borrosa como en la grilla
+  // Toques, en Mensajes (la dirección vieja sigue llevando ahí): la foto del autor, borrosa como en la grilla
   await page.goto("/cerca/toques");
-  const cell = tile(page, author);
-  await expect(cell).toHaveAccessibleName(/foto tapada/);
-  await expect(cell).toHaveClass(/tile--blur/);
+  await expect(page).toHaveURL(/\/toques$/);
+  const row = page.getByRole("link", { name: new RegExp(`^${author.name}: te mandó un toque`) });
+  await expect(row.locator(".avatar--blur")).toHaveCount(1);
 
   // Chat general: la fotito redonda del autor, borrosa
   await page.goto("/grupos/general");

@@ -51,7 +51,7 @@ export function SkeletonRows({ count = 6, avatar, square = false, lines = 2, flu
   );
 }
 
-/** La grilla de fotos de Gente, Visitas, Favoritos y Toques. */
+/** La grilla de fotos de Gente, Visitas y Favoritos. */
 export function SkeletonGrid({ count = 18, className = "" }: { count?: number; className?: string }) {
   return (
     <SkeletonWait className={`grid ${className}`}>
