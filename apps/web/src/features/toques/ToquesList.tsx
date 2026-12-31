@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, type Toque } from "../../api";
 import { ago } from "../../ago";
@@ -10,24 +10,51 @@ import { useArrival } from "../../components/useArrival";
 import { reactionLabel } from "../../reactions";
 import { useExplicitBlur } from "../explicit/useExplicitBlur";
 
+/** La lista de toques y cómo recargarla. Vive en Mensajes para que tirar para actualizar recargue la vista abierta. */
+export type ToquesState = { list: Toque[] | null; failed: boolean; load: () => Promise<void> };
+
 /**
- * Los toques que te mandaron en los últimos 30 días (el último de cada persona), en Mensajes: son una forma de
- * arrancar una charla (discusión #517). Al entrar se marcan como vistos; los nuevos quedan con un punto mientras
- * la lista está abierta. Tocar la fila abre el perfil, para devolver el toque o escribir.
+ * Trae los toques solo mientras la solapa está abierta (active). Al traerlos se marcan como vistos. Si falla una
+ * recarga y ya había lista, queda la que estaba; si falla la primera, se muestra el error con Reintentar.
  */
-export function ToquesList() {
+export function useToques(active: boolean): ToquesState {
   const [list, setList] = useState<Toque[] | null>(null);
-  const blurOf = useExplicitBlur();
-  const arrival = useArrival(list?.map((t) => t.id));
-  useEffect(() => {
-    api<Toque[]>("/toques").then((t) => {
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      const t = await api<Toque[]>("/toques");
       setList(t);
       if (t.some((x) => x.unseen)) {
         api("/toques/seen", { method: "POST" }).then(() => window.dispatchEvent(new Event("mortero:toques"))).catch(() => {});
       }
-    }).catch(() => setList([]));
+    } catch {
+      setFailed(true);
+    }
   }, []);
+  useEffect(() => {
+    if (active) void load();
+  }, [active, load]);
+  return { list, failed, load };
+}
 
+/**
+ * Los toques que te mandaron en los últimos 30 días (el último de cada persona), en Mensajes: son una forma de
+ * arrancar una charla (discusión #517). Los nuevos quedan con un punto mientras la lista está abierta. Tocar la
+ * fila abre el perfil, para devolver el toque o escribir.
+ */
+export function ToquesList({ list, failed, load }: ToquesState) {
+  const blurOf = useExplicitBlur();
+  const arrival = useArrival(list?.map((t) => t.id));
+
+  if (!list && failed) {
+    return (
+      <div className="empty" role="alert">
+        <p className="empty__title">No pudimos cargar los toques</p>
+        <button type="button" className="btn btn--small" onClick={() => void load()}>Reintentar</button>
+      </div>
+    );
+  }
   if (!list) return <SkeletonRows count={6} avatar={52} />;
   if (!list.length) {
     return (

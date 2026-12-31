@@ -41,3 +41,39 @@ test("un toque nuevo se marca en Mensajes con un punto, en vivo, y se apaga al a
   await page.goto("/toques");
   await expect(page.getByRole("link", { name: new RegExp(`^${other.name}: te mandó un toque`) })).toBeVisible();
 });
+
+test("Toques: si falla la carga se puede reintentar, y tirar para actualizar trae los toques nuevos", async ({ page, browser, baseURL }) => {
+  const me = await createAccount(baseURL!, "Rita Reintenta");
+  const other = await createAccount(baseURL!, "Tomi Tarde");
+  await signIn(page, me);
+  const myId = (await (await page.request.get("/api/me")).json()).user.id as string;
+
+  // La primera carga falla: error con Reintentar, no "Todavía no hay toques"
+  let fail = true;
+  await page.route("**/api/toques", (route) => fail ? route.abort() : route.continue());
+  await page.goto("/toques");
+  await expect(page.getByRole("alert").filter({ hasText: "No pudimos cargar los toques" })).toBeVisible();
+  await expect(page.getByText("Todavía no hay toques")).toHaveCount(0);
+  fail = false;
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByText("Todavía no hay toques")).toBeVisible();
+
+  const otherPage = await browser.newPage({ baseURL });
+  try {
+    await signIn(otherPage, other);
+    await expect(await otherPage.request.post(`/api/users/${myId}/toques`, { data: { kind: "corazon" }, headers: { Origin: baseURL! } })).toBeOK();
+  } finally {
+    await otherPage.close();
+  }
+
+  // Tirar para actualizar en la solapa Toques recarga los toques
+  const reloaded = page.waitForResponse((r) => r.url().endsWith("/api/toques") && r.ok());
+  await page.locator(".page").evaluate((el) => {
+    const touch = (y: number) => new Touch({ identifier: 1, target: el, clientX: 180, clientY: y });
+    el.dispatchEvent(new TouchEvent("touchstart", { touches: [touch(200)], bubbles: true }));
+    el.dispatchEvent(new TouchEvent("touchmove", { touches: [touch(400)], bubbles: true, cancelable: true }));
+    el.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
+  });
+  await reloaded;
+  await expect(page.getByRole("link", { name: new RegExp(`^${other.name}: te mandó un toque`) })).toBeVisible();
+});

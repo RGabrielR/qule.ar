@@ -5,7 +5,7 @@ import { UserName } from "../components/UserName";
 import { api } from "../api";
 import { useMe, useUnseenToquesCount } from "../App";
 import { MessagesTabs } from "../features/messages/MessagesTabs";
-import { ToquesList } from "../features/toques/ToquesList";
+import { ToquesList, useToques } from "../features/toques/ToquesList";
 import { BellOffIcon, FilterIcon, StarIcon } from "../components/Icons";
 import { countFilters, EMPTY, FilterSheet, toQuery, type Filters } from "./Nearby";
 import { albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
@@ -106,7 +106,9 @@ export function Inbox({ view = "chats" }: { view?: "chats" | "toques" }) {
   useRememberScroll(pageRef, list != null);
   // Las filas entran escalonadas cuando llegan; las que ya estaban guardadas al volver a la pestaña, no
   const arrival = useArrival(filtered?.map((c) => c.id));
-  const pullRefresh = usePullToRefresh(pageRef, () => refreshConversations("refresh"));
+  const toques = useToques(view === "toques");
+  // Tirar para actualizar recarga la solapa abierta
+  const pullRefresh = usePullToRefresh(pageRef, () => view === "toques" ? toques.load() : refreshConversations("refresh"));
 
   return (
     <div className="page" ref={pageRef}>
@@ -122,7 +124,7 @@ export function Inbox({ view = "chats" }: { view?: "chats" | "toques" }) {
       {errorNotice}
       {pullRefresh}
       <div className={`page__body ${enter}`}>
-      {view === "toques" ? <ToquesList /> : <>
+      {view === "toques" ? <ToquesList {...toques} /> : <>
       {!!list?.length && (
         <div className="searchbar form">
           <input className="input" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={query} maxLength={60}
