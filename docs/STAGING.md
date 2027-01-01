@@ -2,6 +2,15 @@
 
 Probá la versión integrada que se propone desplegar, con una cuenta y fotos de prueba. `npm run check` y una prueba aislada del conversor no reemplazan el recorrido en el teléfono.
 
+## Cómo saber que es staging
+
+El ícono, la pestaña y el encabezado dicen "staging" (ver [LOOK.md](LOOK.md#staging)). Si ya la tenías instalada de antes:
+
+- **iPhone:** borrá el ícono y volvé a agregarla desde Safari. iOS no lo cambia solo.
+- **Android:** Chrome lo actualiza por su cuenta, pero puede tardar unos días. Para verlo ya, desinstalala y volvé a instalarla.
+
+Al reinstalarla puede que tengas que volver a entrar y a permitir los avisos.
+
 ## Fotos: selector, preparación, recorte y subida
 
 Repetí esta checklist cuando cambie el selector de fotos, la conversión HEIC/HEIF, el recortador o su integración con el editor de perfil. Antecedentes: [issue #83](https://github.com/RGabrielR/qule.ar/issues/83) y [PR #84](https://github.com/RGabrielR/qule.ar/pull/84).
