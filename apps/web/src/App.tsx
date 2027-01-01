@@ -13,7 +13,7 @@ import { unreadGroups } from "./features/groups/useLiveGroups";
 import { useForgetPageIntent } from "./features/navigation/pageTransition";
 import { renewPushAfterGoogle } from "./push";
 import { TabDataProvider, useTabData } from "./features/navigation/tabData";
-import { APP_NAME } from "./brand";
+import { APP_TITLE } from "./staging";
 import { preloadReactions } from "./reactions";
 import { useChatViewport } from "./features/messages/useChatViewport";
 import { Groups } from "./pages/Groups";
@@ -319,7 +319,7 @@ function ShellContent() {
   // Contador en la pestaña del navegador y en el ícono de la app instalada
   useEffect(() => {
     const n = unread + groupsUnread + pending;
-    document.title = n ? `(${n}) ${APP_NAME}` : APP_NAME;
+    document.title = n ? `(${n}) ${APP_TITLE}` : APP_TITLE;
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     if (n) nav.setAppBadge?.(n).catch(() => {});
     else nav.clearAppBadge?.().catch(() => {});

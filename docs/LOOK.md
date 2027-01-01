@@ -24,6 +24,7 @@ Todo sale de un solo archivo: [`packages/brand/src/index.ts`](../packages/brand/
 | `manifest.webmanifest` (la app instalada) | Lo arma `vite.config.ts` con `webManifest()`. Ya no está en `public/`. |
 | Colores de los mails | `mail` en `packages/brand`. |
 | Íconos de la app (Android, iPhone, favicon, notificaciones) | `apps/web/brand/icono.svg` → `npm run icons --workspace web`. |
+| Íconos, nombre y marca de staging | `apps/web/brand/staging.svg` y `staging-favicon.svg` → `npm run icons --workspace web` los arma en `apps/web/brand/staging/`. Ver [Staging](#staging). |
 | El logo en la app (login y pantallas de entrada) | El mismo `icono.svg`, con el componente `Logo` ([`components/Logo.tsx`](../apps/web/src/components/Logo.tsx)). |
 | El logo para redes y presentaciones | [`docs/marca`](marca/README.md): el mate solo y el mate con "qule.ar", en SVG y PNG en alta. |
 | Íconos de la interfaz | [`apps/web/src/components/Icons.tsx`](../apps/web/src/components/Icons.tsx). |
@@ -67,6 +68,7 @@ Las controla `npm run lint` (stylelint + `scripts/check-brand.mjs`) y corre en c
 | `--queue` | `#f5b84a` | Mensajes en cola del antispam, avisos, favoritos |
 | `--danger` | `#ff4d6d` | Borrar, bloquear, errores |
 | `--ok` | `#4fd18b` | En línea |
+| `--staging` | `#ff7fd0` | Solo en staging: la marca al lado del nombre (con `--staging-soft`) y el badge del ícono |
 
 Cada color de estado tiene sus transparencias con el mismo nombre: `-soft` (fondo suave), `-line` (borde) y `-strong` (borde marcado). Por ejemplo `--danger-soft`, `--queue-line`, `--accent-line`.
 
@@ -143,6 +145,16 @@ El mate culo: un mate con su bombilla en el que el cuenco es una cola. Hay conte
 
 - **En la app** se usa el componente `Logo`. En las pantallas de entrada (login, bienvenida, contraseña) va arriba del nombre en texto (`Wordmark`). Sin texto alternativo, porque el nombre ya está al lado.
 - **Fuera de la app** (redes, presentaciones): los archivos de [`docs/marca`](marca/README.md).
+
+### Staging
+
+Staging, el entorno de prueba, se tiene que distinguir de la app de verdad cuando están las dos instaladas:
+
+- **Ícono del celular:** el mate con un badge rosa que dice "STAGING". En el favicon dice "STG", que es lo que se llega a leer a ese tamaño.
+- **Nombre:** "qule staging" debajo del ícono y "qule.ar staging" en la pestaña del navegador.
+- **En la app:** al lado del nombre dice "staging" en lugar de "beta".
+
+Se activa solo al compilar, si `APP_URL` empieza con `staging-` o `staging.` (`isStaging` en `packages/brand`). Con cualquier otra dirección sale la app de siempre.
 
 ## Lema
 

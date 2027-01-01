@@ -1699,6 +1699,7 @@ body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibilit
   line-height: 1; padding: 3px 6px; border-radius: var(--radius-pill);
   color: var(--accent); background: var(--accent-soft);
 }
+.beta--staging { color: var(--staging); background: var(--staging-soft); }
 .wordmark--big .beta { font-size: var(--text-sm); padding: 4px 8px; }
 
 /* Términos y privacidad */
