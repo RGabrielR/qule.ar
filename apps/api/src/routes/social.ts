@@ -14,7 +14,7 @@ import {
 import { emitToGroupRoom, emitToUser, isOnline } from "../realtime.js";
 import { canSeeMessage } from "../groupHistory.js";
 import { currentCell, distanceLabel, visibleKm } from "../geo.js";
-import { InvalidImageError, MAX_UPLOAD_BYTES, saveImage, saveReportCapture } from "../storage.js";
+import { InvalidImageError, MAX_UPLOAD_BYTES, reportCapturesEnabled, saveImage, saveReportCapture } from "../storage.js";
 import { deleteFileDurably } from "../deletions.js";
 import { albumAccess, markAlbumNoticesRevoked, recordView } from "./premium.js";
 import { myRecentToque } from "./toques.js";
@@ -778,7 +778,7 @@ socialRoutes.post("/reports", async (c) => {
   const { userId: maybeUser, groupId, ...rest } = r.data;
 
   if (file !== undefined) {
-    if (!process.env.ALBUM_WATERMARK_KEY || groupId || isMinorReason(rest.reason) || me.id === maybeUser) {
+    if (!reportCapturesEnabled() || groupId || isMinorReason(rest.reason) || me.id === maybeUser) {
       throw new HTTPException(400, { message: "Este reporte no admite capturas adjuntas" });
     }
     if (!(file instanceof File) || !file.size) throw new HTTPException(400, { message: "Elegí una captura válida" });
