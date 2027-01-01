@@ -1,7 +1,7 @@
 import { GroupTagList } from "../features/groups/GroupTags";
 import { copyText } from "../features/chat/copyText";
 import { groupOutbox, newMessageKey, SendFailure, usePending, useTimeline } from "../features/messages/outbox";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 import { UserName } from "../components/UserName";
@@ -47,6 +47,9 @@ import { ChristmasLights } from "../features/awareness/ChristmasLights";
 import { FallingStars } from "../features/awareness/FallingStars";
 import { MidnightMoment } from "../features/awareness/MidnightMoment";
 import { ToastShower } from "../features/awareness/ToastShower";
+import type { ChatTheme } from "@mortero/shared/chatTheme";
+import { chatThemeClass, cleanChatTheme } from "../features/chatTheme/chatTheme";
+import { ChatThemeSheet } from "../features/chatTheme/ChatThemeSheet";
 import { HelpLine } from "../features/awareness/HelpLine";
 import { isPromptQuote, promptQuoteId } from "@mortero/shared/nightPrompts";
 import { NightPromptCard } from "../features/awareness/NightPromptCard";
@@ -100,6 +103,8 @@ function GroupChatThread({ id }: { id: string }) {
   const { text } = draft;
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const theme = useMemo(() => cleanChatTheme(info?.chatTheme), [info?.chatTheme]);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<GroupMessage["replyTo"]>(null);
@@ -447,6 +452,10 @@ function GroupChatThread({ id }: { id: string }) {
       if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, rules: p.rules } : current);
     };
     s.on("group:rules", onRules);
+    const onTheme = (p: { groupId: string; theme: ChatTheme | null }) => {
+      if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, chatTheme: p.theme } : current);
+    };
+    s.on("group:theme", onTheme);
     const onAudioVisibility = (p: { id: string; groupId: string; hidden: boolean }) => {
       if (p.groupId !== id) return;
       livePublished((list) => list.map((m) => m.id === p.id && m.audio ? { ...m, audio: { ...m.audio, hidden: p.hidden } } : m), true);
@@ -481,6 +490,7 @@ function GroupChatThread({ id }: { id: string }) {
       s.off("group:photo-pilot", onPhotoPilot);
       s.off("group:direct-entry", onDirectEntry);
       s.off("group:rules", onRules);
+      s.off("group:theme", onTheme);
       s.off("group:audio-visibility", onAudioVisibility);
       s.off("group:audio-pilot", onAudioPilot);
       s.off("reaction", onReaction);
@@ -693,6 +703,12 @@ function GroupChatThread({ id }: { id: string }) {
     }
   }
 
+  /** El tema del chat, para todo el grupo. Si falla, lo avisa la hoja. */
+  async function saveTheme(next: ChatTheme | null) {
+    const saved = await api<{ theme: ChatTheme | null }>(`/groups/${id}/theme`, { method: "PUT", json: { theme: next } });
+    setInfo((current) => current?.id === id ? { ...current, chatTheme: saved.theme } : current);
+  }
+
   /** Cortar o reabrir el ingreso directo a "Nadie brinda solo". Quien ya entró, se queda. */
   async function setDirectEntryPause(paused: boolean) {
     try {
@@ -832,7 +848,7 @@ function GroupChatThread({ id }: { id: string }) {
   }
 
   return (
-    <div className={`chat${newYear ? " anio-nuevo" : christmas ? " navidad" : ""}`}>
+    <div className={`chat${newYear ? " anio-nuevo" : christmas ? " navidad" : chatThemeClass(theme)}`}>
       {newYear && <FallingStars />}
       <header className="topbar topbar--thread topbar--linked">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver a Grupos"><BackIcon /></button>
@@ -850,6 +866,8 @@ function GroupChatThread({ id }: { id: string }) {
           onPhotoPause={info.photoPilot && isMod ? (paused) => setAttachmentPause("photo", paused) : undefined}
           onAudioPause={info.audioPilot && isMod ? (paused) => setAttachmentPause("audio", paused) : undefined}
           onDirectEntryPause={info.directEntry && isMod ? setDirectEntryPause : undefined}
+          // En las fiestas, el grupo festivo ya tiene sus colores
+          onTheme={isMod && !info.isGeneral && !christmas ? () => setThemeOpen(true) : undefined}
           onLinkCopied={() => setNotice({ kind: "info", text: "Enlace copiado." })}
           onError={(message) => setNotice({ kind: "error", text: message })}
         />
@@ -859,6 +877,7 @@ function GroupChatThread({ id }: { id: string }) {
       <ToastShower key={id} messages={messages} myId={me?.user.id} />
 
       <div className={`page__body ${enter}`}>
+      {!christmas && theme && theme.falling.length > 0 && <FallingStars kinds={theme.falling} />}
       {info.isGeneral && <WrappedPoll />}
       {christmas && <HelpLine />}
       {closing && <RestNotice closing={closing} />}
@@ -1110,6 +1129,9 @@ function GroupChatThread({ id }: { id: string }) {
         <CreatePollDialog groupName={info.name} onCreate={createPoll} onClose={() => setPollOpen(false)} />
       )}
 
+      {themeOpen && (
+        <ChatThemeSheet theme={theme} note="Lo ven todos los que están en el grupo." onSave={saveTheme} onClose={() => setThemeOpen(false)} />
+      )}
       {savingAudio && visibleMessages.some((m) => m.id === savingAudio && m.audio && !m.audio.hidden) && (
         <SaveAudioDialog src={`/api/groups/${id}/messages/${savingAudio}/audio/video`} onClose={() => setSavingAudio(null)} />
       )}

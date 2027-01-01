@@ -1,3 +1,4 @@
+import type { ChatTheme } from "@mortero/shared/chatTheme";
 import type { GroupMention, VisibleGroupMention } from "@mortero/shared/groupMentions";
 import type { ZodiacSign } from "@mortero/shared/zodiac";
 import type { HasPlace } from "./features/place/hasPlace";
@@ -321,6 +322,8 @@ export type GroupInfo = GroupListing & {
   pendingMessage: string | null;
   muted: boolean;
   rules: SpamRules;
+  /** El tema del chat, igual para todo el grupo. null: el de siempre. */
+  chatTheme?: ChatTheme | null;
   pendingCount: number;
 };
 

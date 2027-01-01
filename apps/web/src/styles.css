@@ -179,6 +179,16 @@ p { margin: 0; }
 .falling-stars i:nth-child(12) { left: 69%; width: 14px; height: 14px; opacity: 0.7; animation-duration: calc(var(--dur-star-fall) * 0.9); animation-delay: calc(var(--dur-star-fall) * -0.72); }
 .falling-stars i:nth-child(13) { left: 26%; width: 7px; height: 7px; opacity: 0.45; animation-duration: calc(var(--dur-star-fall) * 1.45); animation-delay: calc(var(--dur-star-fall) * -0.60); }
 .falling-stars i:nth-child(14) { left: 45%; width: 9px; height: 9px; opacity: 0.55; animation-duration: calc(var(--dur-star-fall) * 1.25); animation-delay: calc(var(--dur-star-fall) * -0.04); }
+/* El tema de un chat (features/chatTheme): sus colores son los de la clase chat-color-*, en packages/brand. Lo que cae va
+   atrás de los mensajes sin aislar las capas: los carteles que se abren desde un mensaje siguen quedando por encima */
+.chat--themed { background: var(--bg); }
+.chat--themed > .page__body { position: relative; }
+.chat--themed > .page__body > .falling-stars { z-index: auto; }
+.chat--themed > .page__body > .falling-stars ~ * { position: relative; }
+/* Las reacciones que caen: más grandes que una estrellita, tenues, y se hamacan en vez de dar vueltas */
+.falling-stars .falling-icon { top: -40px; background: none; clip-path: none; animation-name: icon-fall; }
+.falling-icon img { display: block; width: 240%; height: 240%; opacity: 0.7; }
+@keyframes icon-fall { 0% { transform: rotate(-18deg); } 50% { transform: translate(18px, calc(50cqh + 30px)) rotate(18deg); } 100% { transform: translate(0, calc(100cqh + 60px)) rotate(-18deg); } }
 /* En el aviso hay un párrafo para leer: menos, más chicas y más tenues */
 .notice .falling-stars i { scale: 0.7; }
 .notice .falling-stars { opacity: 0.55; }
@@ -1447,7 +1457,7 @@ body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibilit
 .reaction-icon { display: block; }
 .reaction-picker { display: grid; grid-template-columns: repeat(5, 44px); gap: 2px; padding: 4px; }
 .reaction-picker__btn { width: 44px; height: 44px; border: 0; border-radius: var(--radius-pill); background: none; display: grid; place-items: center; transition: transform 0.12s ease; }
-.reaction-picker__btn:hover { background: var(--surface-3); transform: scale(1.12); }
+.reaction-picker__btn:hover:not(:disabled) { background: var(--surface-3); transform: scale(1.12); }
 .reaction-picker__btn--on { background: var(--accent-soft); outline: 1px solid var(--accent-line); }
 .menu .reaction-picker { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 6px; }
 /* Las de Año Nuevo, en su propia fila */
@@ -1457,6 +1467,45 @@ body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibilit
 .reaction-icon--parts { display: grid; }
 .reaction-part { grid-area: 1 / 1; animation: var(--dur-reaction) var(--ease-out) 2; }
 .reaction-picker .reaction-part { animation-iteration-count: infinite; }
+/* En el selector arrancan una atrás de la otra, como una ola, y descansan juntas */
+.reaction-picker > .reaction-picker__btn:nth-child(2) .reaction-part { animation-delay: calc(var(--dur-reaction) * 1 / 20); }
+.reaction-picker > .reaction-picker__btn:nth-child(3) .reaction-part { animation-delay: calc(var(--dur-reaction) * 2 / 20); }
+.reaction-picker > .reaction-picker__btn:nth-child(4) .reaction-part { animation-delay: calc(var(--dur-reaction) * 3 / 20); }
+.reaction-picker > .reaction-picker__btn:nth-child(5) .reaction-part { animation-delay: calc(var(--dur-reaction) * 4 / 20); }
+.reaction-picker > .reaction-picker__btn:nth-child(6) .reaction-part { animation-delay: calc(var(--dur-reaction) * 5 / 20); }
+.reaction-picker > .reaction-picker__btn:nth-child(7) .reaction-part { animation-delay: calc(var(--dur-reaction) * 6 / 20); }
+.reaction-picker > .reaction-picker__btn:nth-child(8) .reaction-part { animation-delay: calc(var(--dur-reaction) * 7 / 20); }
+.reaction-picker > .reaction-picker__btn:nth-child(9) .reaction-part { animation-delay: calc(var(--dur-reaction) * 8 / 20); }
+.reaction-picker > .reaction-picker__btn:nth-child(10) .reaction-part { animation-delay: calc(var(--dur-reaction) * 9 / 20); }
+.reaction-icon--hola .reaction-part--mate { transform-origin: 50% 92%; animation-name: mate-wave; }
+.reaction-icon--hola .reaction-part--humo { animation-name: mate-steam; }
+.reaction-icon--hola .reaction-part--humito { animation-name: mate-steam-late; }
+.reaction-icon--fuego .reaction-part { transform-origin: 50% 93%; }
+.reaction-icon--fuego .reaction-part--llama { animation-name: flame; }
+.reaction-icon--fuego .reaction-part--brasa { animation-name: flame-core; }
+.reaction-icon--rayo .reaction-part--rayo { transform-origin: 36% 95%; animation-name: bolt-strike; }
+.reaction-icon--rayo .reaction-part--brillo { animation-name: bolt-shine; }
+.reaction-icon--lengua .reaction-part { transform-origin: 50% 37%; }
+.reaction-icon--lengua .reaction-part--lengua { animation-name: tongue-lick; }
+.reaction-icon--lengua .reaction-part--labios { animation-name: tongue-lips; }
+.reaction-icon--ojitos .reaction-part { transform-origin: 50% 51%; }
+.reaction-icon--ojitos .reaction-part--ojos { animation-name: eyes-blink; }
+.reaction-icon--ojitos .reaction-part--pupilas { animation-name: eyes-look; }
+.reaction-icon--ganas .reaction-part { transform-origin: 50% 94%; }
+.reaction-icon--ganas .reaction-part--cuernos { animation-name: devil-horns; }
+.reaction-icon--ganas .reaction-part--cara { animation-name: devil-tilt; }
+.reaction-icon--ganas .reaction-part--cejas { animation-name: devil-brows; }
+/* El durazno cuelga del cabito: se menea de abajo y la hoja va para el otro lado */
+.reaction-icon--durazno .reaction-part { transform-origin: 53% 29%; }
+.reaction-icon--durazno .reaction-part--fruta { animation-name: peach-wiggle; }
+.reaction-icon--durazno .reaction-part--hoja { animation-name: peach-leaf; }
+.reaction-icon--corazon .reaction-part--corazon { transform-origin: 50% 54%; animation-name: heart-beat; }
+.reaction-icon--enamorado .reaction-part--cara { transform-origin: 50% 51%; animation-name: love-face; }
+.reaction-icon--enamorado .reaction-part--izquierdo { transform-origin: 31% 42%; animation-name: love-eyes; }
+.reaction-icon--enamorado .reaction-part--derecho { transform-origin: 69% 42%; animation-name: love-eyes; }
+.reaction-icon--risa .reaction-part--mate { transform-origin: 50% 95%; animation-name: laugh-shake; }
+.reaction-icon--risa .reaction-part--izquierda { transform-origin: 14% 57%; animation-name: laugh-tear-left; }
+.reaction-icon--risa .reaction-part--derecha { transform-origin: 86% 57%; animation-name: laugh-tear-right; }
 .reaction-icon--brindis .reaction-part--izquierda { transform-origin: 17% 87%; animation-name: toast-left; }
 .reaction-icon--brindis .reaction-part--derecha { transform-origin: 83% 87%; animation-name: toast-right; }
 .reaction-icon--brindis .reaction-part--chispas { transform-origin: 50% 20%; animation-name: toast-sparks; }
@@ -1469,6 +1518,28 @@ body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibilit
 .reaction-icon--doce .reaction-part--reloj { animation-name: clock-ring; }
 .reaction-icon--doce .reaction-part--aguja { animation-name: clock-hand; }
 .reaction-icon--doce .reaction-part--rayitas { animation-name: clock-marks; }
+@keyframes mate-wave { 9% { transform: rotate(-11deg); } 18% { transform: rotate(9deg); } 27% { transform: rotate(-7deg); } 36% { transform: rotate(4deg); } 46%, 100% { transform: none; } }
+@keyframes mate-steam { 10% { opacity: 0; transform: translateY(-9%); } 11%, 20% { opacity: 0; transform: translateY(9%) scale(0.85); } 46%, 100% { opacity: 1; transform: none; } }
+@keyframes mate-steam-late { 14% { opacity: 0; transform: translateY(-9%); } 15%, 28% { opacity: 0; transform: translateY(9%) scale(0.85); } 54%, 100% { opacity: 1; transform: none; } }
+@keyframes flame { 7% { transform: scale(1.07, 0.9); } 15% { transform: scale(0.93, 1.1) skewX(-5deg); } 23% { transform: scale(1.04, 0.95) skewX(4deg); } 31% { transform: scale(0.96, 1.06) skewX(-3deg); } 46%, 100% { transform: none; } }
+@keyframes flame-core { 9% { transform: scale(1.1, 0.8); } 18% { transform: scale(0.88, 1.18) skewX(6deg); } 27% { transform: scale(1.06, 0.88) skewX(-5deg); } 35% { transform: scale(0.95, 1.08); } 48%, 100% { transform: none; } }
+@keyframes bolt-strike { 7% { opacity: 0; transform: translate(6%, -14%); } 8%, 12% { opacity: 0; transform: translate(11%, -26%) scale(0.9); } 20% { opacity: 1; transform: translate(-2%, 5%) scale(1.06); } 26% { transform: translate(1%, -2%) rotate(3deg); } 32% { transform: rotate(-3deg); } 42%, 100% { opacity: 1; transform: none; } }
+@keyframes bolt-shine { 7%, 24% { opacity: 0; transform: translate(6%, -9%); } 40% { opacity: 1; transform: translate(-4%, 6%); } 52%, 100% { opacity: 1; transform: none; } }
+@keyframes tongue-lick { 10% { transform: scaleY(0.4); } 21% { transform: scaleY(1.08) rotate(9deg); } 30% { transform: scaleY(1.05) rotate(-9deg); } 38% { transform: rotate(5deg); } 48%, 100% { transform: none; } }
+@keyframes tongue-lips { 10% { transform: scale(0.94, 1.06); } 21% { transform: scale(1.04, 0.96); } 34%, 100% { transform: none; } }
+@keyframes eyes-blink { 4% { transform: none; } 7% { transform: scaleY(0.12); } 11%, 42% { transform: none; } 45% { transform: scaleY(0.12); } 49%, 100% { transform: none; } }
+@keyframes eyes-look { 4% { transform: none; } 7% { transform: scaleY(0.12); } 11% { transform: none; } 18%, 28% { transform: translateX(-16%); } 36%, 42% { transform: none; } 45% { transform: scaleY(0.12); } 49%, 100% { transform: none; } }
+@keyframes devil-tilt { 10% { transform: rotate(-9deg); } 20% { transform: rotate(8deg); } 30% { transform: rotate(-5deg); } 44%, 100% { transform: none; } }
+@keyframes devil-horns { 10% { transform: rotate(-9deg) scale(1.07); } 20% { transform: rotate(8deg) scale(1.07); } 30% { transform: rotate(-5deg) scale(1.04); } 44%, 100% { transform: none; } }
+@keyframes devil-brows { 10% { transform: rotate(-9deg) translateY(-6%); } 20% { transform: rotate(8deg) translateY(2%); } 30% { transform: rotate(-5deg) translateY(-6%); } 44%, 100% { transform: none; } }
+@keyframes peach-wiggle { 8% { transform: rotate(9deg); } 16% { transform: rotate(-9deg); } 24% { transform: rotate(7deg); } 32% { transform: rotate(-5deg); } 44%, 100% { transform: none; } }
+@keyframes peach-leaf { 10% { transform: rotate(-12deg); } 18% { transform: rotate(10deg); } 26% { transform: rotate(-8deg); } 34% { transform: rotate(5deg); } 48%, 100% { transform: none; } }
+@keyframes heart-beat { 8% { transform: scale(1.16); } 16% { transform: scale(0.97); } 24% { transform: scale(1.12); } 40%, 100% { transform: none; } }
+@keyframes love-face { 8% { transform: scale(0.96); } 20% { transform: scale(1.04); } 40%, 100% { transform: none; } }
+@keyframes love-eyes { 6% { transform: scale(0.86); } 15% { transform: scale(1.2); } 23% { transform: scale(0.98); } 31% { transform: scale(1.14); } 46%, 100% { transform: none; } }
+@keyframes laugh-shake { 6% { transform: translateY(-5%) rotate(-5deg); } 12% { transform: rotate(4deg); } 18% { transform: translateY(-5%) rotate(-4deg); } 24% { transform: rotate(4deg); } 30% { transform: translateY(-3%) rotate(-3deg); } 36% { transform: rotate(2deg); } 46%, 100% { transform: none; } }
+@keyframes laugh-tear-left { 14% { opacity: 0; transform: translate(-13%, 11%); } 15%, 24% { opacity: 0; transform: scale(0.85); } 32% { opacity: 1; transform: scale(1.15); } 46%, 100% { opacity: 1; transform: none; } }
+@keyframes laugh-tear-right { 14% { opacity: 0; transform: translate(13%, 11%); } 15%, 24% { opacity: 0; transform: scale(0.85); } 32% { opacity: 1; transform: scale(1.15); } 46%, 100% { opacity: 1; transform: none; } }
 @keyframes toast-left { 12% { transform: rotate(-13deg); } 24% { transform: rotate(1deg); } 32% { transform: rotate(-4deg); } 42%, 100% { transform: none; } }
 @keyframes toast-right { 12% { transform: rotate(13deg); } 24% { transform: rotate(-1deg); } 32% { transform: rotate(4deg); } 42%, 100% { transform: none; } }
 @keyframes toast-sparks { 8%, 22% { opacity: 0; transform: scale(0.85); } 32% { opacity: 1; transform: scale(1.12); } 42%, 100% { opacity: 1; transform: none; } }
@@ -1742,6 +1813,19 @@ html:has(.legal) { overscroll-behavior: none; }
 .poll__count { position: relative; flex: none; font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
 .poll__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: var(--text-xs); color: var(--muted); }
 .poll__footer .linkbtn { font-size: var(--text-xs); min-height: 32px; }
+/* Cambiar el tema de un chat (features/chatTheme/ChatThemeSheet.tsx) */
+.chat-theme { max-height: 88vh; overflow-y: auto; }
+.chat-theme > * { flex: none; }
+.chat-theme__preview { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 6px; padding: 20px 14px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-xl); }
+.chat-theme__preview .falling-stars i:nth-child(n + 11) { display: none; }
+.chat-theme__colors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.chat-theme__color { display: grid; justify-items: center; gap: 6px; padding: 6px 0; border: 0; background: none; color: var(--muted); font-size: var(--text-xs); }
+.chat-theme__color[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.chat-theme__swatch { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--bg); }
+.chat-theme__swatch::before { content: ""; width: 16px; height: 16px; border-radius: var(--radius-pill); background: var(--accent); }
+.chat-theme__color[aria-pressed="true"] .chat-theme__swatch { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-theme__falling { display: grid; grid-template-columns: repeat(6, 1fr); justify-items: center; gap: 4px; }
+.chat-theme__star { display: grid; color: var(--star); }
 .poll-form { max-height: 88vh; overflow-y: auto; }
 .poll-form__options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .poll-form__options li { display: flex; align-items: center; gap: 4px; }

@@ -35,6 +35,9 @@ import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { chatDateFormat, chatDay, useChatToday } from "../features/messages/chatDates";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
 import { ToastShower } from "../features/awareness/ToastShower";
+import { FallingStars } from "../features/awareness/FallingStars";
+import { chatThemeClass, saveChatTheme, savedChatTheme } from "../features/chatTheme/chatTheme";
+import { ChatThemeSheet } from "../features/chatTheme/ChatThemeSheet";
 
 function addMessage(list: Dm[], message: Dm) {
   return list.some((m) => m.id === message.id) ? list : [...list, message].sort(compareDmOrder);
@@ -105,6 +108,8 @@ function ConversationThread({ id }: { id: string }) {
   const [historyReady, setHistoryReady] = useState(false);
   const { arrivals, settle } = useNewArrivals(messages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
   const today = useChatToday();
+  const [theme, setTheme] = useState(() => savedChatTheme(myId, id));
+  const [themeOpen, setThemeOpen] = useState(false);
 
   useEffect(() => {
     setPhotoMessageId(null);
@@ -430,7 +435,7 @@ function ConversationThread({ id }: { id: string }) {
     ((seen.readAtById.get(lastMine.id) ?? "") >= lastMine.createdAt || (seen.through && compareDmOrder(lastMine, seen.through) <= 0))));
 
   return (
-    <div className="chat">
+    <div className={`chat${chatThemeClass(theme)}`}>
       <ToastShower key={id} messages={messages} myId={myId} />
       <header className="topbar topbar--thread topbar--linked">
         <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
@@ -449,11 +454,12 @@ function ConversationThread({ id }: { id: string }) {
         {other && (
           <ConversationHeaderMenu key={id} muted={muted} onAction={(action) => void act(action, { id, other, muted }, (next) => {
             setDetails((current) => current?.id === id ? { ...current, muted: next } : current);
-          })} />
+          })} onTheme={() => setThemeOpen(true)} />
         )}
       </header>
 
       <div className={`page__body ${enter}`}>
+      {theme && theme.falling.length > 0 && <FallingStars kinds={theme.falling} />}
       {errorNotice}
 
       <div className="chat__list chat__list--dm" role="log" aria-label="Mensajes" ref={listRef} onScroll={onListScroll}>
@@ -678,6 +684,10 @@ function ConversationThread({ id }: { id: string }) {
 
       {openPhoto && <ChatPhotoViewer src={openPhoto} ai={openPhotoMessage?.photoAi} watermark={openPhotoMessage?.senderId !== myId} onClose={() => setPhotoMessageId(null)} />}
       {dialog}
+      {themeOpen && (
+        <ChatThemeSheet theme={theme} note="Solo vos ves este tema, y queda guardado en este dispositivo."
+          onSave={(next) => { saveChatTheme(myId, id, next); setTheme(next); }} onClose={() => setThemeOpen(false)} />
+      )}
       {viewer && <ExpiringViewer src={viewer.src} seconds={viewer.seconds} ai={viewer.ai} onClose={() => setViewer(null)} />}
     </div>
   );

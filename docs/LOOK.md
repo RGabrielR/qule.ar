@@ -82,7 +82,15 @@ Se elige en **Yo → Configuración → Apariencia** y se guarda en el dispositi
 
 ### Las fiestas
 
-El grupo "Nadie brinda solo" y su aviso cambian de colores con una clase, igual en los dos temas: `.navidad` (rojo y verde pino) y `.anio-nuevo` (noche violeta y dorado champán, el 31/12 y el 1/1). Pisan el fondo, el acento y los bordes de siempre, y suman `--festive-soft` y `--festive-line` para lo secundario. `--star` es el color de las estrellitas y `--firework-*` los de los fuegos artificiales de las 12. Están en `packages/brand`.
+El grupo "Nadie brinda solo" y su aviso cambian de colores con una clase, igual en los dos temas: `.navidad` (rojo y verde pino) y `.anio-nuevo` (noche violeta y dorado champán, el 31/12 y el 1/1). Pisan el fondo, el acento y los bordes de siempre, y suman `--festive-soft` y `--festive-line` para lo secundario. `--star` es el color de las estrellitas (también las del tema de un chat) y `--firework-*` los de los fuegos artificiales de las 12. Están en `packages/brand`.
+
+### El tema de un chat
+
+Cada chat puede tener su color y algo que cae de fondo (`features/chatTheme`): estrellitas o hasta 5 reacciones. En un chat privado lo ve solo quien lo eligió y queda en su dispositivo (`localStorage`); en un grupo lo eligen el dueño y los moderadores y lo ven todos. El chat general no cambia, y en las fiestas "Nadie brinda solo" usa los suyos.
+
+Los colores están en `chatColors` (`packages/brand`): Noche, Brasa, Rosa, Mar y Yerba. Cada uno es una clase (`.chat-color-mar`) que pisa el fondo, el acento, los bordes y `--quote-line`. Son siempre oscuros e iguales en los dos temas de la app; Clásico es el de siempre y sí cambia con el tema. Para sumar uno alcanza con agregarlo ahí: aparece solo en el selector y el servidor lo acepta.
+
+Lo que cae va atrás de los mensajes, lento (`--dur-star-fall`) y tenue, para que el texto se lea. Con movimiento reducido queda quieto.
 
 ## Tipografía
 
@@ -126,7 +134,7 @@ Las animaciones hacen que la app se sienta fluida, como una app instalada y no c
 - **Avisos:** suben (`rise-in`) o bajan desde arriba (`drop-in`). **Contadores:** `pop-in` al aparecer o cambiar.
 - **Listas:** `useArrival` (`components/useArrival.ts`) y la clase `.arrive`; fotos con `photoAppear` (`components/photoAppear.ts`) o `<Avatar appear>`; esperas con `components/Skeleton.tsx`.
 - Para esperar a que termine una animación desde TS: `motionMs("--dur-base")` (`src/motion.ts`), nunca milisegundos escritos a mano.
-- **Reacciones animadas y adornos de las fiestas:** una vuelta dura `--dur-reaction` y tiene un descanso. En un mensaje se mueven dos veces y paran; solo el selector sigue. Las estrellitas de Año Nuevo tardan `--dur-star-fall` en cruzar la pantalla: son fondo, no tienen que llamar la atención. La lluvia corta por delante (`--dur-star-shower`) es solo para dos momentos: las 12 (`--dur-midnight` dura el saludo, con fuegos artificiales de `--dur-firework` sin destellos de pantalla completa y dos mates que brindan) y un Brindis, y por los ajenos cae como mucho una cada 30 segundos. Los últimos 10 segundos antes de las 12 van en grande (`--display-xl`), con un salto corto por número.
+- **Reacciones animadas y adornos de las fiestas:** una vuelta dura `--dur-reaction` y tiene un descanso. En un mensaje se mueven dos veces y paran; solo el selector sigue, y ahí arrancan una atrás de la otra, como una ola. Una reacción nueva también se dibuja en piezas y tiene su gesto (ver `docs/reacciones/README.md`). Las estrellitas de Año Nuevo tardan `--dur-star-fall` en cruzar la pantalla: son fondo, no tienen que llamar la atención. La lluvia corta por delante (`--dur-star-shower`) es solo para dos momentos: las 12 (`--dur-midnight` dura el saludo, con fuegos artificiales de `--dur-firework` sin destellos de pantalla completa y dos mates que brindan) y un Brindis, y por los ajenos cae como mucho una cada 30 segundos. Los últimos 10 segundos antes de las 12 van en grande (`--display-xl`), con un salto corto por número.
 - Solo `transform`, `scale` y `opacity`. Nada de `scale(0)`: lo que aparece arranca de 0,85 o más.
 - Con movimiento reducido (`prefers-reduced-motion`), todo pasa a fundidos simples.
 - Lo que se repite muchas veces por minuto (escribir, pasar fotos rápido) no se anima o se anima casi nada.

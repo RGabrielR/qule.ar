@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { APP_DESCRIPTION, APP_NAME, APP_SLOGAN, DEFAULT_THEME, FONTS_HREF, themes, tokensCss, webManifest } from "@mortero/brand";
@@ -73,9 +75,21 @@ function version(): Plugin {
   };
 }
 
+/**
+ * Versión de los dibujos de las reacciones, según su contenido. Va en su dirección (?v=…, ver src/reactions.ts): así el
+ * celular los guarda y no los vuelve a pedir, y si cambia un dibujo cambia la dirección y se baja el nuevo.
+ */
+function reactions(): Plugin {
+  const dir = new URL("./public/reacciones/", import.meta.url);
+  const hash = createHash("sha256");
+  for (const file of readdirSync(dir).sort()) hash.update(file).update(readFileSync(new URL(file, dir)));
+  const version = hash.digest("hex").slice(0, 10);
+  return { name: "reactions", config: () => ({ define: { __REACTIONS_VERSION__: JSON.stringify(version) } }) };
+}
+
 // En desarrollo, Vite hace de proxy al API para que todo quede en el mismo origen (cookies de sesión).
 export default defineConfig({
-  plugins: [react(), brand(), version()],
+  plugins: [react(), brand(), version(), reactions()],
   server: {
     port: 5173,
     proxy: {
