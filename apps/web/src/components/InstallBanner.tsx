@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { APP_NAME } from "../brand";
+import { isInAppBrowser } from "../inAppBrowser";
+import { installSteps, isIOS, isStandalone } from "../iosInstall";
 
 // Chrome/Android avisa que la app se puede instalar con este evento. Lo guardamos apenas carga la página,
 // porque puede llegar antes de que se monte el componente.
@@ -19,19 +21,19 @@ if (typeof window !== "undefined") {
 }
 
 const KEY = "mortero:instalar-oculto";
-const isStandalone = () =>
-  window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+/** En iPhone y iPad es la única forma de tener avisos, así que se vuelve a ofrecer un mes después de "Ahora no". */
+const IOS_HIDE_MS = 30 * 86_400_000;
 
 function wasHidden() {
   try {
-    return localStorage.getItem(KEY) === "1";
+    const hidden = Number(localStorage.getItem(KEY) || 0);
+    return isIOS() ? Date.now() - hidden < IOS_HIDE_MS : hidden > 0;
   } catch {
     return false;
   }
 }
 
-/** Invita a instalar qule.ar como app. En iPhone explica los pasos, porque Safari no tiene botón. */
+/** Invita a instalar qule.ar como app. En iPhone explica los pasos, porque ahí no hay un botón que lo haga. */
 export function InstallBanner() {
   const [, force] = useState(0);
   const [hidden, setHidden] = useState(wasHidden);
@@ -44,12 +46,14 @@ export function InstallBanner() {
 
   if (hidden || isStandalone()) return null;
   const ios = isIOS();
-  if (!deferred && !ios) return null;
+  // En el navegador de Instagram y otros no se puede instalar: ahí NotifyBanner explica cómo salir
+  if (!deferred && (!ios || isInAppBrowser())) return null;
+  const steps = ios ? installSteps() : [];
 
   function hide() {
     setHidden(true);
     try {
-      localStorage.setItem(KEY, "1");
+      localStorage.setItem(KEY, String(Date.now()));
     } catch {
       /* sin storage: se oculta solo por ahora */
     }
@@ -69,7 +73,14 @@ export function InstallBanner() {
       <div className="install__text">
         <p><b>Instalá {APP_NAME}</b></p>
         {ios ? (
-          <p className="muted small">En Safari, tocá <b>Compartir</b> y después <b>Agregar a inicio</b>. Así se abre como una app y te llegan los avisos.</p>
+          <>
+            <p className="small">
+              Tocá {steps.map((step, i) => (
+                <Fragment key={step}>{i > 0 && (i === steps.length - 1 ? " y " : ", ")}<b>{step}</b></Fragment>
+              ))}.
+            </p>
+            <p className="muted small">Así te llegan los avisos. La primera vez te va a pedir que entres de nuevo.</p>
+          </>
         ) : (
           <p className="muted small">Se abre como una app, sin tienda y sin ocupar casi nada.</p>
         )}

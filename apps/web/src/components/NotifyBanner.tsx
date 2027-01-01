@@ -14,8 +14,11 @@ function hiddenRecently() {
   }
 }
 
-/** Casos en los que vale la pena mostrar el cartel: se pueden activar, o hay algo que la persona puede hacer. */
-const SHOW: PushState[] = ["off", "denied", "in-app", "ios-install"];
+/**
+ * Casos en los que vale la pena mostrar el cartel: se pueden activar, o hay algo que la persona puede hacer.
+ * En iPhone sin instalar ("ios-install") no: ya lo explica InstallBanner en Gente, y juntos tapaban media pantalla.
+ */
+const SHOW: PushState[] = ["off", "denied", "in-app"];
 
 /**
  * Invita a activar las notificaciones, en el celu o en la compu. Sin esto casi nadie las activa
