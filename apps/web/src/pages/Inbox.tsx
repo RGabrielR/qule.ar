@@ -146,11 +146,13 @@ export function Inbox() {
       ) : list.length === 0 ? (
         <div className="empty">
           <p className="empty__title">Sin mensajes por ahora</p>
-          <p className="muted">Tocá la foto de alguien en el chat general para ver su perfil y escribirle.</p>
+          <p className="muted">Tocá la foto de alguien en Gente para ver su perfil y escribirle.</p>
+          <Link className="btn btn--primary" to="/cerca">Ver gente</Link>
         </div>
       ) : filtered?.length === 0 ? (
         <div className="empty" role="status">
           <p className="empty__title">No hay conversaciones que coincidan.</p>
+          {query && <button className="btn btn--small" onClick={() => setQuery("")}>Borrar búsqueda</button>}
           {anyFilter && <button className="btn btn--small" onClick={() => setView({ unread: false, filters: EMPTY })}>Sacar filtros</button>}
         </div>
       ) : filtered === undefined ? (
