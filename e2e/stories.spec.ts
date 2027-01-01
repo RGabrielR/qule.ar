@@ -80,12 +80,13 @@ test("Historias está entre Grupos y Mensajes, y el swipe desde Gente abre la c�
   await expect(page).toHaveURL(/\/grupos$/);
 });
 
-test("Historias oculta la barra de abajo y usa su appbar con cámara y personas", async ({ page, baseURL }) => {
+test("Historias vacía deja la barra de abajo para volver y usa su appbar con cámara y personas", async ({ page, baseURL }) => {
   const account = await createAccount(baseURL!, "Appbar Historias");
   await signIn(page, account);
   await page.getByRole("link", { name: "Historias", exact: true }).click();
   await expect(page).toHaveURL(/\/historias$/);
-  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await expect(page.getByText("Todavía no hay historias.")).toBeVisible();
+  await expect(page.locator(".tabbar")).toBeVisible();
 
   const appbar = page.locator(".stories-appbar");
   await expect(appbar).toBeVisible();
@@ -109,9 +110,23 @@ test("Historias oculta la barra de abajo y usa su appbar con cámara y personas"
   await expect(people).toBeVisible();
   await expect(people).toBeFocused();
 
-  // El botón de cámara lleva a la cámara; ahí la barra de abajo vuelve a verse.
   await newStory.click();
   await expect(page).toHaveURL(/\/historias\/nueva$/);
+  await expect(page.locator(".tabbar")).toBeVisible();
+
+  // Con la app instalada en iPhone no hay Atrás: la barra es la forma de salir.
+  await page.locator(".tabbar").getByRole("link", { name: "Historias", exact: true }).click();
+  await expect(page.getByText("Todavía no hay historias.")).toBeVisible();
+  await page.locator(".tabbar").getByRole("link", { name: /^Gente/ }).click();
+  await expect(page).toHaveURL(/\/cerca$/);
+});
+
+test("si Historias no carga, la barra de abajo queda para volver", async ({ page, baseURL }) => {
+  const account = await createAccount(baseURL!, "Sin Historias");
+  await signIn(page, account);
+  await page.route("**/api/stories", (route) => route.fulfill({ status: 500, json: { error: "No pudimos cargar las historias. Probá de nuevo." } }));
+  await page.getByRole("link", { name: "Historias", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
   await expect(page.locator(".tabbar")).toBeVisible();
 });
 
@@ -150,7 +165,7 @@ test("saca una foto, la repite, publica y la puede borrar del visor", async ({ p
 
   await expect(page).toHaveURL(/\/historias$/);
   await expect(page.getByRole("region", { name: "Historias" })).toBeVisible();
-  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await expect(page.locator(".tabbar")).toBeHidden();
   await expect(page.locator(".story-pager .stories-appbar")).toBeVisible();
   await page.getByRole("button", { name: "Personas", exact: true }).click();
   await page.locator(".story-person").filter({ hasText: "Tu historia" }).click();
@@ -382,7 +397,7 @@ test("sin permiso de cámara se puede elegir una foto del dispositivo", async ({
   await page.getByRole("button", { name: "Publicar", exact: true }).click();
   await expect(page).toHaveURL(/\/historias$/);
   await expect(page.getByRole("region", { name: "Historias" })).toBeVisible();
-  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await expect(page.locator(".tabbar")).toBeHidden();
   await page.getByRole("button", { name: "Personas", exact: true }).click();
   await page.locator(".story-person").filter({ hasText: "Tu historia" }).click();
   await expect(page.getByRole("heading", { name: "Tu historia" })).toBeVisible();
@@ -662,7 +677,7 @@ test("la cámara en vivo, la captura y el visor comparten el recorte 9:16", asyn
   expect(published!.img.width).toBeCloseTo(published!.frame.width, 1);
   expect(published!.img.height).toBeCloseTo(published!.frame.height, 1);
   await expect(page.locator(".story-pager__chrome")).toBeVisible();
-  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await expect(page.locator(".tabbar")).toBeHidden();
 });
 
 test("el avance se pausa con el foco en Borrar y con la barra espaciadora", async ({ page, baseURL }) => {
@@ -953,7 +968,7 @@ test("reportar una historia atrapa el foco, adapta el aviso urgente y devuelve e
   await expect(page.locator(".story-pager")).toBeFocused();
   await expect(trigger).not.toBeFocused();
   await expect(page.locator(".story-pager__bar-fill")).toHaveCSS("animation-play-state", "running");
-  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await expect(page.locator(".tabbar")).toBeHidden();
 });
 
 test("Atrás cierra el visor, deja el índice y un segundo Atrás cambia de pestaña", async ({ page, baseURL }) => {
@@ -968,10 +983,13 @@ test("Atrás cierra el visor, deja el índice y un segundo Atrás cambia de pest
   await signIn(page, viewer);
   await page.getByRole("link", { name: "Historias", exact: true }).click();
   await expect(page.getByRole("region", { name: "Historias", exact: true })).toBeVisible();
+  await expect(page.locator(".tabbar")).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(/\/historias$/);
   await expect(page.getByRole("region", { name: "Historias", exact: true })).toHaveCount(0);
   await expect(page.locator(".story-row").filter({ hasText: author.name })).toHaveCount(1);
+  // Con la foto abierta la barra se esconde; al volver a la lista, aparece.
+  await expect(page.locator(".tabbar")).toBeVisible();
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
   await page.goBack();
   await expect(page).toHaveURL(/\/cerca$/);
