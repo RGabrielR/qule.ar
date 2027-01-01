@@ -195,7 +195,7 @@ export function Groups() {
               <GroupRow key={g.id} group={g} className={className} style={style} positionMenu={positionMenu}
                 selecting={selecting} selected={selecting && !!selected?.has(g.id)} onSelect={() => toggle(g.id)}
                 onAction={(action) => action === "leave" ? setLeaving(g) : void setMuted([g], !g.muted)}>
-                <GroupAvatar name={g.name} photo={g.photo} general={g.isGeneral} appear hat={g.id === hatted} />
+                <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} general={g.isGeneral} appear hat={g.id === hatted} />
                 <div className="gcard__text">
                   <div className="gcard__top">
                     <b>{g.name}</b>
@@ -246,7 +246,7 @@ export function Groups() {
                 const { className, style } = arriveAll(g.id);
                 return (
                 <li key={g.id} className={`gcard gcard--static ${className}`} style={style}>
-                  <GroupAvatar name={g.name} photo={g.photo} appear hat={g.id === hatted} />
+                  <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} appear hat={g.id === hatted} />
                   <div className="gcard__text">
                     <Link className="gcard__details" to={`/grupos/${g.id}${g.role ? "/info" : ""}`}>
                       <b>{g.name}</b>

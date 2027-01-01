@@ -10,6 +10,7 @@ const LAST_CHANGES = {
   items: [
     "Los reclamos van a los tribunales de la Ciudad de Buenos Aires.",
     "Al reportar a alguien podés adjuntar una captura. La guardamos cifrada, solo la ve quien tiene permiso para eso en moderación, y se borra si el reporte se descarta.",
+    "Tapar fotos explícitas ahora también sirve en los grupos. Para eso, el mismo modelo que revisa las fotos de perfil, en nuestro servidor, revisa las de los grupos y las que se mandan ahí. Las de los mensajes privados y los álbumes no se revisan.",
   ],
 };
 

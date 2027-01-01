@@ -244,7 +244,7 @@ export function InviteToGroups({ userId, name }: { userId: string; name: string 
               {groups.map((g) => (
                 <li key={g.id} className="member">
                   <span className="member__who">
-                    <GroupAvatar name={g.name} photo={g.photo} size="sm" />
+                    <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} size="sm" />
                     <b>{g.name}</b>
                   </span>
                   <InviteAction state={g.state} onInvite={() => invite(g)} />
@@ -289,7 +289,7 @@ export function MyInvites({ invites, onChange }: { invites: MyInvite[]; onChange
         {invites.map((inv) => (
           <li key={inv.id} className="req">
             <div className="req__who">
-              <GroupAvatar name={inv.group.name} photo={inv.group.photo} />
+              <GroupAvatar name={inv.group.name} photo={inv.group.photo} explicit={inv.group.photoExplicit} />
               <span>
                 <b>{inv.group.name}</b>
                 <span className="gcard__meta">
