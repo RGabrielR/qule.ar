@@ -55,6 +55,15 @@ test("quien está en incógnito no aparece nunca, ni buscando su nombre entero",
   assert.deepEqual(await ids({ favorites: "1" }), ["joven"]);
 });
 
+test("quien apagó las invitaciones a grupos no aparece hasta que las vuelve a prender", async () => {
+  const set = (groupInvites: boolean) => db.update(schema.profile).set({ groupInvites }).where(eq(schema.profile.userId, "cerca"));
+  await set(false);
+  assert.ok(!(await ids()).includes("cerca"));
+  assert.deepEqual(await ids({ q: "Martín Cerca" }), []);
+  await set(true);
+  assert.ok((await ids()).includes("cerca"));
+});
+
 test("el nombre se busca con tres letras o más", async () => {
   for (const q of ["m", "ma", " ma ", "%"]) assert.throws(() => parseInviteFilters({ q }), /al menos 3 letras/, q);
   assert.deepEqual(await ids({ q: "MART" }), ["cerca", "lejos", "escondida"]);
