@@ -141,6 +141,8 @@ test.describe("en iPhone", () => {
     const ana = await createAccount(baseURL!, "Ana Cartel");
     const beto = await createAccount(baseURL!, "Beto Cartel");
     await signIn(page, ana);
+    // Los carteles van de a uno: primero se cierra el de instalar
+    await page.locator(".install").getByRole("button", { name: "Ahora no" }).click();
     const banner = page.getByRole("region", { name: "Activar avisos" });
     await expect(banner).toBeVisible();
     await page.getByRole("link", { name: new RegExp(`^${beto.name}(?:,|$)`) }).click();

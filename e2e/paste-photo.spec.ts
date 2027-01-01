@@ -107,7 +107,7 @@ test("en un grupo, solo donde se pueden mandar fotos", async ({ page, baseURL })
   const input = page.getByRole("textbox", { name: `Mensaje para #${name}` });
 
   await page.goto(`/grupos/${id}`);
-  await expect(input).toHaveAttribute("placeholder", `Escribí en #${name}…`);
+  await expect(input).toHaveAttribute("placeholder", "Escribí un mensaje…");
   expect(await give(page, "paste", [PNG])).toBe(false);
   // Aunque no se pueda mandar, soltarla no saca a la persona del chat
   expect(await give(page, "drop", [PNG])).toBe(true);
@@ -144,5 +144,5 @@ test("en el celular todo sigue igual", async ({ page, baseURL }) => {
   });
   await page.goto(`/grupos/${id}`);
   await expect(page.getByRole("button", { name: "Mandar foto" })).not.toContainText("Foto");
-  await expect(page.getByRole("textbox")).toHaveAttribute("placeholder", /^Escribí en #/);
+  await expect(page.getByRole("textbox")).toHaveAttribute("placeholder", "Escribí un mensaje…");
 });

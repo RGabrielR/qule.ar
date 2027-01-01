@@ -151,7 +151,7 @@ test("cerrar una ventana y volver enseguida, mientras baja, sale de la pantalla"
   await page.getByRole("button", { name: "Reportar", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.evaluate(() => {
-    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')];
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button, dialog button')];
     buttons.find((button) => button.textContent === "Cancelar")!.click();
     document.querySelector<HTMLButtonElement>('button[aria-label="Volver"]')!.click();
   });

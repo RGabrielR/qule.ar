@@ -47,15 +47,9 @@ test("el cartel de avisos no tapa Borrar grupo", async ({ page, baseURL }) => {
   const { id } = await created.json();
   await page.goto(`/grupos/${id}/editar`);
   const banner = page.getByRole("region", { name: "Activar avisos" });
-  await expect(banner).toBeVisible();
+  // El cartel solo va en las listas
+  await expect(banner).toHaveCount(0);
   const remove = page.getByRole("button", { name: "Borrar grupo", exact: true });
-  await expect(remove).toBeAttached();
-  // Con la página bajada hasta el final, el botón queda arriba del cartel
-  await expect.poll(async () => {
-    await page.locator(".page").last().evaluate((el) => { el.scrollTop = el.scrollHeight; });
-    const [button, card] = [await remove.boundingBox(), await banner.boundingBox()];
-    return card!.y - (button!.y + button!.height);
-  }).toBeGreaterThanOrEqual(0);
   await remove.tap();
   await expect(page.getByText("No se puede deshacer.")).toBeVisible();
 });

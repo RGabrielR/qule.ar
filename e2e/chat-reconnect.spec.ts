@@ -157,7 +157,7 @@ test("grupo: si se abre durante un corte, el aviso aparece al volver la conexió
   await expect(created).toBeOK();
   const { id } = await created.json();
   await page.goto(`/grupos/${id}`);
-  await expect(page.getByText("Todavía no habló nadie", { exact: true })).toBeVisible();
+  await expect(page.getByText("Por ahora estás solo vos", { exact: true })).toBeVisible();
 
   const notice = page.getByText("Este grupo ahora es abierto: cualquiera puede entrar");
   const setOpen = async (openToAll: boolean) =>
