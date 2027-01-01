@@ -48,7 +48,8 @@ appealRoutes.post("/appeal", requireUser, async (c) => {
     body,
   }).onConflictDoNothing().returning();
   if (!a) throw new HTTPException(409, { message: "Ya mandaste un pedido por esta suspensión" });
-  void notifyStaff("appeals", { title: "Pedido de revisión", body: "Hay un pedido nuevo para revisar.", url: "/admin", tag: "apelacion" });
+  void notifyStaff("appeals", { title: "Pedido de revisión", body: "Hay un pedido nuevo para revisar.", url: "/admin", tag: "apelacion" })
+    .catch((e) => console.error("notifyStaff", e));
   return c.json(view(a));
 });
 

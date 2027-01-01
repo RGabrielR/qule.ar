@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "./schema.js";
 import { env } from "../env.js";
+import { surviveDisconnects } from "./pool.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsFolder = path.resolve(here, "../../drizzle");
@@ -18,6 +19,7 @@ async function connect(): Promise<Conn> {
     const { drizzle } = await import("drizzle-orm/node-postgres");
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");
     const db = drizzle(env.DATABASE_URL, { schema });
+    surviveDisconnects(db.$client);
     return { db, migrate: () => migrate(db, { migrationsFolder }), close: () => db.$client.end() };
   }
   // Desarrollo: Postgres embebido (PGlite), sin instalar nada
