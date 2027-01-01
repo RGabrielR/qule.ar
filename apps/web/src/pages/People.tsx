@@ -14,7 +14,6 @@ import { SkeletonGrid } from "../components/Skeleton";
 import { useArrival } from "../components/useArrival";
 import { ExplicitTileMark } from "../features/explicit/ExplicitVeil";
 import { useExplicitBlur } from "../features/explicit/useExplicitBlur";
-import { useToqueList } from "../features/toques/useToqueList";
 import { AiChip } from "../features/photos/AiChip";
 
 function ago(iso: string) {
@@ -52,7 +51,7 @@ function PeopleGrid({ title, people, empty, note, tabs }: { title: string; peopl
             const blur = Boolean(p.photo) && blurOf(p);
             return (
             <li key={p.id} {...arrival(p.id)}>
-              <Link to={`/perfil/${p.id}`} className={blur ? "tile tile--blur" : "tile"} aria-label={[p.name, p.isNew && "toque nuevo", blur && "foto tapada"].filter(Boolean).join(", ")}>
+              <Link to={`/perfil/${p.id}`} className={blur ? "tile tile--blur" : "tile"} aria-label={blur ? `${p.name}, foto tapada` : p.name}>
                 {p.photo ? <img src={p.photo} alt="" loading="lazy" {...photoAppear} /> : <span className="tile__empty">{p.name.charAt(0).toUpperCase()}</span>}
                 {blur && <ExplicitTileMark />}
                 {p.photo && <AiChip origin={p.photoAi} compact />}
@@ -98,18 +97,4 @@ export function Favorites() {
     api<Author[]>("/favorites").then(setList).catch(() => setList([]));
   }, []);
   return <PeopleGrid title="Favoritos" people={list} empty="Todavía no marcaste a nadie. Tocá la estrella en un perfil." note="Nadie se entera de que lo marcaste como favorito." />;
-}
-
-/** Los toques que te mandaron en los últimos 30 días (el último de cada persona). Ver useToqueList. */
-export function Toques({ tabs }: { tabs?: React.ReactNode }) {
-  const list = useToqueList();
-  return (
-    <PeopleGrid
-      title="Toques"
-      tabs={tabs}
-      people={list?.map((t) => ({ ...t, sub: `${reactionLabel(t.kind)} · ${ago(t.at)}`, reaction: t.kind, isNew: t.unseen })) ?? null}
-      empty="Todavía nadie te mandó un toque. Cuando alguien lo haga, aparece acá."
-      note="Toques de los últimos 30 días. Devolvé uno desde su perfil o escribile."
-    />
-  );
 }

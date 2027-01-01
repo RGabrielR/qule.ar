@@ -24,7 +24,7 @@ import { Wordmark } from "./components/Wordmark";
 import { SplitView, ThreadWithAside } from "./features/desktop/SplitView";
 import { useDesktop } from "./features/desktop/useDesktop";
 import { Nearby, type GridView } from "./pages/Nearby";
-import { Favorites, Toques, Views } from "./pages/People";
+import { Favorites, Views } from "./pages/People";
 import { PeopleTabs } from "./features/people/PeopleTabs";
 import { useUnseenToques } from "./features/toques/useUnseenToques";
 import { forgetSavedGrid } from "./features/nearby/savedGrid";
@@ -143,7 +143,8 @@ export function App() {
           <Route path="/cerca" element={<PeopleView />} />
           <Route path="/cerca/nuevos" element={<PeopleView view="nuevos" />} />
           <Route path="/cerca/para-ya" element={<PeopleView view="para-ya" />} />
-          <Route path="/cerca/toques" element={<PeopleView view="toques" />} />
+          {/* Toques vive en Mensajes (discusión #517): las direcciones viejas siguen llevando ahí */}
+          <Route path="/cerca/toques" element={<Navigate to="/toques" replace />} />
           {/* En compu, la lista queda a la izquierda y lo abierto a la derecha (ver features/desktop/SplitView.tsx) */}
           <Route path="/grupos" element={<SplitView list={<Groups />} empty={GROUPS_EMPTY} />}>
             <Route path=":id" element={<GroupRoute />}>
@@ -167,7 +168,7 @@ export function App() {
           <Route path="/yo/sugerencias" element={<SuggestionBox />} />
           <Route path="/visitas" element={<Views />} />
           <Route path="/favoritos" element={<Favorites />} />
-          <Route path="/toques" element={<Navigate to="/cerca/toques" replace />} />
+          <Route path="/toques" element={<SplitView list={<Inbox view="toques" />} empty={MESSAGES_EMPTY} />} />
           <Route element={<RequirePermission allows={(me) => me.user.isAdmin} />}>
             <Route path="/admin" element={<Admin />} />
           </Route>
@@ -232,14 +233,15 @@ function GroupRoute() {
 }
 
 const UnseenToquesContext = createContext(0);
+/** Cuántas personas te mandaron un toque que todavía no viste (ver useUnseenToques). */
+export const useUnseenToquesCount = () => useContext(UnseenToquesContext);
 
-/** Gente: las pestañas Todos, Nuevos, Para ya y Toques. */
-function PeopleView({ view = "todos" }: { view?: GridView | "toques" | "para-ya" }) {
-  const unseen = useContext(UnseenToquesContext);
-  const tabs = <PeopleTabs unseen={unseen} />;
+/** Gente: las pestañas Todos, Nuevos y Para ya. */
+function PeopleView({ view = "todos" }: { view?: GridView | "para-ya" }) {
+  const tabs = <PeopleTabs />;
   if (view === "para-ya") return <ParaYa tabs={tabs} />;
   // Con key, cada pestaña de la grilla arranca de cero (su propia consulta, posición y caché)
-  return view === "toques" ? <Toques tabs={tabs} /> : <Nearby key={view} view={view} tabs={tabs} />;
+  return <Nearby key={view} view={view} tabs={tabs} />;
 }
 
 type Toast = { id: number; text: string; to?: string };
@@ -353,7 +355,6 @@ function ShellContent() {
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
           <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item" onClick={onNearbyTab}>
             <GridIcon /> <span>Gente</span>
-            {toques > 0 && <b className="badge" aria-label={toques === 1 ? "1 toque nuevo" : `${toques > 99 ? "99+" : toques} toques nuevos`}>{toques > 99 ? "99+" : toques}</b>}
           </NavLink>
           <NavLink to={TAB_PATHS[1]} className="tabbar__item">
             <GroupIcon /> <span>Grupos</span>
@@ -361,9 +362,12 @@ function ShellContent() {
               ? <b className="badge" key={groupsLabel} aria-label={groupsUnread === 1 ? "1 grupo con mensajes nuevos" : `${groupsLabel} grupos con mensajes nuevos`}>{groupsLabel}</b>
               : pending > 0 && <b className="badge badge--dot" aria-label="Solicitudes pendientes" />}
           </NavLink>
-          <NavLink to={TAB_PATHS[2]} className="tabbar__item">
+          <NavLink to={TAB_PATHS[2]} className={({ isActive }) => `tabbar__item${isActive || loc.pathname === "/toques" ? " active" : ""}`}>
             <ChatIcon /> <span>Mensajes</span>
-            {unread > 0 && <b className="badge" key={unreadLabel}>{unreadLabel}</b>}
+            {/* El número es solo de mensajes; los toques nuevos, con un punto (el número está en la solapa Toques) */}
+            {unread > 0
+              ? <b className="badge" key={unreadLabel}>{unreadLabel}</b>
+              : toques > 0 && <b className="badge badge--dot" aria-label={toques === 1 ? "1 toque nuevo" : `${toques > 99 ? "99+" : toques} toques nuevos`} />}
           </NavLink>
           <NavLink to={TAB_PATHS[3]} className="tabbar__item">
             <UserIcon /> <span>Yo</span>
