@@ -18,13 +18,15 @@ type View = { scale: number; x: number; y: number };
  *
  * Devuelve `zoomed`: mientras la foto está ampliada (o se está pellizcando), los otros gestos del visor (deslizar para
  * cerrar, pasar de foto) tienen que hacerse a un lado. `resetKey`: al cambiar, vuelve al tamaño normal (otra foto).
+ * `scrolls`: la zona se desplaza con el dedo (una lista de fotos); con dos dedos o la foto ampliada, no.
  */
-export function usePinchZoom({ stage, target, resetKey }: {
+export function usePinchZoom({ stage, target, resetKey, scrolls = false }: {
   /** Donde se apoyan los dedos. */
   stage: RefObject<HTMLElement | null>;
   /** Lo que se amplía (la foto que se ve): se busca en cada gesto, porque en un álbum cambia. */
   target: () => HTMLElement | null;
   resetKey?: unknown;
+  scrolls?: boolean;
 }) {
   const zoomed = useRef(false);
   const view = useRef<View>({ scale: 1, x: 0, y: 0 });
@@ -65,10 +67,15 @@ export function usePinchZoom({ stage, target, resetKey }: {
       const b = box();
       if (!b) return v;
       const scale = Math.min(MAX_SCALE, Math.max(1, v.scale));
-      const area_ = area.getBoundingClientRect();
-      const maxX = Math.max(0, (b.width * scale - area_.width) / 2);
-      const maxY = Math.max(0, (b.height * scale - area_.height) / 2);
-      return { scale, x: Math.min(maxX, Math.max(-maxX, v.x)), y: Math.min(maxY, Math.max(-maxY, v.y)) };
+      // En una lista, el lugar de la foto es su recuadro y no la pantalla entera (abajo está quién la mandó)
+      const frame = ((scrolls && el()?.parentElement) || area).getBoundingClientRect();
+      const within = (at: number, center: number, size: number, from: number, to: number) =>
+        size <= to - from ? 0 : Math.min(from - center + size / 2, Math.max(to - center - size / 2, at));
+      return {
+        scale,
+        x: within(v.x, b.cx, b.width * scale, frame.left, frame.right),
+        y: within(v.y, b.cy, b.height * scale, frame.top, frame.bottom),
+      };
     };
     /** Amplía a `scale` dejando quieto el punto `p` de la pantalla. */
     const zoomAt = (p: Point, scale: number, from: View): View => {
@@ -172,19 +179,27 @@ export function usePinchZoom({ stage, target, resetKey }: {
       toggle({ x: e.clientX, y: e.clientY });
     };
 
+    // Sin esto, el navegador toma el gesto para desplazar la lista y corta el pellizco. Con un dedo y la foto en su
+    // tamaño, la lista se mueve como siempre
+    const hold = (e: TouchEvent) => {
+      if ((e.touches.length > 1 || zoomed.current) && e.cancelable) e.preventDefault();
+    };
+
+    if (scrolls) area.addEventListener("touchmove", hold, { passive: false });
     area.addEventListener("pointerdown", down);
     area.addEventListener("pointermove", move);
     area.addEventListener("pointerup", up);
     area.addEventListener("pointercancel", cancel);
     area.addEventListener("dblclick", dblclick);
     return () => {
+      area.removeEventListener("touchmove", hold);
       area.removeEventListener("pointerdown", down);
       area.removeEventListener("pointermove", move);
       area.removeEventListener("pointerup", up);
       area.removeEventListener("pointercancel", cancel);
       area.removeEventListener("dblclick", dblclick);
     };
-  }, [stage]);
+  }, [stage, scrolls]);
 
   // Otra foto: vuelve al tamaño normal
   useEffect(() => {
