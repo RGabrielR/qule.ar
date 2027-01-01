@@ -12,6 +12,7 @@ import { disablePush, enablePush, pushHelp, pushState, testPush, type PushState 
 import { getTheme, setTheme } from "../theme";
 import { staffNotices } from "../features/moderation/notices";
 import { resetGrid } from "./Nearby";
+import { HowItWorks } from "../components/HowItWorks";
 
 const NOTICES: { kind: NotifyKind; label: string; hint?: string }[] = [
   { kind: "reportes", label: "Respuestas de Moderación" },
@@ -224,9 +225,12 @@ export function Settings() {
               disabled={busy}
               onChange={(e) => updatePrivacy({ hideExplicit: e.currentTarget.checked })}
             />
-            <span><b>Tapar fotos explícitas.</b> Las fotos con genitales o culo al descubierto se ven borrosas en la grilla y en los perfiles, con un botón para verlas igual. Tus fotos las ves siempre normales.</span>
+            <span><b>Tapar fotos explícitas.</b> Se ven borrosas en la grilla y en los perfiles, con un botón para verlas igual.</span>
           </label>
-          <p className="muted small">Las reconoce un modelo que corre en nuestro servidor: ninguna foto sale a otra empresa. Puede equivocarse; no se usa para nada más que taparlas.</p>
+          <HowItWorks>
+            <p>Se tapan las fotos con genitales o culo al descubierto. Las tuyas las ves siempre normales.</p>
+            <p>Las reconoce un modelo que corre en nuestro servidor: ninguna foto sale a otra empresa. Puede equivocarse, y no se usa para nada más que taparlas.</p>
+          </HowItWorks>
         </div>
       </section>
 
