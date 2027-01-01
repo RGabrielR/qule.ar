@@ -8,11 +8,18 @@ import { useReturning } from "./pageTransition";
  */
 const scrolls = new Map<string, number>();
 const counts = new Map<string, number>();
+const queries = new Map<string, string>();
 
 /** Cuántos elementos había cargados en una lista paginada (por ejemplo, "Ver más grupos"). */
 export const loadedCount = {
   get: (key: string) => counts.get(key) ?? 0,
   set: (key: string, n: number) => void counts.set(key, n),
+};
+
+/** Lo que se estaba buscando en una lista (por ejemplo, los integrantes de un grupo). */
+export const savedQuery = {
+  get: (key: string) => queries.get(key) ?? "",
+  set: (key: string, query: string) => void queries.set(key, query),
 };
 
 /**

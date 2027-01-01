@@ -172,7 +172,7 @@ export type Me = {
 export type ExplicitMark = { explicit: boolean; explicitReview: "requested" | "reviewed" | null };
 
 /** Un grupo en el perfil de su dueño. */
-export type OwnedGroup = { id: string; name: string; photo: string | null; memberCount: number };
+export type OwnedGroup = { id: string; name: string; photo: string | null; photoExplicit?: boolean; memberCount: number };
 
 export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   age: number | null;
@@ -200,7 +200,7 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   // El último toque que le mandé, si fue hace menos de 12 horas
   myToque: { kind: string; at: string } | null;
   /** Grupos en los que están las dos personas (sin General). */
-  commonGroups?: { id: string; name: string; photo: string | null }[];
+  commonGroups?: { id: string; name: string; photo: string | null; photoExplicit?: boolean }[];
   /** Los grupos de los que es dueño, si eligió mostrarlos (vacío si no). */
   groups?: OwnedGroup[];
   paraYa?: ParaYa | null;

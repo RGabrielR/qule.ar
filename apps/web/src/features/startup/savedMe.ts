@@ -58,8 +58,8 @@ export function loadSavedMe(): Me | null {
       user: { id: saved.id, email: "", name: "", isAdmin: false, access: [], emailVerified: true, listed: true },
       profile: {
         displayName: "", birthdate: "", age: 0, about: null, heightCm: null, weightKg: null, bodyType: null, position: null,
-        tribes: [], lookingFor: [], relationship: null, pronouns: null, zodiacSign: null, hasPlace: null, hivStatus: null,
-        lastTested: null, showAge: true, suspendedAt: null, suspendedUntil: null, suspendReason: null,
+        tribes: [], lookingFor: [], relationship: null, pronouns: null, zodiacSign: null, kinks: [], hasPlace: null, hivStatus: null,
+        lastTested: null, showAge: true, groupInvites: true, showGroups: false, suspendedAt: null, suspendedUntil: null, suspendReason: null,
         notifyPrefs: saved.groupNotices ? {} : { grupos: false },
         hasLocation: saved.hasLocation, showDistance: saved.showDistance, incognito: saved.incognito,
         hideExplicit: saved.hideExplicit, termsVersion: saved.termsVersion,

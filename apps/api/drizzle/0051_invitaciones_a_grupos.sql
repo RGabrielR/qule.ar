@@ -1,0 +1,1 @@
+ALTER TABLE "profile" ADD COLUMN "group_invites" boolean DEFAULT true NOT NULL;

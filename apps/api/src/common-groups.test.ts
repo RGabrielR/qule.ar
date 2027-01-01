@@ -41,7 +41,7 @@ test("el perfil muestra los grupos en común, y ninguno en el que no estén las 
   const [ana, luz, sol] = [await account("ana"), await account("luz"), await account("sol")];
 
   await db.insert(schema.group).values([
-    { id: "libros", name: "Libros", photoKey: "libros.jpg" },
+    { id: "libros", name: "Libros", photoKey: "libros.jpg", photoExplicit: true },
     { id: "asado", name: "Asado" },
     { id: "solo-luz", name: "Solo Luz" },
     { id: "solo-ana", name: "Solo Ana" },
@@ -69,6 +69,7 @@ test("el perfil muestra los grupos en común, y ninguno en el que no estén las 
   const both = await common(ana, luz.id);
   assert.deepEqual(both.map((g) => g.id), ["asado", "libros"]);
   assert.deepEqual(Object.keys(both[0]!).sort(), ["id", "name", "photo"]);
+  assert.equal((both[1] as { photoExplicit?: boolean }).photoExplicit, true, "la foto marcada como explícita va tapada también acá");
   assert.equal(both[0]!.photo, null);
   assert.match(both[1]!.photo!, /libros/);
   assert.deepEqual(await common(luz, ana.id), both, "se ve igual de los dos lados");

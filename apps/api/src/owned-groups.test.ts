@@ -54,7 +54,7 @@ test("el perfil muestra los grupos de su dueño solo si eligió mostrarlos", asy
   };
 
   await db.insert(schema.group).values([
-    { id: "libros", name: "Libros", photoKey: "libros.jpg" },
+    { id: "libros", name: "Libros", photoKey: "libros.jpg", photoExplicit: true },
     { id: "asado", name: "Asado" },
     { id: "modera", name: "Modera" },
     { id: "participa", name: "Participa" },
@@ -78,7 +78,8 @@ test("el perfil muestra los grupos de su dueño solo si eligió mostrarlos", asy
     assert.equal(await show(ana, true), 200);
     const seen = await groups(sol, ana.id);
     assert.deepEqual(seen.map((g) => [g.id, g.memberCount]), [["libros", 2], ["asado", 1]]);
-    assert.deepEqual(Object.keys(seen[0]!).sort(), ["id", "memberCount", "name", "photo"]);
+    assert.deepEqual(Object.keys(seen[0]!).sort(), ["id", "memberCount", "name", "photo", "photoExplicit"], "la foto marcada como explícita va tapada también acá");
+    assert.deepEqual(Object.keys(seen[1]!).sort(), ["id", "memberCount", "name", "photo"]);
     assert.match(seen[0]!.photo!, /libros/);
     assert.equal(seen[1]!.photo, null);
     assert.deepEqual(await groups(ana, ana.id), seen, "ella ve lo mismo que los demás");

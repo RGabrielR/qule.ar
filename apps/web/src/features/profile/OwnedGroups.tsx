@@ -13,7 +13,7 @@ export function OwnedGroups({ groups, mine }: { groups: OwnedGroup[]; mine: bool
         {groups.map((g) => (
           <li key={g.id}>
             <Link to={`/grupos/${g.id}`} className="owned-groups__item">
-              <GroupAvatar name={g.name} photo={g.photo} size="sm" />
+              <GroupAvatar name={g.name} photo={g.photo} explicit={g.photoExplicit} size="sm" />
               <div className="gcard__text">
                 <div className="gcard__top"><b><UserName name={g.name} /></b></div>
                 <p className="gcard__meta">{g.memberCount} {g.memberCount === 1 ? "miembro" : "miembros"}</p>

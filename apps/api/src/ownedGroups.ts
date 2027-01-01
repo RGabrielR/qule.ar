@@ -17,7 +17,7 @@ const OWNED_GROUPS_MAX = 20;
  */
 export async function ownedGroups(userId: string) {
   const members = sql<number>`(select count(*)::int from ${groupMember} gm where gm.group_id = ${group.id})`;
-  const rows = await db.select({ id: group.id, name: group.name, photoKey: group.photoKey, memberCount: members })
+  const rows = await db.select({ id: group.id, name: group.name, photoKey: group.photoKey, photoExplicit: group.photoExplicit, memberCount: members })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
     .where(and(eq(groupMember.userId, userId), eq(groupMember.role, "owner"), eq(group.isGeneral, false), isNull(group.removedAt)))
@@ -26,5 +26,5 @@ export async function ownedGroups(userId: string) {
   if (!rows.length) return [];
   const hidden = await autoHiddenGroups();
   return rows.filter((g) => !hidden.has(g.id) && !isResting(g.id))
-    .map(({ photoKey, ...g }) => ({ ...g, photo: thumbUrl(photoKey) }));
+    .map(({ photoKey, photoExplicit, ...g }) => ({ ...g, photo: thumbUrl(photoKey), ...(photoExplicit ? { photoExplicit: true } : {}) }));
 }
