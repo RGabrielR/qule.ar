@@ -56,7 +56,7 @@ export function useEntryTransition(asTab: boolean) {
 }
 
 /**
- * Clase de entrada para la raíz de una pestaña (Gente, Grupos, Mensajes, Yo).
+ * Clase de entrada para la raíz de una pestaña (Gente, Grupos, Historias, Mensajes, Yo).
  * Cambiar de pestaña no desliza, como en las apps nativas: el encabezado queda quieto y el contenido se asienta.
  * Volver a la pestaña con el botón de la app sí entra desde la izquierda, y deslizar entre pestañas no suma nada.
  */

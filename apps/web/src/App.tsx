@@ -24,7 +24,7 @@ import { Conversation } from "./pages/Conversation";
 import { ProfilePage } from "./pages/Profile";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
 import { ParaYa } from "./pages/ParaYa";
-import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
+import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, StoriesIcon, UserIcon } from "./components/Icons";
 import { Wordmark } from "./components/Wordmark";
 import { SplitView, ThreadWithAside } from "./features/desktop/SplitView";
 import { useDesktop } from "./features/desktop/useDesktop";
@@ -43,6 +43,8 @@ const Onboarding = lazyPage(() => import("./pages/Onboarding").then((m) => m.Onb
 const WelcomeSteps = lazyPage(() => import("./features/welcome/WelcomeSteps").then((m) => m.WelcomeSteps));
 const ForgotPassword = lazyPage(() => import("./pages/Password").then((m) => m.ForgotPassword));
 const ResetPassword = lazyPage(() => import("./pages/Password").then((m) => m.ResetPassword));
+const Stories = lazyPage(() => import("./pages/Stories").then((m) => m.Stories));
+const StoryCamera = lazyPage(() => import("./pages/StoryCamera").then((m) => m.StoryCamera));
 const GroupInfo = lazyPage(() => import("./pages/GroupInfo").then((m) => m.GroupInfo));
 const GroupEdit = lazyPage(() => import("./pages/GroupEdit").then((m) => m.GroupEdit));
 const GroupInvitations = lazyPage(() => import("./pages/GroupInvitations").then((m) => m.GroupInvitations));
@@ -55,7 +57,7 @@ const MyReports = lazyPage(() => import("./pages/MyReports").then((m) => m.MyRep
 const MyReport = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReport));
 
 /** Las de todos los días se bajan un rato después de entrar, así al tocarlas abren al instante. */
-const EVERYDAY = [GroupInfo, EditProfile, Settings, GroupRequests, GroupInvitations, GroupEdit];
+const EVERYDAY = [Stories, StoryCamera, GroupInfo, EditProfile, Settings, GroupRequests, GroupInvitations, GroupEdit];
 const PRELOAD_AFTER_MS = 4000;
 
 type MeState = { me: Me | null; loading: boolean; reload: () => Promise<void> };
@@ -116,6 +118,8 @@ export function App() {
               <Route path="solicitudes" element={<GroupRequests />} />
             </Route>
           </Route>
+          <Route path="/historias" element={<Stories />} />
+          <Route path="/historias/nueva" element={<StoryCamera />} />
           <Route path="/mensajes" element={<SplitView list={<Inbox />} empty={MESSAGES_EMPTY} />}>
             <Route path=":id" element={<ConversationRoute />} />
           </Route>
@@ -272,6 +276,8 @@ function ShellContent() {
   // En compu no: la barra va al costado y el chat comparte la pantalla con la lista.
   const desktop = useDesktop();
   const inThread = !desktop && (/^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname));
+  const inCamera = loc.pathname === "/historias/nueva";
+  const inStoriesRoute = /^\/historias\/?$/.test(loc.pathname);
   const chatShell = useChatViewport(inThread);
   // Tocar Gente estando en Gente sube al principio, como en las apps nativas
   function onNearbyTab(event: MouseEvent) {
@@ -292,13 +298,14 @@ function ShellContent() {
       <main className="shell__main" ref={main} {...swipeHandlers}>
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
-      {!inThread && <TermsBanner />}
-      {!inThread && !inMyProfile && <NotifyBanner />}
+      {!inThread && !inCamera && !inStoriesRoute && <TermsBanner />}
+      {!inThread && !inCamera && !inMyProfile && !inStoriesRoute && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}
         </div>
       )}
+      {/* Con una historia abierta, en el celu la esconde styles.css (.story-pager) */}
       {!inThread && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
@@ -313,10 +320,13 @@ function ShellContent() {
               : pending > 0 && <b className="badge badge--dot" aria-label="Solicitudes pendientes" />}
           </NavLink>
           <NavLink to={TAB_PATHS[2]} className="tabbar__item">
+            <StoriesIcon /> <span>Historias</span>
+          </NavLink>
+          <NavLink to={TAB_PATHS[3]} className="tabbar__item">
             <ChatIcon /> <span>Mensajes</span>
             {unread > 0 && <b className="badge" key={unreadLabel}>{unreadLabel}</b>}
           </NavLink>
-          <NavLink to={TAB_PATHS[3]} className="tabbar__item">
+          <NavLink to={TAB_PATHS[4]} className="tabbar__item">
             <UserIcon /> <span>Yo</span>
           </NavLink>
           {/* En el celular, Moderación se abre desde Yo; en compu está a mano en la barra */}

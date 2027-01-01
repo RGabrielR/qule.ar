@@ -1,6 +1,6 @@
 import { markAlbumImage, type Watermark } from "./albumWatermark.js";
 import { onBroadcast } from "./shared.js";
-import { burnViewerMark, viewerMarkedPixels } from "./viewerMark.js";
+import { burnViewerMark, viewerMarkedPixels, type MarkedFormat } from "./viewerMark.js";
 
 /**
  * Copias ya marcadas de las fotos privadas, para no volver a marcar la misma foto cada vez que la misma persona la mira.
@@ -84,6 +84,8 @@ type Request = {
   label: string;
   /** Marca invisible de Moderación, solo en las fotos de álbum. */
   watermark?: Watermark;
+  /** En qué sale (ver viewerMark.ts). Con la marca invisible es siempre webp. */
+  format?: MarkedFormat;
   /** false: no guardar la copia (fotos temporales). */
   keep: boolean;
   /** Lee la foto sin marcar. Si hay una copia guardada, no se llama. */
@@ -91,18 +93,18 @@ type Request = {
 };
 
 /** La foto marcada para quien la mira, o null si el archivo no está. Quien llama ya tiene que haber chequeado el permiso. */
-export function markedPhoto({ fileKey, variant, label, watermark, keep, read }: Request, now = Date.now()): Promise<Buffer | null> {
+export function markedPhoto({ fileKey, variant, label, watermark, format, keep, read }: Request, now = Date.now()): Promise<Buffer | null> {
   const make = () => inTurn(async () => {
     const image = await read();
     if (!image) return null;
-    if (!watermark) return burnViewerMark(image, label);
+    if (!watermark) return burnViewerMark(image, label, format);
     // Primero la marca visible con quién mira y después la invisible de Moderación (que tiene que quedar intacta).
     // Pasan en píxeles de una a la otra: la foto se codifica una sola vez, que es lo que más procesador lleva.
     return markAlbumImage(await viewerMarkedPixels(image, label), watermark);
   });
   if (!keep) return make();
 
-  const id = JSON.stringify([label, fileKey, variant ?? "", watermark?.viewerId ?? ""]);
+  const id = JSON.stringify([label, fileKey, variant ?? "", watermark?.viewerId ?? "", format ?? ""]);
   const saved = copies.get(id);
   if (saved && saved.until > now) {
     copies.delete(id);
