@@ -81,6 +81,10 @@ Se puede cortar y volver a correr: lo que ya está cifrado se saltea. Primero ci
 
 **Las fechas se cargan a mano cada año**, en `OPENINGS` (`apps/api/src/openEntry.ts`). Después del 2/1 a las 2, el grupo queda oculto para todo el mundo, también para quien lo administra, hasta que se despliegue una versión con las fechas de las fiestas siguientes. No se borra: la gente sigue adentro y lo encuentra cuando vuelve. Si se borra `NOCHEBUENA_GROUP_ID`, deja de descansar y vuelve a aparecer en Grupos como uno más, así que conviene dejarla puesta.
 
+### Capturas en los reportes
+
+Al reportar a una persona se puede adjuntar una captura. Se guarda cifrada con `DATA_KEY`, en `report-captures/`. `REPORT_CAPTURES=off` lo apaga: las que ya estaban se siguen viendo.
+
 ### Links peligrosos en los chats
 
 En producción, el API baja cada 6 horas dos listas públicas de sitios de phishing ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)) y las guarda en `DATA_DIR/link-lists`. Al tocar un link de un chat, la web le pregunta al API si figura: si figura, no se abre. El link no sale del servidor ni se guarda. Ocupa unos 20 MB de memoria por proceso. `LINK_LISTS=off` lo apaga; `LINK_LISTS=on` lo prende fuera de producción. El servidor necesita salida a internet hacia esos dos sitios.

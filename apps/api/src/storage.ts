@@ -111,14 +111,21 @@ export async function saveImage(input: ArrayBuffer | Buffer): Promise<string> {
 const KEY_RE = /^[0-9a-f-]{36}\.webp$/;
 const REPORT_CAPTURE_RE = /^report-captures\/[0-9a-f-]{36}\.webp$/;
 
+/** Se puede adjuntar una captura al reportar a alguien. REPORT_CAPTURES=off lo apaga sin desplegar. */
+export const reportCapturesEnabled = () => process.env.REPORT_CAPTURES !== "off";
+
 export async function saveReportCapture(input: ArrayBuffer): Promise<string> {
   const photo = sharp(Buffer.from(input), { limitInputPixels: MAX_INPUT_PIXELS });
   const { format, pages } = await photo.metadata();
   if (!["jpeg", "png", "webp"].includes(format) || (pages ?? 1) > 1) {
     throw new Error("Formato de captura inválido");
   }
-  // Conserva los píxeles de la captura para la verificación y descarta los metadatos.
-  const bytes = await photo.autoOrient().webp({ lossless: true }).toBuffer();
+  // Descarta los metadatos. Con la marca invisible prendida conserva los píxeles, que hacen falta para verificarla; si
+  // no, alcanza con que se lea bien, y ocupa y cuesta mucho menos.
+  const upright = photo.autoOrient();
+  const bytes = await (process.env.ALBUM_WATERMARK_KEY
+    ? upright.webp({ lossless: true })
+    : upright.resize({ width: 2600, height: 2600, fit: "inside", withoutEnlargement: true }).webp({ quality: 85 })).toBuffer();
   const key = `report-captures/${crypto.randomUUID()}.webp`;
   await putBlob(key, bytes, "image/webp");
   return key;

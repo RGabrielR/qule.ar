@@ -6,9 +6,10 @@ import { TERMS_VERSION } from "./version";
  * Al subir TERMS_VERSION, actualizá también este resumen: si la versión no coincide, el cartel no lo muestra.
  */
 const LAST_CHANGES = {
-  version: "2026-12-23",
+  version: "2027-01-06",
   items: [
     "Los reclamos van a los tribunales de la Ciudad de Buenos Aires.",
+    "Al reportar a alguien podés adjuntar una captura. La guardamos cifrada, solo la ve quien tiene permiso para eso en moderación, y se borra si el reporte se descarta.",
   ],
 };
 
