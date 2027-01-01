@@ -7,7 +7,7 @@ import { UserName } from "./UserName";
 import type { AiOrigin, PublicProfile } from "../api";
 import { hasPlaceLabel } from "../features/place/hasPlace";
 import { ProfileCoverImage } from "../features/profile/ProfileCoverImage";
-import { ExplicitFlagButton, ExplicitVeil } from "../features/explicit/ExplicitVeil";
+import { ExplicitFlagMenu, ExplicitVeil } from "../features/explicit/ExplicitVeil";
 import { usePreloadPhotos } from "../features/profile/usePreloadPhotos";
 import { AiChip } from "../features/photos/AiChip";
 
@@ -67,7 +67,7 @@ export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur
       )}
       {blurred && photos && <ExplicitVeil onReveal={() => setRevealed(new Set(revealed).add(index))} />}
       {canFlag && (
-        <ExplicitFlagButton onFlag={async () => {
+        <ExplicitFlagMenu onFlag={async () => {
           if (await onFlag!(index)) setFlagged(new Set(flagged).add(index));
         }} />
       )}
