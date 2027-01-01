@@ -184,6 +184,8 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   myShares: { albumId: string; expiresAt: string | null }[];
   // El último toque que le mandé, si fue hace menos de 12 horas
   myToque: { kind: string; at: string } | null;
+  /** Grupos en los que están las dos personas (sin General). */
+  commonGroups?: { id: string; name: string; photo: string | null }[];
   paraYa?: ParaYa | null;
 };
 
