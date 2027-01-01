@@ -24,7 +24,7 @@ import { aiFieldsFor } from "../features/photos/aiOrigin";
 import { SocialUsernameFields } from "../features/profile/SocialUsernames";
 import { dropFromGrid } from "./Nearby";
 
-type Form = Omit<Profile, "birthdate" | "age">;
+type Form = Omit<Profile, "birthdate" | "age" | "handle">;
 
 function Select<T extends string>({ label, value, options, onChange, getLabel = (option) => option }: {
   label: string; value: T | null; options: readonly T[]; onChange: (value: T | null) => void; getLabel?: (option: T) => string;

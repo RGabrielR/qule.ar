@@ -1,3 +1,4 @@
+import { cleanHandle } from "@mortero/shared/handle";
 import { MINOR_REASONS, URGENT_REASONS, isMinorReason } from "@mortero/shared/reports";
 import { GENERAL_PACE_SECONDS, GENERAL_PACES } from "@mortero/shared/generalPace";
 import { formatSuspensionHours, isShortSuspension, MAX_SUSPENSION_AMOUNT, SHORT_SUSPENSION_DAYS, SUSPENSION_UNITS, type SuspensionDuration } from "@mortero/shared/suspension";
@@ -27,6 +28,7 @@ import { activeSuspension, isSuspended, suspensionEnd } from "../suspensionStatu
 import { appealReviewedMail, sendMail, suspendedMail } from "../mail.js";
 import { accessFor, grant, isOwner, logAction, notifyStaff, ownerIds, requireAccess, STAFF_PERMISSIONS, staffIdsWith } from "../staff.js";
 import { dropPolls } from "../polls.js";
+import { resetHandle } from "../handles.js";
 import { deleteAccount } from "../deleteAccount.js";
 import { GROUP_PHOTO_REPORT_BODY, isAudioReport } from "../groupAttachments.js";
 import { explicitAdminRoutes } from "./explicitAdmin.js";
@@ -767,6 +769,15 @@ adminRoutes.post("/admin/users/:id/delete", requireAccess("owner"), async (c) =>
   return c.json({ ok: true });
 });
 
+/** Sacarle el usuario a alguien que se hace pasar por otra persona o que pidió sacarlo. Puede elegir otro. */
+adminRoutes.delete("/admin/users/:id/handle", requireAccess("owner"), async (c) => {
+  const target = c.req.param("id");
+  if (!(await resetHandle(target))) throw new HTTPException(404, { message: "Esa cuenta no tiene usuario" });
+  // Sin decir cuál era: puede ser el nombre real de alguien
+  await logAction(c.get("user").id, "Sacó el usuario de una cuenta", target);
+  return c.json({ ok: true });
+});
+
 /** Mantener una suspensión preventiva. La tiene que revisar alguien distinto de quien la hizo. */
 adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions"), async (c) => {
   const me = c.get("user");
@@ -1014,7 +1025,7 @@ adminRoutes.post("/admin/team", requireAccess("owner"), async (c) => {
 });
 
 /**
- * Personas: buscar cuentas por nombre (o por ID, código de la marca visible o mail exacto) y ver de un vistazo si tienen administración general,
+ * Personas: buscar cuentas por nombre (o por ID, código de la marca visible, usuario o mail exactos) y ver de un vistazo si tienen administración general,
  * permisos, una suspensión o si están ocultas por reportes urgentes. Solo para la administración general.
  * Sin búsqueda, cada filtro muestra su lista: equipo, suspendidas, ocultas o las cuentas más nuevas.
  */
@@ -1036,7 +1047,7 @@ adminRoutes.post("/admin/people", requireAccess("owner"), async (c) => {
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
     conds.push(or(
-      sql`${profile.displayName} ilike ${like}`, eq(user.id, q), sql`lower(${user.email}) = ${q.toLowerCase()}`,
+      sql`${profile.displayName} ilike ${like}`, eq(user.id, q), sql`lower(${user.email}) = ${q.toLowerCase()}`, eq(profile.handle, cleanHandle(q)),
       ...(SHORT_CODE.test(q) ? [sql`left(${user.id}, 8) = ${q}`] : []),
     )!);
   }
@@ -1051,7 +1062,7 @@ adminRoutes.post("/admin/people", requireAccess("owner"), async (c) => {
   const page = rows.slice(0, LIMIT);
   const ids = page.map((r) => r.id);
   const [people, open] = await Promise.all([
-    authorsFor(ids, { realAge: true }),
+    authorsFor(ids, { realAge: true, handle: true }),
     ids.length
       ? db.select({ id: report.targetUserId, n: sql<number>`count(*)::int` }).from(report)
         .where(and(inArray(report.targetUserId, ids), eq(report.status, "open"))).groupBy(report.targetUserId)

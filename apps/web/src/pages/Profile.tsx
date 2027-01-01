@@ -1,6 +1,7 @@
+import { cleanHandle, isHandle } from "@mortero/shared/handle";
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, type Media, type PublicProfile } from "../api";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { api, ApiError, type Author, type Media, type PublicProfile } from "../api";
 import { UserName } from "../components/UserName";
 import { ParaYaContent } from "../features/paraYa/ParaYaContent";
 import { isActive, minutesLeft } from "../features/paraYa/ParaYaMark";
@@ -30,6 +31,40 @@ export function ProfilePage() {
   const { id = "" } = useParams();
   // Cada perfil arranca de cero (sin diálogos abiertos ni scroll), también al deslizar al siguiente.
   return <ProfileView key={id} id={id} />;
+}
+
+/** El link con el usuario: `qule.ar/fede_ba` o `qule.ar/@fede_ba`. Muestra el perfil sin cambiar la dirección, que es la que se comparte. */
+export function HandlePage() {
+  const { handle: written = "" } = useParams();
+  const handle = cleanHandle(written);
+  // Lo que no puede ser el usuario de nadie es una dirección que no existe
+  if (!isHandle(handle)) return <Navigate to="/" replace />;
+  return <HandleProfile key={handle} handle={handle} />;
+}
+
+function HandleProfile({ handle }: { handle: string }) {
+  const goBack = useSectionBack("/cerca");
+  const [id, setId] = useState<string | null>(null);
+  // El motivo por el que no se puede mostrar: no está disponible, o se buscaron demasiados
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    api<Author>(`/handles/${handle}`)
+      .then((person) => { if (live) setId(person.id); })
+      .catch((e: Error) => { if (live) setError(e instanceof ApiError ? e.message : "No se pudo abrir el perfil. Probá de nuevo."); });
+    return () => { live = false; };
+  }, [handle]);
+
+  if (id) return <ProfileView id={id} />;
+  return (
+    <div className="page">
+      <header className="topbar topbar--thread">
+        <button className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
+      </header>
+      {error && <div className="empty page__body" role="status"><p className="empty__title">{error}</p></div>}
+    </div>
+  );
 }
 
 function ProfileView({ id }: { id: string }) {
@@ -258,6 +293,7 @@ function ProfileView({ id }: { id: string }) {
         coverBlur={swipe.current?.blur}
         coverAi={swipe.current?.photoAi}
         displayName={p?.displayName}
+        handle={p?.handle}
         age={p?.age}
         status={p ?? undefined}
         back={<button className="iconbtn iconbtn--float" onClick={goBack} aria-label="Volver"><BackIcon /></button>}

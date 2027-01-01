@@ -21,7 +21,7 @@ import { Groups } from "./pages/Groups";
 import { authPath, destinationFromPath, destinationFromSearch } from "./features/share/sharedDestination";
 import { Inbox } from "./pages/Inbox";
 import { Conversation } from "./pages/Conversation";
-import { ProfilePage } from "./pages/Profile";
+import { HandlePage, ProfilePage } from "./pages/Profile";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
 import { ParaYa } from "./pages/ParaYa";
 import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
@@ -121,6 +121,8 @@ export function App() {
           </Route>
           <Route path="/grupos/:id/menciones/:mid/:start" element={<GroupMentionProfile />} />
           <Route path="/perfil/:id" element={<ProfilePage />} />
+          {/* El link con el usuario de cada persona. Una pantalla nueva en la raíz va también en las palabras reservadas (packages/shared/src/handle.ts) */}
+          <Route path="/:handle" element={<HandlePage />} />
           <Route path="/yo" element={<MyProfileOverview />} />
           <Route path="/yo/reportes" element={<MyReports />} />
           <Route path="/yo/reportes/:id" element={<MyReport />} />

@@ -22,6 +22,8 @@ type CoverProps = {
   /** Si `coverPhoto` (la de la grilla, mientras carga el perfil) está hecha con IA. */
   coverAi?: AiOrigin;
   displayName?: string;
+  /** El usuario único, sin arroba. */
+  handle?: string | null;
   age?: number | null;
   status?: Pick<PublicProfile, "online" | "recent" | "distance">;
   back?: ReactNode;
@@ -34,7 +36,7 @@ type CoverProps = {
   onFlag?: (index: number) => Promise<boolean>;
 };
 
-export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur, coverBlur, displayName, age, status, back, aside, onFlag }: CoverProps) {
+export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur, coverBlur, displayName, handle, age, status, back, aside, onFlag }: CoverProps) {
   const [selected, setSelected] = useState(0);
   // Fotos tapadas que se destaparon con "Ver foto" (cada una por separado, hasta salir del perfil)
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(new Set());
@@ -92,6 +94,7 @@ export function ProfileCover({ photos, photosAi, coverPhoto, coverAi, photosBlur
           <h1><UserName name={displayName} /></h1>
           {age != null && <span>{age}</span>}
         </div>
+        {handle && <p className="profile__handle">@{handle}</p>}
         {(status && (status.online || status.recent || status.distance)) && (
           <p className="profile__status">
             {status.online ? <><i className="dot dot--on" /> En línea</> : status.recent ? <><i className="dot dot--recent" /> Hace un rato</> : null}

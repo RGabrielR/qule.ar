@@ -73,7 +73,8 @@ export type AiOrigin = "generated" | "edited" | null;
  * explicit: su foto principal está marcada como explícita; se tapa según quien mira (ver features/explicit).
  * `photoAi` solo viene si la foto principal está hecha con IA.
  */
-export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: boolean; photoAi?: AiOrigin };
+/** handle: su usuario único, sin arroba (viene solo en Mensajes, al buscarlo y en Personas). */
+export type Author = { id: string; name: string; handle?: string; age: number | null; photo: string | null; explicit?: boolean; photoAi?: AiOrigin };
 
 /** Un toque recibido. */
 export type Toque = Author & { kind: string; at: string; unseen: boolean };
@@ -95,6 +96,8 @@ export type SharedAlbum = { id: string; name: string; count: number; videos: num
 
 export type Profile = {
   displayName: string;
+  /** El usuario único, sin arroba. null: todavía no eligió. */
+  handle: string | null;
   birthdate: string;
   age: number;
   about: string | null;

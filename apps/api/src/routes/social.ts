@@ -1,4 +1,6 @@
 import { REPORT_DETAILS_MAX, reportDetailsMin, isMinorReason } from "@mortero/shared/reports";
+import { cleanHandle } from "@mortero/shared/handle";
+import { personByHandle } from "../handles.js";
 import { isSuspended } from "../suspensionStatus.js";
 import { DM_EVENTS, INBOX_LIMIT, READ_RECEIPT_LIMIT, type DmReadReceipt, type DmSettingsChange } from "@mortero/shared/realtime";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notExists, or, sql, type SQLWrapper } from "drizzle-orm";
@@ -33,7 +35,7 @@ import { activeParaYa, paraYaKeys } from "../paraYa.js";
 const { profile, photo, block, report, conversation, conversationSettings, directMessage } = schema;
 
 export const socialRoutes = new Hono<AppEnv>();
-for (const p of ["/users/*", "/conversations", "/conversations/*", "/blocks", "/blocks/*", "/reports"]) {
+for (const p of ["/users/*", "/handles/*", "/conversations", "/conversations/*", "/blocks", "/blocks/*", "/reports"]) {
   socialRoutes.use(p, requireUser, requireProfile);
 }
 
@@ -99,6 +101,7 @@ socialRoutes.get("/users/:id", async (c) => {
   return c.json({
     id,
     displayName: p.displayName,
+    handle: p.handle,
     age: p.showAge ? ageFrom(p.birthdate) : null,
     about: p.about,
     instagramUsername: p.instagramUsername,
@@ -150,6 +153,16 @@ socialRoutes.get("/users/:id", async (c) => {
     // Si ahora está en "para ya": hasta cuándo, el texto y las fotos
     paraYa: (await activeParaYa([id], { own: id === me.id })).get(id) ?? null,
   });
+});
+
+/** Quién tiene ese usuario exacto: para abrir su link. Sin sugerencias ni parecidos. */
+socialRoutes.get("/handles/:handle", async (c) => {
+  const me = c.get("user");
+  await limit(me.id, "handleLookup");
+  const person = await personByHandle(me.id, cleanHandle(c.req.param("handle")));
+  if (!person) throw new HTTPException(404, { message: "Este perfil no está disponible" });
+  c.header("Cache-Control", "no-store");
+  return c.json(person);
 });
 
 // ---------- Mensajes privados ----------

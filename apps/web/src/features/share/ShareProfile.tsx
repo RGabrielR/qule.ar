@@ -4,12 +4,12 @@ import { shareLink } from "./shareLink";
 import { profilePath } from "./sharedDestination";
 
 /** El link a mi perfil. Solo está en Yo: el perfil de otra persona no se comparte desde la app. */
-export function ShareProfile({ userId }: { userId: string }) {
+export function ShareProfile({ userId, handle }: { userId: string; handle: string | null }) {
   const [notice, setNotice] = useState("");
 
   async function share() {
     setNotice("");
-    const result = await shareLink("Mi perfil en qule.ar", profilePath(userId));
+    const result = await shareLink("Mi perfil en qule.ar", profilePath(userId, handle));
     if (result === "copied") setNotice("Enlace copiado.");
     if (result === "failed") setNotice("No se pudo compartir tu perfil. Probá de nuevo.");
   }

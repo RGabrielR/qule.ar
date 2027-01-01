@@ -6,6 +6,7 @@ import { UserName } from "../../components/UserName";
 import { Avatar } from "../../components/Avatar";
 import { StaffDialog } from "../../components/StaffDialog";
 import { PERMISSION_LABELS } from "../../staff";
+import { ResetHandleDialog } from "./ResetHandleDialog";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 
 export type Person = Author & {
@@ -32,8 +33,8 @@ const FILTERS: { id: Filter; label: string }[] = [
 const day = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * Personas (solo administración general): buscar a cualquiera por nombre, ID o mail, ver su rol y su estado,
- * darle o sacarle permisos, suspenderla o reactivarla, o borrar su cuenta ante un pedido de supresión.
+ * Personas (solo administración general): buscar a cualquiera por nombre, usuario, ID o mail, ver su rol y su estado,
+ * darle o sacarle permisos, suspenderla o reactivarla, sacarle el usuario, o borrar su cuenta ante un pedido de supresión.
  */
 export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => void) => void }) {
   const [q, setQ] = useState("");
@@ -42,6 +43,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
   const [error, setError] = useState("");
   const [staffing, setStaffing] = useState<Person | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
+  const [resetting, setResetting] = useState<Person | null>(null);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
 
@@ -69,11 +71,11 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
   return (
     <div className="stack admin__team">
       <p className="muted small">
-        Solo lo ve la administración general. Buscá por nombre, ID de la cuenta, código de una captura o mail exacto. El mail no se muestra.
+        Solo lo ve la administración general. Buscá por nombre, ID de la cuenta, código de una captura, @usuario o mail exactos. El mail no se muestra.
       </p>
       <label className="field">
         <span>Buscar</span>
-        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} autoCapitalize="off" autoCorrect="off" placeholder="Nombre, ID, código o mail" />
+        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} autoCapitalize="off" autoCorrect="off" placeholder="Nombre, @usuario, ID, código o mail" />
       </label>
       <div className="chips" role="group" aria-label="Mostrar">
         {FILTERS.map((f) => (
@@ -93,6 +95,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
                 <Avatar src={p.photo} name={p.name} size={40} />
                 <span>
                   <b><UserName name={p.name} /></b>
+                  {p.handle && <span className="muted small rcard__count">@{p.handle}</span>}
                   <span className="muted small rcard__count">En qule.ar desde {day(p.joinedAt)}</span>
                 </span>
               </div>
@@ -114,6 +117,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
                 {!p.owner && !p.suspendedAt && <button className="btn btn--small" onClick={() => setStaffing(p)}>Permisos</button>}
                 {!p.owner && !p.suspendedAt && <button className="btn btn--small btn--danger" onClick={() => onSuspend(p, reload)}>Suspender</button>}
                 {p.suspendedAt && <button className="btn btn--small" onClick={() => void unsuspend(p)}>Reactivar cuenta</button>}
+                {p.handle && <button className="btn btn--small" onClick={() => setResetting(p)}>Sacar usuario</button>}
                 {!p.owner && <button className="btn btn--small btn--ghost btn--dangertext" onClick={() => setDeleting(p)}>Borrar cuenta</button>}
               </div>
             </li>
@@ -121,6 +125,7 @@ export function PeoplePanel({ onSuspend }: { onSuspend: (p: Person, done: () => 
         </ul>
       ))}
       {result?.more && <p className="muted small">Hay más resultados: afiná la búsqueda.</p>}
+      {resetting?.handle && <ResetHandleDialog userId={resetting.id} name={resetting.name} handle={resetting.handle} onClose={(done) => { setResetting(null); if (done) reload(); }} />}
       {deleting && <DeleteAccountDialog userId={deleting.id} name={deleting.name} onClose={(deleted) => { setDeleting(null); if (deleted) reload(); }} />}
       {staffing && <StaffDialog userId={staffing.id} name={staffing.name} onClose={() => { setStaffing(null); reload(); }} />}
     </div>

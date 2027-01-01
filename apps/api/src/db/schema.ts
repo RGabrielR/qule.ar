@@ -2,6 +2,7 @@ import {
   pgTable, varchar, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
 import type { GroupMention } from "@mortero/shared/groupMentions";
+import { HANDLE_MAX } from "@mortero/shared/handle";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
 import { encryptedMessageText, encryptedText } from "../crypt.js";
@@ -62,6 +63,8 @@ export const HAS_PLACE = ["si", "no"] as const;
 export const profile = pgTable("profile", {
   userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
   displayName: text("display_name").notNull(),
+  // El usuario único (@fede_ba), en minúsculas. Se elige una sola vez (ver handles.ts); null = todavía no eligió.
+  handle: varchar("handle", { length: HANDLE_MAX }).unique(),
   birthdate: date("birthdate").notNull(),
   showAge: boolean("show_age").notNull().default(true),
   about: text("about"),
@@ -111,6 +114,14 @@ export const profile = pgTable("profile", {
   index("profile_grid_idx").on(t.lastSeenAt.desc()).where(sql`${t.incognito} = false and ${t.suspendedAt} is null`),
   index("profile_suspension_expiry_idx").on(t.suspendedUntil).where(sql`${t.suspendedUntil} is not null`),
 ]);
+
+/**
+ * Usuarios ya tomados alguna vez, para que el de una cuenta borrada no lo use otra persona. Solo la huella (ver
+ * handles.ts), sin decir de quién era. No se borra con la cuenta.
+ */
+export const handleClaim = pgTable("handle_claim", {
+  hash: text("hash").primaryKey(),
+});
 
 /**
  * Álbumes privados de cada persona (por ejemplo, uno para cuando es activo y otro para cuando es pasivo).

@@ -6,6 +6,7 @@ import { EditIcon, EyeIcon, LockIcon, SettingsIcon, StarIcon } from "../componen
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
 import { VerifyEmailBanner } from "../features/auth/VerifyEmailBanner";
 import { useTabTransition } from "../features/navigation/pageTransition";
+import { ChooseHandle } from "../features/handle/ChooseHandle";
 import { ShareProfile } from "../features/share/ShareProfile";
 
 export function MyProfileOverview() {
@@ -34,11 +35,12 @@ export function MyProfileOverview() {
       </header>
 
       <div className={`page__body ${enter}`}>
-      <ProfileCover photos={publicPhotos} photosAi={publicPhotosAi} displayName={profile.displayName} age={profile.showAge ? profile.age : null} />
+      <ProfileCover photos={publicPhotos} photosAi={publicPhotosAi} displayName={profile.displayName} handle={profile.handle} age={profile.showAge ? profile.age : null} />
 
       <div className="profile__body">
         <Link to="/yo/editar" className="btn btn--primary"><EditIcon /> Editar perfil</Link>
-        <ShareProfile userId={me.user.id} />
+        <ShareProfile userId={me.user.id} handle={profile.handle} />
+        {!profile.handle && <ChooseHandle />}
         <VerifyEmailBanner />
 
         <section aria-labelledby="my-profile-activity">

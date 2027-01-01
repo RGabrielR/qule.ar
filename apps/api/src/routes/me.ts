@@ -7,6 +7,8 @@ import { nochebuenaGroupId } from "../openEntry.js";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { cleanHandle, handleProblem } from "@mortero/shared/handle";
+import { claimHandle } from "../handles.js";
 import { stripBidiControls } from "../names.js";
 import { db, schema } from "../db/index.js";
 import { aiOriginOf } from "../aiOrigin.js";
@@ -230,6 +232,21 @@ meRoutes.put("/me/profile", requireUser, async (c) => {
       .catch((e) => console.error("checkMinorSignals", e));
   }
   return c.json({ ok: true });
+});
+
+/** Elegir mi usuario único. Una sola vez: después solo lo puede sacar moderación (ver handles.ts). */
+meRoutes.put("/me/handle", requireUser, requireProfile, async (c) => {
+  const u = c.get("user");
+  const body = z.object({ handle: z.string().max(100).transform(cleanHandle) }).safeParse(await c.req.json().catch(() => null));
+  if (!body.success) throw new HTTPException(400, { message: "Escribí un usuario." });
+  const { handle } = body.data;
+  const problem = handleProblem(handle);
+  if (problem) throw new HTTPException(400, { message: problem });
+  await limit(u.id, "handleClaim");
+  await claimHandle(u.id, handle);
+  checkMinorSignals({ userId: u.id, name: c.get("profile")!.displayName }, { "el usuario": handle })
+    .catch((e) => console.error("checkMinorSignals", e));
+  return c.json({ handle });
 });
 
 /** Aceptar la versión vigente de los términos (para cuentas creadas antes, o cuando cambian). */
