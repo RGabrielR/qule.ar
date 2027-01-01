@@ -27,7 +27,8 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
         if (!updating) setFailed(true);
       }
     }, []);
-    useEffect(() => { if (!page) void open(); }, [open]);
+    // Se mira lo que tiene esta pantalla, no `page`: puede terminar de bajar justo entre el primer dibujo y este efecto
+    useEffect(() => { if (!Page) void open(); }, [Page, open]);
 
     if (Page) return <Page {...props} />;
     return (

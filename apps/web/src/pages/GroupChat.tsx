@@ -80,7 +80,7 @@ export function GroupChat() {
 function GroupChatThread({ id }: { id: string }) {
   const { me } = useMe();
   const blurOf = useExplicitBlur();
-  const { markGroupMuted, groups, refreshGroups } = useTabData();
+  const { markGroupMuted, groups, openedMentions, refreshGroups } = useTabData();
   const scope = JSON.stringify([me?.user.id, id]);
   const pending = usePending(groupOutbox, scope);
   const nav = useNavigate();
@@ -263,11 +263,16 @@ function GroupChatThread({ id }: { id: string }) {
   const stickToBottom = useRef(!place);
   const [refreshed, setRefreshed] = useState(false);
 
-  // Corre antes que el efecto de useLiveGroups que marca el grupo como leído, así toma las menciones a tiempo
+  // Corre antes que el efecto de useLiveGroups que marca el grupo como leído, así toma las menciones a tiempo. Si esta
+  // pantalla todavía estaba bajando, ya se marcó: las que tenía quedaron en openedMentions
   const groupMentions = groups?.find((g) => g.id === id)?.mentions;
   useLayoutEffect(() => {
-    if (mentionQueue === null && groupMentions) setMentionQueue(groupMentions);
-  }, [groupMentions, mentionQueue]);
+    if (mentionQueue === null && groupMentions) setMentionQueue([...new Set([...(openedMentions.current.get(id) ?? []), ...groupMentions])]);
+  }, [groupMentions, id, mentionQueue, openedMentions]);
+  useEffect(() => {
+    const opened = openedMentions.current;
+    return () => { opened.delete(id); };
+  }, [id, openedMentions]);
 
   // Si me mencionan mientras miro mensajes viejos, se suma al botón de @
   useEffect(() => {
