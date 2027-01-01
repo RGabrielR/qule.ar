@@ -171,6 +171,28 @@ test("quien tapa las fotos explícitas puede avisar de una que se escapó (375 p
   await page.screenshot({ path: test.info().outputPath("aviso-foto-escapada.png") });
 });
 
+test('al bajar en Gente, el aviso "Hecha con IA" pasa por debajo del título', async ({ page, baseURL }) => {
+  const author = await createAccount(baseURL!, "Autor Grilla IA");
+  await addPhotos(baseURL!, author, ["orange"], "generated");
+  await hideNotifyBanner(page);
+  await signIn(page, await createAccount(baseURL!, "Mira Grilla IA"));
+  const chip = tile(page, author).locator(".ai-chip");
+  await expect(chip).toBeVisible();
+  // Con poca gente la grilla no llega a correrse hasta el título. Mientras dura la animación de entrada, las capas son otras
+  await page.addStyleTag({ content: ".grid { padding-bottom: 200vh; } .grid > .arrive { animation: none; } .ai-chip { pointer-events: auto !important; }" });
+  const onTop = await chip.evaluate((el) => {
+    const bar = document.querySelector(".topbar")!.getBoundingClientRect();
+    let scroller: Element | null = el.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    scroller ??= document.scrollingElement!;
+    scroller.scrollTop += el.getBoundingClientRect().top - bar.top - bar.height / 2;
+    const at = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+    return { underBar: at.top >= bar.top && at.bottom <= bar.bottom, bar: !!hit?.closest(".topbar") };
+  });
+  expect(onTop).toEqual({ underBar: true, bar: true });
+});
+
 for (const theme of ["oscuro", "penumbra"]) {
   test(`el aviso "Hecha con IA" no tapa el botón de avisar (${theme}, 375 px)`, async ({ page, baseURL }) => {
     const author = await createAccount(baseURL!, "Autor Con IA");
