@@ -46,7 +46,7 @@ function ProfileView({ id }: { id: string }) {
   const [favAddedFor, setFavAddedFor] = useState<string | null>(null);
   const [staffing, setStaffing] = useState(false);
   const { me } = useMe();
-  // "¿Es explícita?" (ver features/explicit): la foto por la que se está preguntando, y el aviso de que llegó a moderación
+  // "Avisar que es explícita" (ver features/explicit): la foto por la que se está preguntando, y el aviso de que llegó a moderación
   const [flagging, setFlagging] = useState<{ photoId: string; done: (sent: boolean) => void } | null>(null);
   const [flagNotice, setFlagNotice] = useState("");
   /** Abre la confirmación; se resuelve al cerrarla, con si se mandó el aviso o no. */

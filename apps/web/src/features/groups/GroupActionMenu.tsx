@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { DotsIcon } from "../../components/Icons";
 
-export function GroupActionMenu({ hasPendingRequests = false, children }: {
+export function GroupActionMenu({ hasPendingRequests = false, label = "Opciones del grupo", className = "group-actions", children }: {
   hasPendingRequests?: boolean;
+  label?: string;
+  className?: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -23,9 +25,15 @@ export function GroupActionMenu({ hasPendingRequests = false, children }: {
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, [open]);
 
+  /** El foco vuelve al botón: si la opción abre una ventana, al cerrarla se sigue desde ahí. */
+  function close() {
+    trigger.current?.focus({ preventScroll: true });
+    setOpen(false);
+  }
+
   return (
     <div
-      className="group-actions"
+      className={className}
       ref={container}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -42,7 +50,7 @@ export function GroupActionMenu({ hasPendingRequests = false, children }: {
         type="button"
         className="iconbtn iconbtn--badge"
         ref={trigger}
-        aria-label={hasPendingRequests && !open ? "Opciones del grupo, hay solicitudes pendientes" : "Opciones del grupo"}
+        aria-label={hasPendingRequests && !open ? `${label}, hay solicitudes pendientes` : label}
         aria-expanded={open}
         aria-controls={actionsId}
         onClick={() => setOpen(!open)}
@@ -51,7 +59,7 @@ export function GroupActionMenu({ hasPendingRequests = false, children }: {
         {hasPendingRequests && !open && <span className="group-actions__dot" aria-hidden="true" />}
       </button>
       <div className="menu group-actions__menu" id={actionsId} hidden={!open}>
-        {children(() => setOpen(false))}
+        {children(close)}
       </div>
     </div>
   );
