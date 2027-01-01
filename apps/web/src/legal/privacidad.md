@@ -1,6 +1,6 @@
 # Política de privacidad
 
-**Versión beta · 16 de diciembre de 2026**
+**Versión beta · 31 de diciembre de 2026**
 
 En qule.ar tratamos datos muy personales: quién sos, qué buscás y, si lo contás, cosas sobre tu salud. Por eso esta política intenta decir **exactamente** qué guardamos, dónde y quién lo puede ver, sin letra chica. Sigue la **Ley 25.326 de Protección de Datos Personales**.
 
@@ -25,6 +25,7 @@ Para todo lo demás están las [Discusiones del proyecto](https://github.com/RGa
 **Tu perfil (todo opcional, lo completás si querés):**
 
 - Descripción, altura, peso, tipo de cuerpo, posición, tribus, qué buscás, situación sentimental y pronombres.
+- Tu usuario de qule.ar (por ejemplo, **@fede_ba**), si elegís uno. Lo ven quienes puedan ver tu perfil, arma tu link (qule.ar/fede_ba) y cualquier persona con cuenta que lo escriba completo te puede encontrar, también si estás en incógnito. Sin cuenta no se ve tu perfil ni si ese usuario existe. Se elige una sola vez: si necesitás sacarlo, escribinos a [privacidad@qule.ar](mailto:privacidad@qule.ar).
 - Tus usuarios de Instagram y X, si los agregás. Quienes puedan ver tu perfil también pueden ver esos usuarios. Podés cambiarlos o quitarlos desde **Yo → Editar perfil**.
 - **Estado serológico y fecha del último test.** Es un dato de salud: mirá el punto 3.
 - Fotos y videos. Al subirlos les borramos los metadatos, incluida la ubicación GPS. Antes de borrarlos nos fijamos si el archivo dice que fue creado con inteligencia artificial (como hacen ChatGPT, Gemini o Firefly) y, si es así, guardamos solo eso para mostrar el aviso "Hecha con IA". No se analiza el contenido de la imagen ni se manda a nadie.
@@ -60,7 +61,7 @@ Usar qule.ar (y avisar que estás para ya) puede decir algo sobre tu vida u orie
 
 Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, mandar tus mensajes, avisarte con notificaciones, mandarte mails de la cuenta (solo para confirmar tu mail al crearla, cambiar la contraseña y avisos sobre tu cuenta, como una suspensión: nunca publicidad), revisar reportes y cuidar la seguridad.
 
-**Cuidado de menores:** qule.ar es solo para mayores de 18. Para detectar a tiempo si entra alguien menor, la app revisa automáticamente los nombres y las descripciones de los perfiles y los grupos, y busca señales como "+14" o "15 años". Si encuentra una, no borra ni oculta nada: manda el caso a moderación para que lo revise una persona.
+**Cuidado de menores:** qule.ar es solo para mayores de 18. Para detectar a tiempo si entra alguien menor, la app revisa automáticamente los nombres, los usuarios y las descripciones de los perfiles y los grupos, y busca señales como "+14" o "15 años". Si encuentra una, no borra ni oculta nada: manda el caso a moderación para que lo revise una persona.
 
 **Fotos explícitas:** para que quien no quiera verlas pueda taparlas (Configuración → Fotos), un modelo abierto (NudeNet) revisa las fotos de tu perfil y marca las que muestran genitales o culo al descubierto. Corre en nuestro servidor: **ninguna foto sale a otra empresa ni a una IA externa**. La marca solo sirve para mostrar esa foto borrosa a quien eligió taparlas: no baja la foto, no cambia dónde aparecés en la grilla y no es una sanción. No se revisan los álbumes privados ni las fotos de los mensajes. Si el modelo se equivoca, podés pedir que moderación lo revise desde Editar perfil. Si tenés las fotos explícitas tapadas y ves una que se escapó, podés avisar desde su perfil: guardamos quién avisó, para que nadie sume dos veces el mismo aviso, y moderación decide. Las decisiones de moderación se usan para ajustar el modelo; de eso solo se comparten números, nunca fotos.
 
@@ -91,6 +92,7 @@ Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, m
 
 - Mientras tengas la cuenta.
 - **Si borrás tu cuenta**, se borran en el momento tu perfil, fotos, videos, audios, mensajes, favoritos y todo lo asociado, salvo lo que forme parte de un reporte de moderación (mirá abajo). Puede quedar una copia en los backups hasta **14 días**, y después se borra sola.
+- **Si habías elegido un usuario**, queda reservado aunque borres la cuenta o lo saquemos, para que nadie lo tome y se haga pasar por vos. Para eso guardamos solo una huella cifrada, sin tu nombre ni ningún dato que diga que era tuyo.
 - **Si desenviás un mensaje privado**, se borra para las dos personas.
 - **Si borrás un mensaje en un grupo**, se borra: deja de verse para todas las personas, y se eliminan el texto, la foto o el audio. No podemos borrar las copias que alguien ya haya guardado.
 - **Las fotos temporales** se borran del servidor después de verse.

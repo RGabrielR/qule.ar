@@ -6,6 +6,7 @@
     "./age": "./src/age.ts",
     "./generalPace": "./src/generalPace.ts",
     "./groupMentions": "./src/groupMentions.ts",
+    "./handle": "./src/handle.ts",
     "./groupAudio": "./src/groupAudio.ts",
     "./groupPhotos": "./src/groupPhotos.ts",
     "./groupTags": "./src/groupTags.ts",

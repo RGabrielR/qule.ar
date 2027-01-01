@@ -19,6 +19,10 @@ export const LIMITS = {
   /** Buscar gente para invitar a un grupo */
   inviteSearch: { max: 60, windowMs: MIN, message: "Hiciste muchas búsquedas. Probá de nuevo en un momento." },
   groupMentionSearch: { max: 90, windowMs: MIN, message: "Probá de nuevo en un momento." },
+  /** Elegir el usuario: alcanza para probar varios, no para averiguar cuáles están tomados */
+  handleClaim: { max: 20, windowMs: HOUR, message: "Probaste muchos usuarios. Intentá de nuevo en un rato." },
+  /** Abrir o buscar a alguien por su usuario exacto. Por hora, para que no se pueda ir adivinando quién está en la app */
+  handleLookup: { max: 100, windowMs: HOUR, message: "Buscaste muchos usuarios. Probá de nuevo en un rato." },
   socket: { max: 30, windowMs: MIN, message: "Demasiados intentos de conexión." },
   /** Mensajes privados de texto */
   dm: { max: 40, windowMs: MIN, message: "Vas muy rápido. Esperá un momento y seguí." },
