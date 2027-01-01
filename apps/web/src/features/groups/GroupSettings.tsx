@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type GroupInfo, type SpamRules } from "../../api";
+import { useUnsavedChanges } from "../navigation/useUnsavedChanges";
 import { GroupTagEditor } from "./GroupTags";
 
 export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (name: string, tags: string[]) => void }) {
@@ -13,6 +14,11 @@ export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (na
   const checked = checkRules(draft);
   // El resumen usa lo último válido de cada campo
   const [rules, setRules] = useState<SpamRules>(info.rules);
+
+  // Lo último guardado, para saber si quedó algo sin guardar
+  const current = JSON.stringify([name.trim(), description.trim(), tags, draft]);
+  const [saved, setSaved] = useState(current);
+  useUnsavedChanges(current !== saved, "¿Descartar los cambios del grupo?");
 
   const setRule = (k: keyof SpamRules, v: string) => {
     const text = v.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
@@ -33,6 +39,7 @@ export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (na
     try {
       await api(`/groups/${info.id}`, { method: "PATCH", json: { name, description: description || null, tags, rules: checked.rules } });
       setState("ok");
+      setSaved(current);
       onSaved(name.trim(), tags);
     } catch (err) {
       setError((err as Error).message);
