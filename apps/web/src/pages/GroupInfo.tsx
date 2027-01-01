@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from "react-route
 import { UserName } from "../components/UserName";
 import { api, getSocket, ROLE_LABEL, type GroupInfo as Info, type Member, type MemberPage } from "../api";
 import { useMe } from "../App";
+import { InvitePeopleSheet } from "../components/Invite";
 import { Avatar } from "../components/Avatar";
 import { BackIcon } from "../components/Icons";
 import { GeneralPace } from "../features/groups/GeneralPace";
@@ -41,6 +42,7 @@ export function GroupInfo() {
   const [memberMenu, setMemberMenu] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [inviting, setInviting] = useState(false);
 
   const isMod = info?.role === "owner" || info?.role === "moderator";
   const isOwner = info?.role === "owner";
@@ -152,7 +154,7 @@ export function GroupInfo() {
                   <Link to={`/grupos/${id}/invitaciones`} state={{ fromGroupDetails: true }} onClick={close}>Invitaciones</Link>
                 )}
                 {showChatLink && (
-                  <Link to={`/grupos/${id}`} aria-label="Ver chat del grupo" onClick={close}>Ver</Link>
+                  <Link to={`/grupos/${id}`} aria-label="Ver chat del grupo" onClick={close}>Ver chat</Link>
                 )}
               </>
             )}
@@ -184,7 +186,10 @@ export function GroupInfo() {
 
       {!info.isGeneral && (
         <section className="section">
-          <h2 className="section__title">Miembros <span className="muted">{info.memberCount}</span></h2>
+          <div className="section__head">
+            <h2 className="section__title">Miembros <span className="muted">{info.memberCount}</span></h2>
+            {canManageGroup && <button type="button" className="btn btn--small" onClick={() => setInviting(true)}>Invitar gente</button>}
+          </div>
           {!membersReady ? <SkeletonRows flush count={Math.min(Math.max(info.memberCount, 1), 6)} avatar={40} lines={1} /> : (
           <ul className="members">
             {members.map((m) => {
@@ -289,6 +294,7 @@ export function GroupInfo() {
         </section>
       )}
 
+      {inviting && <InvitePeopleSheet groupId={id} groupName={info.name} onClose={() => setInviting(false)} onChange={() => void load()} />}
       {reporting && <ReportDialog groupId={id} name={info.name} onClose={() => setReporting(false)} />}
 
       {info.isGeneral && (

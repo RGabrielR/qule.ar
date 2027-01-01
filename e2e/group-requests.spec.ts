@@ -225,7 +225,7 @@ test("el acceso a solicitudes se habilita al pasar de miembro a moderador", asyn
     await expect(memberPage.getByRole("link", { name: "Editar grupo" })).toHaveCount(0);
     await memberPage.getByRole("link", { name: "Invitaciones", exact: true }).click();
     await expect(memberPage.getByRole("heading", { name: "Invitaciones", exact: true })).toBeVisible();
-    await expect(memberPage.getByRole("button", { name: "Invitar gente" })).toBeVisible();
+    await expect(memberPage.locator("header").getByRole("button", { name: "Invitar gente" })).toBeVisible();
   } finally {
     await memberPage.close();
   }

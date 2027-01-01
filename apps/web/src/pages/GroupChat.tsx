@@ -14,6 +14,7 @@ import { editGroupDraft, emptyGroupDraft, trimGroupDraft, useGroupMentionSuggest
 import { GroupAvatar } from "../components/GroupAvatar";
 import { AtIcon, BackIcon, ChevronDownIcon, ClockIcon, ImageIcon, ReplyIcon } from "../components/Icons";
 import { JoinButton } from "../components/JoinButton";
+import { InvitePeopleSheet } from "../components/Invite";
 import { ReportDialog } from "../components/ReportDialog";
 import { GroupActions } from "../features/groups/GroupActions";
 import { GroupAudioComposer } from "../features/groups/GroupAudioComposer";
@@ -264,6 +265,9 @@ function GroupChatThread({ id }: { id: string }) {
 
   const isMember = Boolean(info?.role);
   const isMod = info?.role === "owner" || info?.role === "moderator";
+  // Un grupo recién creado: en vez de "nadie habló", la forma de sumar gente
+  const alone = Boolean(info && isMod && !info.isGeneral && info.memberCount === 1);
+  const [inviting, setInviting] = useState(false);
 
   // Info del grupo (se recarga cuando cambian solicitudes o roles)
   useEffect(() => {
@@ -870,8 +874,18 @@ function GroupChatThread({ id }: { id: string }) {
         )}
         {!visibleMessages.length && !queued.length && (
           <div className="empty">
-            <p className="empty__title">Todavía no habló nadie</p>
-            <p className="muted">Rompé el hielo. Acá cada uno habla a su turno, así nadie copa el chat.</p>
+            {alone ? (
+              <>
+                <p className="empty__title">Por ahora estás solo vos</p>
+                <p className="muted">Invitá gente para arrancar la charla.</p>
+                <button type="button" className="btn btn--primary" onClick={() => setInviting(true)}>Invitar gente</button>
+              </>
+            ) : (
+              <>
+                <p className="empty__title">Todavía no habló nadie</p>
+                <p className="muted">Rompé el hielo. Acá cada uno habla a su turno, así nadie copa el chat.</p>
+              </>
+            )}
           </div>
         )}
         {visibleMessages.map((m, i) => {
@@ -1113,6 +1127,7 @@ function GroupChatThread({ id }: { id: string }) {
       {savingAudio && visibleMessages.some((m) => m.id === savingAudio && m.audio && !m.audio.hidden) && (
         <SaveAudioDialog src={`/api/groups/${id}/messages/${savingAudio}/audio/video`} onClose={() => setSavingAudio(null)} />
       )}
+      {inviting && info && <InvitePeopleSheet groupId={id} groupName={info.name} onClose={() => setInviting(false)} onChange={() => {}} />}
       {reporting && (
         <ReportDialog
           userId={reporting.author.id}
