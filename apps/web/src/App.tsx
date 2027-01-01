@@ -18,10 +18,10 @@ import { useChatViewport } from "./features/messages/useChatViewport";
 import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
 import { Groups } from "./pages/Groups";
-import { groupAuthPath, groupIdFromPath, groupIdFromSearch, groupPath } from "./features/groups/groupLink";
+import { authPath, destinationFromPath, destinationFromSearch } from "./features/share/sharedDestination";
 import { Inbox } from "./pages/Inbox";
 import { Conversation } from "./pages/Conversation";
-import { ProfilePage } from "./pages/Profile";
+import { HandlePage, ProfilePage } from "./pages/Profile";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
 import { ParaYa } from "./pages/ParaYa";
 import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
@@ -121,6 +121,8 @@ export function App() {
           </Route>
           <Route path="/grupos/:id/menciones/:mid/:start" element={<GroupMentionProfile />} />
           <Route path="/perfil/:id" element={<ProfilePage />} />
+          {/* El link con el usuario de cada persona. Una pantalla nueva en la raíz va también en las palabras reservadas (packages/shared/src/handle.ts) */}
+          <Route path="/:handle" element={<HandlePage />} />
           <Route path="/yo" element={<MyProfileOverview />} />
           <Route path="/yo/reportes" element={<MyReports />} />
           <Route path="/yo/reportes/:id" element={<MyReport />} />
@@ -152,8 +154,7 @@ function PageIntentReset() {
 function LoginRoute() {
   const { me } = useMe();
   const { search } = useLocation();
-  const groupId = groupIdFromSearch(search);
-  const destination = groupId ? groupPath(groupId) : "/";
+  const destination = destinationFromSearch(search) ?? "/";
   return me ? <Navigate to={destination} replace /> : <Login callbackURL={destination} />;
 }
 
@@ -161,14 +162,14 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   const { me, reload } = useMe();
   const loc = useLocation();
   const onboarding = loc.pathname === "/bienvenida";
-  const groupId = onboarding ? groupIdFromSearch(loc.search) : groupIdFromPath(loc.pathname);
-  if (!me) return <Navigate to={groupAuthPath("/entrar", groupId)} replace state={{ from: loc.pathname }} />;
+  const destination = onboarding ? destinationFromSearch(loc.search) : destinationFromPath(loc.pathname);
+  if (!me) return <Navigate to={authPath("/entrar", destination)} replace state={{ from: loc.pathname }} />;
   if (!me.user.listed) {
-    return <VerifyEmail key={me.user.id} email={me.user.email} callbackURL={groupId ? groupPath(groupId) : "/"} reload={reload} />;
+    return <VerifyEmail key={me.user.id} email={me.user.email} callbackURL={destination ?? "/"} reload={reload} />;
   }
   if (me.profile?.suspendedAt) return <Suspended me={me} onReload={reload} />;
-  if (needProfile && !me.profile) return <Navigate to={groupAuthPath("/bienvenida", groupId)} replace />;
-  if (onboarding && me.profile) return <Navigate to={groupId ? groupPath(groupId) : "/empezar"} replace />;
+  if (needProfile && !me.profile) return <Navigate to={authPath("/bienvenida", destination)} replace />;
+  if (onboarding && me.profile) return <Navigate to={destination ?? "/empezar"} replace />;
   return <>{children}</>;
 }
 

@@ -75,7 +75,7 @@ export const mediaOut = (x: { key: string; kind: string; posterKey: string | nul
  * decide si taparla según la configuración de quien mira (hideExplicit), así sirve también para lo que se manda a
  * todo un grupo en vivo. `photoAi` solo viaja si la foto principal está hecha con IA.
  */
-export type Author = { id: string; name: string; age: number | null; photo: string | null; explicit?: true; photoAi?: AiOrigin };
+export type Author = { id: string; name: string; handle?: string; age: number | null; photo: string | null; explicit?: true; photoAi?: AiOrigin };
 
 /** Primera foto pública por persona: la clave, si está marcada como explícita (ver src/explicit/) y si está hecha con IA. */
 export async function firstPublicPhotos(ids: string[]): Promise<Map<string, { key: string; explicit: boolean; ai: AiOrigin | null }>> {
@@ -120,14 +120,16 @@ export async function isUnavailable(userId: string) {
 /**
  * Nombre, edad y foto principal (pública) de varios usuarios. La edad va null si la persona eligió no mostrarla,
  * salvo con `realAge` (solo moderación: ante un reporte por menor de edad, la edad declarada es clave para decidir).
+ * Con `handle` viene también su usuario único, si eligió uno.
  */
-export async function authorsFor(ids: string[], options: { presence?: boolean; realAge?: boolean } = {}): Promise<Map<string, Author>> {
+export async function authorsFor(ids: string[], options: { presence?: boolean; realAge?: boolean; handle?: boolean } = {}): Promise<Map<string, Author>> {
   const unique = [...new Set(ids)];
   const map = new Map<string, Author>();
   if (!unique.length) return map;
   const [profiles, firstPhoto] = await Promise.all([
     db.select({
       userId: profile.userId, displayName: profile.displayName, birthdate: profile.birthdate, showAge: profile.showAge,
+      ...(options.handle && { handle: profile.handle }),
       ...(options.presence && { incognito: profile.incognito, suspendedAt: profile.suspendedAt, suspendedUntil: profile.suspendedUntil, lastSeenAt: profile.lastSeenAt }),
     })
       .from(profile).where(inArray(profile.userId, unique)),
@@ -143,6 +145,7 @@ export async function authorsFor(ids: string[], options: { presence?: boolean; r
       ...(presence && { presence }),
       id: p.userId,
       name: p.displayName,
+      ...(p.handle && { handle: p.handle }),
       age: p.showAge || options.realAge ? ageFrom(p.birthdate) : null,
       photo: thumbUrl(firstPhoto.get(p.userId)?.key),
       ...(firstPhoto.get(p.userId)?.explicit && { explicit: true as const }),

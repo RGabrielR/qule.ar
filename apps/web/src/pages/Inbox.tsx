@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { UserName } from "../components/UserName";
 import { api } from "../api";
 import { useMe } from "../App";
+import { useHandleSearch } from "../features/handle/useHandleSearch";
 import { BellOffIcon, FilterIcon, StarIcon } from "../components/Icons";
 import { countFilters, EMPTY, FilterSheet, toQuery, type Filters } from "./Nearby";
 import { albumNoticeKind, useAlbumNoticeTime } from "../features/messages/albumNotices";
@@ -83,7 +84,12 @@ export function Inbox() {
   const filtered = matching === undefined ? undefined : list?.filter((chat) => (!unread || chat.unread > 0)
     && (!filters.online || chat.other?.presence === "online")
     && (!matching || (chat.other != null && matching.has(chat.other.id)))
-    && words.every((word) => normalize(chat.other?.name ?? "").includes(word)));
+    && words.every((word) => normalize(chat.other?.name ?? "").includes(word)
+      || (chat.other?.handle != null && `@${chat.other.handle}`.includes(word))));
+  // Alguien con quien no hay un chat a la vista, por su usuario exacto
+  const search = useHandleSearch(query);
+  const found = search.person && search.person.id !== me?.user.id && !filtered?.some((chat) => chat.other?.id === search.person!.id)
+    ? search.person : null;
   const enter = useTabTransition();
   const { act, actMany, dialog, errorNotice } = useConversationActions();
   // Chats seleccionados al mantener apretado (null: no se está seleccionando)
@@ -117,11 +123,11 @@ export function Inbox() {
       {errorNotice}
       {pullRefresh}
       <div className={`page__body ${enter}`}>
-      {!!list?.length && (
+      {list !== null && (
         <div className="searchbar form">
-          <input className="input" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" value={query} maxLength={60}
+          <input className="input" type="search" placeholder="Buscar por nombre o @usuario" aria-label="Buscar por nombre o @usuario" autoCapitalize="none" autoCorrect="off" value={query} maxLength={60}
             onChange={(e) => setQuery(e.target.value)} />
-          <div className="inbox-filters" role="group" aria-label="Filtros">
+          {list.length > 0 && <div className="inbox-filters" role="group" aria-label="Filtros">
             <button type="button" className={`chip ${filters.favorites ? "chip--on" : ""}`} aria-pressed={filters.favorites}
               onClick={() => setFilters({ ...filters, favorites: !filters.favorites })}>Favoritos</button>
             <button type="button" className={`chip ${filters.online ? "chip--on" : ""}`} aria-pressed={filters.online}
@@ -132,8 +138,20 @@ export function Inbox() {
               aria-label={more ? `Todos los filtros (${more} ${more === 1 ? "activo" : "activos"})` : "Todos los filtros"} title="Todos los filtros">
               <FilterIcon />{more > 0 && <span>{more}</span>}
             </button>
-          </div>
+          </div>}
         </div>
+      )}
+      {search.error && <p className="muted small inbox__found-error" role="status">{search.error}</p>}
+      {found && (
+        <section aria-label="Persona con ese usuario">
+          <Link to={`/perfil/${found.id}`} className="inbox__item inbox__found">
+            <Avatar src={found.photo} name={found.name} size={52} blur={blurOf(found)} />
+            <span className="inbox__text">
+              <b><UserName name={found.name} /></b>
+              <span className="inbox__preview">@{found.handle} · Ver perfil</span>
+            </span>
+          </Link>
+        </section>
       )}
       {list === null ? (
         <>
@@ -143,14 +161,15 @@ export function Inbox() {
           </div>
           <InboxSkeleton />
         </>
-      ) : list.length === 0 ? (
+      ) : (found || search.searching) && !filtered?.length ? null : list.length === 0 && !query.trim() ? (
         <div className="empty">
           <p className="empty__title">Sin mensajes por ahora</p>
           <p className="muted">Tocá la foto de alguien en el chat general para ver su perfil y escribirle.</p>
         </div>
       ) : filtered?.length === 0 ? (
         <div className="empty" role="status">
-          <p className="empty__title">No hay conversaciones que coincidan.</p>
+          <p className="empty__title">{search.missing ? "No encontramos a nadie con ese usuario." : "No hay conversaciones que coincidan."}</p>
+          {!anyFilter && !search.missing && <p className="muted">Para encontrar a alguien con quien no hablaste, escribí su @usuario completo.</p>}
           {anyFilter && <button className="btn btn--small" onClick={() => setView({ unread: false, filters: EMPTY })}>Sacar filtros</button>}
         </div>
       ) : filtered === undefined ? (

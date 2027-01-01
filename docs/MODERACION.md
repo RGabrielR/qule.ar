@@ -282,6 +282,15 @@ Quien está suspendido ve el motivo al entrar y puede **pedir una revisión** de
 - El panel muestra el motivo, lo que escribió la persona y los reportes que terminaron en la medida, **sin decir quién reportó**.
 - La respuesta es obligatoria y la persona la lee en la app. Si se levanta, la cuenta vuelve a funcionar enseguida.
 
+## Sacarle el usuario a alguien
+
+El usuario (`@fede_ba`, el del link `qule.ar/fede_ba`) se elige una sola vez y la persona no lo puede cambiar. La administración general lo puede sacar desde **Moderación → Personas → Sacar usuario**, en dos casos:
+
+- **Se hace pasar por otra persona.** Si además el perfil es falso, corresponde la medida de siempre.
+- **La persona lo pide**, por ejemplo porque puso su nombre real y quedó expuesta. El pedido tiene que llegar desde el mail de la cuenta.
+
+Los links con ese usuario dejan de andar y no lo puede tomar nadie más, tampoco la misma persona. Puede elegir otro, también una sola vez. En el Registro queda quién lo sacó y a qué cuenta, sin decir cuál era.
+
 ## Pedidos de supresión de datos
 
 Cualquier persona puede pedir que borremos su cuenta y sus datos (Ley 25.326), aunque esté suspendida. Lo más simple es "Borrar mi cuenta", en **Yo**. Si no puede entrar y escribe a privacidad@qule.ar:
