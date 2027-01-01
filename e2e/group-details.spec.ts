@@ -151,7 +151,11 @@ test("las invitaciones se envían y cancelan desde su pantalla", async ({ page, 
 
   await page.goto(details);
   await expect(page.getByRole("heading", { name: "Grupo para invitar" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Invitar gente" })).toHaveCount(0);
+  // Desde los detalles también se invita, al lado de Miembros
+  await page.getByRole("button", { name: "Invitar gente" }).click();
+  await expect(page.getByRole("dialog", { name: "Invitar a Grupo para invitar" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Listo", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: /^Opciones del grupo/ }).click();
   await page.getByRole("link", { name: "Invitaciones", exact: true }).click();
   await expect(page).toHaveURL(new URL(`/grupos/${id}/invitaciones`, baseURL!).href);
@@ -190,7 +194,7 @@ test("al abrir Invitaciones directo, Atrás pasa por Detalles y vuelve al chat",
   const direct = await browser.newPage({ storageState });
   try {
     await direct.goto(invites);
-    await expect(direct.getByRole("button", { name: "Invitar gente" })).toBeVisible();
+    await expect(direct.locator("header").getByRole("button", { name: "Invitar gente" })).toBeVisible();
     await direct.getByRole("button", { name: "Volver", exact: true }).click();
     await expect(direct).toHaveURL(details);
     await expect(direct.getByRole("heading", { name })).toBeVisible();
@@ -224,7 +228,7 @@ test("al abrir Invitaciones directo, Atrás pasa por Detalles y vuelve al chat",
       Object.defineProperty(window, "CloseWatcher", { value: TestCloseWatcher, configurable: true });
     });
     await installed.goto(invites);
-    await expect(installed.getByRole("button", { name: "Invitar gente" })).toBeVisible();
+    await expect(installed.locator("header").getByRole("button", { name: "Invitar gente" })).toBeVisible();
     await installed.evaluate(() => window.dispatchEvent(new Event("test:system-back")));
     await expect(installed).toHaveURL(details);
     await expect(installed.getByRole("heading", { name })).toBeVisible();
