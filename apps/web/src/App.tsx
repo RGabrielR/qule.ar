@@ -1,3 +1,4 @@
+import { seesDevs } from "./staff";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { api, ApiError, closeSocket, getSocket, type Me } from "./api";
@@ -17,6 +18,7 @@ import { preloadReactions } from "./reactions";
 import { useChatViewport } from "./features/messages/useChatViewport";
 import { Groups } from "./pages/Groups";
 import { authPath, destinationFromPath, destinationFromSearch } from "./features/share/sharedDestination";
+import { devAuthPath, devPathFromSearch, isDevPath } from "./features/suggestions/devLink";
 import { Inbox } from "./pages/Inbox";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
 import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
@@ -57,6 +59,9 @@ const EditProfile = lazyPage(() => import("./pages/MyProfile").then((m) => m.Edi
 const Settings = lazyPage(() => import("./pages/Settings").then((m) => m.Settings));
 const BlockedPeople = lazyPage(() => import("./pages/BlockedPeople").then((m) => m.BlockedPeople));
 const SuggestionBox = lazyPage(() => import("./pages/SuggestionBox").then((m) => m.SuggestionBox));
+const DevSuggestions = lazyPage(() => import("./pages/DevSuggestions").then((m) => m.DevSuggestions));
+const DevAuthorize = lazyPage(() => import("./pages/DevAuthorize").then((m) => m.DevAuthorize));
+const DevSuggestionPage = lazyPage(() => import("./pages/DevSuggestions").then((m) => m.DevSuggestionPage));
 const MyReports = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReports));
 const MyReport = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReport));
 
@@ -175,6 +180,11 @@ export function App() {
           <Route element={<RequirePermission allows={(me) => me.user.access.includes("metrics")} />}>
             <Route path="/yo/numeros" element={<Metrics />} />
           </Route>
+          <Route element={<RequirePermission allows={(me) => seesDevs(me.user.access)} />}>
+            <Route path="/devs" element={<DevSuggestions />} />
+            <Route path="/devs/autorizar/:hash" element={<DevAuthorize />} />
+            <Route path="/devs/:id" element={<DevSuggestionPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></WaitForMe>
@@ -193,7 +203,7 @@ function PageIntentReset() {
 function LoginRoute() {
   const { me } = useMe();
   const { search } = useLocation();
-  const destination = destinationFromSearch(search) ?? "/";
+  const destination = devPathFromSearch(search) ?? destinationFromSearch(search) ?? "/";
   return me ? <Navigate to={destination} replace /> : <Login callbackURL={destination} />;
 }
 
@@ -202,7 +212,7 @@ function RequireAuth({ children, needProfile }: { children: React.ReactNode; nee
   const loc = useLocation();
   const onboarding = loc.pathname === "/bienvenida";
   const destination = onboarding ? destinationFromSearch(loc.search) : destinationFromPath(loc.pathname);
-  if (!me) return <Navigate to={authPath("/entrar", destination)} replace state={{ from: loc.pathname }} />;
+  if (!me) return <Navigate to={isDevPath(loc.pathname) ? devAuthPath(loc.pathname) : authPath("/entrar", destination)} replace state={{ from: loc.pathname }} />;
   if (!me.user.listed) {
     return <VerifyEmail key={me.user.id} email={me.user.email} callbackURL={destination ?? "/"} reload={reload} />;
   }

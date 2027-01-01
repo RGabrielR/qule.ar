@@ -23,6 +23,8 @@ Los issues avanzan en un tablero estilo Kanban: Propuesta → Por hacer → En c
 3. Comentá en el issue que lo vas a tomar, así no se pisan dos personas.
 4. Hacé un fork, una rama y mandá el pull request.
 
+Si sos del equipo y tenés el permiso Devs, en **Yo → Para devs** están las sugerencias que manda la gente desde la app, ya revisadas. Tomá una y poné su link en la descripción del PR (lo abre solo el equipo). También se puede con tu agente de IA: ver [AGENTS.md](AGENTS.md#sugerencias-de-la-app).
+
 ## Cómo está armado
 
 - `apps/api`: Node + Hono + Socket.IO + Better Auth + Drizzle. Las rutas están en `src/routes/`, el antispam en `src/antispam.ts`.

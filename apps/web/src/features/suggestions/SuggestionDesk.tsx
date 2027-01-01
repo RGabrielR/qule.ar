@@ -2,14 +2,14 @@ import { SUGGESTION_LABELS, SUGGESTION_MAX, SUGGESTION_MIN, SUGGESTION_TITLE_MAX
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 
-type Pending = { id: string; kind: SuggestionKind; body: string; createdAt: string };
+type Pending = { id: string; kind: SuggestionKind; body: string; aiNotice: boolean; createdAt: string };
 type Data = { pending: Pending[]; total: number; canManage: boolean; published: { id: string; title: string; url: string }[]; githubReady: boolean };
 
 const fmt = (iso: string) => new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const PAGE = 50;
 
-/** El buzón de sugerencias. Lo lee todo el equipo; con el permiso Sugerencias, además se publica en GitHub o se descarta. */
+/** El buzón de sugerencias. Lo lee todo el equipo; con el permiso Sugerencias, además se publica en GitHub, se pasa a devs o se descarta. */
 export function SuggestionDesk() {
   const [data, setData] = useState<Data | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -31,9 +31,8 @@ export function SuggestionDesk() {
       <p className="muted small page-note">
         Nadie sabe quién las mandó. {data && !data.canManage
           ? "No las compartas fuera del equipo: pueden tener nombres, teléfonos o una falla de seguridad."
-          : "Al publicarlas quedan en el foro público del proyecto: antes sacá nombres, teléfonos y cualquier dato de una persona. Si cuentan una falla de seguridad, no la publiques."}
+          : "Podés publicarlas en el foro del proyecto, que es público, o pasarlas a devs: las ve solo el equipo, y quien programa puede leerlas con una IA. Antes sacá nombres, teléfonos y cualquier dato de una persona. Si cuentan una falla de seguridad, no la publiques."}
       </p>
-      {data?.canManage && !data.githubReady && <p className="notice notice--info">Para publicar falta configurar GitHub en el servidor (docs/DEPLOY.md).</p>}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       {data?.pending.length === 0 && <div className="empty"><p className="muted">No hay sugerencias para revisar.</p></div>}
       {data && data.pending.length > 0 && (
@@ -59,7 +58,7 @@ export function SuggestionDesk() {
 }
 
 function Item({ item, canManage, canPublish, onDone }: { item: Pending; canManage: boolean; canPublish: boolean; onDone: () => Promise<void> }) {
-  const [mode, setMode] = useState<"read" | "publish" | "discard">("read");
+  const [mode, setMode] = useState<"read" | "review" | "discard">("read");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState(item.body);
   const [busy, setBusy] = useState(false);
@@ -78,19 +77,25 @@ function Item({ item, canManage, canPublish, onDone }: { item: Pending; canManag
     }
   }
 
+  const ready = !busy && title.trim().length >= 5 && body.trim().length >= SUGGESTION_MIN;
+  const send = (to: "devs" | "publish") => void run(() => api(`/admin/suggestions/${item.id}/${to}`, { method: "POST", json: { title, body } }));
+
   return (
     <li className="rcard">
       <div className="rcard__head">
         <span className="rcard__pills"><span className="pill pill--reason">{SUGGESTION_LABELS[item.kind]}</span></span>
         <time className="muted small" dateTime={item.createdAt}>{fmt(item.createdAt)}</time>
       </div>
-      {mode === "publish" ? (
-        <form className="form" onSubmit={(e) => { e.preventDefault(); void run(() => api(`/admin/suggestions/${item.id}/publish`, { method: "POST", json: { title, body } })); }}>
+      {!item.aiNotice && <p className="muted small">Se mandó antes del aviso de IA. No se puede pasar a devs ni hay que leerla con una IA.</p>}
+      {mode === "review" ? (
+        <form className="form" onSubmit={(e) => e.preventDefault()}>
           <label className="field"><span>Título</span><input className="input" value={title} maxLength={SUGGESTION_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} /></label>
-          <label className="field"><span>Texto que se publica</span><textarea className="input" rows={6} value={body} maxLength={SUGGESTION_MAX} onChange={(e) => setBody(e.target.value)} /></label>
+          <label className="field"><span>Texto que se comparte</span><textarea className="input" rows={6} value={body} maxLength={SUGGESTION_MAX} onChange={(e) => setBody(e.target.value)} /></label>
+          {!canPublish && <p className="muted small">Para publicar en GitHub falta configurarlo en el servidor (docs/DEPLOY.md).</p>}
           <div className="rcard__actions">
             <button type="button" className="btn btn--small" onClick={() => setMode("read")}>Cancelar</button>
-            <button className="btn btn--small btn--primary" disabled={busy || title.trim().length < 5 || body.trim().length < SUGGESTION_MIN}>{busy ? "Publicando…" : "Publicar en GitHub"}</button>
+            <button type="button" className="btn btn--small" disabled={!ready || !canPublish} onClick={() => send("publish")}>Publicar en GitHub</button>
+            <button type="button" className="btn btn--small" disabled={!ready || !item.aiNotice} onClick={() => send("devs")}>Pasar a devs</button>
           </div>
         </form>
       ) : (
@@ -105,7 +110,7 @@ function Item({ item, canManage, canPublish, onDone }: { item: Pending; canManag
             ) : (
               <>
                 <button className="btn btn--small" onClick={() => setMode("discard")}>Descartar</button>
-                <button className="btn btn--small btn--primary" disabled={!canPublish} onClick={() => setMode("publish")}>Revisar y publicar</button>
+                <button className="btn btn--small btn--primary" onClick={() => setMode("review")}>Revisar</button>
               </>
             )}
           </div>}

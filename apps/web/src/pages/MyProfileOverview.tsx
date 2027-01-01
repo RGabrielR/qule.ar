@@ -1,3 +1,4 @@
+import { seesDevs } from "../staff";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { isImpossibleAge } from "@mortero/shared/age";
@@ -61,6 +62,7 @@ export function MyProfileOverview() {
             <Link to="/yo/sugerencias" className="quicklink quicklink--wide">Sugerencias y errores</Link>
             {me.user.isAdmin && <Link to="/admin" className="quicklink quicklink--wide">Moderación</Link>}
             {me.user.access.includes("metrics") && <Link to="/yo/numeros" className="quicklink quicklink--wide">Números de la app</Link>}
+            {seesDevs(me.user.access) && <Link to="/devs" className="quicklink quicklink--wide">Para devs</Link>}
           </nav>
         </section>
 

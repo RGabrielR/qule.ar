@@ -14,6 +14,8 @@
 //     Nadie ve quién las mandó: no se guarda.
 //   · metrics (Números): ver los números de la app, siempre sumados (ver metrics.ts). Es para quienes desarrollan:
 //     no abre el panel de moderación ni muestra datos de nadie.
+//   · dev: tomar las sugerencias que el equipo ya revisó y pasó a devs (ver devs.ts). No entra a Moderación ni lee el
+//     buzón sin revisar. Con este solo permiso, la cuenta se modera como la de cualquiera.
 // Nadie con permisos chicos ve mails, IPs ni datos de salud, ni puede tocar grupos o permisos.
 import { eq, inArray, sql } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
@@ -23,10 +25,12 @@ import { env } from "./env.js";
 import type { AppEnv } from "./lib.js";
 import { pushTo } from "./push.js";
 
-export const STAFF_PERMISSIONS = ["reports", "sanctions", "appeals", "photoVerification", "suggestions"] as const;
+/** Los de moderación: cualquiera de estos abre el panel. */
+export const MODERATION_PERMISSIONS = ["reports", "sanctions", "appeals", "photoVerification", "suggestions"] as const;
 export const METRICS_PERMISSION = "metrics";
-/** Todo lo que se puede dar desde el panel: los permisos de moderación y Números, que no es de moderación. */
-export const GRANTABLE_PERMISSIONS = [...STAFF_PERMISSIONS, METRICS_PERMISSION] as const;
+export const DEV_PERMISSION = "dev";
+/** Todo lo que se puede dar desde el panel. Números y Devs no son de moderación: no abren el panel. */
+export const GRANTABLE_PERMISSIONS = [...MODERATION_PERMISSIONS, METRICS_PERMISSION, DEV_PERMISSION] as const;
 export type StaffPermission = (typeof GRANTABLE_PERMISSIONS)[number];
 export type Access = StaffPermission | "owner";
 
@@ -45,8 +49,11 @@ export async function accessFor(u: U): Promise<Access[]> {
   return GRANTABLE_PERMISSIONS.filter((p) => rows.some((r) => r.p === p));
 }
 
-/** Si es parte del equipo de moderación. Tener solo Números no cuenta. */
-export const moderates = (access: Access[]) => access.some((a) => a !== METRICS_PERMISSION);
+/**
+ * Si es parte del equipo de moderación. Tener solo Números o Devs no cuenta: a esas cuentas se las modera como a
+ * cualquiera. A quien modera no lo puede suspender el resto del equipo ni la app sola.
+ */
+export const moderates = (access: Access[]) => access.includes("owner") || MODERATION_PERMISSIONS.some((p) => access.includes(p));
 
 export const can = async (u: U, a: Access) => (await accessFor(u)).includes(a);
 

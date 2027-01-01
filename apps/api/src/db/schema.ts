@@ -548,7 +548,7 @@ export const reaction = pgTable("reaction", {
 
 /**
  * Permisos chicos del panel de moderación. Quien administra en general (ADMIN_USER_IDS / ADMIN_EMAILS en el
- * servidor) tiene todo; al resto se le dan de a uno desde el panel. Ver STAFF_PERMISSIONS en staff.ts.
+ * servidor) tiene todo; al resto se le dan de a uno desde el panel. Ver GRANTABLE_PERMISSIONS en staff.ts.
  */
 export const staffPermission = pgTable("staff_permission", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
@@ -650,20 +650,35 @@ export const wrappedTally = pgTable("wrapped_tally", {
 
 /**
  * Buzón de sugerencias (ver suggestions.ts). A propósito no guarda quién lo mandó. Lo que se descarta se borra; de lo
- * que se publica en GitHub quedan el título y el link, sin el texto original.
+ * que se publica en GitHub quedan el título y el link, sin el texto original. Lo que se pasa a devs (ver devs.ts) queda
+ * con el título y el texto que dejó quien lo revisó.
  */
 export const suggestion = pgTable("suggestion", {
   id: text("id").primaryKey(),
   kind: text("kind").notNull(), // error | mejora | idea
   // Cifrado: es texto libre y puede traer datos personales. null cuando ya se publicó.
   body: encryptedMessageText("body"),
+  // Si el formulario le avisó a quien la mandó que la puede leer una IA. Sin eso no se pasa a devs.
+  aiNotice: boolean("ai_notice").notNull().default(false),
   title: text("title"),
   url: text("url"),
   // Alguien del equipo la está publicando (ver publishSuggestion)
   claimedAt: timestamp("claimed_at", { withTimezone: true }),
   publishedAt: timestamp("published_at", { withTimezone: true }),
+  // Pasada a devs: cuándo, quién del equipo la está haciendo (no quién la mandó) y cuándo se terminó
+  devAt: timestamp("dev_at", { withTimezone: true }),
+  assigneeId: text("assignee_id").references(() => user.id, { onDelete: "set null" }),
+  doneAt: timestamp("done_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("suggestion_pending_idx").on(t.createdAt).where(sql`${t.publishedAt} is null`)]);
+
+/** La clave con la que el agente de IA de un dev entra a las sugerencias (ver devs.ts). Una por persona, dura un día; solo el hash. */
+export const devKey = pgTable("dev_key", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  hash: text("hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * "Para ya" (ver paraYa.ts): quién avisó que está con ganas ahora. Dura media hora y se puede una vez por día.

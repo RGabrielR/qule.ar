@@ -11,7 +11,10 @@ test("Se puede mandar una sugerencia desde Yo, y sin permiso no se lee el buzón
   await page.getByLabel("Contanos").fill("corto");
   await expect(send).toBeDisabled();
   await page.getByLabel("Contanos").fill("Estaría bueno tener un modo claro");
+  await expect(page.getByText("La lee el equipo, que puede ayudarse con una IA.")).toBeVisible();
+  const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/suggestions");
   await send.click();
+  expect((await sent).postDataJSON()).toMatchObject({ aiNotice: true });
   await expect(page.getByText("¡Gracias!")).toBeVisible();
 
   expect((await page.request.get("/api/admin/suggestions")).status()).toBe(403);
