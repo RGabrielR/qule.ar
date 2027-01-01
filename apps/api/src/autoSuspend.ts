@@ -6,6 +6,7 @@ import { disconnectUser } from "./realtime.js";
 import { reportCounts } from "./reportSpam.js";
 import { forgetSessions } from "./sessionCache.js";
 import { keepEvidence } from "./suspension.js";
+import { blockSignups } from "./signupBlock.js";
 import { accessFor, isOwner, notifyStaff } from "./staff.js";
 import { threshold } from "./moderationConfig.js";
 
@@ -154,6 +155,8 @@ export async function runAutoSuspensions(now = new Date()): Promise<number> {
     const [p] = await db.update(profile).set({ suspendedAt: now, suspendedUntil: null, suspendReason: reason, suspendedBy: null })
       .where(and(eq(profile.userId, t.id), sql`not ${activeSuspension()}`)).returning({ id: profile.userId });
     if (!p) continue;
+    // El mail queda bloqueado ya; las IP, recién si alguien del equipo la mantiene: podría ser un ataque (ver signupBlock.ts)
+    await blockSignups(t.id, now, { ip: "pending" });
     await db.delete(session).where(eq(session.userId, t.id));
     forgetSessions(t.id);
     disconnectUser(t.id);

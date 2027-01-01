@@ -40,6 +40,7 @@ import { enableGroupPhotos } from "./groupPhotoRollout.js";
 import { sweepGroups } from "./groupCleanup.js";
 import { restNochebuenaGroup } from "./nochebuenaRest.js";
 import { runAutoSuspensions } from "./autoSuspend.js";
+import { sweepSignupBlocks } from "./signupBlock.js";
 import { EXPIRE_EVERY_MINUTES, expireSuspensions } from "./expireSuspensions.js";
 import { signalReady } from "./shared.js";
 import { explicitMode, startExplicitQueue } from "./explicit/index.js";
@@ -106,6 +107,11 @@ if (leader) {
   const clearExpired = () => expireSuspensions().catch((e) => console.error("expireSuspensions", e));
   await clearExpired();
   setInterval(clearExpired, EXPIRE_EVERY_MINUTES * 60_000).unref();
+
+  // Bloqueos de registro vencidos o de suspensiones que ya se levantaron: se borran (ver signupBlock.ts)
+  const signupBlocks = () => sweepSignupBlocks().catch((e) => console.error("sweepSignupBlocks", e));
+  await signupBlocks();
+  setInterval(signupBlocks, 6 * 3_600_000).unref();
 
   // Fotos explícitas: en desarrollo y en las pruebas, el modelo corre acá. En producción, en su propio contenedor
   // (ver src/explicitWorker.ts y docs/DEPLOY.md). Nunca frena el arranque.
