@@ -311,7 +311,8 @@ function ShellContent() {
     document.querySelector(".nearby-page")?.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
   }
   const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
-  const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
+  const inProfile = loc.pathname.startsWith("/perfil/");
+  const nearbyEntry = inProfile ? loc.state?.nearbyEntry : undefined;
 
   // Al tocar una pestaña, su ícono rebota (cada toque lo vuelve a montar con otra key); los contadores hacen "pop" al cambiar
   const groupsLabel = groupsUnread > 99 ? "99+" : String(groupsUnread);
@@ -323,7 +324,8 @@ function ShellContent() {
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
       {!inThread && <TermsBanner />}
-      {!inThread && !besideThread && !inMyProfile && <NotifyBanner />}
+      {/* En un perfil taparía "Mandar mensaje" */}
+      {!inThread && !besideThread && !inMyProfile && !inProfile && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}

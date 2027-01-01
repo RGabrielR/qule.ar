@@ -8,6 +8,7 @@ import { NightCareNotice } from "../features/awareness/NightCareNotice";
 import { NochebuenaNotice } from "../features/awareness/NochebuenaNotice";
 import { Link, useLocation, useNavigate } from "react-router";
 import { UserName } from "../components/UserName";
+import { LoadError, useRetryOnReconnect } from "../components/LoadError";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
@@ -286,6 +287,12 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     }
   }, [view, userId]);
 
+  function retry() {
+    setStatus("loading");
+    void load(filtersRef.current);
+  }
+  useRetryOnReconnect(status === "error", retry);
+
   const cancelPull = useCallback(() => {
     pull.current = null;
     setPullDistance(0);
@@ -461,7 +468,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
         </div>
       )}
 
-      {status === "error" && <div className="notice notice--error">No pudimos cargar la grilla. Probá de nuevo en un rato.</div>}
+      {status === "error" && <LoadError title="No se pudo cargar Gente" onRetry={retry} />}
       {refreshError && <p className="notice notice--error" role="alert">No pudimos actualizar la grilla. Probá de nuevo.</p>}
 
       <div
