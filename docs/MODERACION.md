@@ -77,7 +77,8 @@ Un grupo **no se puede crear ni editar** si el nombre o la descripción apuntan 
 - **menores** ("+14", "-18", "15 años", "sub 18", "menorcitos", "teens", "busco menores"…). Además, el intento le llega a moderación como alerta urgente sobre quien lo intentó;
 - **vender o comprar** cosas o servicios ("vendo", "venta", "precio", "$ 500", "stock", "delivery"…);
 - **masajes, acompañantes o servicios sexuales**;
-- **convocatorias explícitas a sexo en lugares donde otras personas lo pueden ver sin querer** ("sexo en la plaza", "garchar en parques", "coger en baños públicos"…).
+- **convocatorias explícitas a sexo en lugares donde otras personas lo pueden ver sin querer** ("sexo en la plaza", "garchar en parques", "coger en baños públicos"…);
+- **llevar gente a Telegram o Zangi** ("Telegram", "telegran", "t.me/…", "tg://…", "Zangi"…). Ver "Telegram y Zangi", más abajo.
 
 **Encuentros sexuales en lugares públicos: se mira la conducta, no la palabra** (discusión #270). "Cruising" por sí solo no se bloquea: también puede ser ir a un sauna, a un bar o conocer gente. Lo que no se permite es **organizar encuentros sexuales en lugares donde otras personas los puedan ver sin querer** (vía pública, plazas, baños públicos, transporte): el art. 129 del Código Penal sanciona la exhibición obscena expuesta a la vista involuntaria de terceros, más grave si la pueden ver menores. En lugares privados o habilitados, sí.
 
@@ -91,9 +92,18 @@ La moderación no está encima de lo que la gente conversa: se concentra donde h
 
 La persona ve un mensaje que explica por qué no se puede. Las listas están en `FORBIDDEN_GROUP` (`apps/api/src/moderation.ts`), probadas para no frenar grupos inocentes: "Promo 2010" o "Juegos de mesa +18" pasan sin problema. Si aparece una forma nueva de esquivarlas, se suma ahí.
 
-Los grupos que **ya existían** con esos nombres se revisan al arrancar la app y van a moderación como alerta automática, con el motivo "menor de edad", "venta o drogas" (para los de venta y servicios) u "otro" (para las convocatorias a sexo en lugares públicos). No se repiten: si moderación ya lo revisó y el texto no cambió, no vuelve a aparecer.
+Los grupos que **ya existían** con esos nombres se revisan al arrancar la app y van a moderación como alerta automática, con el motivo "menor de edad", "venta o drogas" (para los de venta y servicios) u "otro" (para las convocatorias a sexo en lugares públicos y los que llevan a Telegram o Zangi). No se repiten: si moderación ya lo revisó y el texto no cambió, no vuelve a aparecer.
 
-**Mensajes:** las reglas se aplican a nombres y descripciones, no a lo que se escribe adentro. Si alguien vende u ofrece drogas o vende algo en un chat, se reporta con el motivo **"venta o drogas"** y moderación borra el mensaje o suspende la cuenta.
+### Telegram y Zangi
+
+Quien estafa, o busca menores, suele sacar a la gente de qule.ar hacia Telegram o Zangi, donde no hay moderación ni reportes. Por eso, en los grupos (también en el general):
+
+- el nombre y la descripción no pueden nombrar esas apps ni traer sus links;
+- los mensajes y las encuestas tampoco: el mensaje no sale y quien lo mandó ve "Por seguridad, en los grupos no se puede hablar de Telegram ni de Zangi, ni pasar sus links. Si alguien te quiso estafar por ahí, reportá su perfil o su mensaje.".
+
+No se reporta a nadie de forma automática: solo se frena el mensaje. Los chats privados no se tocan: ahí dos personas adultas deciden qué contacto se pasan. La lista está en `OFF_PLATFORM` (`apps/api/src/moderation.ts`); "telegrama" y "Zangief" no cuentan. Las formas nuevas de esquivarla se suman en la configuración privada (`offPlatform`).
+
+**Mensajes:** fuera de Telegram y Zangi, las reglas se aplican a nombres y descripciones, no a lo que se escribe adentro. Si alguien vende u ofrece drogas o vende algo en un chat, se reporta con el motivo **"venta o drogas"** y moderación borra el mensaje o suspende la cuenta.
 
 ## Alertas automáticas
 

@@ -15,7 +15,7 @@ import { DEFAULT_SPAM_RULES } from "../db/schema.js";
 import { env } from "../env.js";
 import { ageFrom, authorsFor, blockedWith, messageKey, newId, requireProfile, requireUser, thumbUrl, type AppEnv } from "../lib.js";
 import { inviteCandidates, parseInviteFilters } from "../inviteCandidates.js";
-import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, reportMinorGroupAttempt } from "../moderation.js";
+import { autoHiddenGroups, autoHiddenUsers, deleteImageUnlessEvidence, forbiddenGroupText, groupIsEvidence, OFF_PLATFORM_MESSAGE, offPlatformSignal, reportMinorGroupAttempt } from "../moderation.js";
 import { BULK_MAX, bulkInput, pendingConds, requestFilters, requestPage } from "../joinRequests.js";
 import { limit } from "../ratelimit.js";
 import { AudioBusyError, deleteImage, groupAudioFile, MAX_UPLOAD_BYTES, readImage, saveGroupAudio, saveImage } from "../storage.js";
@@ -1199,6 +1199,8 @@ groupRoutes.post("/groups/:id/messages", async (c) => {
   if (options && body.length > POLL_QUESTION_MAX) {
     throw new HTTPException(400, { message: `La pregunta puede tener hasta ${POLL_QUESTION_MAX} caracteres` });
   }
+  // Nada de Telegram ni Zangi en los grupos: es por donde llegan las estafas (ver offPlatformSignal)
+  if (offPlatformSignal(body, ...(options ?? []))) throw new HTTPException(400, { message: OFF_PLATFORM_MESSAGE });
   const validMentions = options ? [] : await validateGroupMentions(g, u.id, body, mentions);
   const idempotencyKey = messageKey(c.req.header("Idempotency-Key"));
   const { row, slot } = await db.transaction(async (tx) => {
@@ -1547,6 +1549,7 @@ groupRoutes.get("/groups/:id/messages/:mid/audio/video", async (c) => {
 groupRoutes.patch("/groups/:id/messages/:mid", async (c) => {
   const u = c.get("user");
   const { body, mentions } = parse(bodySchema, await c.req.json());
+  if (offPlatformSignal(body)) throw new HTTPException(400, { message: OFF_PLATFORM_MESSAGE });
   const [poll] = await db.select({ id: groupPoll.messageId }).from(groupPoll).where(eq(groupPoll.messageId, c.req.param("mid")));
   if (poll && body.length > POLL_QUESTION_MAX) {
     throw new HTTPException(400, { message: `La pregunta puede tener hasta ${POLL_QUESTION_MAX} caracteres` });
