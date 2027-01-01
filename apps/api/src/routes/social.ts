@@ -155,7 +155,7 @@ socialRoutes.get("/users/:id", async (c) => {
   });
 });
 
-/** Quién tiene ese usuario exacto: para abrir su link. Sin sugerencias ni parecidos. */
+/** Quién tiene ese usuario exacto: para abrir su link y para encontrarlo desde Mensajes. Sin sugerencias ni parecidos. */
 socialRoutes.get("/handles/:handle", async (c) => {
   const me = c.get("user");
   await limit(me.id, "handleLookup");
@@ -332,7 +332,7 @@ socialRoutes.get("/conversations", async (c) => {
   if (!visible.length) return c.json([]);
   const ids = visible.map((cv) => cv.id);
   const [authors, unreadCounts, favorites] = await Promise.all([
-    authorsFor(visible.map((cv) => cv.otherId), { presence: true }),
+    authorsFor(visible.map((cv) => cv.otherId), { presence: true, handle: true }),
     db.select({ id: directMessage.conversationId, unread: sql<number>`count(*)::int` }).from(directMessage)
       .where(and(inArray(directMessage.conversationId, ids), ne(directMessage.senderId, me.id), isNull(directMessage.readAt), visibleDm(me.id)))
       .groupBy(directMessage.conversationId),

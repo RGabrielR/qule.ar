@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { createAccount, signIn } from "./fixtures";
 
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
 const uniqueHandle = () => `fede_${randomUUID().slice(0, 8)}`;
+
+async function giveHandle(page: Page, origin: string, handle: string) {
+  const res = await page.request.put("/api/me/handle", { headers: { Origin: origin }, data: { handle } });
+  await expect(res).toBeOK();
+}
 
 test("elige su usuario una sola vez, lo comparte, y el link lleva al perfil después de entrar", async ({ page, browser, baseURL }) => {
   const origin = baseURL!;
@@ -61,6 +66,50 @@ test("elige su usuario una sola vez, lo comparte, y el link lleva al perfil desp
   } finally {
     await visitor.close();
   }
+});
+
+test("en Mensajes se encuentra por el usuario, con y sin chat", async ({ page, browser, baseURL }) => {
+  const origin = baseURL!;
+  const owner = await createAccount(origin, "Lucas Buscado");
+  const account = await createAccount(origin, "Teo Busca");
+  const handle = uniqueHandle();
+  const other = await browser.newPage({ baseURL });
+  let ownerId = "";
+  try {
+    await signIn(other, owner);
+    await giveHandle(other, origin, handle);
+    ownerId = (await (await other.request.get("/api/me")).json()).user.id;
+  } finally {
+    await other.close();
+  }
+
+  await signIn(page, account);
+  await page.getByRole("link", { name: "Mensajes", exact: true }).tap();
+  const search = page.getByRole("searchbox", { name: "Buscar por nombre o @usuario" });
+  // Sin chats también se puede buscar. Una parte del usuario no alcanza
+  await search.fill(`@${handle.slice(0, -1)}`);
+  await expect(page.getByText("No encontramos a nadie con ese usuario.")).toBeVisible();
+  await search.fill(`@${handle}`);
+  const found = page.getByRole("region", { name: "Persona con ese usuario" });
+  await expect(found.getByText(owner.name)).toBeVisible();
+  await found.getByRole("link").tap();
+  await expect(page).toHaveURL(new URL(`/perfil/${ownerId}`, origin).href);
+
+  const conversation = await page.request.post("/api/conversations", { headers: { Origin: origin }, data: { userId: ownerId } });
+  const { id } = await conversation.json();
+  await expect(await page.request.post(`/api/conversations/${id}/messages`, { headers: { Origin: origin }, data: { body: "Hola" } })).toBeOK();
+  await page.goto("/mensajes");
+  const row = page.getByRole("listitem").filter({ hasText: owner.name });
+  await expect(row).toBeVisible();
+  // Con chat alcanza una parte, y no aparece dos veces
+  await search.fill(handle.slice(5, 11));
+  await expect(row).toBeVisible();
+  await search.fill(`@${handle}`);
+  await expect(row).toBeVisible();
+  await expect(found).toHaveCount(0);
+  await search.fill("nadie así");
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("No hay conversaciones que coincidan.")).toBeVisible();
 });
 
 test("moderación le puede sacar el usuario a alguien desde Personas", async ({ page, baseURL }) => {

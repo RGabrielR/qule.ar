@@ -619,6 +619,13 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .reports-inbox .inbox__top strong { min-width: 0; overflow-wrap: anywhere; }
 .inbox__top time { color: var(--muted); font-size: var(--text-xs); flex: none; }
 .inbox__preview { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-md); }
+/* Alguien encontrado por su @usuario, arriba de los chats: toda la fila lleva a su perfil */
+.inbox__found { padding-left: 16px; color: inherit; transition: background-color var(--dur-fast) var(--ease-out); animation: rise-in var(--dur-base) var(--ease-out) backwards; }
+.inbox__found:active { background: var(--surface); }
+.inbox__found .inbox__text { display: grid; }
+@media (hover: hover) and (pointer: fine) { .inbox__found:hover { background: var(--surface); } }
+@media (prefers-reduced-motion: reduce) { .inbox__found { animation-name: fade-in; } }
+.inbox__found-error { margin: 8px 16px; }
 .inbox__item--unread .inbox__preview { color: var(--text); font-weight: 500; }
 
 .chat__list--dm { display: flex; flex-direction: column; gap: 4px; padding: 12px; }
