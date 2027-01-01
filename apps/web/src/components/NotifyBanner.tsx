@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { APP_NAME } from "../brand";
+import { useNoticeTurn } from "../features/navigation/noticeTurn";
 import { enablePush, pushHelp, pushState, testPush, type PushState } from "../push";
 
 const KEY = "mortero:avisos-oculto";
@@ -32,7 +33,8 @@ export function NotifyBanner() {
     pushState().then(setState).catch(() => setState(null));
   }, [hidden]);
 
-  if (hidden || !state || !SHOW.includes(state)) return null;
+  const myTurn = useNoticeTurn("notify", !hidden && state !== null && SHOW.includes(state));
+  if (!myTurn || !state) return null;
 
   function hide() {
     setHidden(true);

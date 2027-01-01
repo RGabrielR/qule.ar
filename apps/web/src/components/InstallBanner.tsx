@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { APP_NAME } from "../brand";
+import { useNoticeTurn } from "../features/navigation/noticeTurn";
 
 // Chrome/Android avisa que la app se puede instalar con este evento. Lo guardamos apenas carga la página,
 // porque puede llegar antes de que se monte el componente.
@@ -42,9 +43,9 @@ export function InstallBanner() {
     return () => void listeners.delete(l);
   }, []);
 
-  if (hidden || isStandalone()) return null;
   const ios = isIOS();
-  if (!deferred && !ios) return null;
+  const myTurn = useNoticeTurn("install", !hidden && !isStandalone() && (Boolean(deferred) || ios));
+  if (!myTurn) return null;
 
   function hide() {
     setHidden(true);
