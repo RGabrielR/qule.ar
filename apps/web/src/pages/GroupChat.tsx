@@ -930,10 +930,10 @@ function GroupChatThread({ id }: { id: string }) {
                   <p className="gmsg__body"><GroupMessageText text={m.body} mentions={m.mentions} canOpenLinks={m.canOpenLinks} mentionPath={entry ? undefined : `/grupos/${id}/menciones/${m.id}`} /></p>
                 )}
                 {info.photoPilot && m.photo === "available" && (
-                  <div className="row">
+                  <div className="row gmsg__photo">
                     <AiChip origin={m.photoAi} className="ai-chip--row" />
                     <button type="button" className="btn btn--small" onClick={() => setViewingPhoto(m)}>Ver foto</button>
-                    {!mine && <button type="button" className="btn btn--small btn--ghost" onClick={() => setReporting(m)}>Reportar foto</button>}
+                    {!mine && <button type="button" className="linkbtn gmsg__report" aria-label="Reportar foto" onClick={() => setReporting(m)}>Reportar</button>}
                   </div>
                 )}
                 {!info.photoPilot && m.photo === "available" && <p className="muted small">Foto no disponible.</p>}
