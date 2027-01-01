@@ -32,5 +32,5 @@ Esta es una versión beta, escrita con lo que sabemos hoy. Pendiente:
 - [ ] **Mensajes borrados en grupos:** hoy el texto queda en la base (`status = 'deleted'`). Decidir si se borra de verdad o si se guarda un tiempo para moderar, y actualizar el punto 6 de la política.
 - [x] **Backups:** cifrados con restic fuera del servidor, en Cloudflare R2, 14 días. La política ya lo dice.
 - [x] **Proveedor de mails:** Amazon SES, región `us-east-2` (Estados Unidos). Nombrado en la política.
-- [x] **Jurisdicción:** tribunales ordinarios de la Ciudad Autónoma de Buenos Aires, sin quitarle a quien usa la app el derecho a ir a los de su domicilio (consumidor, CCyC art. 1109).
+- [x] **Jurisdicción:** tribunales ordinarios de la Ciudad Autónoma de Buenos Aires (punto 11.3 de los términos).
 - [ ] **Revisión legal:** que lo lea alguien que sepa de derecho, por ejemplo una organización LGBTIQ+ con área legal.
