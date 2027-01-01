@@ -15,6 +15,7 @@ import { GroupTagEditor, GroupTagFilter, GroupTagList } from "../features/groups
 import { OpenGroupSetting } from "../features/groups/OpenGroupSetting";
 import { comebackText } from "../features/groups/openGroup";
 import { ago } from "../ago";
+import { useScreenTiming } from "../features/metrics/screenTiming";
 import { DialogFocus } from "../components/DialogFocus";
 import { useTabTransition } from "../features/navigation/pageTransition";
 import { SkeletonRows } from "../components/Skeleton";
@@ -40,6 +41,7 @@ export function Groups() {
   const { groups: mine, invites, refreshGroups, markGroupMuted } = useTabData();
   const nochebuenaGroup = useNochebuenaGroup();
   const hatted = isNewYear() ? nochebuenaGroup : null;
+  useScreenTiming("grupos", mine !== null);
   const pending = pendingTotal(mine, invites);
   const [all, setAll] = useState<GroupListing[] | null>(null);
   const [resultKey, setResultKey] = useState<string | null>(null);

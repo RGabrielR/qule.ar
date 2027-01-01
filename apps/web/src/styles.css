@@ -2115,3 +2115,28 @@ html:has(.legal) { overscroll-behavior: none; }
 .photo-feed__end { height: 30%; display: grid; place-items: center; color: var(--on-media-muted); }
 .photo-feed__end--stop { scroll-snap-align: end; }
 .photo-feed__end .muted { color: inherit; }
+
+/* Números de la app (pages/Metrics.tsx) */
+.metrics { display: grid; gap: 12px; padding: 12px 16px 24px; }
+.metrics__title { font-size: var(--text-lg); font-weight: 700; }
+.metrics__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.metrics__pair { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.metric { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; font-size: var(--text-md); }
+.metric__value { font-variant-numeric: tabular-nums; }
+.metric__track { grid-column: 1 / -1; height: 8px; border-radius: var(--radius-hair); background: var(--surface-3); overflow: hidden; }
+.metric__fill { display: block; height: 100%; border-radius: var(--radius-hair); background: var(--accent); }
+.metric__fill--muted { background: var(--muted); }
+.metric__count { grid-column: 1 / -1; }
+.kpis dd.metric__before { font-family: var(--font); font-size: var(--text-2xs); font-weight: 400; color: var(--muted); }
+.trip { display: grid; gap: 2px; font-size: var(--text-md); }
+.trip__name { overflow-wrap: anywhere; }
+.trip__failed { color: var(--danger); font-weight: 600; }
+.metrics__table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.metrics__table :is(th, td) { padding: 8px 0; text-align: right; border-bottom: 1px solid var(--line); font-weight: 400; }
+.metrics__table :is(th, td):first-child { text-align: left; }
+.metrics__table thead th { color: var(--muted); font-size: var(--text-xs); }
+/* En compu, dos columnas que se llenan solas: las tarjetas tienen alturas muy distintas */
+@media (min-width: 1024px) {
+  .metrics { display: block; columns: 2; column-gap: 12px; }
+  .metrics > * { break-inside: avoid; margin-bottom: 12px; }
+}

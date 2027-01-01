@@ -1,6 +1,8 @@
 import {
   pgTable, varchar, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
+import type { MetricsData } from "@mortero/shared/metrics";
+import type { TimedScreen } from "@mortero/shared/timings";
 import type { GroupMention } from "@mortero/shared/groupMentions";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
@@ -550,7 +552,7 @@ export const reaction = pgTable("reaction", {
  */
 export const staffPermission = pgTable("staff_permission", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  permission: text("permission").notNull(), // reports | sanctions | appeals
+  permission: text("permission").notNull(), // reports | sanctions | appeals… (ver staff.ts)
   grantedBy: text("granted_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.permission] })]);
@@ -680,3 +682,29 @@ export const paraYaPhoto = pgTable("para_ya_photo", {
   ai: text("ai"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("para_ya_photo_user_idx").on(t.userId)]);
+
+/** Números de la app, uno por día y siempre sumados: ni IDs ni nada de una persona (ver metrics.ts). */
+export const metricDaily = pgTable("metric_daily", {
+  day: date("day").primaryKey(), // la fecha de Argentina
+  data: jsonb("data").$type<MetricsData>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Cuántas veces por día cada parte de la app rechazó, frenó, falló o tardó. Sin quién ni ningún ID (ver trips.ts). */
+export const tripDaily = pgTable("trip_daily", {
+  day: date("day").notNull(),
+  route: text("route").notNull(), // "POST /users/:id/toques"
+  total: integer("total").notNull(),
+  rejected: integer("rejected").notNull(),
+  limited: integer("limited").notNull(),
+  failed: integer("failed").notNull(),
+  slow: integer("slow").notNull(),
+}, (t) => [primaryKey({ columns: [t.day, t.route] })]);
+
+/** Cuántas veces por día cada pantalla tardó hasta tantos milisegundos en aparecer. Sin quién (ver timings.ts). */
+export const timingDaily = pgTable("timing_daily", {
+  day: date("day").notNull(),
+  screen: text("screen").$type<TimedScreen>().notNull(),
+  upTo: integer("up_to").notNull(), // uno de TIMING_STEPS
+  times: integer("times").notNull(),
+}, (t) => [primaryKey({ columns: [t.day, t.screen, t.upTo] })]);

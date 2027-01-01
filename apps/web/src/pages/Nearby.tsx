@@ -11,6 +11,7 @@ import { UserName } from "../components/UserName";
 import { LoadError, useRetryOnReconnect } from "../components/LoadError";
 import { api, type NearbyPerson } from "../api";
 import { useMe } from "../App";
+import { useScreenTiming } from "../features/metrics/screenTiming";
 import { CheckIcon, FilterIcon, PinIcon, RefreshIcon, StarIcon } from "../components/Icons";
 import { LOCATION_EVENT, shareLocation, updatesAlone, type LocationEvent } from "../location";
 import { BODY_TYPES, KINKS, LOOKING_FOR, POSITIONS, RELATIONSHIP, TRIBES } from "../options";
@@ -155,6 +156,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     return cached === gridCache ? gridLoc : me?.profile?.hasLocation ? "ok" : "none";
   });
   useEffect(() => { gridLoc = loc === "asking" ? "none" : loc; }, [loc]);
+  useScreenTiming("gente", status !== "loading");
   const [updating, setUpdating] = useState<"idle" | "busy" | "done">("idle");
   const [refreshDistance, setRefreshDistance] = useState(0);
   const [refreshError, setRefreshError] = useState(false);

@@ -7,7 +7,7 @@ import { reportCounts } from "./reportSpam.js";
 import { forgetSessions } from "./sessionCache.js";
 import { keepEvidence } from "./suspension.js";
 import { blockSignups } from "./signupBlock.js";
-import { accessFor, isOwner, notifyStaff } from "./staff.js";
+import { accessFor, isOwner, moderates, notifyStaff } from "./staff.js";
 import { threshold } from "./moderationConfig.js";
 
 /**
@@ -140,7 +140,7 @@ export async function runAutoSuspensions(now = new Date()): Promise<number> {
     const [t] = await db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified }).from(user).where(eq(user.id, c.targetId));
     if (!t) continue;
     // A la administración general y al equipo no los suspende la app: lo decide la administración general
-    if (isOwner(t) || (await accessFor(t)).length > 0) {
+    if (isOwner(t) || moderates(await accessFor(t))) {
       const [warned] = await db.select({ id: modAction.id }).from(modAction)
         .where(and(eq(modAction.action, `${AUTO_SUSPENDED} (no aplicada: es del equipo)`), eq(modAction.targetId, t.id), gte(modAction.createdAt, c.reachedAt)))
         .limit(1);

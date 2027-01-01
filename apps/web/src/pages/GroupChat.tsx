@@ -9,6 +9,7 @@ import { isLoadFailure, LoadError, useRetryOnReconnect } from "../components/Loa
 import { api, ApiError, getSocket, upload, type GroupInfo, type GroupMessage, type PollEvent, type ReactionEvent } from "../api";
 import { myReaction, ReactionBar, ReactionPicker } from "../components/Reactions";
 import { useMe } from "../App";
+import { useScreenTiming } from "../features/metrics/screenTiming";
 import { Avatar } from "../components/Avatar";
 import { GroupMessageText } from "../features/groups/GroupMessageText";
 import { editGroupDraft, emptyGroupDraft, trimGroupDraft, useGroupMentionSuggestions } from "../features/groups/GroupMentionSuggestions";
@@ -98,6 +99,7 @@ function GroupChatThread({ id }: { id: string }) {
   const visibleMessages = quoteWindow?.messages ?? messages;
   const [queued, setQueued] = useState<GroupMessage[]>(cached?.history?.queued ?? []);
   const [historyReady, setHistoryReady] = useState(Boolean(cached?.history));
+  useScreenTiming("chat-grupo", historyReady);
   // Los mensajes que llegan después de abrir el chat entran animados (el historial y las páginas cargadas no)
   const { arrivals, settle } = useNewArrivals(visibleMessages.map((m) => m.idempotencyKey ?? m.id), historyReady, id);
   const [hasMore, setHasMore] = useState(cached?.history?.hasMore ?? false);

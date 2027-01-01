@@ -1,12 +1,13 @@
 import type { StaffAccess } from "./api";
 
-/** Los permisos chicos de moderación, con lo que permite cada uno. */
+/** Los permisos chicos que da la administración general, con lo que permite cada uno. */
 export const PERMISSION_LABELS: { id: Exclude<StaffAccess, "owner">; label: string; hint: string }[] = [
   { id: "reports", label: "Reportes", hint: "Revisar reportes, descartarlos y borrar el mensaje reportado. Suspender hasta 3 días ante un reporte abierto y, si involucra a menores, de forma preventiva" },
   { id: "sanctions", label: "Suspensiones", hint: "Suspender y reactivar cuentas" },
   { id: "photoVerification", label: "Verificar fotos", hint: "Ver las capturas adjuntas a los reportes y compararlas con fotos privadas vinculadas. También requiere el permiso Reportes" },
   { id: "appeals", label: "Revisiones", hint: "Responder pedidos de revisión de suspensiones" },
   { id: "suggestions", label: "Sugerencias", hint: "Publicar en GitHub o descartar lo que llega al buzón. Leerlo, lo puede todo el equipo" },
+  { id: "metrics", label: "Números", hint: "Ver los números de la app, siempre sumados. No da acceso a moderación" },
 ];
 
 export function toggleStaffPermission<T extends string>(permissions: T[], permission: T): T[] {

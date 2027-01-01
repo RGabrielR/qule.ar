@@ -27,6 +27,10 @@ import { appealRoutes } from "./routes/appeals.js";
 import { linkRoutes } from "./routes/links.js";
 import { startLinkLists } from "./linkSafety.js";
 import { wrappedRoutes } from "./routes/wrapped.js";
+import { metricsRoutes } from "./routes/metrics.js";
+import { saveDailyMetrics } from "./metrics.js";
+import { countTrips, FLUSH_MS, flushTrips, sweepTrips } from "./trips.js";
+import { flushTimings, sweepTimings } from "./timings.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
 import { startRoutes } from "./routes/start.js";
@@ -113,6 +117,18 @@ if (leader) {
   await signupBlocks();
   setInterval(signupBlocks, 6 * 3_600_000).unref();
 
+  // Los números de la app: una vez por día, de madrugada (ver metrics.ts)
+  const oldTrips = async () => {
+    await sweepTrips().catch((e) => console.error("sweepTrips", e));
+    await sweepTimings().catch((e) => console.error("sweepTimings", e));
+  };
+  void oldTrips();
+  setInterval(oldTrips, 24 * 3_600_000).unref();
+  const metrics = () => saveDailyMetrics().then((saved) => saved && console.log("Números del día calculados"))
+    .catch((e) => console.error("saveDailyMetrics", e));
+  void metrics();
+  setInterval(metrics, 3_600_000).unref();
+
   // Fotos explícitas: en desarrollo y en las pruebas, el modelo corre acá. En producción, en su propio contenedor
   // (ver src/explicitWorker.ts y docs/DEPLOY.md). Nunca frena el arranque.
   const explicit = explicitMode();
@@ -131,6 +147,13 @@ if (leader) {
     });
   }
 }
+
+// Cada proceso suma lo que contó (ver trips.ts y timings.ts)
+async function flushCounts() {
+  await flushTrips().catch((e) => console.error("flushTrips", e));
+  await flushTimings().catch((e) => console.error("flushTimings", e));
+}
+setInterval(flushCounts, FLUSH_MS).unref();
 
 // Listas de sitios de phishing para los links de los chats: el líder las baja, todos las leen (ver linkSafety.ts)
 startLinkLists(leader);
@@ -152,7 +175,9 @@ app.use("*", securityHeaders(env.APP_URL, existsSync(indexPath) ? readFileSync(i
 // Si entran por otra dirección (www, el túnel provisorio viejo) o por http, van al dominio principal con https (ver security.ts)
 app.use("*", canonicalRedirect(env.APP_URL));
 
-// Antes que todo lo demás del API, login incluido
+// Va primero, para contar también lo que corta el tope de tamaño (ver trips.ts)
+app.use("/api/*", countTrips);
+// Antes que todo lo demás del API, login incluido: solo lo cuenta countTrips
 app.use("/api/*", sameOriginWrites(env.APP_URL));
 app.use("/api/*", limitApiBody);
 app.use("/api/auth/sign-in/social", logGoogleLogin);
@@ -171,6 +196,7 @@ app.route("/api", wrappedRoutes);
 app.route("/api", suggestionRoutes);
 app.route("/api", paraYaRoutes);
 app.route("/api", startRoutes);
+app.route("/api", metricsRoutes);
 app.all("/api/*", (c) => c.json({ error: "No existe" }, 404));
 
 // En producción el API también sirve la web compilada (un solo proceso, un solo puerto)
@@ -218,6 +244,7 @@ async function shutdown(signal: string) {
   const force = setTimeout(() => process.exit(1), 5_000);
   force.unref();
   (server as HttpServer).close();
+  await flushCounts();
   await closeDb().catch((e) => console.error("closeDb", e));
   process.exit(0);
 }

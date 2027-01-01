@@ -59,13 +59,15 @@ Usar qule.ar (y avisar que estás para ya o elegir morbos) puede decir algo sobr
 
 ## 4. Para qué usamos tus datos
 
-Solo para que la app funcione: mostrar tu perfil, la gente cerca y los grupos, mandar tus mensajes, avisarte con notificaciones, mandarte mails de la cuenta (solo para confirmar tu mail al crearla, cambiar la contraseña y avisos sobre tu cuenta, como una suspensión: nunca publicidad), revisar reportes y cuidar la seguridad.
+Para que la app funcione y para mejorarla: mostrar tu perfil, la gente cerca y los grupos, mandar tus mensajes, avisarte con notificaciones, mandarte mails de la cuenta (solo para confirmar tu mail al crearla, cambiar la contraseña y avisos sobre tu cuenta, como una suspensión: nunca publicidad), revisar reportes y cuidar la seguridad.
 
 **Cuidado de menores:** qule.ar es solo para mayores de 18. Para detectar a tiempo si entra alguien menor, la app revisa automáticamente los nombres y las descripciones de los perfiles y los grupos, y busca señales como "+14" o "15 años". Si encuentra una, no borra ni oculta nada: manda el caso a moderación para que lo revise una persona.
 
 **Fotos explícitas:** para que quien no quiera verlas pueda taparlas (Configuración → Fotos), un modelo abierto (NudeNet) revisa las fotos de tu perfil, las fotos de los grupos y las que se mandan en ellos, y marca las que muestran genitales o culo al descubierto. Corre en nuestro servidor: **ninguna foto sale a otra empresa ni a una IA externa**. La marca solo sirve para mostrar esa foto borrosa a quien eligió taparlas: no baja la foto, no cambia dónde aparecés en la grilla y no es una sanción. No se revisan los álbumes privados ni las fotos de los mensajes privados. Si el modelo se equivoca con una foto de tu perfil, podés pedir que moderación lo revise desde Editar perfil. Si tenés las fotos explícitas tapadas y ves una que se escapó, podés avisar desde su perfil: guardamos quién avisó, para que nadie sume dos veces el mismo aviso, y moderación decide. Las decisiones de moderación se usan para ajustar el modelo; de eso solo se comparten números, nunca fotos.
 
 **Links en los chats:** al tocar un link, nuestro servidor lo compara con listas públicas de sitios de estafas ([Phishing Army](https://phishing.army) y [OpenPhish](https://openphish.com)). El link no se guarda ni se le manda a nadie.
+
+**Números de la app:** para saber qué mejorar, una vez por día contamos cosas como cuántas personas entraron, cuántas de las cuentas nuevas subieron una foto o tuvieron una charla y cuántas siguieron viniendo. Salen de datos que la app ya guarda para funcionar. Guardamos **solo los totales**, sin ningún dato que diga quién es quién, y si un grupo es de menos de 20 personas no mostramos su porcentaje. También contamos cuántas veces falla, tarda o rechaza algo cada parte de la app, sin anotar a quién le pasó. Y medimos cuánto tarda en aparecer cada pantalla: la app manda solo el nombre de la pantalla y los segundos, sin tu cuenta, y los sumamos con los de todos. No miramos el texto de los mensajes, no registramos qué pantallas abre cada persona y no usamos servicios de estadísticas de otras empresas. Los totales los ve el equipo que desarrolla la app.
 
 **No** vendemos datos, **no** mostramos publicidad y **no** armamos perfiles para terceros.
 

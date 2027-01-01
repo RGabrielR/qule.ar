@@ -126,7 +126,7 @@ export type Profile = {
 /** Tipos de aviso que se pueden apagar. Tienen que coincidir con NOTIFY_KINDS de la API (push.ts). */
 export type NotifyKind = "mensajes" | "toques" | "respuestas" | "grupos" | "solicitudes" | "reportes" | "moderacion" | "moderacion_urgente";
 
-export type StaffAccess = "owner" | "reports" | "sanctions" | "appeals" | "photoVerification" | "suggestions";
+export type StaffAccess = "owner" | "reports" | "sanctions" | "appeals" | "photoVerification" | "suggestions" | "metrics";
 
 /** Pedido de revisión de una suspensión, como lo ve la persona suspendida. */
 export type Appeal = {
