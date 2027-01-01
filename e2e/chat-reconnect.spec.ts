@@ -1,5 +1,5 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
-import { createAccount, openProfile, signIn } from "./fixtures";
+import { createAccount, openProfile, signIn, uniqueName } from "./fixtures";
 
 /** Corta y devuelve la conexión en vivo de la página, sin tocar los pedidos comunes. */
 async function liveConnection(page: Page) {
@@ -147,4 +147,33 @@ test("chat privado: al reconectar conserva lo viejo ya cargado y no deja huecos"
   await older.click();
   await expect(message(122)).toHaveCount(1);
   await expect(message(100)).toHaveCount(1);
+});
+
+test("grupo: si se abre durante un corte, el aviso aparece al volver la conexión", async ({ page, baseURL }) => {
+  const live = await liveConnection(page);
+  await signIn(page, await createAccount(baseURL!, "Dueña Corte"));
+  const headers = { Origin: baseURL! };
+  const created = await page.request.post("/api/groups", { data: { name: uniqueName("Grupo con corte") }, headers });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  await page.goto(`/grupos/${id}`);
+  await expect(page.getByText("Todavía no habló nadie", { exact: true })).toBeVisible();
+
+  const notice = page.getByText("Este grupo ahora es abierto: cualquiera puede entrar");
+  const setOpen = async (openToAll: boolean) =>
+    expect(await page.request.patch(`/api/groups/${id}`, { data: { openToAll }, headers })).toBeOK();
+  // Se corta recién cuando el chat ya recibe en vivo: antes, la conexión puede estar a medio armar
+  await expect(async () => {
+    await setOpen(false);
+    await setOpen(true);
+    await expect(notice).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await setOpen(false);
+  await expect(notice).toHaveCount(0);
+
+  await live.cut();
+  await setOpen(true);
+  await expect(notice).toHaveCount(0);
+  live.restore();
+  await expect(notice).toBeVisible({ timeout: 15_000 });
 });

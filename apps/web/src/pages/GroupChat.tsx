@@ -21,6 +21,7 @@ import { GroupAudioComposer } from "../features/groups/GroupAudioComposer";
 import { SaveAudioDialog } from "../features/groups/SaveAudioDialog";
 import { GroupVoiceMessage } from "../features/groups/GroupVoiceMessage";
 import { slowModeRate, slowModeText } from "../features/groups/groupRules";
+import { openingPosition } from "../features/groups/openGroup";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useMemoryDraft } from "../features/chat/useDraft";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
@@ -171,7 +172,7 @@ function GroupChatThread({ id }: { id: string }) {
   async function jumpToQuote(quote: NonNullable<GroupMessage["replyTo"]>) {
     if (quote.body === null && !document.getElementById(`gm-${quote.id}`)) {
       cancelHistoryRequest();
-      setNotice({ kind: "info", text: "El mensaje citado ya no está disponible." });
+      setNotice({ kind: "info", text: quote.beforeOpening ? "Ese mensaje es de antes de que el grupo se abriera." : "El mensaje citado ya no está disponible." });
       return;
     }
     await jumpTo(quote.id);
@@ -426,6 +427,8 @@ function GroupChatThread({ id }: { id: string }) {
     let lostConnection = false;
     const onDisconnect = () => { lostConnection = true; };
     const onReconnect = () => {
+      // La info también, aunque sea la primera conexión: mientras no la había, el grupo se pudo abrir y hay que avisarlo
+      setInfoTick((t) => t + 1);
       if (!lostConnection) return;
       lostConnection = false;
       void refreshHistory();
@@ -478,6 +481,10 @@ function GroupChatThread({ id }: { id: string }) {
       if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, directEntry: p.paused ? "paused" : "open" } : current);
     };
     s.on("group:direct-entry", onDirectEntry);
+    const onOpen = (p: { groupId: string; openToAll: boolean; openedAt: string | null }) => {
+      if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, openToAll: p.openToAll, openedAt: p.openedAt } : current);
+    };
+    s.on("group:open", onOpen);
     const onRules = (p: { groupId: string; rules: GroupInfo["rules"] }) => {
       if (p.groupId === id) setInfo((current) => current?.id === id ? { ...current, rules: p.rules } : current);
     };
@@ -515,6 +522,7 @@ function GroupChatThread({ id }: { id: string }) {
       s.off("group:photo-visibility", onPhotoVisibility);
       s.off("group:photo-pilot", onPhotoPilot);
       s.off("group:direct-entry", onDirectEntry);
+      s.off("group:open", onOpen);
       s.off("group:rules", onRules);
       s.off("group:audio-visibility", onAudioVisibility);
       s.off("group:audio-pilot", onAudioPilot);
@@ -534,7 +542,7 @@ function GroupChatThread({ id }: { id: string }) {
     const el = listRef.current;
     if (el && !quoteWindow && stickToBottom.current) el.scrollTop = el.scrollHeight;
     // isMember: la lista recién aparece con la info del grupo, que puede llegar después que los mensajes
-  }, [messages, queued, quoteWindow, isMember]);
+  }, [messages, queued, quoteWindow, isMember, info?.openedAt]);
 
   useEffect(() => {
     const end = endRef.current;
@@ -833,6 +841,20 @@ function GroupChatThread({ id }: { id: string }) {
   const newYear = christmas && isNewYear();
   const rulesText = slowModeText(info.rules);
 
+  const dateLine = (date: Date) => {
+    const day = chatDay(date);
+    return <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(date)}</time>;
+  };
+  // El aviso de que el grupo se abrió, entre los mensajes de antes y los de después
+  const openedDate = info.openedAt ? new Date(info.openedAt) : null;
+  const openingAt = !historyReady ? null : openingPosition(visibleMessages, info.openedAt, { hasMore: quoteWindow?.hasMore ?? hasMore, hasNewer: quoteWindow?.hasNewer ?? false });
+  const openedNotice = <p className="chat__opened">Este grupo ahora es abierto: cualquiera puede entrar</p>;
+  /** El aviso con su fecha, si el mensaje anterior es de otro día. */
+  const openedOn = (date: Date, prev: GroupMessage | undefined) => <>
+    {(!prev || chatDay(new Date(prev.scheduledAt)) !== chatDay(date)) && dateLine(date)}
+    {openedNotice}
+  </>;
+
   function changeMuted(muted: boolean) {
     setInfo((current) => current?.id === id ? { ...current, muted } : current);
     // También en la lista de Mis grupos: si no, el grupo silenciado seguía sumando en la barra de abajo
@@ -869,7 +891,7 @@ function GroupChatThread({ id }: { id: string }) {
             </div>
           ) : (
           <div className="preview__request">
-            {info.openEntry && <p className="muted small">Hoy la puerta está abierta: entrás sin esperar.</p>}
+            {info.openEntry && <p className="muted small">{info.openToAll ? "Es un grupo abierto: entrás sin esperar." : "Hoy la puerta está abierta: entrás sin esperar."}</p>}
             {!info.openEntry && info.pending && info.pendingMessage && (
               <div className="preview__request-message">
                 <h3 className="small muted">Tu mensaje</h3>
@@ -934,9 +956,10 @@ function GroupChatThread({ id }: { id: string }) {
         {(quoteWindow?.hasMore ?? hasMore) && (
           <button className="btn btn--ghost btn--small chat__older" onClick={() => void loadHistory("before")}>Ver mensajes anteriores</button>
         )}
+        {openedDate && openingAt === 0 && !visibleMessages.length && openedOn(openedDate, undefined)}
         {!visibleMessages.length && !queued.length && (
           <div className="empty">
-            <p className="empty__title">Todavía no habló nadie</p>
+            <p className="empty__title">{openedDate ? "Nadie habló desde que se abrió" : "Todavía no habló nadie"}</p>
             <p className="muted">Rompé el hielo. Acá cada uno habla a su turno, así nadie copa el chat.</p>
           </div>
         )}
@@ -948,7 +971,8 @@ function GroupChatThread({ id }: { id: string }) {
           const day = chatDay(sentAt);
           const startsDay = !prev || chatDay(new Date(prev.scheduledAt)) !== day;
           // El primero de un día nuevo no se junta con el anterior: vuelve a mostrar quién lo mandó
-          const grouped = !startsDay &&
+          const opensHere = openedDate !== null && i === openingAt;
+          const grouped = !startsDay && !opensHere &&
             prev && prev.author.id === m.author.id &&
             sentAt.getTime() - new Date(prev.scheduledAt).getTime() < 5 * 60_000;
           const mine = m.author.id === me?.user.id;
@@ -964,12 +988,13 @@ function GroupChatThread({ id }: { id: string }) {
           ) : (
             <button type="button" className="quote" onClick={() => jumpToQuote(m.replyTo!)}>
               <span className="quote__name"><UserName name={m.replyTo.authorName} /></span>
-              <span className="quote__body">{m.replyTo.body ?? "Mensaje borrado"}</span>
+              <span className="quote__body">{m.replyTo.body ?? (m.replyTo.beforeOpening ? "Mensaje de antes de que se abriera" : "Mensaje borrado")}</span>
             </button>
           ));
           return (
             <Fragment key={key}>
-            {startsDay && <time className="chat__date" dateTime={day}>{day === today ? "Hoy" : chatDateFormat.format(sentAt)}</time>}
+            {opensHere && openedOn(openedDate, prev)}
+            {startsDay && !(opensHere && chatDay(openedDate) === day) && dateLine(sentAt)}
             <div
               id={`gm-${m.id}`}
               className={`gmsg${mine ? " gmsg--mine" : ""} ${entry ? "" : "message-gesture message-swipe"} ${grouped && !m.replyTo ? "gmsg--grouped" : ""} ${arrived ? "gmsg--new" : ""}`}
@@ -1044,6 +1069,7 @@ function GroupChatThread({ id }: { id: string }) {
             </Fragment>
           );
         })}
+        {openedDate && visibleMessages.length > 0 && openingAt === visibleMessages.length && openedOn(openedDate, visibleMessages.at(-1))}
 
         {quoteWindow?.hasNewer && (
           <button className="btn btn--ghost btn--small chat__older" onClick={() => void loadHistory("after")}>Ver mensajes siguientes</button>

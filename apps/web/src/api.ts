@@ -242,7 +242,8 @@ export type GroupMessage = {
   photoExplicit?: boolean | "pending";
   // En los grupos solo se muestra nombre y foto, sin la edad
   author: Pick<Author, "id" | "name" | "photo" | "explicit">;
-  replyTo: { id: string; authorName: string; body: string | null } | null;
+  /** beforeOpening: cita algo de antes de que el grupo se abriera, y entré después. */
+  replyTo: { id: string; authorName: string; body: string | null; beforeOpening?: boolean } | null;
   reactions: { kind: string; by: string[] }[];
   /** Si es una encuesta: el texto (body) es la pregunta. Ver features/polls. */
   poll?: Poll | null;
@@ -302,6 +303,10 @@ export type MyGroup = {
   unread: boolean;
   /** Mensajes sin leer que me mencionan, del más viejo al más nuevo (también en el general). */
   mentions: string[];
+  /** Grupo abierto: si salgo, puedo volver sin pedir ingreso. */
+  openToAll?: boolean;
+  /** Cuándo pasó de cerrado a abierto (fecha y hora ISO). Null si nació abierto o está cerrado. */
+  openedAt?: string | null;
 };
 
 export type GroupListing = {
@@ -328,6 +333,10 @@ export type GroupInfo = GroupListing & {
   photoUploadsPaused?: boolean;
   audioPilot?: boolean;
   audioUploadsPaused?: boolean;
+  /** Grupo abierto: lo elige el dueño. Null si en este grupo no se puede elegir, o si a mí me toca pedir ingreso. */
+  openToAll?: boolean | null;
+  /** Cuándo pasó de cerrado a abierto (fecha y hora ISO), para el aviso en el chat. Null si nació abierto o está cerrado. */
+  openedAt?: string | null;
   /** Solo para quien administra, y solo los días de ingreso directo: si está abierto o lo cortaron. */
   directEntry?: "open" | "paused" | null;
   /** "Nadie brinda solo" entre noche y noche: cuándo vuelve (fecha y hora ISO) o null si terminó. */
