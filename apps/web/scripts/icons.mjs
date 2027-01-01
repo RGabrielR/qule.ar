@@ -1,8 +1,8 @@
 // Genera todos los íconos de la app a partir de brand/icono.svg (el mate en vectores, con fondo transparente).
 // Correr después de cambiar el ícono: npm run icons --workspace web
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_THEME, themes } from "@mortero/brand";
+import { DEFAULT_THEME, palette, themes } from "@mortero/brand";
 import sharp from "sharp";
 
 const pub = (name) => fileURLToPath(new URL(`../public/${name}`, import.meta.url));
@@ -65,4 +65,55 @@ for (const [name, size, fill] of out) {
     .png()
     .toFile(pub("badge-96.png"));
   console.log("✓ badge-96.png");
+}
+
+// Staging, el entorno de prueba: los mismos íconos con un badge abajo. vite.config.ts los pone en lugar de los de public/
+// cuando se compila para staging.
+{
+  const dir = fileURLToPath(new URL("../brand/staging/", import.meta.url));
+  mkdirSync(dir, { recursive: true });
+  /** Un badge dibujado al ancho justo, con el color de staging. */
+  const badge = (name, width) => {
+    const svg = readFileSync(fileURLToPath(new URL(`../brand/${name}`, import.meta.url)), "utf8");
+    return sharp(Buffer.from(svg.replace("<svg ", `<svg color="${palette.staging}" `)), { density: 600 })
+      .resize({ width: Math.round(width) }).png().toBuffer({ resolveWithObject: true });
+  };
+  const canvas = (size) => sharp({ create: { width: size, height: size, channels: 4, background: BG } });
+
+  /** El mate con "STAGING" abajo. `scale` achica todo junto: con 0,73, las puntas del badge entran
+   * en el círculo en el que Android recorta el ícono. */
+  const withBadge = async (size, scale) => {
+    const s = size * scale;
+    const h = Math.round(s * 0.6);
+    const w = Math.round((h * vbW) / vbH);
+    const b = await badge("staging.svg", s * 0.8);
+    const gap = Math.round(s * 0.045);
+    const top = Math.round((size - h - gap - b.info.height) / 2);
+    return canvas(size).composite([
+      { input: await art(w, h), left: Math.round((size - w) / 2), top },
+      { input: b.data, left: Math.round((size - b.info.width) / 2), top: top + h + gap },
+    ]).flatten({ background: BG }).png();
+  };
+  /** Favicon: el badge tapa la parte de abajo del mate y dice "STG", que es lo que se llega a leer en la pestaña. */
+  const favicon = async (size) => {
+    const h = Math.round(size * 0.8);
+    const w = Math.round((h * vbW) / vbH);
+    const b = await badge("staging-favicon.svg", size * 0.97);
+    return canvas(size).composite([
+      { input: await art(w, h), left: Math.round((size - w) / 2), top: 0 },
+      { input: b.data, left: Math.round((size - b.info.width) / 2), top: size - b.info.height },
+    ]).flatten({ background: BG }).png();
+  };
+
+  for (const [name, image] of [
+    ["icon-192.png", withBadge(192, 1)],
+    ["icon-512.png", withBadge(512, 1)],
+    ["icon-maskable-512.png", withBadge(512, 0.73)],
+    ["apple-touch-icon.png", withBadge(180, 1)],
+    ["favicon-32.png", favicon(32)],
+    ["favicon-64.png", favicon(64)],
+  ]) {
+    await (await image).toFile(`${dir}${name}`);
+    console.log("✓ staging:", name);
+  }
 }

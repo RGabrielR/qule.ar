@@ -22,6 +22,19 @@ export const APP_DESCRIPTION = "App comunitaria, gratuita y de código abierto p
 /** El lema: va con el logo (login, mails, README, piezas para redes). Elegido en la discusión de Look and feel. */
 export const APP_SLOGAN = "Poné la pava.";
 
+/**
+ * Staging, el entorno de prueba, es el que se publica en una dirección que empieza con "staging" (staging-… o staging.…).
+ * Lleva su propio ícono, su nombre y la marca "staging" en lugar de "beta", para no confundirlo con la app de verdad
+ * cuando se tienen las dos instaladas.
+ */
+export function isStaging(appUrl: string): boolean {
+  return URL.canParse(appUrl) && /^staging[.-]/.test(new URL(appUrl).hostname);
+}
+/** El nombre en la pestaña del navegador y al instalarla. Adentro de la app se usa APP_NAME, también en staging. */
+export const appTitle = (staging: boolean) => (staging ? `${APP_NAME} staging` : APP_NAME);
+/** El que va debajo del ícono en el celular: sin el dominio, porque ahí entran unas 12 letras. */
+export const appShortName = (staging: boolean) => (staging ? `${APP_NAME.split(".")[0]} staging` : APP_NAME);
+
 // ---------- Colores ----------
 
 /** Colores que no cambian con el tema. */
@@ -42,6 +55,8 @@ export const palette = {
   dangerInk: "#ffffff",
   /** En línea, todo bien. */
   ok: "#4fd18b",
+  /** Solo staging (el entorno de prueba): la marca al lado del nombre y el badge de su ícono. */
+  staging: "#ff7fd0",
   /** Fondo detrás de fotos y videos a pantalla completa, y lo que va encima. */
   mediaBg: "#000000",
   onMedia: "#ffffff",
@@ -275,6 +290,9 @@ function globalVars(): Record<string, string> {
 
     ok: p.ok,
 
+    staging: p.staging,
+    "staging-soft": alpha(p.staging, 0.14),
+
     // Sobre fotos y videos: siempre oscuro, sin importar el tema, para que el texto se lea.
     "media-bg": p.mediaBg,
     "on-media": p.onMedia,
@@ -400,11 +418,13 @@ export function tokensCss(): string {
 }
 
 /** El manifest de la PWA (lo arma vite.config.ts). */
-export function webManifest() {
+export function webManifest(staging = false) {
   const bg = themes[DEFAULT_THEME].bg;
+  // Con otra dirección, Android se da cuenta de que cambió el ícono en los celulares que ya tenían instalado staging
+  const v = staging ? "?v=staging" : "";
   return {
-    name: APP_NAME,
-    short_name: APP_NAME,
+    name: appTitle(staging),
+    short_name: appShortName(staging),
     description: APP_DESCRIPTION,
     start_url: "/",
     display: "standalone",
@@ -412,9 +432,9 @@ export function webManifest() {
     theme_color: bg,
     lang: "es",
     icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: `/icon-192.png${v}`, sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: `/icon-512.png${v}`, sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: `/icon-maskable-512.png${v}`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     id: "/",
     scope: "/",

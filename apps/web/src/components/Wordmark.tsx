@@ -1,6 +1,7 @@
 import { APP_NAME } from "../brand";
 import christmasHat from "../../brand/gorro-navidad.svg";
 import topHat from "../../brand/galera-anio-nuevo.svg";
+import { IS_STAGING } from "../staging";
 import { isChristmasSeason, isNewYear } from "../features/awareness/christmas";
 
 /**
@@ -20,8 +21,8 @@ export function Wordmark({ big = false }: { big?: boolean }) {
       {dot > 0 && <span className="wordmark__tld">{APP_NAME.slice(dot)}</span>}
     </>
   );
-  // Mientras la app esté en beta, se dice al lado del nombre
-  const beta = <span className="beta">beta</span>;
+  // Mientras la app esté en beta, se dice al lado del nombre. En staging dice "staging", para no confundirla con la de verdad
+  const beta = IS_STAGING ? <span className="beta beta--staging">staging</span> : <span className="beta">beta</span>;
   return big ? (
     <h1 className="wordmark wordmark--big">{name} {beta}</h1>
   ) : (
