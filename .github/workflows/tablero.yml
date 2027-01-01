@@ -41,7 +41,7 @@ jobs:
     if: github.event_name == 'issues' || (github.event_name == 'issue_comment' && !github.event.issue.pull_request && startsWith(github.event.comment.body, '/estado'))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           TABLERO_TOKEN: ${{ secrets.TABLERO_TOKEN }}
           TABLERO_PROYECTO: ${{ vars.TABLERO_PROYECTO }}
@@ -138,7 +138,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           TABLERO_TOKEN: ${{ secrets.TABLERO_TOKEN }}
           TABLERO_PROYECTO: ${{ vars.TABLERO_PROYECTO }}
