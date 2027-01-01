@@ -666,7 +666,8 @@ button.photos__add:hover:not(:disabled) { border-color: var(--accent); color: va
 .photo-crop__zoom input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: var(--accent); }
 /* Guardar en formularios largos (components/SaveBar.tsx). Fija, tapa de lado a lado lo que pasa por atrás */
 .savebar { display: grid; gap: 8px; padding-block-start: 12px; }
-.savebar--pinned { position: sticky; bottom: 0; z-index: var(--z-sticky); margin-inline: -16px; padding: 12px 16px; background: var(--bg); border-top: 1px solid var(--line); }
+/* -24px: el aire de abajo de .page. Sin eso la barra flotaba y se veía pasar el formulario por debajo */
+.savebar--pinned { position: sticky; bottom: -24px; z-index: var(--z-sticky); margin-inline: -16px; padding: 12px 16px; background: var(--bg); border-top: 1px solid var(--line); }
 /* Lo que toma el foco con el teclado no queda atrás de la barra */
 .page:has(.savebar--pinned) { scroll-padding-bottom: 88px; }
 /* Personas bloqueadas (pages/BlockedPeople.tsx) */

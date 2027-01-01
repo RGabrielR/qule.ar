@@ -19,6 +19,10 @@ for (const theme of ["oscuro", "penumbra"]) {
 
     await body.selectOption("Atlético");
     await expect(save).toBeInViewport({ ratio: 1 });
+    // Apoyada sobre las pestañas: que no se vea pasar el formulario por debajo
+    const bar = (await page.locator(".savebar--pinned").boundingBox())!;
+    const tabs = (await page.locator(".tabbar").boundingBox())!;
+    expect(Math.abs(bar.y + bar.height - tabs.y)).toBeLessThan(2);
     await page.screenshot({ path: info.outputPath(`guardar-${theme}.png`) });
     // Sin cambios de nuevo, deja de estar fija
     await body.selectOption("");
