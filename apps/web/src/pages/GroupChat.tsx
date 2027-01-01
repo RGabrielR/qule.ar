@@ -22,6 +22,7 @@ import { GroupVoiceMessage } from "../features/groups/GroupVoiceMessage";
 import { slowModeRate, slowModeText } from "../features/groups/groupRules";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useMemoryDraft } from "../features/chat/useDraft";
+import { useFocusOnOpen } from "../features/chat/useFocusOnOpen";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
 import { useMessageActions } from "../features/chat/useMessageActions";
 import { mergeGestures, useSwipeToReply } from "../features/chat/useSwipeToReply";
@@ -105,6 +106,7 @@ function GroupChatThread({ id }: { id: string }) {
   const [replyTo, setReplyTo] = useState<GroupMessage["replyTo"]>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardAfterSend(inputRef);
+  useFocusOnOpen(inputRef);
   const mentionPicker = useGroupMentionSuggestions(id, draft, (next, caret) => {
     flushSync(() => setDraft(next));
     inputRef.current?.focus({ preventScroll: true });
