@@ -531,7 +531,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       )}
       </div>
 
-      {showFilters && <FilterSheet initial={filters} distance={distance} onClose={closeFilters} onApply={(f) => {
+      {showFilters && <FilterSheet ownBack initial={filters} distance={distance} onClose={closeFilters} onApply={(f) => {
         applyFilters(f);
         closeFilters();
       }} />}
@@ -577,8 +577,10 @@ function Chips<T extends string>({ label, options, value, onChange, getLabel = (
 }
 
 /** `distance`: muestra la barrita de distancia máxima (solo en Gente; Mensajes no la usa). */
-export function FilterSheet({ initial, onApply, onClose, distance }: {
+export function FilterSheet({ initial, onApply, onClose, distance, ownBack }: {
   initial: Filters; onApply: (f: Filters) => void; onClose: () => void; distance?: DistanceAvailability;
+  /** En Gente, los filtros abiertos ya son un paso del historial. */
+  ownBack?: boolean;
 }) {
   const [f, setF] = useState<Filters>(initial);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF({ ...f, [k]: v });
@@ -587,7 +589,7 @@ export function FilterSheet({ initial, onApply, onClose, distance }: {
   return (
     <div className="sheet-backdrop" {...backdrop}>
       <div className="sheet sheet--tall" role="dialog" aria-modal aria-labelledby="filters-title" onClick={(e) => e.stopPropagation()}>
-        <DialogFocus onClose={close} />
+        <DialogFocus onClose={close} ownBack={ownBack} />
         <div className="sheet__head">
           <h2 id="filters-title">Filtros</h2>
           <button className="linkbtn" onClick={() => setF(EMPTY)}>Limpiar</button>
