@@ -11,9 +11,10 @@ test("Quién ve tus álbumes: cada persona en un renglón, con Quitar y Bloquear
   const rows = page.locator(".grants li");
   await expect(rows).toHaveCount(2);
   for (const row of await rows.all()) {
-    const name = (await row.getByRole("link").boundingBox())!;
-    const remove = (await row.getByRole("button", { name: /^Quitarle/ }).boundingBox())!;
-    const block = (await row.getByRole("button", { name: "Bloquear" }).boundingBox())!;
+    await expect(row.getByRole("button", { name: /^Quitarle/ })).toBeVisible();
+    // Las tres medidas juntas: la pantalla todavía puede correrse mientras carga
+    const [name, remove, block] = await row.evaluate((el) =>
+      [el.querySelector("a")!, ...el.querySelectorAll("button")].map((x) => x.getBoundingClientRect().toJSON() as DOMRect));
     // En el mismo renglón, sin pisarse y con lugar para el dedo
     expect(name.x + name.width).toBeLessThanOrEqual(remove.x);
     expect(block.x - (remove.x + remove.width)).toBeGreaterThanOrEqual(12);
