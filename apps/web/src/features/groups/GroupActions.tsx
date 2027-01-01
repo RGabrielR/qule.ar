@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import type { GroupInfo } from "../../api";
+import { shareLink } from "../share/shareLink";
 import { groupPath } from "./groupLink";
 import { GroupActionMenu } from "./GroupActionMenu";
 import { setGroupMuted } from "./groupNotifications";
@@ -21,18 +22,9 @@ export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos,
   const hasPendingRequests = canManageRequests && group.pendingCount > 0;
 
   async function share() {
-    const url = new URL(groupPath(group.id), window.location.origin).href;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: group.name, url });
-      } else {
-        await navigator.clipboard.writeText(url);
-        onLinkCopied();
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      onError("No se pudo compartir el grupo. Probá de nuevo.");
-    }
+    const result = await shareLink(group.name, groupPath(group.id));
+    if (result === "copied") onLinkCopied();
+    if (result === "failed") onError("No se pudo compartir el grupo. Probá de nuevo.");
   }
 
   async function toggleNotifications() {
