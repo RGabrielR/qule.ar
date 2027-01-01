@@ -322,6 +322,27 @@ test("Nuevos: solo cuentas de los últimos 7 días con foto de perfil, de la má
   }
 });
 
+test("quien no entra hace más de 14 días no aparece, salvo en Favoritos, y vuelve sola al entrar", async () => {
+  const day = 86_400_000;
+  const ids = ["hace-13-dias", "hace-15-dias"];
+  await db.insert(schema.user).values(ids.map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+  await db.insert(schema.profile).values(ids.map((id, i) => ({
+    userId: id, displayName: id, birthdate: "1990-01-01", bodyType: "prueba-inactivos", cellLat: -34.6, cellLng: -58.4,
+    lastSeenAt: new Date(Date.now() - (i ? 15 : 13) * day),
+  })));
+  await db.insert(schema.favorite).values({ userId: ME, favoriteId: "hace-15-dias" });
+  const seen = async (q: Record<string, string> = {}) =>
+    (await nearbyPage(MES["con ubicación"], parseNearbyFilters({ bodyType: "prueba-inactivos", ...q }))).people.map((p) => p.id);
+  try {
+    assert.deepEqual(await seen(), ["hace-13-dias"]);
+    assert.deepEqual(await seen({ favorites: "1" }), ["hace-15-dias"]);
+    await db.update(schema.profile).set({ lastSeenAt: new Date() }).where(eq(schema.profile.userId, "hace-15-dias"));
+    assert.deepEqual((await seen()).sort(), [...ids].sort());
+  } finally {
+    await db.delete(schema.user).where(inArray(schema.user.id, ids));
+  }
+});
+
 test("Mensajes: de las personas con chat, solo las que cumplen los filtros de perfil", async () => {
   // Chats con algunas personas: favoritas, bloqueadas, suspendidas o en incógnito también (el chat sigue existiendo)
   const others = Array.from({ length: N }, (_, i) => `u${i}`).filter((_, i) => i % 7 === 0 || i % 37 === 0);
