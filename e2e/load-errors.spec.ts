@@ -76,6 +76,9 @@ test("Gente se recupera sola cuando vuelve la conexión, y también con el botó
   const failed = page.getByText("No se pudo cargar Gente");
   const stale = page.getByText("No pudimos actualizar la grilla");
 
+  // Recién cuando la grilla llegó queda guardada
+  await page.goto("/cerca");
+  await expect(person).toBeVisible();
   await page.goto("/mensajes");
   await expect(page.getByRole("heading", { name: "Mensajes", exact: true })).toBeVisible();
   const openOffline = async () => {
