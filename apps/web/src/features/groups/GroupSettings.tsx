@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, type GroupInfo, type SpamRules } from "../../api";
 import { SaveBar } from "../../components/SaveBar";
+import { useUnsavedChanges } from "../navigation/useUnsavedChanges";
 import { GroupTagEditor } from "./GroupTags";
 import { OpenGroupSetting } from "./OpenGroupSetting";
 
@@ -24,6 +25,7 @@ export function GroupSettings({ info, onSaved }: { info: GroupInfo; onSaved: (na
   const current = JSON.stringify([name, description, [...tags].sort(), draft, openToAll]);
   const [saved, setSaved] = useState(current);
   const changed = current !== saved;
+  useUnsavedChanges(changed, "¿Descartar los cambios del grupo?");
 
   const setRule = (k: keyof SpamRules, v: string) => {
     const text = v.replace(/\D/g, "").replace(/^0+(?=\d)/, "");

@@ -555,6 +555,7 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       </div>
 
       {showFilters && <FilterSheet
+        ownBack
         initial={filters}
         distance={distance}
         location={loc === "ok" && me?.profile?.hasLocation ? { updating, onUpdate: update } : undefined}
@@ -611,8 +612,10 @@ function Chips<T extends string>({ label, options, value, onChange, getLabel = (
  */
 type LocationControl = { updating: "idle" | "busy" | "done"; onUpdate: () => void };
 
-export function FilterSheet({ initial, onApply, onClose, distance, location }: {
+export function FilterSheet({ initial, onApply, onClose, distance, location, ownBack }: {
   initial: Filters; onApply: (f: Filters) => void; onClose: () => void; distance?: DistanceAvailability; location?: LocationControl;
+  /** En Gente, los filtros abiertos ya son un paso del historial. */
+  ownBack?: boolean;
 }) {
   const [f, setF] = useState<Filters>(initial);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF({ ...f, [k]: v });
@@ -621,7 +624,7 @@ export function FilterSheet({ initial, onApply, onClose, distance, location }: {
   return (
     <div className="sheet-backdrop" {...backdrop}>
       <div className="sheet sheet--tall" role="dialog" aria-modal aria-labelledby="filters-title" onClick={(e) => e.stopPropagation()}>
-        <DialogFocus onClose={close} />
+        <DialogFocus onClose={close} ownBack={ownBack} />
         <div className="sheet__head">
           <h2 id="filters-title">Filtros</h2>
           <button className="linkbtn" onClick={() => setF(EMPTY)}>Limpiar</button>

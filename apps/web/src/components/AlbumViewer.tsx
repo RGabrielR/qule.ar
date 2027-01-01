@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type TouchEvent } from "react";
 import type { Media } from "../api";
 import { UserName } from "./UserName";
 import { Watermark } from "../features/photos/Watermark";
+import { useBackCloses } from "../features/navigation/useBackCloses";
 import { useSwipeToDismiss } from "../features/messages/useSwipeToDismiss";
 import { usePinchZoom } from "../features/photos/usePinchZoom";
 import { AiChip } from "../features/photos/AiChip";
@@ -54,6 +55,7 @@ export function AlbumViewer({ items, start = 0, title, ownerName, onClose, water
   const track = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackCloses(true, () => onCloseRef.current());
   const stageRef = useRef<HTMLDivElement>(null);
   const shadeRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLElement>(null);

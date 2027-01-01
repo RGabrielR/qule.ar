@@ -17,6 +17,7 @@ import { AlbumHeader, MoveTo, NewAlbum } from "../features/photos/AlbumHeader";
 import { SaveBar } from "../components/SaveBar";
 import { useEditorKeyboard } from "../features/profile/useEditorKeyboard";
 import { EXPLICIT_PHOTOS_HELP, ExplicitPhotoNote } from "../features/explicit/ExplicitPhotoNote";
+import { canLeave, useUnsavedChanges } from "../features/navigation/useUnsavedChanges";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
 import { BODY_TYPES, HIV_STATUS, KINKS, LOOKING_FOR, POSITIONS, PRONOUNS, RELATIONSHIP, TRIBES } from "../options";
 import { AiChip } from "../features/photos/AiChip";
@@ -169,9 +170,10 @@ function ProfileEditor({ profile, photos, albums, reload }: { profile: Profile; 
   };
 
   const changed = JSON.stringify(form) !== JSON.stringify(initialForm);
+  useUnsavedChanges(changed, "¿Descartar los cambios de Sobre vos?");
 
   function leave() {
-    if (changed && !confirm("¿Descartar los cambios de Sobre vos?")) return;
+    if (!canLeave()) return;
     markBack();
     navigate("/yo", { replace: true });
   }

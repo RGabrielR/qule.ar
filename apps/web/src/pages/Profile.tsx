@@ -24,6 +24,7 @@ import { useProfileSwipe } from "../features/profileSwipe/useProfileSwipe";
 import { ShareAlbums } from "../features/photos/ShareAlbums";
 import { usePageTransition } from "../features/navigation/pageTransition";
 import { useReturnScroll } from "../features/navigation/viewMemory";
+import { stepsToLeave } from "../features/navigation/useBackCloses";
 import { useSectionBack } from "../useSectionBack";
 import { ToquePicker } from "../features/profile/ToquePicker";
 import { OwnedGroups } from "../features/profile/OwnedGroups";
@@ -107,7 +108,7 @@ function ProfileView({ id }: { id: string }) {
   function closeViewer() {
     // Si el álbum se abrió desde el chat, cerrarlo vuelve al chat
     if (viewing?.fromChat) {
-      nav(-1);
+      nav(-stepsToLeave());
       return;
     }
     setViewing(null);
@@ -152,7 +153,7 @@ function ProfileView({ id }: { id: string }) {
     await api("/blocks", { method: "POST", json: { userId: id } });
     dropFromGrid(id);
     refreshAfterBlock();
-    nav(-1);
+    nav(-stepsToLeave());
   }
 
   if (missing || loadFailed) {
