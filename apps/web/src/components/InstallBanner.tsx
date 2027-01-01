@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { APP_NAME } from "../brand";
 import { isInAppBrowser } from "../inAppBrowser";
 import { installSteps, isIOS, isStandalone } from "../iosInstall";
+import { useNoticeTurn } from "../features/navigation/noticeTurn";
 
 // Chrome/Android avisa que la app se puede instalar con este evento. Lo guardamos apenas carga la página,
 // porque puede llegar antes de que se monte el componente.
@@ -44,10 +45,10 @@ export function InstallBanner() {
     return () => void listeners.delete(l);
   }, []);
 
-  if (hidden || isStandalone()) return null;
   const ios = isIOS();
   // En el navegador de Instagram y otros no se puede instalar: ahí NotifyBanner explica cómo salir
-  if (!deferred && (!ios || isInAppBrowser())) return null;
+  const myTurn = useNoticeTurn("install", !hidden && !isStandalone() && (Boolean(deferred) || (ios && !isInAppBrowser())));
+  if (!myTurn) return null;
   const steps = ios ? installSteps() : [];
 
   function hide() {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../../api";
 import { EyeOffIcon } from "../../components/Icons";
+import { useNoticeTurn } from "../navigation/noticeTurn";
 
 const KEY = "qule:aviso-fotos-explicitas";
 
@@ -20,7 +21,8 @@ export function ExplicitNotice({ hideExplicit, onChange }: { hideExplicit: boole
   const [hidden, setHidden] = useState(wasHidden);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  if (hidden || hideExplicit) return null;
+  const myTurn = useNoticeTurn("explicit", !hidden && !hideExplicit);
+  if (!myTurn) return null;
 
   function hide() {
     setHidden(true);

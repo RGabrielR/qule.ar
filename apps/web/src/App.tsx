@@ -347,9 +347,9 @@ function ShellContent() {
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.querySelector(".nearby-page")?.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
   }
-  const inMyProfile = /^\/yo(?:\/|$)/.test(loc.pathname);
-  const inProfile = loc.pathname.startsWith("/perfil/");
-  const nearbyEntry = inProfile ? loc.state?.nearbyEntry : undefined;
+  // El cartel de los avisos va solo en las listas: en un perfil, al editar un grupo o al invitar tapaba los botones
+  const inTab = /^\/(?:cerca|toques|grupos|mensajes)\/?$/.test(loc.pathname);
+  const nearbyEntry = loc.pathname.startsWith("/perfil/") ? loc.state?.nearbyEntry : undefined;
 
   // Al tocar una pestaña, su ícono rebota (cada toque lo vuelve a montar con otra key); los contadores hacen "pop" al cambiar
   const groupsLabel = groupsUnread > 99 ? "99+" : String(groupsUnread);
@@ -361,8 +361,7 @@ function ShellContent() {
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
       {!inThread && !inCamera && !inStoriesRoute && <TermsBanner />}
-      {/* En un perfil taparía "Mandar mensaje" */}
-      {!inThread && !besideThread && !inMyProfile && !inProfile && !inCamera && !inStoriesRoute && <NotifyBanner />}
+      {inTab && !besideThread && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}
