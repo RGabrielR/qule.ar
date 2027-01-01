@@ -36,7 +36,10 @@ for (const theme of ["oscuro", "penumbra"]) {
 
       // Nada de esto pasa por el servidor (avisar que se leyó el chat no tiene que ver)
       const writes: string[] = [];
-      page.on("request", (r) => { if (r.method() !== "GET" && !/\/socket\.io\/|\/read$/.test(r.url())) writes.push(r.url()); });
+      page.on("request", (r) => {
+        const { pathname } = new URL(r.url());
+        if (r.method() !== "GET" && !pathname.startsWith("/socket.io/") && !pathname.endsWith("/read")) writes.push(pathname);
+      });
       await openTheme(page, "Opciones del chat");
       await sheet(page).getByRole("button", { name: "Mar", exact: true }).click();
       for (const name of ["Corazón", "Fuego"]) await sheet(page).getByRole("button", { name, exact: true }).click();
