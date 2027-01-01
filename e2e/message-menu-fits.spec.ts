@@ -5,6 +5,8 @@ import { createAccount, signIn, uniqueName } from "./fixtures";
 for (const height of [560, 480, 420, 330]) {
   test(`el menú de un mensaje del grupo se alcanza entero (375x${height})`, async ({ page, browser, baseURL }) => {
     await page.setViewportSize({ width: 375, height });
+    // El 31/12 y el 1/1 se suman las reacciones de Año Nuevo y el menú es más alto
+    await page.clock.setFixedTime(new Date("2027-01-06T15:00:00Z"));
     const owner = await createAccount(baseURL!, "Ana Menú");
     const reader = await createAccount(baseURL!, "Sol Menú");
     const ownerContext = await browser.newContext({ baseURL });

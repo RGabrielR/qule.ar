@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useRetryOnReconnect } from "./LoadError";
 import { latestVersion, THIS_VERSION, updateTo } from "../appVersion";
 
 /**
@@ -29,6 +30,7 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
     }, []);
     // Se mira lo que tiene esta pantalla, no `page`: puede terminar de bajar justo entre el primer dibujo y este efecto
     useEffect(() => { if (!Page) void open(); }, [Page, open]);
+    useRetryOnReconnect(failed, () => void open());
 
     if (Page) return <Page {...props} />;
     return (

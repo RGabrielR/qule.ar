@@ -105,11 +105,11 @@ for (const theme of ["oscuro", "penumbra"]) {
     await expect(chip.locator("img").first()).toHaveCSS("animation-iteration-count", "2");
     await page.screenshot({ path: test.info().outputPath(`mensaje-${theme}.png`) });
 
-    // En Toques el ícono llena el círculo, como cuando era un solo dibujo
-    await page.goto("/cerca/toques");
-    const badge = page.locator(".tile__reaction");
+    // En Toques las piezas van una arriba de la otra, del tamaño del ícono
+    await page.goto("/toques");
+    const badge = page.locator(".inbox__toque");
     await expect(badge.locator("img")).toHaveCount(2);
-    for (const part of await badge.locator("img").all()) await expect(part).toHaveCSS("width", "38px");
+    for (const part of await badge.locator("img").all()) await expect(part).toHaveCSS("width", "16px");
     await page.screenshot({ path: test.info().outputPath(`toques-${theme}.png`) });
   });
 }

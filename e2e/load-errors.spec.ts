@@ -40,6 +40,8 @@ test("sin señal, un grupo avisa y se abre solo cuando vuelve la conexión", asy
   await page.goto("/grupos");
   const link = page.getByRole("link", { name: new RegExp(name) }).first();
   await expect(link).toBeVisible();
+  // El chat baja aparte, un momento después de entrar
+  await page.waitForFunction(() => performance.getEntriesByType("resource").some((r) => r.name.includes("/GroupChat-")));
 
   await context.setOffline(true);
   await link.click();
@@ -72,17 +74,35 @@ test("Gente se recupera sola cuando vuelve la conexión, y también con el botó
   await signIn(page, ana);
   const person = page.getByRole("link", { name: new RegExp(`^${beto.name}(?:,|$)`) });
   const failed = page.getByText("No se pudo cargar Gente");
+  const stale = page.getByText("No pudimos actualizar la grilla");
 
   await page.goto("/mensajes");
   await expect(page.getByRole("heading", { name: "Mensajes", exact: true })).toBeVisible();
-  await context.setOffline(true);
-  await page.getByRole("link", { name: "Gente", exact: true }).click();
+  const openOffline = async () => {
+    await context.setOffline(true);
+    await page.getByRole("link", { name: "Gente", exact: true }).click();
+  };
+  // Con lo último que se vio guardado: se ve eso, avisa y al volver la conexión se actualiza
+  await openOffline();
+  await expect(stale).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(person).toBeVisible();
+  await expect(stale).toHaveCount(0);
+
+  // Sin nada guardado
+  await page.evaluate(() => localStorage.removeItem("mortero:gente"));
+  await page.goto("/mensajes");
+  await expect(page.getByRole("heading", { name: "Mensajes", exact: true })).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem("mortero:gente"));
+  await openOffline();
   await expect(failed).toBeVisible();
   await context.setOffline(false);
   await expect(person).toBeVisible();
   await expect(failed).toHaveCount(0);
 
   await blockLive(page);
+  await page.evaluate(() => localStorage.removeItem("mortero:gente"));
   await page.route("**/api/nearby?*", (route) => route.fulfill({ status: 502, body: "" }));
   await page.goto("/cerca");
   await expect(failed).toBeVisible();

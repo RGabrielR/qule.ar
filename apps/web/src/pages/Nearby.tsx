@@ -135,9 +135,12 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const userId = me?.user.id;
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const hideExplicit = Boolean(me?.profile?.hideExplicit);
+  const previousEntry = typeof state?.nearbyEntry === "string" ? state.nearbyEntry : entry;
   const [cached] = useState((): GridCache | null => {
     const query = gridQuery(filters, view);
     if (gridCache) return gridCache.userId === userId && gridCache.query === query ? gridCache : null;
+    // Si hay que volver a un lugar (la app se recargó mientras se miraba un perfil), lo guardado no alcanza: se espera
+    if ((gridPlace(entry) ?? gridPlace(previousEntry))?.top) return null;
     // Recién se abre la app: lo último que se vio, guardado en el dispositivo, mientras llega la grilla de ahora
     const people = userId && view === "todos" ? loadSavedGrid({ userId, query, hideExplicit }) : null;
     return userId && people ? { userId, query, people, nextOffset: null } : null;
@@ -170,7 +173,6 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
   const pull = useRef<{ x: number; y: number; distance: number } | null>(null);
   // Al volver de un perfil, la grilla vuelve a la misma posición (y carga las páginas que hagan falta)
   const [returnPosition] = useState(() => {
-    const previousEntry = typeof state?.nearbyEntry === "string" ? state.nearbyEntry : entry;
     const saved = gridPlace(entry) ?? gridPlace(previousEntry) ?? (cached ? lastPosition : undefined);
     if (!saved || saved.userId !== userId || saved.query !== gridQuery(filters, view)) return undefined;
     // Si desde el perfil pasaste a personas de páginas que la grilla no había cargado, se cargan también.
@@ -308,6 +310,8 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
     void load(filtersRef.current);
   }
   useRetryOnReconnect(status === "error", retry);
+  // Con la grilla de antes a la vista: se actualiza sin sacarla
+  useRetryOnReconnect(status === "ready" && refreshError, () => void load(filtersRef.current, 0, 0, visible.current.people.length));
 
   const cancelPull = useCallback(() => {
     pull.current = null;
