@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { cleanUpdateUrl } from "./appVersion";
+import "./fonts.css";
 import "virtual:brand.css";
 import "./styles.css";
 

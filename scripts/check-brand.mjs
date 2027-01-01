@@ -75,6 +75,12 @@ for (const m of sw.matchAll(/title: "([^"]*)"/g)) {
   if (m[1] !== appName) errors.push(`apps/web/public/sw.js  el título "${m[1]}" no coincide con APP_NAME ("${appName}")`);
 }
 
+// Las letras se cargan en un CSS, que no puede leer la marca: los nombres tienen que ser los mismos
+const brandFonts = [...readFileSync(join(root, "packages/brand/src/index.ts"), "utf8").matchAll(/family: "([^"]+)"/g)].map((m) => m[1]);
+const loadedFonts = new Set([...readFileSync(join(root, "apps/web/src/fonts.css"), "utf8").matchAll(/font-family: "([^"]+)"/g)].map((m) => m[1]));
+for (const font of brandFonts) if (!loadedFonts.has(font)) errors.push(`apps/web/src/fonts.css  falta cargar "${font}"`);
+for (const font of loadedFonts) if (!brandFonts.includes(font)) errors.push(`apps/web/src/fonts.css  "${font}" no está en fonts, de packages/brand`);
+
 if (errors.length) {
   console.error(`La marca no se está respetando en ${errors.length} lugar(es):\n`);
   for (const e of errors) console.error("  " + e);
