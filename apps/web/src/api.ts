@@ -151,6 +151,8 @@ export type Me = {
     hideExplicit: boolean;
     /** Si recibe invitaciones a grupos. */
     groupInvites: boolean;
+    /** Mostrar en mi perfil los grupos de los que soy dueño. */
+    showGroups: boolean;
     /** Avisos que apagó (false). Lo que no está cuenta como prendido. */
     notifyPrefs: Partial<Record<NotifyKind, boolean>>;
     suspendedAt: string | null;
@@ -168,6 +170,9 @@ export type Me = {
  * fotos explícitas, y si pidió que la revisen ("requested") o moderación ya decidió ("reviewed").
  */
 export type ExplicitMark = { explicit: boolean; explicitReview: "requested" | "reviewed" | null };
+
+/** Un grupo en el perfil de su dueño. */
+export type OwnedGroup = { id: string; name: string; photo: string | null; memberCount: number };
 
 export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   age: number | null;
@@ -196,6 +201,8 @@ export type PublicProfile = Omit<Profile, "birthdate" | "age"> & {
   myToque: { kind: string; at: string } | null;
   /** Grupos en los que están las dos personas (sin General). */
   commonGroups?: { id: string; name: string; photo: string | null }[];
+  /** Los grupos de los que es dueño, si eligió mostrarlos (vacío si no). */
+  groups?: OwnedGroup[];
   paraYa?: ParaYa | null;
 };
 

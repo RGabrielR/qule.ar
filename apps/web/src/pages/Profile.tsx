@@ -26,6 +26,7 @@ import { usePageTransition } from "../features/navigation/pageTransition";
 import { useReturnScroll } from "../features/navigation/viewMemory";
 import { useSectionBack } from "../useSectionBack";
 import { ToquePicker } from "../features/profile/ToquePicker";
+import { OwnedGroups } from "../features/profile/OwnedGroups";
 import { Skeleton, SkeletonText, SkeletonWait } from "../components/Skeleton";
 import { dropFromGrid } from "./Nearby";
 
@@ -247,6 +248,7 @@ function ProfileView({ id }: { id: string }) {
             </ul>
           </section>
         )}
+        <OwnedGroups groups={p.groups ?? []} mine={p.isMe} />
 
         {!p.isMe && me && (
           <ShareAlbums

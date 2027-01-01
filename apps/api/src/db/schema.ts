@@ -95,6 +95,9 @@ export const profile = pgTable("profile", {
   hideExplicit: boolean("hide_explicit").notNull().default(true),
   // Recibir invitaciones a grupos. Si lo apaga, no aparece en la lista para invitar (ver inviteCandidates.ts)
   groupInvites: boolean("group_invites").notNull().default(true),
+  // Mostrar en el perfil los grupos de los que es dueño (ver ownedGroups.ts). Apagado: quien no es parte de un grupo no
+  // ve quién lo administra, así que mostrarlo lo decide cada persona.
+  showGroups: boolean("show_groups").notNull().default(false),
   // Qué avisos quiere recibir. Lo que no está guardado cuenta como "sí" (ver NOTIFY_KINDS en push.ts).
   notifyPrefs: jsonb("notify_prefs").$type<Partial<Record<string, boolean>>>().notNull().default({}),
   // Moderación: una cuenta suspendida no puede usar la app y no aparece en ningún lado
