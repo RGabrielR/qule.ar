@@ -138,6 +138,8 @@ test("fotos hechas con IA: se marcan al subirlas y la marca viaja a la web", asy
 
   // Fotos del chat de grupo (piloto): como en el chat privado, el servidor lee la marca del archivo
   await db.update(schema.user).set({ createdAt: new Date(Date.now() - 3 * 24 * 3_600_000) }).where(eq(schema.user.id, ana.id));
+  // Cambió directo en la base: la app no se entera sola (ver sessionCache.ts)
+  (await import("./sessionCache.js")).forgetSessions(ana.id);
   await db.insert(schema.group).values({ id: "piloto-ia", name: "Piloto" });
   await db.insert(schema.groupMember).values([{ groupId: "piloto-ia", userId: ana.id, role: "owner" }, { groupId: "piloto-ia", userId: beto.id }]);
   type GroupPhotoMessage = { id: string; status: string; photoAi: string | null };

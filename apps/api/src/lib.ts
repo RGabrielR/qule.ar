@@ -3,9 +3,10 @@ import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { aiOut, type AiOrigin } from "./aiOrigin.js";
-import { auth, type AuthUser } from "./auth.js";
+import type { AuthUser } from "./auth.js";
 import { db, schema } from "./db/index.js";
 
+import { sessionFor } from "./session.js";
 import { isOnline } from "./shared.js";
 import { needsEmailVerification } from "./verification.js";
 
@@ -16,7 +17,7 @@ export type AppEnv = { Variables: { user: AuthUser; profile: Profile | null } };
 
 /** Exige sesión. Deja `user` y `profile` (puede ser null si falta completar el perfil). */
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
-  const s = await auth.api.getSession({ headers: c.req.raw.headers });
+  const s = await sessionFor(c.req.raw.headers);
   if (!s) throw new HTTPException(401, { message: "Tenés que iniciar sesión" });
   if (needsEmailVerification(s.user)) {
     // Conservamos la sesión para confirmar el mail y el acceso al borrado de la propia cuenta.
