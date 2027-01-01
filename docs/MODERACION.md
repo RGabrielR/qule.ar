@@ -148,7 +148,7 @@ El código está en `packages/shared/src/aiProvenance.ts` (lo usan la web y el A
 Incluye contenido sexual de menores y *grooming*.
 
 1. **No descargues, no reenvíes y no hagas capturas del contenido.** Tenerlo o pasarlo es delito (art. 128 del Código Penal), aunque sea para denunciarlo.
-2. **Suspendé la cuenta** enseguida. Así deja de estar visible: sus fotos y mensajes desaparecen de la app, pero con un reporte urgente abierto todos sus archivos quedan guardados en el servidor como prueba (ver "Las pruebas").
+2. **Suspendé la cuenta** enseguida. Así deja de estar visible: sus fotos y mensajes desaparecen de la app, pero con un reporte por menores abierto todos sus archivos quedan guardados en el servidor como prueba (ver "Las pruebas").
 3. **No borres el mensaje ni la cuenta.** Hace falta como prueba.
 4. **Denuncialo** ante el Ministerio Público Fiscal (la Unidad Fiscal Especializada en Ciberdelincuencia, UFECI) o en la policía. Indicá el ID de la cuenta y la fecha, y avisá a quien administra el servidor para que preserve los datos.
 5. Seguí las indicaciones de la fiscalía.
@@ -205,7 +205,7 @@ Al reportar, la app guarda una copia de lo reportado: el texto del mensaje y sus
 
 - Si **descartás** el reporte, la copia se borra.
 - Si el reporte **termina en una medida** (borrar el mensaje o suspender), la copia se conserva como prueba.
-- **Al suspender de forma permanente o preventiva** se borra lo público de la persona: sus mensajes en grupos (también los que tenía en cola), sus reacciones en grupos, sus fotos, álbumes y videos, y las fotos que mandó por privado. Quienes tienen los grupos o las charlas abiertas lo ven desaparecer en vivo. Antes de borrar se guarda la prueba: si tiene un reporte urgente abierto o que terminó en una medida, **todos** sus archivos quedan guardados con ese reporte; los demás reportes sobre su perfil guardan sus fotos públicas. Los textos de sus mensajes privados no se borran: son privados y son la prueba de quien los recibió. Si después se reactiva la cuenta, lo borrado no vuelve.
+- **Al suspender de forma permanente o preventiva** se borra lo público de la persona: sus mensajes en grupos (también los que tenía en cola), sus reacciones en grupos, sus fotos, álbumes y videos, y las fotos que mandó por privado. Quienes tienen los grupos o las charlas abiertas lo ven desaparecer en vivo. Antes de borrar se guarda la prueba. Si tiene un reporte por menores abierto o que terminó en una medida, **todos** sus archivos quedan guardados con ese reporte. Si es por amenazas o contenido íntimo, lo reportado, su foto principal y lo que le mandó por privado a quien reportó. Los demás reportes sobre su perfil guardan sus fotos públicas. Los textos de sus mensajes privados no se borran: son privados y son la prueba de quien los recibió. Si después se reactiva la cuenta, lo borrado no vuelve.
 - **Con un reporte abierto por menor de edad no se puede poner un plazo**, porque la cuenta volvería sola. Se suspende sin plazo o, si el reporte no corresponde, se descarta antes.
 - **Si el reporte por menor de edad llega durante una suspensión con plazo**, la cuenta tampoco vuelve sola: al acercarse el vencimiento, la suspensión se extiende de a un día hasta que alguien revise el reporte. Queda en el Registro. Si se descarta, la suspensión vence sola, como mucho un día después.
 - **Las fotos de un reporte se ven pixeladas.** Con el permiso Reportes, la tarjeta muestra las fotos del reporte muy pixeladas, lo justo para saber de qué tipo de imagen se trata. Cada toque la muestra un poco más nítida, así nadie se encuentra de golpe con algo fuerte. La versión nítida recién llega al celu en el último toque, y verla queda en el Registro. No se guardan en el dispositivo.
@@ -288,9 +288,42 @@ Cualquier persona puede pedir que borremos su cuenta y sus datos (Ley 25.326), a
 
 1. **Verificar:** el pedido tiene que llegar desde el mail de la cuenta. Si no, se le pide que escriba desde ese.
 2. **Acusar recibo** el mismo día. El plazo es de 5 días hábiles desde que llegó.
-3. **Revisar la cuenta** en **Personas**. Si tiene reportes urgentes abiertos (menores, contenido íntimo, amenazas), primero se resuelven: puede hacer falta conservar datos.
-4. **Borrar** con "Borrar cuenta" en **Personas** (solo la administración general). Usa el mismo código que "Borrar mi cuenta": lo que sea prueba de un reporte queda guardado y el resto se borra. Queda en el registro, sin el mail.
-5. **Confirmar por mail** qué se borró y qué queda (copias de seguridad, que se borran solas, y la prueba de un reporte, si la hay).
+3. **Revisar la cuenta** en **Personas**. Si tiene reportes urgentes abiertos (menores, contenido íntimo, amenazas), primero se resuelven. Fijate también si hay que conservar datos por un posible delito (ver abajo).
+4. **Borrar** con "Borrar cuenta" en **Personas** (solo la administración general). Usa el mismo código que "Borrar mi cuenta": lo que sea prueba de un reporte queda guardado, con los datos que correspondan por un posible delito, y el resto se borra. Queda en el registro, sin el mail.
+5. **Confirmar por mail** qué se borró y qué queda (copias de seguridad, que se borran solas, y la prueba de un reporte, si la hay). Si quedaron datos por un posible delito y te preguntan, decí que se conservan por el art. 16 inc. 5 de la Ley 25.326, sin contar quién reportó ni qué dijo.
+
+## Conservar datos por un posible delito
+
+La regla general es borrar. La excepción (Ley 25.326, art. 16 inc. 5) es cuando borrar perjudicaría los derechos de otra persona. **Nunca se guarda por las dudas:** hace falta un indicio concreto, se guarda lo mínimo y vence.
+
+- **Sola, al borrarse la cuenta:** si tiene un reporte urgente (menores, contenido íntimo sin consentimiento, amenazas) abierto o que terminó en una medida. Si después se descarta el reporte, se borra.
+- **Sola, al suspender por un reporte urgente:** la suspensión cierra las sesiones, así que antes se guardan los datos de la cuenta y la IP y el dispositivo de cada sesión. Sin las charlas. Si la cuenta vuelve, esa copia se borra en unas horas.
+- **A mano, solo la administración general:** en **Personas**, "Conservar datos", con el motivo. Sirve cuando no hay un reporte: por ejemplo, alguien escribe que un encuentro terminó en un delito. Con el ID de la otra persona se guarda también la charla entre las dos cuentas. Hacelo apenas te enterás: si la cuenta ya se borró, no queda nada para conservar.
+- **Qué se guarda:** los datos para identificar a la persona (nombre, mail, fecha de nacimiento, redes, fechas, IP y dispositivo de las sesiones abiertas), la charla con la persona afectada, lo reportado, la foto principal y lo que le mandó por privado a quien reportó. **Nunca** la ubicación, el estado serológico, los álbumes privados ni lo que mandó a otras personas.
+- **Por menores, distinto:** al borrarse la cuenta no se suma ninguna foto, porque puede ser la de la víctima. Solo queda lo que ya era prueba. Si hay indicios de explotación, **suspendé y denunciá enseguida** (ver "Abuso o explotación de menores"): ahí sí se guardan sus archivos hasta que la fiscalía diga qué hacer.
+- **Cuánto:** se cuenta desde el hecho, así que borrar la cuenta no vuelve a empezar el plazo. Al vencer se borra solo.
+
+| Caso | Plazo |
+| --- | --- |
+| Reporte que nadie revisó | 90 días desde el reporte. Moderación recibe un aviso 14 días antes |
+| Reporte confirmado, o decisión de la administración general | Un año |
+| Denuncia, reclamo o pedido de una autoridad | Hasta 3 años, extendiendo de a uno en **Datos conservados**, con el motivo |
+| Causa o pedido en curso después de los 3 años | De a un año, con el número de la causa o del pedido |
+
+
+- **Nadie lo lee en el panel.** Si lo pide la justicia, quien administra el servidor lo saca con el ID del caso, y queda en el Registro:
+
+```bash
+docker exec mortero-app node --import tsx src/legal-hold-export.ts <id del caso> /tmp/caso
+```
+
+Trae los archivos, `datos.json` y `SHA256SUMS`, con la huella de cada uno: sirve para probar que nadie los cambió. La huella de `SHA256SUMS` queda en el Registro; anotala también en el acta de entrega. Se comprueba con `sha256sum -c SHA256SUMS`.
+
+La carpeta queda **sin cifrar** dentro del contenedor: entregala por el medio que indique la autoridad y borrala. Antes de entregar algo, revisá que el pedido sea una orden judicial y consultá con quien lleve lo legal.
+
+**Límites:** si quien reportó borra su cuenta antes, la charla ya no está (queda la copia del mensaje reportado). Tampoco se recupera lo que se desenvió antes de conservar.
+
+El código está en `apps/api/src/legalHold.ts`.
 
 ## Pendiente
 
