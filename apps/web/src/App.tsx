@@ -21,7 +21,7 @@ import { authPath, destinationFromPath, destinationFromSearch } from "./features
 import { devAuthPath, devPathFromSearch, isDevPath } from "./features/suggestions/devLink";
 import { Inbox } from "./pages/Inbox";
 import { MyProfileOverview } from "./pages/MyProfileOverview";
-import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, UserIcon } from "./components/Icons";
+import { ChatIcon, GridIcon, GroupIcon, ShieldIcon, StoriesIcon, UserIcon } from "./components/Icons";
 import { Wordmark } from "./components/Wordmark";
 import { SplitView, ThreadWithAside } from "./features/desktop/SplitView";
 import { useDesktop } from "./features/desktop/useDesktop";
@@ -51,6 +51,8 @@ const Onboarding = lazyPage(() => import("./pages/Onboarding").then((m) => m.Onb
 const WelcomeSteps = lazyPage(() => import("./features/welcome/WelcomeSteps").then((m) => m.WelcomeSteps));
 const ForgotPassword = lazyPage(() => import("./pages/Password").then((m) => m.ForgotPassword));
 const ResetPassword = lazyPage(() => import("./pages/Password").then((m) => m.ResetPassword));
+const Stories = lazyPage(() => import("./pages/Stories").then((m) => m.Stories));
+const StoryCamera = lazyPage(() => import("./pages/StoryCamera").then((m) => m.StoryCamera));
 const GroupInfo = lazyPage(() => import("./pages/GroupInfo").then((m) => m.GroupInfo));
 const GroupEdit = lazyPage(() => import("./pages/GroupEdit").then((m) => m.GroupEdit));
 const GroupInvitations = lazyPage(() => import("./pages/GroupInvitations").then((m) => m.GroupInvitations));
@@ -66,7 +68,7 @@ const MyReports = lazyPage(() => import("./pages/MyReports").then((m) => m.MyRep
 const MyReport = lazyPage(() => import("./pages/MyReports").then((m) => m.MyReport));
 
 /** Las de todos los días se bajan un rato después de entrar, así al tocarlas abren al instante. */
-const EVERYDAY = [GroupInfo, EditProfile, Settings, GroupRequests, GroupInvitations, GroupEdit];
+const EVERYDAY = [Stories, StoryCamera, GroupInfo, EditProfile, Settings, GroupRequests, GroupInvitations, GroupEdit];
 const PRELOAD_AFTER_MS = 4000;
 /** Lo primero que se suele tocar: baja apenas se dibujó la pantalla de entrada. */
 const FIRST_TAPS = [ProfilePage, Conversation, GroupChat, ParaYa];
@@ -159,6 +161,8 @@ export function App() {
               <Route path="solicitudes" element={<GroupRequests />} />
             </Route>
           </Route>
+          <Route path="/historias" element={<Stories />} />
+          <Route path="/historias/nueva" element={<StoryCamera />} />
           <Route path="/mensajes" element={<SplitView list={<Inbox />} empty={MESSAGES_EMPTY} />}>
             <Route path=":id" element={<ConversationRoute />} />
           </Route>
@@ -331,6 +335,10 @@ function ShellContent() {
   const inThread = !desktop && (/^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname));
   // En compu también hay un chat a la vista: el cartel para activar los avisos quedaba encima del botón de las fotos
   const besideThread = desktop && /^\/(?:mensajes|grupos)\/.+/.test(loc.pathname);
+  const inCamera = loc.pathname === "/historias/nueva";
+  // En Historias el celu usa su propia barra de arriba (cámara + y personas); la de pestañas de abajo no se muestra.
+  const inStoriesRoute = /^\/historias\/?$/.test(loc.pathname);
+  const inStoriesFeed = !desktop && inStoriesRoute;
   const chatShell = useChatViewport(inThread);
   // Tocar Gente estando en Gente sube al principio, como en las apps nativas
   function onNearbyTab(event: MouseEvent) {
@@ -352,15 +360,15 @@ function ShellContent() {
       <main className="shell__main" ref={main} {...swipeHandlers}>
         <UnseenToquesContext.Provider value={toques}><Outlet /></UnseenToquesContext.Provider>
       </main>
-      {!inThread && <TermsBanner />}
+      {!inThread && !inCamera && !inStoriesRoute && <TermsBanner />}
       {/* En un perfil taparía "Mandar mensaje" */}
-      {!inThread && !besideThread && !inMyProfile && !inProfile && <NotifyBanner />}
+      {!inThread && !besideThread && !inMyProfile && !inProfile && !inCamera && !inStoriesRoute && <NotifyBanner />}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}
         </div>
       )}
-      {!inThread && (
+      {!inThread && !inStoriesFeed && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
           <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item" onClick={onNearbyTab}>
@@ -372,14 +380,17 @@ function ShellContent() {
               ? <b className="badge" key={groupsLabel} aria-label={groupsUnread === 1 ? "1 grupo con mensajes nuevos" : `${groupsLabel} grupos con mensajes nuevos`}>{groupsLabel}</b>
               : pending > 0 && <b className="badge badge--dot" aria-label="Solicitudes pendientes" />}
           </NavLink>
-          <NavLink to={TAB_PATHS[2]} className={({ isActive }) => `tabbar__item${isActive || loc.pathname === "/toques" ? " active" : ""}`}>
+          <NavLink to={TAB_PATHS[2]} className="tabbar__item">
+            <StoriesIcon /> <span>Historias</span>
+          </NavLink>
+          <NavLink to={TAB_PATHS[3]} className={({ isActive }) => `tabbar__item${isActive || loc.pathname === "/toques" ? " active" : ""}`}>
             <ChatIcon /> <span>Mensajes</span>
             {/* El número es solo de mensajes; los toques nuevos, con un punto (el número está en la solapa Toques) */}
             {unread > 0
               ? <b className="badge" key={unreadLabel}>{unreadLabel}</b>
               : toques > 0 && <b className="badge badge--dot" aria-label={toques === 1 ? "1 toque nuevo" : `${toques > 99 ? "99+" : toques} toques nuevos`} />}
           </NavLink>
-          <NavLink to={TAB_PATHS[3]} className="tabbar__item">
+          <NavLink to={TAB_PATHS[4]} className="tabbar__item">
             <UserIcon /> <span>Yo</span>
           </NavLink>
           {/* En el celular, Moderación se abre desde Yo; en compu está a mano en la barra */}

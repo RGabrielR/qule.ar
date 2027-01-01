@@ -14,11 +14,11 @@ import { db } from "./db/index.js";
 import { env } from "./env.js";
 import { checkDataKey } from "./crypt.js";
 import { encryptBlob, isEncryptedBlob } from "./fileCrypt.js";
+import { contentType, MEDIA_KEY } from "./fileType.js";
 import { deleteThumb, getRawBlob, putRawBlob } from "./storage.js";
 
 checkDataKey();
 
-const KEY = /^[0-9a-f-]{36}\.(webp|mp4)$/;
 const rows = async (q: ReturnType<typeof sql>) =>
   ((await db.execute(q)) as unknown as { rows: { k: string | null }[] }).rows.map((r) => r.k).filter((k): k is string => Boolean(k));
 
@@ -35,7 +35,7 @@ const otherKeys = [
 // En el disco puede haber archivos que no figuran en la base (por ejemplo, de antes de pasar al bucket)
 const onDisk = await readdir(path.join(env.DATA_DIR, "uploads")).catch(() => [] as string[]);
 
-const keys = [...new Set([...privateKeys, ...otherKeys, ...onDisk])].filter((k) => KEY.test(k));
+const keys = [...new Set([...privateKeys, ...otherKeys, ...onDisk])].filter((k) => MEDIA_KEY.test(k));
 let done = 0;
 let skipped = 0;
 let missing = 0;
@@ -44,7 +44,7 @@ for (const key of keys) {
   if (!raw) missing++;
   else if (isEncryptedBlob(raw)) skipped++;
   else {
-    await putRawBlob(key, encryptBlob(raw), key.endsWith(".mp4") ? "video/mp4" : "image/webp");
+    await putRawBlob(key, encryptBlob(raw), contentType(key));
     await deleteThumb(key);
     done++;
     if (done % 100 === 0) console.log(`${done} cifrados…`);

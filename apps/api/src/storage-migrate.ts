@@ -8,6 +8,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "./env.js";
+import { contentType, MEDIA_KEY } from "./fileType.js";
 import { createS3 } from "./s3.js";
 
 if (env.STORAGE !== "s3" || !env.S3_ENDPOINT || !env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
@@ -20,7 +21,7 @@ const s3 = createS3({
   accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY,
 });
 const dir = path.join(env.DATA_DIR, "uploads");
-const files = (await readdir(dir, { withFileTypes: true })).filter((f) => f.isFile() && /\.(webp|mp4)$/.test(f.name));
+const files = (await readdir(dir, { withFileTypes: true })).filter((f) => f.isFile() && MEDIA_KEY.test(f.name));
 
 let uploaded = 0;
 let skipped = 0;
@@ -29,7 +30,7 @@ for (const f of files) {
     skipped++;
     continue;
   }
-  await s3.put(f.name, await readFile(path.join(dir, f.name)), f.name.endsWith(".mp4") ? "video/mp4" : "image/webp");
+  await s3.put(f.name, await readFile(path.join(dir, f.name)), contentType(f.name));
   uploaded++;
   if (uploaded % 50 === 0) console.log(`${uploaded} subidos…`);
 }

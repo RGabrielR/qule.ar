@@ -23,6 +23,7 @@ import { EXPIRING_GRACE_MS, EXPIRING_SECONDS } from "../expiring.js";
 import { holdMinorSuspensions } from "../expireSuspensions.js";
 import { autoHiddenGroups, deleteImageUnlessEvidence, isUrgent, notifyModeratorsUrgent, REPORT_REASONS } from "../moderation.js";
 import { isResting } from "../openEntry.js";
+import { canViewStory, storyQuotes } from "../stories.js";
 import { reportGroupAttachment } from "../groupAttachments.js";
 import { limit } from "../ratelimit.js";
 import { blockedPage, blocksQuerySchema } from "../blocks.js";
@@ -221,6 +222,7 @@ async function serializeDms(
     : [];
   const quotedById = new Map(quoted.map((m) => [m.id, m]));
   const authors = quoted.length ? await authorsFor(quoted.map((m) => m.senderId)) : null;
+  const stories = await storyQuotes(rows.map((m) => m.storyId).filter((x): x is string => Boolean(x)));
   return rows.map((m) => {
     let replyTo: DmReply | null = null;
     if (m.replyToId) {
@@ -229,7 +231,7 @@ async function serializeDms(
         ? { id: q.id, authorName: authors?.get(q.senderId)?.name ?? "Cuenta borrada", body: replyPreview(q) }
         : { id: m.replyToId, authorName: null, body: null };
     }
-    return serializeDm(m, reactions.get(m.id), undefined, replyTo);
+    return serializeDm(m, reactions.get(m.id), undefined, replyTo, m.storyId ? stories.get(m.storyId) : null);
   });
 }
 
@@ -243,6 +245,16 @@ async function replyToIdFor(replyToId: string | undefined, conversationId: strin
     .limit(1);
   if (!orig) throw new HTTPException(400, { message: "Ese mensaje ya no está" });
   return orig.id;
+}
+
+/** Valida que la historia que se responde sea de la otra persona de la charla y que quien escribe pueda verla. */
+async function storyIdFor(storyId: string | undefined, meId: string, otherId: string) {
+  if (!storyId) return null;
+  const [s] = await db.select().from(schema.story).where(eq(schema.story.id, storyId));
+  if (!s || s.authorId !== otherId || !(await canViewStory(meId, s))) {
+    throw new HTTPException(400, { message: "Esa historia ya no está" });
+  }
+  return s.id;
 }
 
 function settingsFor(userId: string, conversationId: string | SQLWrapper) {
@@ -530,6 +542,7 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
   let photoAi: AiOrigin | null = null;
   let expiring = false;
   let replyToId: string | null = null;
+  let storyId: string | null = null;
   if (multipart) {
     await limit(me.id, "dmPhoto");
     const form = await c.req.parseBody();
@@ -551,10 +564,12 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
     const r = z.object({
       body: z.string().trim().min(1).max(2000),
       replyToId: z.string().trim().min(1).max(64).optional(),
+      storyId: z.string().trim().min(1).max(64).optional(),
     }).safeParse(await c.req.json());
     if (!r.success) throw new HTTPException(400, { message: "Mensaje vacío o demasiado largo" });
     body = r.data.body;
     replyToId = await replyToIdFor(r.data.replyToId, conv.id);
+    storyId = await storyIdFor(r.data.storyId, me.id, otherId);
   }
 
   // El índice único decide qué pedido guarda el mensaje si llegan dos reintentos juntos.
@@ -566,7 +581,7 @@ socialRoutes.post("/conversations/:id/messages", async (c) => {
       conversationId: conv.id,
       senderId: me.id,
       kind: photoKey ? "photo" : "text",
-      body, photoKey, photoAi, expiring, replyToId, createdAt: now,
+      body, photoKey, photoAi, expiring, replyToId, storyId, createdAt: now,
     }).onConflictDoNothing({ target: [directMessage.senderId, directMessage.idempotencyKey] }).returning();
     if (!inserted) {
       const saved = await previous(tx);
@@ -766,13 +781,16 @@ socialRoutes.post("/reports", async (c) => {
       reason: z.enum(REPORT_REASONS),
       details: z.string().trim().max(REPORT_DETAILS_MAX),
       messageId: z.string().optional(),
-      messageKind: z.enum(["group", "dm"]).optional(),
+      messageKind: z.enum(["group", "dm", "story"]).optional(),
     })
     .safeParse(body);
   const tooShort = (reason: string) => new HTTPException(400, { message: `Contanos qué pasó, con al menos ${reportDetailsMin(reason)} caracteres` });
   if (!r.success) {
     const badReason = r.error.issues.some((issue) => issue.path[0] === "reason");
     throw badReason ? new HTTPException(400, { message: "Elegí un motivo" }) : tooShort(String(body?.reason));
+  }
+  if (r.data.messageKind && !r.data.messageId) {
+    throw new HTTPException(400, { message: "Falta el mensaje o la historia que querés reportar" });
   }
   if (r.data.details.length < reportDetailsMin(r.data.reason)) throw tooShort(r.data.reason);
   const { userId: maybeUser, groupId, ...rest } = r.data;
@@ -806,6 +824,7 @@ socialRoutes.post("/reports", async (c) => {
   if (rest.messageId) {
     // El mensaje adjunto tiene que ser de la persona reportada y de una charla o grupo donde está quien reporta
     let ok = false;
+    let unavailable = "Ese mensaje no corresponde a este reporte";
     if (rest.messageKind === "dm") {
       const [m] = await db.select().from(directMessage).where(eq(directMessage.id, rest.messageId));
       const [conv] = m ? await db.select().from(conversation).where(eq(conversation.id, m.conversationId)) : [];
@@ -844,8 +863,14 @@ socialRoutes.post("/reports", async (c) => {
       }
       // Si es una encuesta, la copia lleva la pregunta y las opciones
       if (ok) messageBody = await pollReportText(m.id, m.body);
+    } else if (rest.messageKind === "story") {
+      const [s] = await db.select().from(schema.story).where(eq(schema.story.id, rest.messageId));
+      // Solo historias ajenas, vigentes y visibles para quien reporta. El archivo queda como prueba.
+      ok = Boolean(s && s.authorId === userId && me.id !== userId && await canViewStory(me.id, s));
+      if (ok && s) evidenceKeys = [s.key];
+      else unavailable = "Esa historia no está disponible para reportar";
     }
-    if (!ok) throw new HTTPException(400, { message: "Ese mensaje no corresponde a este reporte" });
+    if (!ok) throw new HTTPException(400, { message: unavailable });
   } else if (isUrgent(rest.reason)) {
     // Perfil reportado por algo urgente (por ejemplo, una foto de una persona menor): sus fotos públicas quedan como prueba
     const pics = await db.select({ key: photo.key }).from(photo).where(and(eq(photo.userId, userId), eq(photo.isPrivate, false)));

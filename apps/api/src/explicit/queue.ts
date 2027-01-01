@@ -1,15 +1,16 @@
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { readImage } from "../storage.js";
 import type { Detector } from "./nudenet.js";
 
-const { group, groupMessage, photo } = schema;
+const { group, groupMessage, photo, story } = schema;
 
 /**
- * Cola de revisión de fotos explícitas. Revisa las fotos que el modelo todavía no vio: las del perfil (las públicas),
- * las de los grupos y las que se mandan en los grupos. Van de la más nueva a la más vieja: las que se suben ahora pasan
- * primero y las que ya estaban se revisan de a poco, con lo que sobra. Las fotos de los álbumes privados y de los
- * mensajes privados no se revisan.
+ * Cola de revisión de fotos explícitas. Revisa las fotos que el modelo todavía no vio: las historias vigentes, las del
+ * perfil (las públicas), las de los grupos y las que se mandan en los grupos. Primero las historias, por orden de llegada:
+ * no las ve nadie más hasta que pasan por acá (ver stories.ts). Después, de la más nueva a la más vieja: las que se suben
+ * ahora pasan primero y las que ya estaban se revisan de a poco, con lo que sobra. Las fotos de los álbumes privados y de
+ * los mensajes privados no se revisan.
  *
  * Límite de trabajo: como mucho `perMinute` fotos por minuto, de a una, con un hilo. La primera pasada sobre las
  * fotos que ya existen tarda, pero no carga el servidor (lo pidió la discusión #255).
@@ -19,6 +20,13 @@ export const pendingPhotos = and(
   isNull(photo.explicitReviewedAt),
   eq(photo.isPrivate, false),
   eq(photo.kind, "photo"),
+);
+
+/** Historias vigentes que el modelo todavía no revisó. Las vencidas las borra el barrido de historias. */
+export const pendingStories = and(
+  isNull(story.explicitCheckedAt),
+  isNull(story.explicitReviewedAt),
+  sql`${story.expiresAt} > now()`,
 );
 
 /** Puntaje mínimo para marcar una foto. Más alto: menos fotos marcadas de más, pero se escapan más. */
@@ -31,10 +39,18 @@ type Found = { score: number | null; labels: Record<string, number> | null; expl
 type Pending = { key: string; save: (found: Found) => Promise<unknown> };
 
 /**
- * La próxima foto por revisar. Las de los grupos van antes: son pocas, y quedan a la vista de todo el mundo en las
+ * La próxima foto por revisar. Primero las historias. Las de los grupos van antes que las demás: son pocas, y quedan a la vista de todo el mundo en las
  * listas. Entre las de perfil y las mandadas en grupos, la más nueva.
  */
 async function nextPending(): Promise<Pending | null> {
+  const [s] = await db.select({ id: story.id, key: story.key }).from(story)
+    .where(pendingStories).orderBy(asc(story.createdAt)).limit(1);
+  if (s) {
+    // Una historia que no se pudo revisar sale tapada para quien eligió taparlas: ante la duda, no se muestra de golpe
+    return { key: s.key, save: ({ score, explicit }) => db.update(story)
+      .set({ explicitCheckedAt: new Date(), explicitScore: score, explicit: score == null || explicit })
+      .where(and(eq(story.id, s.id), isNull(story.explicitCheckedAt), isNull(story.explicitReviewedAt))) };
+  }
   const [[g], [m], [p]] = await Promise.all([
     db.select({ id: group.id, key: group.photoKey }).from(group).where(pendingGroups).orderBy(desc(group.createdAt)).limit(1),
     db.select({ id: groupMessage.id, key: groupMessage.photoKey, at: groupMessage.createdAt }).from(groupMessage)
@@ -57,7 +73,7 @@ async function nextPending(): Promise<Pending | null> {
     .where(and(eq(photo.id, p.id), isNull(photo.explicitCheckedAt), isNull(photo.explicitReviewedAt))) } : null;
 }
 
-/** Revisa la próxima foto pendiente. false si no había ninguna. */
+/** Revisa la próxima foto o historia pendiente. false si no había ninguna. */
 export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE): Promise<boolean> {
   const next = await nextPending();
   if (!next) return false;
@@ -79,13 +95,14 @@ export async function checkNext(detect: Detector, minScore = DEFAULT_MIN_SCORE):
   return true;
 }
 
-/** Cuántas fotos faltan revisar (para el log). */
+/** Cuántas fotos e historias faltan revisar (para el log). */
 export async function pendingCount(): Promise<number> {
   const n = sql<number>`count(*)::int`;
   const rows = await Promise.all([
     db.select({ n }).from(photo).where(pendingPhotos),
     db.select({ n }).from(groupMessage).where(pendingMessages),
     db.select({ n }).from(group).where(pendingGroups),
+    db.select({ n }).from(story).where(pendingStories),
   ]);
   return rows.reduce((total, [row]) => total + (row?.n ?? 0), 0);
 }

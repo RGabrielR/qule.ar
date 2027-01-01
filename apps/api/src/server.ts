@@ -31,6 +31,7 @@ import { metricsRoutes } from "./routes/metrics.js";
 import { saveDailyMetrics } from "./metrics.js";
 import { countTrips, FLUSH_MS, flushTrips, sweepTrips } from "./trips.js";
 import { flushTimings, sweepTimings } from "./timings.js";
+import { storyRoutes } from "./routes/stories.js";
 import { suggestionRoutes } from "./routes/suggestions.js";
 import { devRoutes } from "./routes/devs.js";
 import { paraYaRoutes } from "./routes/paraYa.js";
@@ -40,6 +41,7 @@ import { canonicalRedirect, sameOriginWrites, securityHeaders } from "./security
 import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
+import { sweepExpiredStories } from "./stories.js";
 import { sweepPendingDeletions } from "./deletions.js";
 import { isEvidence, purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { enableGroupPhotos } from "./groupPhotoRollout.js";
@@ -72,6 +74,9 @@ if (leader) {
   // Fotos temporales ya vistas: se borran al arrancar (por si el API se reinició justo después de abrir una) y cada minuto
   await sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e));
   setInterval(() => sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e)), 60_000).unref();
+  // Historias: a las 24 h dejan de servirse y se borran el archivo y la fila
+  await sweepExpiredStories().catch((e) => console.error("sweepExpiredStories", e));
+  setInterval(() => sweepExpiredStories().catch((e) => console.error("sweepExpiredStories", e)), 60_000).unref();
 
   // Archivos que no se pudieron borrar: se reintenta en segundo plano, así un almacenamiento caído no frena el arranque
   const sweepDeletions = () => sweepPendingDeletions(50, undefined, new Date(), isEvidence)
@@ -202,6 +207,7 @@ app.route("/api", toqueRoutes);
 app.route("/api", appealRoutes);
 app.route("/api", linkRoutes);
 app.route("/api", wrappedRoutes);
+app.route("/api", storyRoutes);
 app.route("/api", suggestionRoutes);
 app.route("/api", devRoutes);
 app.route("/api", paraYaRoutes);

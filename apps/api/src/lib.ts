@@ -187,6 +187,7 @@ export function serializeDm(
   reactions: ReactionSummary[] = [],
   expiresAt?: string | null,
   replyTo: { id: string; authorName: string | null; body: string | null } | null = null,
+  story: { id: string; thumb: string | null; explicit?: true } | null = null,
 ) {
   return {
     id: m.id,
@@ -206,6 +207,7 @@ export function serializeDm(
     createdAt: m.createdAt.toISOString(),
     ...(expiresAt !== undefined ? { expiresAt } : null),
     replyTo,
+    ...(story && { story }),
     reactions,
   };
 }

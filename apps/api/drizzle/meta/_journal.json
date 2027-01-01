@@ -421,6 +421,13 @@
       "when": 1798828261046,
       "tag": "0059_cola_de_borrados",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798828665832,
+      "tag": "0060_historias",
+      "breakpoints": true
     }
   ]
 }

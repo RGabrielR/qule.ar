@@ -21,7 +21,8 @@ test("una hoja no se cierra al seleccionar texto y soltar afuera; tocar el fondo
 
   // Arrastrar desde adentro del texto hasta el fondo, como al seleccionar para reemplazarlo
   const box = (await details.boundingBox())!;
-  const sheet = (await dialog.boundingBox())!;
+  // La hoja y no el diálogo, que ocupa toda la pantalla (ver ModalSheet)
+  const sheet = (await dialog.locator(".sheet").boundingBox())!;
   await page.mouse.move(box.x + box.width - 10, box.y + 12);
   await page.mouse.down();
   await page.mouse.move(box.x + 10, box.y + 12, { steps: 5 });

@@ -4,8 +4,8 @@ import { deleteStoredFileStrict } from "./storage.js";
 
 /**
  * Cola durable de borrados. Si el almacenamiento no responde en el momento (por ejemplo, un hipo de S3 o del
- * disco), el archivo queda anotado en `file_deletion` y se reintenta con espera creciente. Así una foto
- * borrada, una cuenta borrada o una prueba descartada no dejan el archivo para siempre por un error pasajero.
+ * disco), el archivo queda anotado en `file_deletion` y se reintenta con espera creciente. Así una historia
+ * vencida, una cuenta borrada o una prueba descartada no dejan el archivo para siempre por un error pasajero.
  *
  * La corre el líder (server.ts) al arrancar y cada minuto. Es idempotente: borrar dos veces un archivo que ya
  * no está no es un error.

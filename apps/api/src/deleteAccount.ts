@@ -5,7 +5,7 @@ import { paraYaKeys } from "./paraYa.js";
 import { forgetSessions } from "./sessionCache.js";
 import { sweepSignupBlocks } from "./signupBlock.js";
 
-const { directMessage, photo, profile, user } = schema;
+const { directMessage, photo, profile, story, user } = schema;
 
 /**
  * Borra la cuenta y todo lo asociado. No se puede deshacer.
@@ -17,6 +17,7 @@ export async function deleteAccount(userId: string) {
   await sweepSignupBlocks(userId).catch((e) => console.error("sweepSignupBlocks", e));
   const photos = await db.select().from(photo).where(eq(photo.userId, userId));
   const dmPhotos = await db.select().from(directMessage).where(eq(directMessage.senderId, userId));
+  const stories = await db.select({ key: story.key }).from(story).where(eq(story.authorId, userId));
   const readyPhotos = await paraYaKeys(userId);
   const groupAttachments = await db.transaction(async (tx) => {
     await tx.select({ id: profile.userId }).from(profile).where(eq(profile.userId, userId)).for("update");
@@ -36,4 +37,5 @@ export async function deleteAccount(userId: string) {
     if (p.posterKey) await deleteImageUnlessEvidence(p.posterKey);
   }
   for (const m of dmPhotos) if (m.photoKey) await deleteImageUnlessEvidence(m.photoKey);
+  for (const s of stories) await deleteImageUnlessEvidence(s.key);
 }

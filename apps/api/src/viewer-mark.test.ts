@@ -52,3 +52,21 @@ test("la marca cubre toda la foto: no queda ningún pedazo grande sin nombre par
     }
   }
 });
+
+test("en JPEG sale con la misma marca, y lo transparente queda oscuro como el visor", async () => {
+  const label = "Ana · seed-ana · 27/11";
+  const original = await photo(900, 1200);
+  const [webp, jpeg] = await Promise.all([burnViewerMark(original, label), burnViewerMark(original, label, "jpeg")]);
+  const meta = await sharp(jpeg).metadata();
+  assert.deepEqual([meta.format, meta.width, meta.height], ["jpeg", 900, 1200]);
+  const [a, b] = await Promise.all([webp, jpeg].map((img) => sharp(img).greyscale().raw().toBuffer()));
+  let far = 0;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 24) far++;
+  assert.ok(far < a.length * 0.01, `la marca cambió en ${far} píxeles`);
+
+  // Blanco pero transparente: sin fondo, el JPEG mostraría ese blanco escondido
+  const clear = await sharp({ create: { width: 600, height: 600, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } } }).webp({ lossless: true, exact: true }).toBuffer();
+  const { channels } = await sharp(await burnViewerMark(clear, label, "jpeg")).stats();
+  assert.equal(channels.length, 3);
+  for (const { mean } of channels) assert.ok(mean < 60, `quedó clara (${mean})`);
+});
