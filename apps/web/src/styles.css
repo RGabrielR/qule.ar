@@ -179,6 +179,16 @@ p { margin: 0; }
 .falling-stars i:nth-child(12) { left: 69%; width: 14px; height: 14px; opacity: 0.7; animation-duration: calc(var(--dur-star-fall) * 0.9); animation-delay: calc(var(--dur-star-fall) * -0.72); }
 .falling-stars i:nth-child(13) { left: 26%; width: 7px; height: 7px; opacity: 0.45; animation-duration: calc(var(--dur-star-fall) * 1.45); animation-delay: calc(var(--dur-star-fall) * -0.60); }
 .falling-stars i:nth-child(14) { left: 45%; width: 9px; height: 9px; opacity: 0.55; animation-duration: calc(var(--dur-star-fall) * 1.25); animation-delay: calc(var(--dur-star-fall) * -0.04); }
+/* El tema de un chat (features/chatTheme): sus colores son los de la clase chat-color-*, en packages/brand. Lo que cae va
+   atrás de los mensajes sin aislar las capas: los carteles que se abren desde un mensaje siguen quedando por encima */
+.chat--themed { background: var(--bg); }
+.chat--themed > .page__body { position: relative; }
+.chat--themed > .page__body > .falling-stars { z-index: auto; }
+.chat--themed > .page__body > .falling-stars ~ * { position: relative; }
+/* Las reacciones que caen: más grandes que una estrellita, tenues, y se hamacan en vez de dar vueltas */
+.falling-stars .falling-icon { top: -40px; background: none; clip-path: none; animation-name: icon-fall; }
+.falling-icon img { display: block; width: 240%; height: 240%; opacity: 0.7; }
+@keyframes icon-fall { 0% { transform: rotate(-18deg); } 50% { transform: translate(18px, calc(50cqh + 30px)) rotate(18deg); } 100% { transform: translate(0, calc(100cqh + 60px)) rotate(-18deg); } }
 /* En el aviso hay un párrafo para leer: menos, más chicas y más tenues */
 .notice .falling-stars i { scale: 0.7; }
 .notice .falling-stars { opacity: 0.55; }
@@ -1447,7 +1457,7 @@ body:has(.sheet-backdrop) .notify-banner:not(.notify-banner--inline) { visibilit
 .reaction-icon { display: block; }
 .reaction-picker { display: grid; grid-template-columns: repeat(5, 44px); gap: 2px; padding: 4px; }
 .reaction-picker__btn { width: 44px; height: 44px; border: 0; border-radius: var(--radius-pill); background: none; display: grid; place-items: center; transition: transform 0.12s ease; }
-.reaction-picker__btn:hover { background: var(--surface-3); transform: scale(1.12); }
+.reaction-picker__btn:hover:not(:disabled) { background: var(--surface-3); transform: scale(1.12); }
 .reaction-picker__btn--on { background: var(--accent-soft); outline: 1px solid var(--accent-line); }
 .menu .reaction-picker { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 6px; }
 /* Las de Año Nuevo, en su propia fila */
@@ -1803,6 +1813,19 @@ html:has(.legal) { overscroll-behavior: none; }
 .poll__count { position: relative; flex: none; font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
 .poll__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: var(--text-xs); color: var(--muted); }
 .poll__footer .linkbtn { font-size: var(--text-xs); min-height: 32px; }
+/* Cambiar el tema de un chat (features/chatTheme/ChatThemeSheet.tsx) */
+.chat-theme { max-height: 88vh; overflow-y: auto; }
+.chat-theme > * { flex: none; }
+.chat-theme__preview { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 6px; padding: 20px 14px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-xl); }
+.chat-theme__preview .falling-stars i:nth-child(n + 11) { display: none; }
+.chat-theme__colors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.chat-theme__color { display: grid; justify-items: center; gap: 6px; padding: 6px 0; border: 0; background: none; color: var(--muted); font-size: var(--text-xs); }
+.chat-theme__color[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.chat-theme__swatch { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--bg); }
+.chat-theme__swatch::before { content: ""; width: 16px; height: 16px; border-radius: var(--radius-pill); background: var(--accent); }
+.chat-theme__color[aria-pressed="true"] .chat-theme__swatch { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-theme__falling { display: grid; grid-template-columns: repeat(6, 1fr); justify-items: center; gap: 4px; }
+.chat-theme__star { display: grid; color: var(--star); }
 .poll-form { max-height: 88vh; overflow-y: auto; }
 .poll-form__options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .poll-form__options li { display: flex; align-items: center; gap: 4px; }

@@ -1,6 +1,7 @@
 import {
   pgTable, varchar, text, timestamp, boolean, integer, date, jsonb, uniqueIndex, index, primaryKey, doublePrecision, real,
 } from "drizzle-orm/pg-core";
+import type { ChatTheme } from "@mortero/shared/chatTheme";
 import type { GroupMention } from "@mortero/shared/groupMentions";
 import { ZODIAC_SIGNS } from "@mortero/shared/zodiac";
 import { sql } from "drizzle-orm";
@@ -312,6 +313,8 @@ export const group = pgTable("group", {
   // Si la foto del grupo está hecha con IA (como photo.ai)
   photoAi: text("photo_ai"),
   spamRules: jsonb("spam_rules").$type<SpamRules>().notNull().default(DEFAULT_SPAM_RULES),
+  // Color y lo que cae de fondo en el chat, igual para todos (ver @mortero/shared/chatTheme). null = el de siempre
+  chatTheme: jsonb("chat_theme").$type<ChatTheme>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   // Cuándo se publicó el último mensaje: ordena "Mis grupos" como los chats y dice si hay algo sin leer, sin
   // recorrer group_message. Se actualiza al publicar. El general no la usa (siempre tiene mensajes) y queda null.

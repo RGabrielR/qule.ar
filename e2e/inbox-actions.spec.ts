@@ -123,7 +123,7 @@ test("en el celu, mantener apretado un chat lo selecciona y la barra de arriba t
 
     const headerMenu = inbox.getByRole("button", { name: "Opciones del chat" });
     await headerMenu.tap();
-    await expect(menu.getByRole("menuitem")).toHaveText(["Activar avisos", "Vaciar chat", "Bloquear", "Reportar"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Activar avisos", "Cambiar tema", "Vaciar chat", "Bloquear", "Reportar"]);
     await menu.getByRole("menuitem", { name: "Vaciar chat" }).tap();
     await remove.getByRole("button", { name: "Cancelar" }).tap();
     await expect(headerMenu).toBeFocused();

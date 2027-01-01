@@ -1,3 +1,4 @@
+import { FALLING_STARS, MAX_FALLING, type ChatTheme } from "@mortero/shared/chatTheme";
 import { GROUP_TAG_COUNT, groupTagsFromQuery, isGroupTag } from "@mortero/shared/groupTags";
 import { promptQuote } from "@mortero/shared/nightPrompts";
 import { activeSuspension, isSuspended } from "../suspensionStatus.js";
@@ -7,10 +8,11 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { aiOriginOf, aiOut } from "../aiOrigin.js";
+import { chatColors, DEFAULT_CHAT_COLOR } from "../brand.js";
 import { stripBidiControls } from "../names.js";
 import { nextSlot } from "../antispam.js";
 import { db, schema } from "../db/index.js";
-import { DEFAULT_SPAM_RULES } from "../db/schema.js";
+import { DEFAULT_SPAM_RULES, MESSAGE_REACTIONS } from "../db/schema.js";
 import { env } from "../env.js";
 import { ageFrom, authorsFor, blockedWith, messageKey, newId, requireProfile, requireUser, thumbUrl, type AppEnv } from "../lib.js";
 import { inviteCandidates, parseInviteFilters } from "../inviteCandidates.js";
@@ -410,6 +412,7 @@ groupRoutes.get("/groups/:id", async (c) => {
     photoAi: aiOut(g.photoAi),
     isGeneral: g.isGeneral,
     rules: g.spamRules,
+    chatTheme: g.chatTheme,
     role: member?.role ?? null,
     memberCount: counts.get(g.id) ?? 0,
     pending: state?.pending ?? false,
@@ -462,6 +465,23 @@ groupRoutes.patch("/groups/:id", async (c) => {
     })
     .where(eq(group.id, g.id));
   return c.json({ ok: true });
+});
+
+const chatThemeInput = z.object({
+  color: z.enum([DEFAULT_CHAT_COLOR, ...Object.keys(chatColors)]),
+  falling: z.array(z.enum([FALLING_STARS, ...MESSAGE_REACTIONS])).max(MAX_FALLING).transform((kinds) => [...new Set(kinds)]),
+});
+
+/** El tema del chat (color y lo que cae de fondo), para todo el grupo. Lo cambian el dueño y los moderadores. */
+groupRoutes.put("/groups/:id/theme", async (c) => {
+  const { group: g } = await requireMod(c.req.param("id"), c.get("user").id);
+  if (g.isGeneral) throw new HTTPException(403, { message: "El tema del chat general no se puede cambiar" });
+  const { theme } = parse(z.object({ theme: chatThemeInput.nullable() }), await c.req.json());
+  // Clásico y sin nada que caiga es lo mismo que no tener tema
+  const chatTheme: ChatTheme | null = theme && (theme.color !== DEFAULT_CHAT_COLOR || theme.falling.length) ? theme : null;
+  await db.update(group).set({ chatTheme }).where(eq(group.id, g.id));
+  emitToGroupRoom(g.id, "group:theme", { groupId: g.id, theme: chatTheme });
+  return c.json({ theme: chatTheme });
 });
 
 /** Poner o cambiar la foto del grupo (solo el dueño; el general muestra el logo de la app). */

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import type { ConversationAction } from "./ConversationActions";
 
-export function ConversationMenu({ id, className, anchor, onClose, muted, canModerate, positionMenu, onAction, focusFirst = true, point }: {
+export function ConversationMenu({ id, className, anchor, onClose, muted, canModerate, positionMenu, onAction, onTheme, focusFirst = true, point }: {
   id: string;
   /** Dónde se apoyó el dedo (coordenadas de pantalla): el menú se corre hasta ahí y se despliega desde ese punto. */
   point?: { x: number; y: number } | null;
@@ -17,6 +17,8 @@ export function ConversationMenu({ id, className, anchor, onClose, muted, canMod
   canModerate: boolean;
   positionMenu?: (menu: HTMLDivElement | null) => void;
   onAction: (action: ConversationAction) => void;
+  /** Abrir el selector de tema: solo desde adentro del chat. */
+  onTheme?: () => void;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -67,6 +69,7 @@ export function ConversationMenu({ id, className, anchor, onClose, muted, canMod
           !anchor.current?.contains(event.relatedTarget) && !menu.current?.contains(event.relatedTarget)) onClose();
       }}>
       <button type="button" role="menuitem" onClick={() => act("mute")}>{muted ? "Activar avisos" : "Silenciar"}</button>
+      {onTheme && <button type="button" role="menuitem" onClick={() => { closeAndFocus(); onTheme(); }}>Cambiar tema</button>}
       <button type="button" role="menuitem" onClick={() => act("remove")} className="danger">Vaciar chat</button>
       {canModerate && <button type="button" role="menuitem" onClick={() => act("block")} className="danger">Bloquear</button>}
       {canModerate && <button type="button" role="menuitem" onClick={() => act("report")}>Reportar</button>}

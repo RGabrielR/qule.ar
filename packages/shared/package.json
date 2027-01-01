@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./age": "./src/age.ts",
+    "./chatTheme": "./src/chatTheme.ts",
     "./generalPace": "./src/generalPace.ts",
     "./groupMentions": "./src/groupMentions.ts",
     "./groupAudio": "./src/groupAudio.ts",

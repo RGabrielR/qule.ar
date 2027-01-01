@@ -275,6 +275,9 @@ function globalVars(): Record<string, string> {
 
     ok: p.ok,
 
+    // Las estrellitas que caen: las de Año Nuevo y las del tema de un chat
+    star: newYear.gold2,
+
     // Sobre fotos y videos: siempre oscuro, sin importar el tema, para que el texto se lea.
     "media-bg": p.mediaBg,
     "on-media": p.onMedia,
@@ -358,22 +361,23 @@ function christmasVars(): Record<string, string> {
  * Año Nuevo (31/12 y 1/1): el mismo grupo y el mismo aviso, con la clase anio-nuevo. Una noche violeta, de la familia
  * del fondo de siempre, y un dorado champán suave para lo que se toca y para las estrellitas que caen.
  */
-const newYear = { gold: "#eac26b", gold2: "#f4d797", violet: "#8f7ae0" };
+const newYear = { gold: "#eac26b", gold2: "#f4d797", ink: "#1f1505", violet: "#8f7ae0" };
+/** Los fondos de la noche violeta: los de Año Nuevo y los del color Noche de los chats. */
+const nightSky = { bg: "#0f0b1c", surface: "#171229", surface2: "#201938", surface3: "#2b2249", line: "#362c57" };
 function newYearVars(): Record<string, string> {
   return {
     accent: newYear.gold,
     "accent-2": newYear.gold2,
-    "accent-ink": "#1f1505",
-    "accent-ink-muted": alpha("#1f1505", 0.72),
+    "accent-ink": newYear.ink,
+    "accent-ink-muted": alpha(newYear.ink, 0.72),
     "accent-soft": alpha(newYear.gold, 0.16),
     "accent-glow": alpha(newYear.gold, 0.2),
     "accent-line": alpha(newYear.gold, 0.5),
-    bg: "#0f0b1c",
-    surface: "#171229",
-    "surface-2": "#201938",
-    "surface-3": "#2b2249",
-    line: "#362c57",
-    star: newYear.gold2,
+    bg: nightSky.bg,
+    surface: nightSky.surface,
+    "surface-2": nightSky.surface2,
+    "surface-3": nightSky.surface3,
+    line: nightSky.line,
     // Los fuegos artificiales de las 12: de colores, y claros para que se vean sobre la noche
     "firework-red": "#ff5a6e",
     "firework-orange": "#ff9d47",
@@ -386,6 +390,54 @@ function newYearVars(): Record<string, string> {
   };
 }
 
+type ChatColor = Omit<ThemeColors, "text" | "muted"> & { label: string; accent: string; accent2: string; accentInk: string };
+
+/**
+ * Los colores que se pueden elegir para un chat (features/chatTheme). Todos oscuros, para que siga siendo discreto, e
+ * iguales en los dos temas de la app. El de siempre es Clásico, que sí cambia con el tema.
+ */
+export const chatColors = {
+  noche: { label: "Noche", ...nightSky, accent: newYear.gold, accent2: newYear.gold2, accentInk: newYear.ink },
+  brasa: { label: "Brasa", bg: "#1a0e0a", surface: "#241511", surface2: "#331f18", surface3: "#442a21", line: "#573629", accent: palette.accent, accent2: palette.accent2, accentInk: palette.accentInk },
+  rosa: { label: "Rosa", bg: "#1b0c15", surface: "#261320", surface2: "#361c2d", surface3: "#47263c", line: "#5b324d", accent: "#ff7fb8", accent2: "#ffa6cd", accentInk: "#26081a" },
+  mar: { label: "Mar", bg: "#08131d", surface: "#0e1c29", surface2: "#162a3b", surface3: "#1f384d", line: "#29475f", accent: "#5cb8f2", accent2: "#8fd0f8", accentInk: "#04141f" },
+  yerba: { label: "Yerba", bg: "#0b140d", surface: "#121e15", surface2: "#1b2c1f", surface3: "#263c2b", line: "#324e38", accent: "#8ccf6a", accent2: "#b0e096", accentInk: "#0c1a07" },
+} as const satisfies Record<string, ChatColor>;
+
+/** El de siempre, con los colores del tema de la app. */
+export const DEFAULT_CHAT_COLOR = "clasico";
+export type ChatColorName = keyof typeof chatColors | typeof DEFAULT_CHAT_COLOR;
+export const CHAT_COLOR_LABELS = {
+  [DEFAULT_CHAT_COLOR]: "Clásico",
+  ...Object.fromEntries(Object.entries(chatColors).map(([name, c]) => [name, c.label])),
+} as Record<ChatColorName, string>;
+
+function chatColorVars(c: ChatColor): Record<string, string> {
+  return {
+    accent: c.accent,
+    "accent-2": c.accent2,
+    "accent-ink": c.accentInk,
+    "accent-ink-muted": alpha(c.accentInk, 0.72),
+    "accent-soft": alpha(c.accent, 0.16),
+    "accent-glow": alpha(c.accent, 0.2),
+    "accent-line": alpha(c.accent, 0.5),
+    // Sobre los acentos más claros que la brasa, el blanco de las citas no se distingue
+    "quote-line": c.accent === palette.accent ? palette.quoteLine : c.accentInk,
+    bg: c.bg,
+    surface: c.surface,
+    "surface-2": c.surface2,
+    "surface-3": c.surface3,
+    line: c.line,
+  };
+}
+
+/** Clásico también tiene su clase: en el selector se muestra al lado de los otros, adentro de un chat que ya cambió. */
+function classicChatVars(t: ThemeColors): Record<string, string> {
+  const all = globalVars();
+  const own = ["accent", "accent-2", "accent-ink", "accent-ink-muted", "accent-soft", "accent-glow", "accent-line", "quote-line"];
+  return { ...Object.fromEntries(own.map((k) => [k, all[k]])), ...themeVars(t) };
+}
+
 /** Todas las variables CSS de la marca. Lo usa vite.config.ts; no hace falta llamarlo a mano. */
 export function tokensCss(): string {
   const others = (Object.keys(themes) as ThemeName[]).filter((n) => n !== DEFAULT_THEME);
@@ -395,6 +447,9 @@ export function tokensCss(): string {
     ...others.map((n) => block(`:root[data-theme="${n}"]`, themeVars(themes[n]))),
     block(".navidad", christmasVars()),
     block(".anio-nuevo", newYearVars()),
+    block(`.chat-color-${DEFAULT_CHAT_COLOR}`, classicChatVars(themes[DEFAULT_THEME])),
+    ...others.map((n) => block(`:root[data-theme="${n}"] .chat-color-${DEFAULT_CHAT_COLOR}`, classicChatVars(themes[n]))),
+    ...Object.entries(chatColors).map(([name, c]) => block(`.chat-color-${name}`, chatColorVars(c))),
     "",
   ].join("\n\n");
 }

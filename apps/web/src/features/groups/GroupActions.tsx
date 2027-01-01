@@ -5,7 +5,7 @@ import { groupPath } from "./groupLink";
 import { GroupActionMenu } from "./GroupActionMenu";
 import { setGroupMuted } from "./groupNotifications";
 
-export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos, onPhotoPause, onAudioPause, onDirectEntryPause, onError }: {
+export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos, onPhotoPause, onAudioPause, onDirectEntryPause, onTheme, onError }: {
   group: GroupInfo;
   onMutedChange: (muted: boolean) => void;
   onLinkCopied: () => void;
@@ -13,6 +13,7 @@ export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos,
   onPhotoPause?: (paused: boolean) => Promise<void>;
   onAudioPause?: (paused: boolean) => Promise<void>;
   onDirectEntryPause?: (paused: boolean) => Promise<void>;
+  onTheme?: () => void;
   onError: (message: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -61,6 +62,7 @@ export function GroupActions({ group, onMutedChange, onLinkCopied, onViewPhotos,
           <Link to={infoPath} state={{ fromGroupChat: true }} onClick={close}>Ver detalles</Link>
           {onViewPhotos && <button type="button" onClick={() => { close(); onViewPhotos(); }}>Ver fotos del grupo</button>}
           <button type="button" onClick={() => { close(); void share(); }}>Compartir grupo</button>
+          {onTheme && <button type="button" onClick={() => { close(); onTheme(); }}>Cambiar tema</button>}
           {onDirectEntryPause && (
             <button type="button" onClick={() => { close(); void onDirectEntryPause(group.directEntry === "open"); }}>
               {group.directEntry === "open" ? "Cerrar ingreso directo" : "Reabrir ingreso directo"}
