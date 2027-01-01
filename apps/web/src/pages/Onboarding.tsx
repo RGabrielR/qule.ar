@@ -7,13 +7,8 @@ import { APP_NAME } from "../brand";
 import { Wordmark } from "../components/Wordmark";
 import { Logo } from "../components/Logo";
 import { Markdown } from "../components/Markdown";
+import { yearsAgo } from "../features/profile/birthdate";
 import terminos from "../legal/terminos.md?raw";
-
-function yearsAgo(years: number) {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - years);
-  return d.toISOString().slice(0, 10);
-}
 
 export function Onboarding() {
   const { me, reload } = useMe();
