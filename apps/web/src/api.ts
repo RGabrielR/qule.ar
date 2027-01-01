@@ -4,6 +4,7 @@ import type { HasPlace } from "./features/place/hasPlace";
 import { createAuthClient } from "better-auth/react";
 import { io, type Socket } from "socket.io-client";
 import { SOCKET_RETRY_ERRORS } from "@mortero/shared/realtime";
+import { forgetSavedMe } from "./features/startup/savedMe";
 
 export const authClient = createAuthClient({ baseURL: window.location.origin, basePath: "/api/auth" });
 
@@ -56,6 +57,7 @@ export function getSocket(): Socket {
 }
 export function closeSocket() {
   clearTimeout(retryTimer);
+  forgetSavedMe();
   window.dispatchEvent(new Event("mortero:session-ended"));
   socket?.disconnect();
   socket = null;
