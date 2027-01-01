@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { useLocation } from "react-router";
+import { useReturning } from "./pageTransition";
 
 /**
  * Lo que se estaba viendo en cada pantalla (por dirección: ruta + búsqueda), para volver al mismo lugar
@@ -37,4 +38,48 @@ export function useRememberScroll(ref: RefObject<HTMLElement | null>, ready: boo
     const top = scrolls.get(key);
     if (ref.current && top) ref.current.scrollTop = top;
   }, [ready, key, ref]);
+}
+
+/** Cuánto se espera a que la lista crezca hasta donde estaba, y cada cuánto se mira. */
+const GROW_MS = 3000;
+const GROW_STEP_MS = 60;
+
+/**
+ * Como useRememberScroll, para las pantallas que se abren desde otra (los detalles de un grupo, un perfil, el panel):
+ * vuelven a su lugar solo al volver a ellas; al abrirlas de nuevo empiezan de arriba. Lo que se ve puede llegar de a
+ * partes, así que se espera un momento a que la lista vuelva a tener su alto. Si la persona la toca, manda ella.
+ * `mounted`: pasalo si el elemento de `ref` recién aparece cuando carga la pantalla.
+ */
+export function useReturnScroll(ref: RefObject<HTMLElement | null>, mounted = true) {
+  const { pathname, search } = useLocation();
+  const key = pathname + search;
+  const returning = useReturning();
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const top = returning ? scrolls.get(key) ?? 0 : 0;
+    let timer = 0;
+    const started = Date.now();
+    const stop = () => {
+      window.clearInterval(timer);
+      timer = 0;
+    };
+    const save = () => { if (!timer) scrolls.set(key, el.scrollTop); };
+    const restore = () => {
+      el.scrollTop = top;
+      if (el.scrollTop >= top - 1 || Date.now() - started > GROW_MS) stop();
+    };
+    if (top) {
+      timer = window.setInterval(restore, GROW_STEP_MS);
+      restore();
+    } else scrolls.delete(key);
+    el.addEventListener("scroll", save, { passive: true });
+    for (const event of ["pointerdown", "wheel", "keydown"]) el.addEventListener(event, stop, { passive: true });
+    return () => {
+      stop();
+      el.removeEventListener("scroll", save);
+      for (const event of ["pointerdown", "wheel", "keydown"]) el.removeEventListener(event, stop);
+    };
+  }, [key, ref, returning, mounted]);
 }

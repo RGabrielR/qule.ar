@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { api, ApiError, getSocket, type GroupInfo } from "../api";
 import { BackIcon } from "../components/Icons";
@@ -6,6 +6,7 @@ import { JoinRequests } from "../features/groups/JoinRequests";
 import { useTabData } from "../features/navigation/tabData";
 import { useSectionBack } from "../useSectionBack";
 import { markBack, usePageTransition } from "../features/navigation/pageTransition";
+import { useReturnScroll } from "../features/navigation/viewMemory";
 
 export function GroupRequests() {
   const { id = "" } = useParams();
@@ -16,6 +17,8 @@ export function GroupRequests() {
   const backFromNotification = useSectionBack(`${chat}?aviso=1`);
   const fromNotification = new URLSearchParams(search).get("aviso") === "1";
   const enter = usePageTransition();
+  const pageRef = useRef<HTMLDivElement>(null);
+  useReturnScroll(pageRef);
   const [group, setGroup] = useState<GroupInfo | null>(null);
   const [error, setError] = useState("");
 
@@ -65,7 +68,7 @@ export function GroupRequests() {
   }, [chat, id, navigate]);
 
   return (
-    <div className="page">
+    <div className="page" ref={pageRef}>
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={goBack} aria-label="Volver"><BackIcon /></button>
         <div className="topbar__grow">
