@@ -34,6 +34,8 @@ type Suspended = Author & {
   /** Suspensión automática (varias personas la reportaron por lo mismo y nadie lo revisó a tiempo) que falta revisar. */
   automatic: boolean;
   suspendedByMe: boolean;
+  /** Falta revisarla y la reportaste vos: la mantiene otra persona. */
+  reportedByMe: boolean;
 };
 type RemovedGroup = { id: string; name: string; description: string | null; removedAt: string; reason: string | null; purgeAt: string };
 type Stats = { users: number; groups: number; openReports: number; suspended: number; openAppeals: number };
@@ -47,7 +49,9 @@ type AdminAppeal = {
   suspendedUntil: string | null;
   suspensionMatches: boolean;
   suspendedByMe: boolean;
-  /** Hay otra persona con el permiso Revisiones: si la suspendiste vos, la revisa ella. */
+  /** La reportaste vos: también la revisa otra persona, si hay. */
+  reportedByMe: boolean;
+  /** Hay otra persona con el permiso Revisiones: si la suspendiste o la reportaste vos, la revisa ella. */
   othersCanReview: boolean;
   body: string;
   extra: string | null;
@@ -80,6 +84,10 @@ const TABS: { id: Tab; label: string; need: StaffAccess[] }[] = [
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Qué hacer con una suspensión que falta revisar. Si la reportaste vos, la decide otra persona. */
+const reviewHint = (s: Suspended) =>
+  s.reportedByMe ? " A esta cuenta la reportaste vos, así que la revisa otra persona del equipo." : " Mantenela o reactivá la cuenta.";
 
 export function Admin() {
   const nav = useNavigate();
@@ -248,17 +256,17 @@ export function Admin() {
                 {s.preventive && (
                   <p className="small">
                     <b>Preventiva, falta revisarla.</b> La hizo alguien con el permiso Reportes por un caso que involucra a menores.
-                    {s.suspendedByMe ? " La hiciste vos, así que la revisa otra persona del equipo." : " Mantenela o reactivá la cuenta."}
+                    {s.suspendedByMe ? " La hiciste vos, así que la revisa otra persona del equipo." : reviewHint(s)}
                   </p>
                 )}
                 {s.automatic && (
                   <p className="small">
-                    <b>Automática, falta revisarla.</b> Varias personas la reportaron por lo mismo y nadie lo revisó a tiempo. Mantenela o reactivá la cuenta.
+                    <b>Automática, falta revisarla.</b> Varias personas la reportaron por lo mismo y nadie lo revisó a tiempo.{reviewHint(s)}
                   </p>
                 )}
                 {has("sanctions") && (
                   <div className="rcard__actions">
-                    {(s.preventive || s.automatic) && !s.suspendedByMe && (
+                    {(s.preventive || s.automatic) && !s.suspendedByMe && !s.reportedByMe && (
                       <button className="btn btn--small btn--danger" onClick={() => act(() => api(`/admin/users/${s.id}/confirm-suspension`, { method: "POST" }))}>Mantener</button>
                     )}
                     <button className="btn btn--small" onClick={() => act(() => api(`/admin/users/${s.id}/unsuspend`, { method: "POST" }))}>Reactivar cuenta</button>
@@ -340,8 +348,8 @@ export function Admin() {
                   </blockquote>
                   {a.status === "open" ? (
                     <>
-                      {a.suspendedByMe && a.othersCanReview ? (
-                        <p className="small appeal__warn">Esta suspensión la hiciste vos, así que la revisa otra persona del equipo.</p>
+                      {(a.suspendedByMe || a.reportedByMe) && a.othersCanReview ? (
+                        <p className="small appeal__warn">{a.suspendedByMe ? "Esta suspensión la hiciste vos" : "A esta cuenta la reportaste vos"}, así que la revisa otra persona del equipo.</p>
                       ) : (
                         <>
                           {a.suspendedByMe && (

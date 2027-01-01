@@ -769,7 +769,7 @@ adminRoutes.post("/admin/users/:id/delete", requireAccess("owner"), async (c) =>
   return c.json({ ok: true });
 });
 
-/** Mantener una suspensión preventiva. La tiene que revisar alguien distinto de quien la hizo. */
+/** Mantener una suspensión que falta revisar (ver pendingReview). La tiene que revisar alguien que no la hizo ni reportó a la cuenta. */
 adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions"), async (c) => {
   const me = c.get("user");
   const target = c.req.param("id");
@@ -777,6 +777,9 @@ adminRoutes.post("/admin/users/:id/confirm-suspension", requireAccess("sanctions
   const kind = p?.at ? (await pendingReview([target])).get(target) : undefined;
   if (!kind) throw new HTTPException(409, { message: "No hay una suspensión para revisar" });
   if (p.by === me.id) throw new HTTPException(403, { message: "Esta suspensión la hiciste vos: la tiene que revisar otra persona del equipo" });
+  if ((await reportedBy(me, [target])).has(target)) {
+    throw new HTTPException(403, { message: "A esta cuenta la reportaste vos: la tiene que revisar otra persona del equipo" });
+  }
   // La automática no borró lo público (podía ser un ataque): se borra ahora que una persona la mantiene
   const purged = kind === "automatic" ? await purgeSuspendedContent(target) : null;
   await logAction(me.id, CONFIRMED, target,
@@ -793,6 +796,7 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
     .orderBy(desc(profile.suspendedAt));
   const people = await authorsFor(rows.map((r) => r.id), { realAge: true });
   const pending = await pendingReview(rows.map((r) => r.id));
+  const reportedByMe = await reportedBy(me, [...pending.keys()]);
   return c.json(rows.map((r) => ({
     ...people.get(r.id)!,
     reason: r.reason,
@@ -801,10 +805,25 @@ adminRoutes.get("/admin/suspended", requireAccess("sanctions", "appeals"), async
     preventive: pending.get(r.id) === "preventive",
     automatic: pending.get(r.id) === "automatic",
     suspendedByMe: r.by === me.id,
+    // Si falta revisarla y la reportaste vos, la mantiene otra persona
+    reportedByMe: reportedByMe.has(r.id),
   })));
 });
 
 // ---------- Pedidos de revisión de suspensiones ----------
+
+/**
+ * De estas cuentas, a cuáles reportó quien mira: mantener la suspensión o resolver su revisión le toca a otra persona.
+ * Cuentan los reportes que terminaron en una medida, los que siguen abiertos (una suspensión automática no los cierra) y
+ * los propios que descartó quien mira. Solo se le dice a quien reportó. A la administración general no la frena.
+ */
+async function reportedBy(me: StaffUser, ids: string[]): Promise<Set<string>> {
+  if (!ids.length || (await accessFor(me)).includes("owner")) return new Set();
+  const rows = await db.selectDistinct({ id: report.targetUserId }).from(report)
+    .where(and(inArray(report.targetUserId, ids), eq(report.reporterId, me.id),
+      or(inArray(report.status, ["open", "actioned"]), eq(report.resolvedBy, me.id))));
+  return new Set(rows.flatMap((r) => r.id ?? []));
+}
 
 /** Pedidos de revisión, con el contexto mínimo: el motivo y los reportes que terminaron en la suspensión. */
 adminRoutes.get("/admin/appeals", requireAccess("appeals"), async (c) => {
@@ -819,6 +838,7 @@ adminRoutes.get("/admin/appeals", requireAccess("appeals"), async (c) => {
     id: profile.userId, at: profile.suspendedAt, until: profile.suspendedUntil,
   }).from(profile).where(inArray(profile.userId, rows.map((row) => row.userId))) : [];
   const suspensions = new Map(profiles.map((row) => [row.id, row]));
+  const reportedByMe = await reportedBy(me, rows.map((a) => a.userId));
   const othersCanReview = (await staffIdsWith("appeals")).some((id) => id !== me.id);
   const out = [];
   for (const a of rows) {
@@ -839,6 +859,8 @@ adminRoutes.get("/admin/appeals", requireAccess("appeals"), async (c) => {
       suspensionMatches: matches,
       // Si la suspendiste vos y hay otra persona con el permiso Revisiones, la tiene que revisar ella
       suspendedByMe: a.suspendedBy === me.id,
+      // Lo mismo si la reportaste vos
+      reportedByMe: reportedByMe.has(a.userId),
       othersCanReview,
       body: a.body,
       extra: a.extra,
@@ -864,6 +886,9 @@ adminRoutes.post("/admin/appeals/:id/resolve", requireAccess("appeals"), async (
   if (a.status !== "open") throw new HTTPException(409, { message: "Ese pedido ya se resolvió" });
   if (a.suspendedBy === me.id && (await staffIdsWith("appeals")).some((id) => id !== me.id)) {
     throw new HTTPException(403, { message: "Esta suspensión la hiciste vos: la tiene que revisar otra persona del equipo" });
+  }
+  if ((await reportedBy(me, [a.userId])).has(a.userId) && (await staffIdsWith("appeals")).some((id) => id !== me.id)) {
+    throw new HTTPException(403, { message: "A esta cuenta la reportaste vos: la tiene que revisar otra persona del equipo" });
   }
   await db.update(appeal)
     .set({ status: decision === "lift" ? "lifted" : "upheld", response, reviewedBy: me.id, reviewedAt: new Date() })
