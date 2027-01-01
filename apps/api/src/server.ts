@@ -40,7 +40,8 @@ import { canonicalRedirect, sameOriginWrites, securityHeaders } from "./security
 import { logGoogleLogin } from "./googleLogin.js";
 import { limitApiBody } from "./requestBody.js";
 import { sweepExpiredPhotos } from "./expiring.js";
-import { purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
+import { sweepPendingDeletions } from "./deletions.js";
+import { isEvidence, purgeRemovedGroups, scanExistingGroups } from "./moderation.js";
 import { enableGroupPhotos } from "./groupPhotoRollout.js";
 import { sweepGroups } from "./groupCleanup.js";
 import { restNochebuenaGroup } from "./nochebuenaRest.js";
@@ -71,6 +72,13 @@ if (leader) {
   // Fotos temporales ya vistas: se borran al arrancar (por si el API se reinició justo después de abrir una) y cada minuto
   await sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e));
   setInterval(() => sweepExpiredPhotos().catch((e) => console.error("sweepExpiredPhotos", e)), 60_000).unref();
+
+  // Archivos que no se pudieron borrar: se reintenta en segundo plano, así un almacenamiento caído no frena el arranque
+  const sweepDeletions = () => sweepPendingDeletions(50, undefined, new Date(), isEvidence)
+    .then(({ failed }) => { if (failed) console.warn(`Borrados pendientes: ${failed} archivo(s) para reintentar`); })
+    .catch((e) => console.error("sweepPendingDeletions", e));
+  void sweepDeletions();
+  setInterval(sweepDeletions, 60_000).unref();
 
   // "Para ya" que ya terminaron: se borran el texto y las fotos
   await sweepParaYa().catch((e) => console.error("sweepParaYa", e));

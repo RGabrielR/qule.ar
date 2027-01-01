@@ -196,6 +196,20 @@ export const explicitFlag = pgTable("explicit_flag", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.photoId, t.userId] })]);
 
+/**
+ * Archivos que no se pudieron borrar en el momento (por ejemplo, porque el almacenamiento no respondió).
+ * El barrido de borrados los reintenta con espera creciente hasta que salen (ver src/deletions.ts).
+ */
+export const fileDeletion = pgTable("file_deletion", {
+  key: text("key").primaryKey(),
+  // Para el registro: no dice quién, solo de qué tipo de contenido era
+  reason: text("reason"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("file_deletion_due_idx").on(t.nextAttemptAt)]);
+
 /** A quién le compartiste cada álbum privado. Se puede revocar en cualquier momento. */
 export const albumGrant = pgTable("album_grant", {
   albumId: text("album_id").notNull().references(() => album.id, { onDelete: "cascade" }),

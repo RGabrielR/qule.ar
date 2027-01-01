@@ -5,11 +5,11 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { aiOriginOf } from "../aiOrigin.js";
 import { requireProfile, requireUser, type AppEnv } from "../lib.js";
-import { checkMinorSignals } from "../moderation.js";
+import { checkMinorSignals, deleteImageUnlessEvidence } from "../moderation.js";
 import { stripBidiControls } from "../names.js";
 import { addParaYaPhoto, endParaYa, myParaYa, startParaYa } from "../paraYa.js";
 import { limit } from "../ratelimit.js";
-import { deleteImage, MAX_UPLOAD_BYTES, saveImage } from "../storage.js";
+import { MAX_UPLOAD_BYTES, saveImage } from "../storage.js";
 
 export const paraYaRoutes = new Hono<AppEnv>();
 paraYaRoutes.use("/para-ya", requireUser, requireProfile);
@@ -52,7 +52,7 @@ paraYaRoutes.post("/para-ya/photos", async (c) => {
   try {
     added = await addParaYaPhoto(id, key, ai);
   } finally {
-    if (!added) await deleteImage(key);
+    if (!added) await deleteImageUnlessEvidence(key);
   }
   if (!added) throw new HTTPException(409, { message: `Podés poner hasta ${PARA_YA_MAX_PHOTOS} fotos mientras dure tu media hora` });
   return c.json(await myParaYa(id));
