@@ -1128,8 +1128,9 @@ a.gcard:active { background: var(--surface); }
 .album__nothumb { display: block; width: 100%; height: 100%; background: var(--surface-2); }
 .album__play { position: absolute; left: 6px; bottom: 6px; font-size: var(--text-2xs); font-weight: 700; padding: 3px 7px; border-radius: var(--radius-pill); background: var(--scrim); color: var(--on-media); pointer-events: none; }
 
-/* Aviso "Hecha con IA" sobre fotos (features/photos/AiChip.tsx). Por encima de la marca de agua, sin tapar los toques. */
-.ai-chip { position: absolute; top: 8px; left: 8px; z-index: var(--z-sticky); display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: var(--radius-pill); border: 1px solid var(--queue-strong); background: var(--scrim-fade); color: var(--queue); font-size: var(--text-xs); font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+/* Aviso "Hecha con IA" sobre fotos (features/photos/AiChip.tsx). Por encima de la marca de agua, sin tapar los toques.
+   En grillas y chats queda debajo del título fijo; solo la portada y los visores lo suben. */
+.ai-chip { position: absolute; top: 8px; left: 8px; z-index: var(--z-raised); display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: var(--radius-pill); border: 1px solid var(--queue-strong); background: var(--scrim-fade); color: var(--queue); font-size: var(--text-xs); font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .ai-chip--compact { top: 6px; left: 6px; gap: 3px; padding: 2px 6px 2px 5px; font-size: var(--text-2xs); }
 .ai-chip--cover { top: calc(28px + env(safe-area-inset-top, 0px)); left: auto; right: 16px; }
 /* Con el botón "¿Es explícita?" en la misma esquina, el aviso va debajo, para no taparlo */
@@ -1137,6 +1138,7 @@ a.gcard:active { background: var(--surface); }
 .ai-chip--viewer { top: 12px; left: 16px; }
 /* En el visor de Historias va abajo a la izquierda, sin que lo tape el chrome. */
 .ai-chip--story { top: auto; bottom: calc(68px + var(--safe-b)); left: 16px; z-index: var(--z-menu); }
+.ai-chip--cover, .ai-chip--viewer { z-index: var(--z-sticky); }
 .ai-chip--inline { position: static; margin-top: 8px; }
 .ai-chip--row { position: static; align-self: center; }
 .photos__item .ai-chip { top: 46px; }
