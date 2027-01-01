@@ -212,7 +212,7 @@ function Shell() {
 }
 
 function ShellContent() {
-  const { groups, invites, conversations } = useTabData();
+  const { start, groups, invites, conversations } = useTabData();
   const { me } = useMe();
   const unread = conversations?.reduce((n, c) => n + c.unread, 0) ?? 0;
   const pending = (groups?.reduce((n, g) => n + g.pendingCount, 0) ?? 0) + (invites?.length ?? 0);
@@ -222,7 +222,7 @@ function ShellContent() {
   const [toast, setToast] = useState<Toast | null>(null);
   const loc = useLocation();
   const { main, enabled: canSwipeTabs, ...swipeHandlers } = useTabSwipe();
-  const toques = useUnseenToques(!!me?.profile);
+  const toques = useUnseenToques(!!me?.profile, start);
 
   // Si compartiste tu ubicación, se mantiene al día mientras usás la app (por si te moviste o te fuiste de viaje)
   useLocationSync(!!me?.profile?.hasLocation);

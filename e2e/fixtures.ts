@@ -51,3 +51,11 @@ export async function openProfile(page: Page, account: Awaited<ReturnType<typeof
   await page.removeLocatorHandler(banner);
   await expect(page.getByRole("heading", { name: account.name, exact: true })).toBeVisible();
 }
+
+/**
+ * Hace que cada lista de la apertura (grupos, invitaciones, bandeja y toques) se pida sola, como cuando falla el pedido
+ * junto (/api/start). Para las pruebas que cambian la respuesta de una de ellas.
+ */
+export async function separateStart(page: Page) {
+  await page.route("**/api/start", (route) => route.abort());
+}

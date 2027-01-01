@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
-import { createAccount, openProfile, signIn } from "./fixtures";
+import { createAccount, openProfile, separateStart, signIn } from "./fixtures";
 
 test.describe("fechas en chats privados", () => {
   test.use({ timezoneId: "America/Argentina/Buenos_Aires", viewport: { width: 375, height: 812 } });
@@ -420,6 +420,7 @@ test("publica la primera bandeja y reconcilia los mensajes recibidos durante la 
     if (payload.toString().startsWith("40")) connected.release();
     if (payload.toString().includes("Durante la carga 2")) delivered.release();
   }));
+  await separateStart(page);
   let loads = 0;
   await page.route("**/api/conversations", async (route) => {
     loads++;

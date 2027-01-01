@@ -283,8 +283,7 @@ function notResting() {
  * pendientes si modero y si hay mensajes sin leer. Todo sale de la fila del grupo y la de la membresía
  * (group.last_message_at y group_member.last_read_at), sin recorrer group_message.
  */
-groupRoutes.get("/groups", async (c) => {
-  const u = c.get("user");
+export async function groupsOf(userId: string) {
   const rows = await db
     .select({
       id: group.id, name: group.name, description: group.description, tags: group.tags, isGeneral: group.isGeneral, photoKey: group.photoKey,
@@ -292,13 +291,13 @@ groupRoutes.get("/groups", async (c) => {
     })
     .from(groupMember)
     .innerJoin(group, eq(group.id, groupMember.groupId))
-    .where(and(eq(groupMember.userId, u.id), isNull(group.removedAt), notResting()))
+    .where(and(eq(groupMember.userId, userId), isNull(group.removedAt), notResting()))
     .orderBy(desc(group.isGeneral), sql`${group.lastMessageAt} desc nulls last`, asc(group.name));
   const ids = rows.map((r) => r.id);
   const counts = await memberCounts(ids);
   const pending = await pendingCounts(rows.filter((r) => canModerate(r.role)).map((r) => r.id));
-  const mentions = await unreadGroupMentions(u.id);
-  return c.json(rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
+  const mentions = await unreadGroupMentions(userId);
+  return rows.map(({ photoKey, lastMessageAt, lastReadAt, ...r }) => ({
     ...r,
     photo: thumbUrl(photoKey),
     memberCount: counts.get(r.id) ?? 0,
@@ -306,9 +305,10 @@ groupRoutes.get("/groups", async (c) => {
     lastMessageAt: lastMessageAt?.toISOString() ?? null,
     unread: !r.isGeneral && lastMessageAt != null && lastMessageAt > lastReadAt,
     mentions: mentions.get(r.id) ?? [],
-  })));
-});
+  }));
+}
 
+groupRoutes.get("/groups", async (c) => c.json(await groupsOf(c.get("user").id)));
 
 /** Grupos por página en Explorar. */
 export const EXPLORE_PAGE = 60;
@@ -902,25 +902,26 @@ groupRoutes.delete("/groups/:id/invites/:iid", async (c) => {
 });
 
 /** Mis invitaciones sin responder. */
-groupRoutes.get("/invites", requireUser, requireProfile, async (c) => {
-  const u = c.get("user");
+export async function invitesOf(userId: string) {
   const rows = await db
     .select({ id: groupInvite.id, invitedBy: groupInvite.invitedBy, createdAt: groupInvite.createdAt, groupId: group.id, name: group.name, description: group.description, photoKey: group.photoKey })
     .from(groupInvite)
     .innerJoin(group, eq(group.id, groupInvite.groupId))
-    .where(and(eq(groupInvite.userId, u.id), eq(groupInvite.status, "pending"), isNull(group.removedAt)))
+    .where(and(eq(groupInvite.userId, userId), eq(groupInvite.status, "pending"), isNull(group.removedAt)))
     .orderBy(desc(groupInvite.createdAt));
-  const blocked = await blockedWith(u.id);
+  const blocked = await blockedWith(userId);
   const visible = rows.filter((r) => !r.invitedBy || !blocked.has(r.invitedBy));
   const counts = await memberCounts(visible.map((r) => r.groupId));
   const authors = await authorsFor(visible.flatMap((r) => (r.invitedBy ? [r.invitedBy] : [])));
-  return c.json(visible.map((r) => ({
+  return visible.map((r) => ({
     id: r.id,
     createdAt: r.createdAt.toISOString(),
     group: { id: r.groupId, name: r.name, description: r.description, photo: thumbUrl(r.photoKey), memberCount: counts.get(r.groupId) ?? 0 },
     invitedBy: (r.invitedBy && authors.get(r.invitedBy)) || null,
-  })));
-});
+  }));
+}
+
+groupRoutes.get("/invites", requireUser, requireProfile, async (c) => c.json(await invitesOf(c.get("user").id)));
 
 groupRoutes.post("/invites/:iid/:decision{accept|decline}", requireUser, requireProfile, async (c) => {
   const u = c.get("user");

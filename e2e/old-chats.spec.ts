@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, signIn } from "./fixtures";
+import { createAccount, separateStart, signIn } from "./fixtures";
 
 /** Un resumen de chat de mentira, para armar una bandeja larga sin crear 100 cuentas. */
 function chat(n: number) {
@@ -18,6 +18,7 @@ test("Mensajes: carga los chats anteriores a los 100 más recientes", async ({ p
   await page.setViewportSize({ width: 375, height: 700 });
   await signIn(page, await createAccount(baseURL!, "Bandeja"));
   const pages: string[] = [];
+  await separateStart(page);
   await page.route((url) => url.pathname === "/api/conversations", async (route) => {
     const query = new URL(route.request().url()).searchParams;
     if (!query.has("before")) return route.fulfill({ json: Array.from({ length: 100 }, (_, i) => chat(i)) });

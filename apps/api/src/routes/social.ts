@@ -305,58 +305,61 @@ async function favoritesAmong(meId: string, ids: string[]) {
  * último chat de la página anterior) trae los que siguen. Los bloqueos y los chats sin mensajes se filtran en la
  * consulta, así una página corta quiere decir que no hay más.
  */
-socialRoutes.get("/conversations", async (c) => {
-  const me = c.get("user");
-  const cursor = z.object({ before: z.iso.datetime({ offset: true }), beforeId: z.string().min(1).max(64) })
-    .safeParse({ before: c.req.query("before"), beforeId: c.req.query("beforeId") });
-  if (!cursor.success && (c.req.query("before") || c.req.query("beforeId"))) {
-    throw new HTTPException(400, { message: "Página inválida" });
-  }
+export async function inboxOf(userId: string, cursor?: { before: string; beforeId: string }) {
   // Los ms alcanzan: la fecha viaja en ISO y se compara redondeada igual que en la consulta.
   const at = sql`date_trunc('milliseconds', ${conversation.lastMessageAt})`;
-  const before = cursor.success ? new Date(cursor.data.before).toISOString() : null;
-  const otherId = sql<string>`case when ${conversation.userA} = ${me.id} then ${conversation.userB} else ${conversation.userA} end`;
+  const before = cursor ? new Date(cursor.before).toISOString() : null;
+  const otherId = sql<string>`case when ${conversation.userA} = ${userId} then ${conversation.userB} else ${conversation.userA} end`;
   const blocked = db.select({ blocked: sql`1` }).from(block).where(or(
-    and(eq(block.blockerId, me.id), eq(block.blockedId, otherId)),
-    and(eq(block.blockedId, me.id), eq(block.blockerId, otherId)),
+    and(eq(block.blockerId, userId), eq(block.blockedId, otherId)),
+    and(eq(block.blockedId, userId), eq(block.blockerId, otherId)),
   ));
   // El índice por conversación y fecha permite buscar solo el último mensaje visible de cada chat.
   const lastMessage = db.select().from(directMessage)
-    .where(and(eq(directMessage.conversationId, conversation.id), visibleDm(me.id)))
+    .where(and(eq(directMessage.conversationId, conversation.id), visibleDm(userId)))
     .orderBy(desc(directMessage.createdAt), desc(directMessage.id)).limit(1).as("last_message");
   // Bloqueos y chats sin mensajes visibles (vacíos o vaciados) se filtran acá: una página corta quiere decir que no hay más.
   const rows = await db
     .select()
     .from(conversation).innerJoinLateral(lastMessage, sql`true`)
-    .leftJoin(conversationSettings, settingsFor(me.id, conversation.id))
+    .leftJoin(conversationSettings, settingsFor(userId, conversation.id))
     .where(and(
-      or(eq(conversation.userA, me.id), eq(conversation.userB, me.id)),
+      or(eq(conversation.userA, userId), eq(conversation.userB, userId)),
       notExists(blocked),
-      before && cursor.success
-        ? sql`(${at} < ${before}::timestamptz or (${at} = ${before}::timestamptz and ${conversation.id} < ${cursor.data.beforeId}))`
+      before && cursor
+        ? sql`(${at} < ${before}::timestamptz or (${at} = ${before}::timestamptz and ${conversation.id} < ${cursor.beforeId}))`
         : undefined,
     ))
     .orderBy(desc(at), desc(conversation.id))
     .limit(INBOX_LIMIT);
   const visible = rows.map(({ conversation: cv, last_message: last, conversation_settings: settings }) => ({
-    id: cv.id, lastMessageAt: cv.lastMessageAt, otherId: cv.userA === me.id ? cv.userB : cv.userA, last, muted: settings?.muted ?? false,
+    id: cv.id, lastMessageAt: cv.lastMessageAt, otherId: cv.userA === userId ? cv.userB : cv.userA, last, muted: settings?.muted ?? false,
   }));
-  if (!visible.length) return c.json([]);
+  if (!visible.length) return [];
   const ids = visible.map((cv) => cv.id);
   const [authors, unreadCounts, favorites] = await Promise.all([
     authorsFor(visible.map((cv) => cv.otherId), { presence: true }),
     db.select({ id: directMessage.conversationId, unread: sql<number>`count(*)::int` }).from(directMessage)
-      .where(and(inArray(directMessage.conversationId, ids), ne(directMessage.senderId, me.id), isNull(directMessage.readAt), visibleDm(me.id)))
+      .where(and(inArray(directMessage.conversationId, ids), ne(directMessage.senderId, userId), isNull(directMessage.readAt), visibleDm(userId)))
       .groupBy(directMessage.conversationId),
-    favoritesAmong(me.id, visible.map((cv) => cv.otherId)),
+    favoritesAmong(userId, visible.map((cv) => cv.otherId)),
   ]);
   const unreadById = new Map(unreadCounts.map((r) => [r.id, r.unread]));
-  const states = await albumNoticeStates(me.id, visible.map((cv) => ({ message: cv.last, otherId: cv.otherId })));
-  return c.json(visible.map((cv) => ({
+  const states = await albumNoticeStates(userId, visible.map((cv) => ({ message: cv.last, otherId: cv.otherId })));
+  return visible.map((cv) => ({
     id: cv.id, lastMessageAt: cv.lastMessageAt.toISOString(), muted: cv.muted,
     other: authors.get(cv.otherId), last: { ...serializeDm(cv.last), ...states.get(cv.last.id) }, unread: unreadById.get(cv.id) ?? 0,
     favorite: favorites.has(cv.otherId),
-  })));
+  }));
+}
+
+socialRoutes.get("/conversations", async (c) => {
+  const cursor = z.object({ before: z.iso.datetime({ offset: true }), beforeId: z.string().min(1).max(64) })
+    .safeParse({ before: c.req.query("before"), beforeId: c.req.query("beforeId") });
+  if (!cursor.success && (c.req.query("before") || c.req.query("beforeId"))) {
+    throw new HTTPException(400, { message: "Página inválida" });
+  }
+  return c.json(await inboxOf(c.get("user").id, cursor.data));
 });
 
 /**
