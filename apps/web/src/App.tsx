@@ -15,6 +15,7 @@ import { useForgetPageIntent } from "./features/navigation/pageTransition";
 import { renewPushAfterGoogle } from "./push";
 import { TabDataProvider, useTabData } from "./features/navigation/tabData";
 import { APP_NAME } from "./brand";
+import { preloadReactions } from "./reactions";
 import { useChatViewport } from "./features/messages/useChatViewport";
 import { GroupMentionProfile } from "./features/groups/GroupMentionProfile";
 import { GroupChat } from "./pages/GroupChat";
@@ -226,6 +227,8 @@ function ShellContent() {
 
   // Si compartiste tu ubicación, se mantiene al día mientras usás la app (por si te moviste o te fuiste de viaje)
   useLocationSync(!!me?.profile?.hasLocation);
+
+  useEffect(preloadReactions, []);
 
   useEffect(() => {
     const timer = setTimeout(() => EVERYDAY.forEach((page) => page.preload()), PRELOAD_AFTER_MS);

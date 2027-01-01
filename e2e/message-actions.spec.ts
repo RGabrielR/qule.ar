@@ -61,7 +61,7 @@ test("la pulsación larga abre las reacciones sin interferir con toques breves",
     await page.clock.runFor(550);
     await expect(picker).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-test-vibration", "15");
-    await expect(picker.getByRole("button").first().locator("img")).toHaveCSS("user-select", "none");
+    await expect(picker.getByRole("button").first().locator("img").first()).toHaveCSS("user-select", "none");
     await expect(menu.getByRole("menuitem").first()).toHaveCSS("user-select", "none");
     await page.mouse.up();
     await expect(picker).toBeVisible();

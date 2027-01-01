@@ -17,7 +17,7 @@ import { StaffDialog } from "../components/StaffDialog";
 import { albumCount, AlbumGrid, AlbumViewer, untilLabel } from "../components/AlbumViewer";
 import { ProfileCover, ProfileStats } from "../components/ProfileContent";
 import { ReactionIcon } from "../components/Reactions";
-import { reactionLabel } from "../reactions";
+import { reactionLabel, TOQUE_SRC } from "../reactions";
 import { ProfileSwitcher } from "../features/profileSwipe/ProfileSwitcher";
 import { useProfileSwipe } from "../features/profileSwipe/useProfileSwipe";
 import { ShareAlbums } from "../features/photos/ShareAlbums";
@@ -165,7 +165,7 @@ function ProfileView({ id }: { id: string }) {
               aria-label={p.myToque ? `Ya le mandaste un toque: ${reactionLabel(p.myToque.kind)}` : "Mandar un toque"}
               title="Mandar un toque"
             >
-              {p.myToque ? <ReactionIcon kind={p.myToque.kind} size={20} /> : <img src="/reacciones/toque.svg" alt="" width={20} height={20} />}
+              {p.myToque ? <ReactionIcon kind={p.myToque.kind} size={20} /> : <img src={TOQUE_SRC} alt="" width={20} height={20} />}
               <span aria-hidden>Toque</span>
             </button>
             <button

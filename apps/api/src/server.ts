@@ -175,8 +175,9 @@ if (existsSync(env.WEB_DIST)) {
   app.use("/*", serveStatic({
     root: path.relative(process.cwd(), env.WEB_DIST),
     onFound: (p, c) => {
-      // Los assets con hash se cachean para siempre; el resto, no
-      c.header("Cache-Control", p.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+      // Los assets con hash y las reacciones con su versión (?v=) se cachean para siempre; el resto, no
+      const versioned = p.includes("/assets/") || (p.includes("/reacciones/") && Boolean(c.req.query("v")));
+      c.header("Cache-Control", versioned ? "public, max-age=31536000, immutable" : "no-cache");
     },
   }));
   // Rutas de la app (SPA): todo lo demás devuelve index.html
