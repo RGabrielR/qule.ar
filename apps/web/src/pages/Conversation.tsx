@@ -20,6 +20,7 @@ import { useSwipeToReply } from "../features/chat/useSwipeToReply";
 import { useMessageMenuPosition } from "../useMessageMenuPosition";
 import { SavedPhrasesButton, SavedPhrasesMenu } from "../features/phrases/SavedPhrases";
 import { useDraft } from "../features/chat/useDraft";
+import { useFocusOnOpen } from "../features/chat/useFocusOnOpen";
 import { useKeyboardAfterSend } from "../features/chat/useKeyboardAfterSend";
 import { hasGroupLink, MessageText } from "../features/chat/MessageText";
 import { batchReadReceipts } from "../features/messages/readReceipts";
@@ -97,6 +98,7 @@ function ConversationThread({ id }: { id: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardAfterSend(inputRef);
+  useFocusOnOpen(inputRef);
   const expiringNext = useRef(false);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const myId = me?.user.id;
@@ -461,6 +463,11 @@ function ConversationThread({ id }: { id: string }) {
           <button className="btn btn--ghost btn--small chat__older" disabled={loadingOlder} onClick={() => void loadOlder()}>
             {loadingOlder ? "Cargando…" : "Ver mensajes anteriores"}
           </button>
+        )}
+        {historyReady && !messages.length && other && !unavailable && (
+          <div className="empty">
+            <p className="empty__title">Mandale un mensaje a <UserName name={other.name} /></p>
+          </div>
         )}
         {messages.map((m) => {
           const entry = pendingByMessage.get(m);
