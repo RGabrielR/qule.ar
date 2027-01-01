@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
 import { explicitConfig } from "../explicit/index.js";
-import { summarize, type Decision } from "../explicit/calibration.js";
+import { doubtfulFrom, summarize, type Decision } from "../explicit/calibration.js";
 import { authorsFor, imageUrl, type AppEnv } from "../lib.js";
 import { logActions, requireAccess } from "../staff.js";
 
@@ -25,12 +25,19 @@ const PAGE = 100;
  * `status=requested`: fotos que quien las subió pidió revisar (las más viejas primero).
  * `status=marked`: las últimas que marcó el modelo y nadie revisó, para corregir sin esperar un pedido.
  * `status=flagged`: las que alguien avisó que deberían estar tapadas (las más avisadas primero).
+ * `status=doubtful`: las que el modelo casi marca y nadie revisó (las de puntaje más alto primero). No están tapadas:
+ * sirven para saber si conviene bajar el puntaje mínimo (ver calibration.ts).
  */
 const flagCount = sql<number>`(select count(*)::int from ${schema.explicitFlag} f where f.photo_id = ${photo.id})`;
 
+const doubtful = () => and(
+  eq(photo.explicit, false), isNull(photo.explicitReviewedAt), eq(photo.isPrivate, false),
+  gte(photo.explicitScore, doubtfulFrom(explicitConfig.minScore)), lt(photo.explicitScore, explicitConfig.minScore),
+);
+
 explicitAdminRoutes.get("/", async (c) => {
   const q = c.req.query("status");
-  const status = q === "marked" || q === "flagged" ? q : "requested";
+  const status = q === "marked" || q === "flagged" || q === "doubtful" ? q : "requested";
   const base = {
     id: photo.id, key: photo.key, userId: photo.userId, score: photo.explicitScore, checkedAt: photo.explicitCheckedAt,
     requestedAt: photo.explicitReviewRequestedAt, flaggedAt: photo.explicitFlaggedAt, flags: flagCount,
@@ -43,6 +50,9 @@ explicitAdminRoutes.get("/", async (c) => {
     ? await db.select(base).from(photo)
         .where(and(isNotNull(photo.explicitFlaggedAt), eq(photo.isPrivate, false)))
         .orderBy(desc(flagCount), asc(photo.explicitFlaggedAt)).limit(PAGE)
+    : status === "doubtful"
+    ? await db.select(base).from(photo).where(doubtful())
+        .orderBy(desc(photo.explicitScore), asc(photo.id)).limit(PAGE)
     : await db.select(base).from(photo)
         .where(and(eq(photo.explicit, true), isNull(photo.explicitReviewedAt), eq(photo.isPrivate, false)))
         .orderBy(desc(photo.explicitCheckedAt)).limit(PAGE);
@@ -67,7 +77,9 @@ explicitAdminRoutes.get("/calibration", async (c) => {
   const rows = await db.select({ score: photo.explicitScore, explicit: photo.explicit, labels: photo.explicitLabels }).from(photo)
     .where(and(isNotNull(photo.explicitReviewedAt), isNotNull(photo.explicitScore)));
   const decisions: Decision[] = rows.map((r) => ({ score: r.score!, explicit: r.explicit, labels: r.labels ?? null }));
-  return c.json(summarize(decisions, explicitConfig.minScore));
+  const summary = summarize(decisions, explicitConfig.minScore);
+  const pending = await db.$count(photo, doubtful());
+  return c.json({ ...summary, doubtful: { ...summary.doubtful, pending } });
 });
 
 type Verdict = { id: string; explicit: boolean };

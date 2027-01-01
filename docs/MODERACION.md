@@ -177,6 +177,7 @@ En la pestaña **Fotos tapadas** (permiso Reportes) se corrige al modelo cuando 
 - **Avisos de la gente:** fotos que el modelo no tapó y alguien que tiene las fotos explícitas tapadas avisó que deberían estarlo (el ojito tachado arriba a la derecha de la foto, en el perfil). Primero las que más gente avisó. A quien avisa se le tapa en el momento; a los demás, recién cuando moderación confirma con **Sí**. Avisa solo quien tiene prendido **Tapar fotos explícitas** (es a quien le tendría que haber llegado tapada). Avisar dos veces de la misma foto no suma, y un aviso sobre una foto que ya está tapada o que moderación ya decidió no se guarda. Cuando moderación decide, se borran los avisos de esa foto: ya no hace falta saber quién avisó.
 - **Cuando taparla no alcanza** (parece menor de edad, contenido íntimo sin consentimiento, un deepfake): **Reportar**, debajo de la foto, abre un reporte con la foto anotada, que entra a la cola como cualquier reporte urgente. En esto, mejor moderar de más.
 - **Marcadas por el modelo:** las últimas marcadas que nadie revisó, para corregir sin esperar un pedido.
+- **Dudosas:** las que el modelo casi marca y nadie revisó, desde la mitad del puntaje mínimo (hoy, de 25 % a 50 %). No están tapadas. Sirven para saber si conviene bajar el puntaje mínimo. Con **Sí** la foto queda tapada, como en los otros filtros.
 - **Se revisa en tandas**, como un PR: en cada foto se responde **¿Es explícita?** con **Sí** o **No**, y nada se guarda hasta tocar **Mandar**. Se ven hasta 100 fotos por vez, tapadas; **Ver todas las fotos** las destapa juntas. **Las que ya viste** responde de una vez por las que destapaste y quedaron sin responder: las que nadie miró no se tocan. Lo marcado se conserva al cambiar de filtro o salir de la pantalla, mientras no se cierre la pestaña del navegador. Si otra persona del equipo ya decidió una foto, vale lo que decidió primero.
 - **No** la destapa; **Sí** la deja tapada. El modelo no vuelve a tocar lo que decidió moderación. Queda en el registro, con la foto como destino (no la cuenta).
 - Cuenta como explícito solo genitales o culo al descubierto. Torsos sin remera, malla o ropa interior, no.
@@ -188,6 +189,7 @@ Cada decisión de esta pestaña es un ejemplo con la respuesta correcta. Debajo 
 - cuántas decisiones hay, y la meta: 150;
 - con el puntaje mínimo de ahora (50 %), cuántas tapó de más y cuántas se escaparon;
 - qué puntaje se equivocaría menos;
+- de las **dudosas**, cuántas se decidieron, cuántas eran explícitas y cuántas faltan;
 - qué creyó ver el modelo en las que se escaparon. Por ejemplo, `BUTTOCKS_COVERED` en una foto con el culo al descubierto.
 
 Cuando se llega a la meta:
@@ -195,7 +197,7 @@ Cuando se llega a la meta:
 1. Alguien con acceso a la base corre `GET /api/admin/explicit/calibration` (o mira el resumen en la pestaña) y abre un PR que cambia `DEFAULT_MIN_SCORE` en `apps/api/src/explicit/queue.ts`, con esos números en la descripción.
 2. Las fotos que el modelo ya revisó se pueden volver a marcar con el puntaje nuevo sin pasarlas otra vez por el modelo, porque cada foto guarda su puntaje. Las que decidió moderación no se tocan:
    `update photo set explicit = explicit_score >= <nuevo> where explicit_reviewed_at is null and explicit_score is not null;`
-3. Ojo con la muestra: no es al azar. Son las fotos que el modelo marcó, las que pidieron revisar y las que la gente avisó. Sirve para mover el puntaje mínimo, no para medir qué tan bueno es el modelo en general.
+3. Ojo con la muestra: no es al azar. Son las fotos que el modelo marcó, las que pidieron revisar y las que la gente avisó. Sirve para mover el puntaje mínimo, no para medir qué tan bueno es el modelo en general. Por debajo del puntaje mínimo casi todo viene de pedidos y avisos: antes de bajarlo, hay que terminar de revisar las **dudosas**.
 
 **Compartir con NudeNet** (github.com/notAI-tech/NudeNet): se comparten solo números. Por ejemplo, el puntaje que mejor funciona para fotos de perfil o qué clases confunde (culo cubierto contra descubierto). **Las fotos nunca salen del servidor**, ni siquiera para mejorar el modelo.
 

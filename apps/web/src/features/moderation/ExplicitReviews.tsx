@@ -9,11 +9,12 @@ type Item = {
   id: string; url: string; person: Author | null; score: number | null; checkedAt: string | null; requestedAt: string | null;
   flaggedAt: string | null; flags: number;
 };
-type Status = "requested" | "flagged" | "marked";
+type Status = "requested" | "flagged" | "marked" | "doubtful";
 type Calibration = {
   decisions: number; explicit: number; goal: number;
   current: { threshold: number; tappedWrongly: number; missed: number };
   suggested: { threshold: number; tappedWrongly: number; missed: number };
+  doubtful: { from: number; decisions: number; explicit: number; pending: number };
   missedLabels: { label: string; count: number }[];
 };
 
@@ -21,6 +22,7 @@ const FILTERS: { id: Status; label: string }[] = [
   { id: "requested", label: "Revisión pedida" },
   { id: "flagged", label: "Avisos de la gente" },
   { id: "marked", label: "Marcadas por el modelo" },
+  { id: "doubtful", label: "Dudosas" },
 ];
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -31,6 +33,7 @@ const EMPTY: Record<Status, string> = {
   requested: "No hay pedidos de revisión.",
   flagged: "Nadie avisó de fotos sin tapar.",
   marked: "No hay fotos marcadas sin revisar.",
+  doubtful: "No quedan fotos dudosas.",
 };
 
 /**
@@ -134,6 +137,9 @@ export function ExplicitReviews() {
           <button key={f.id} className={`btn btn--small${status === f.id ? " btn--primary" : ""}`} aria-pressed={status === f.id} onClick={() => filter(f.id)}>{f.label}</button>
         ))}
       </div>
+      {status === "doubtful" && (
+        <p className="muted small explicit-reviews__help">El modelo dudó con estas fotos y no las tapó. Con lo que respondas se decide si conviene que tape más. Si ponés Sí, la foto queda tapada para quien eligió no verlas.</p>
+      )}
       {error && <div className="notice notice--error" role="alert">{error}</div>}
       <p ref={top} className="small explicit-reviews__done" role="status">{done}</p>
       {items && items.length === 0 && <div className="empty"><p className="muted">{EMPTY[status]}</p></div>}
@@ -228,6 +234,11 @@ function CalibrationSummary({ c }: { c: Calibration }) {
         <p className="muted small">
           Con el puntaje mínimo de ahora ({pct(c.current.threshold)}): {c.current.tappedWrongly} tapadas de más y {c.current.missed} que se escaparon.
           {changes && ` Con ${pct(c.suggested.threshold)} serían ${c.suggested.tappedWrongly} y ${c.suggested.missed}.`}
+        </p>
+      )}
+      {(c.doubtful.pending > 0 || c.doubtful.decisions > 0) && (
+        <p className="muted small">
+          Dudosas (desde {pct(c.doubtful.from)}): {c.doubtful.decisions} decididas, {c.doubtful.explicit} explícitas. {c.doubtful.pending === 0 ? "No falta ninguna." : c.doubtful.pending === 1 ? "Falta 1." : `Faltan ${c.doubtful.pending}.`}
         </p>
       )}
       {c.missedLabels.length > 0 && (
