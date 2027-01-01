@@ -18,6 +18,8 @@ export const LIMITS = {
   nearby: { max: 60, windowMs: MIN, message: "Hiciste muchas búsquedas. Probá de nuevo en un momento." },
   /** Buscar gente para invitar a un grupo */
   inviteSearch: { max: 60, windowMs: MIN, message: "Hiciste muchas búsquedas. Probá de nuevo en un momento." },
+  /** Buscar por nombre entre los integrantes de un grupo */
+  groupMemberSearch: { max: 60, windowMs: MIN, message: "Hiciste muchas búsquedas. Probá de nuevo en un momento." },
   groupMentionSearch: { max: 90, windowMs: MIN, message: "Probá de nuevo en un momento." },
   socket: { max: 30, windowMs: MIN, message: "Demasiados intentos de conexión." },
   /** Mensajes privados de texto */
