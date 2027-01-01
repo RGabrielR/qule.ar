@@ -59,4 +59,6 @@ test("en un grupo que ya no tiene fotos, los mensajes con foto dicen que no est√
   await page.reload();
   await expect(page.getByRole("button", { name: "Ver foto", exact: true })).toBeVisible();
   await expect(page.getByText("Foto no disponible.")).toHaveCount(0);
+  // La pantalla puede estar volviendo a pedir el grupo justo cuando termina la prueba
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
