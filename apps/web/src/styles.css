@@ -378,6 +378,9 @@ html:has(.shell--thread), body:has(.shell--thread) { overflow: hidden; overscrol
 .shell--swipe .shell__main > .page { touch-action: pan-y pinch-zoom; }
 .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding-bottom: var(--tabbar-inset); flex: none; }
 .shell:has(.profile-editor[data-keyboard-open]) > .tabbar { display: none; }
+/* Con una historia abierta la foto ocupa toda la pantalla y se sale con la X. En el resto de Historias (la lista, vacía,
+   cargando o con un error) la barra queda: en la app instalada en iPhone no hay otro botón para volver. */
+@media (max-width: 1023.98px) { .shell:has(.story-pager) > .tabbar { display: none; } }
 /* La pestaña activa cambia de color con transición */
 .tabbar__item { height: var(--tabbar-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: var(--text-2xs); font-weight: 600; position: relative; transition: color var(--dur-fast) var(--ease-out); }
 .tabbar__item.active { color: var(--accent); }

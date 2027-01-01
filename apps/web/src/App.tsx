@@ -277,9 +277,7 @@ function ShellContent() {
   const desktop = useDesktop();
   const inThread = !desktop && (/^\/mensajes\/.+/.test(loc.pathname) || /^\/grupos\/[^/]+\/?$/.test(loc.pathname));
   const inCamera = loc.pathname === "/historias/nueva";
-  // En Historias el celu usa su propia barra de arriba (cámara + y personas); la de pestañas de abajo no se muestra.
   const inStoriesRoute = /^\/historias\/?$/.test(loc.pathname);
-  const inStoriesFeed = !desktop && inStoriesRoute;
   const chatShell = useChatViewport(inThread);
   // Tocar Gente estando en Gente sube al principio, como en las apps nativas
   function onNearbyTab(event: MouseEvent) {
@@ -307,7 +305,8 @@ function ShellContent() {
           {toast.to ? <NavLink to={toast.to} onClick={() => setToast(null)}>{toast.text} →</NavLink> : <span>{toast.text}</span>}
         </div>
       )}
-      {!inThread && !inStoriesFeed && (
+      {/* Con una historia abierta, en el celu la esconde styles.css (.story-pager) */}
+      {!inThread && (
         <nav className="tabbar" aria-label="Secciones">
           {desktop && <div className="tabbar__brand"><Logo className="tabbar__logo" /><Wordmark /></div>}
           <NavLink to={TAB_PATHS[0]} state={nearbyEntry ? { nearbyEntry } : undefined} className="tabbar__item" onClick={onNearbyTab}>
