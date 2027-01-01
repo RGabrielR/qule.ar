@@ -1,5 +1,5 @@
 {
-  "id": "5c615f52-6b57-4ae8-860f-cbe370b66b94",
+  "id": "a4193afe-0621-46c1-b397-b56e3f9a02ab",
   "prevId": "56bea69b-607a-4e0f-9040-1418631d09ef",
   "version": "7",
   "dialect": "postgresql",
@@ -2359,6 +2359,18 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "extended_at": {
+          "name": "extended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "warned_at": {
+          "name": "warned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

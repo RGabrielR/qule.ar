@@ -55,6 +55,18 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     await expect(list.getByText("Depende de un reporte: si se descarta, se borra.")).toBeVisible();
     // El que depende de un reporte no se puede soltar desde acá
     await expect(list.getByRole("button", { name: "Dejar de conservar" })).toHaveCount(1);
+    // Para extender hay que decir por qué
+    await page.route("**/api/admin/holds/caso-de-prueba/extend", (route) => {
+      expect(route.request().postDataJSON()).toEqual({ reason: "Hizo la denuncia", caseNumber: "" });
+      return route.fulfill({ json: { expiresAt: hold.expiresAt } });
+    });
+    await list.getByRole("button", { name: "Extender un año" }).first().click();
+    const extend = list.getByRole("button", { name: "Extender", exact: true });
+    await expect(extend).toBeDisabled();
+    await list.getByLabel("Por qué hace falta").fill("Hizo la denuncia");
+    await page.screenshot({ path: test.info().outputPath(`extender-${theme}.png`) });
+    await extend.click();
+    await expect(extend).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await list.getByRole("button", { name: "Dejar de conservar" }).click();
     await list.getByRole("button", { name: "Borrar la copia" }).click();

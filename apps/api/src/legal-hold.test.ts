@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdtemp, open, rm, stat } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdtemp, open, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -38,7 +38,7 @@ test("conservar datos por un posible delito", async (t) => {
   const { adminRoutes } = await import("./routes/admin.js");
   const { meRoutes } = await import("./routes/me.js");
   const { saveImage, readImage } = await import("./storage.js");
-  const { dropLiftedHolds, heldData, purgeExpiredHolds } = await import("./legalHold.js");
+  const { dropLiftedHolds, heldData, purgeExpiredHolds, warnUnreviewedHolds } = await import("./legalHold.js");
   const { deleteAccount } = await import("./deleteAccount.js");
   const { releaseEvidence } = await import("./moderation.js");
   const { default: sharp } = await import("sharp");
@@ -80,9 +80,10 @@ test("conservar datos por un posible delito", async (t) => {
     return key;
   };
   const holdsOf = (userId: string) => db.select().from(schema.legalHold).where(eq(schema.legalHold.userId, userId));
-  const report = async (id: string, reporter: Account, target: Account, reason: string, status = "open") => {
-    await db.insert(schema.report).values({ id, reporterId: reporter.id, targetUserId: target.id, reason, status });
+  const report = async (id: string, reporter: Account, target: Account, reason: string, status = "open", createdAt = new Date()) => {
+    await db.insert(schema.report).values({ id, reporterId: reporter.id, targetUserId: target.id, reason, status, createdAt, resolvedAt: status === "open" ? null : createdAt });
   };
+  const daysLeft = (date: Date) => Math.round((date.getTime() - Date.now()) / 86_400_000);
 
   const gabi = await account("Gabi");
   const juan = await account("Juan");
@@ -105,9 +106,11 @@ test("conservar datos por un posible delito", async (t) => {
   await t.test("con una amenaza reportada se conserva lo necesario, cifrado, y se borra al descartar", async () => {
     const lucho = await account("Lucho");
     const pic = await addPhoto(lucho);
+    const second = await addPhoto(lucho);
     const secret = await addPhoto(lucho, true);
-    await talk(lucho, ana, [[lucho, "te voy a encontrar"], [ana, "dejame en paz"]]);
-    await talk(lucho, otra, [[lucho, "charla ajena"]]);
+    const [toAna, toOther] = [await image(), await image()];
+    await talk(lucho, ana, [[lucho, "te voy a encontrar"], [ana, "dejame en paz"]], toAna);
+    await talk(lucho, otra, [[lucho, "charla ajena"]], toOther);
     await report("r-amenaza", ana, lucho, "amenazas o violencia");
     assert.equal((await request("/api/me", lucho, "DELETE")).status, 200);
     assert.equal((await db.select().from(schema.user).where(eq(schema.user.id, lucho.id))).length, 0);
@@ -115,21 +118,53 @@ test("conservar datos por un posible delito", async (t) => {
     const [hold] = await holdsOf(lucho.id);
     assert.ok(hold?.accountDeletedAt);
     assert.equal(hold.source, "report");
-    assert.equal(hold.expiresAt.getUTCFullYear(), new Date().getUTCFullYear() + 3);
+    assert.equal(daysLeft(hold.expiresAt), 90);
     const [copy] = heldData(hold.data).copies;
     assert.match(String(copy!.account.email), /@example\.test$/);
     assert.equal(copy!.account.birthdate, "1990-01-01");
     assert.ok(copy!.sessions.length > 0);
-    assert.deepEqual(copy!.conversations.map((c) => c.messages.map((m) => m.body)), [["te voy a encontrar", "dejame en paz"]]);
+    assert.deepEqual(copy!.conversations.map((c) => c.messages.map((m) => m.body)), [["te voy a encontrar", "dejame en paz", null]]);
     // Ni la ubicación, ni la salud, ni la contraseña, ni las charlas con otras personas
     assert.doesNotMatch(hold.data, /charla ajena|lat"|lng"|hiv|cell|password|token/i);
     const raw = JSON.stringify((await db.execute(sql`select * from legal_hold`) as unknown as { rows: unknown[] }).rows);
     assert.doesNotMatch(raw, /Lucho|example\.test|encontrar|amenazas/);
-    assert.deepEqual([await there(pic), await there(secret)], [true, true]);
+    // La foto principal y lo que le mandó a Ana. Ni el álbum privado, ni las demás, ni lo que le mandó a otra persona
+    assert.deepEqual(await Promise.all([pic, toAna, second, secret, toOther].map(there)), [true, true, false, false, false]);
 
     await releaseEvidence(["r-amenaza"]);
     assert.equal((await holdsOf(lucho.id)).length, 0);
-    assert.deepEqual([await there(pic), await there(secret)], [false, false]);
+    assert.deepEqual([await there(pic), await there(toAna)], [false, false]);
+  });
+
+  await t.test("por menores, al borrarse la cuenta no se suma ninguna foto", async () => {
+    const leo = await account("Leo");
+    const pic = await addPhoto(leo);
+    await talk(leo, ana, [[leo, "hola"]], await image());
+    await report("r-menor", ana, leo, "menor de edad");
+    assert.equal((await request("/api/me", leo, "DELETE")).status, 200);
+    const [hold] = await holdsOf(leo.id);
+    assert.equal(heldData(hold!.data).copies[0]!.conversations.length, 1);
+    const [row] = await db.select().from(schema.report).where(eq(schema.report.id, "r-menor"));
+    assert.deepEqual(row!.evidenceKeys, []);
+    assert.equal(await there(pic), false);
+  });
+
+  await t.test("el plazo se cuenta desde el hecho: 90 días sin revisar, un año si se confirmó", async () => {
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+    const [viejo, sigue] = [await account("Viejo"), await account("Sigue")];
+    await report("r-vencido", ana, viejo, "amenazas o violencia", "open", ago(91));
+    await report("r-vencido2", ana, viejo, "amenazas o violencia", "actioned", ago(370));
+    await report("r-80", ana, sigue, "amenazas o violencia", "open", ago(80));
+    for (const who of [viejo, sigue]) assert.equal((await request("/api/me", who, "DELETE")).status, 200);
+    assert.equal((await holdsOf(viejo.id)).length, 0, "borrar la cuenta no empieza el plazo de nuevo");
+    assert.equal(daysLeft((await holdsOf(sigue.id))[0]!.expiresAt), 10);
+
+    assert.equal(await warnUnreviewedHolds(), 1);
+    assert.equal(await warnUnreviewedHolds(), 0, "avisa una sola vez");
+    await db.update(schema.report).set({ status: "actioned", resolvedAt: new Date() }).where(eq(schema.report.id, "r-80"));
+    assert.equal(await purgeExpiredHolds(), 0);
+    assert.ok(daysLeft((await holdsOf(sigue.id))[0]!.expiresAt) >= 365);
+    await releaseEvidence(["r-80"]);
   });
 
   await t.test("con dos reportes, al descartar uno queda solo lo del otro", async () => {
@@ -211,15 +246,26 @@ test("conservar datos por un posible delito", async (t) => {
     assert.equal(heldData(hold!.data).copies.length, 2);
     assert.deepEqual([await there(pic), await there(sent), await there(album)], [true, true, false]);
 
-    const before = hold!.expiresAt.getUTCFullYear();
-    assert.equal((await request(`/api/admin/holds/${id}/extend`, gabi, "POST")).status, 200);
-    assert.equal((await holdsOf(beto.id))[0]!.expiresAt.getUTCFullYear(), before + 1);
+    const start = hold!.createdAt.getUTCFullYear();
+    const extend = (body?: unknown, who = gabi) => request(`/api/admin/holds/${id}/extend`, who, "POST", body);
+    const until = async () => (await holdsOf(beto.id))[0]!.expiresAt.getUTCFullYear() - start;
+    assert.equal(await until(), 1);
+    assert.equal((await extend()).status, 400, "sin motivo no se extiende");
+    assert.equal((await extend({ reason: "Hizo la denuncia" }, juan)).status, 403);
+    for (const years of [2, 3]) {
+      assert.equal((await extend({ reason: "Hizo la denuncia" })).status, 200);
+      assert.equal(await until(), years);
+    }
+    assert.equal((await extend({ reason: "Hizo la denuncia" })).status, 400, "más de 3 años, solo con una causa");
+    assert.equal((await extend({ reason: "Hay una causa", caseNumber: "123/2027" })).status, 200);
+    assert.equal(await until(), 4);
     assert.equal((await request(`/api/admin/holds/${id}/release`, juan, "POST")).status, 403);
     assert.equal((await request(`/api/admin/holds/${id}/release`, gabi, "POST")).status, 200);
     assert.equal((await holdsOf(beto.id)).length, 0);
     assert.deepEqual([await there(pic), await there(sent)], [false, false]);
-    const log = (await db.select().from(schema.modAction).where(eq(schema.modAction.targetId, beto.id))).map((r) => r.action);
-    assert.equal(log.length, 3);
+    const log = await db.select().from(schema.modAction).where(eq(schema.modAction.targetId, beto.id));
+    assert.equal(log.length, 5);
+    assert.ok(log.some((r) => r.details === "Hay una causa (causa o pedido: 123/2027)"));
   });
 
   await t.test("dejar de conservar no borra las fotos de una cuenta que sigue abierta", async () => {
@@ -238,7 +284,7 @@ test("conservar datos por un posible delito", async (t) => {
     assert.equal(await purgeExpiredHolds(), 0);
     const [hold] = await holdsOf(dani.id);
     assert.equal((await request(`/api/admin/holds/${hold!.id}/release`, gabi, "POST")).status, 404); // depende del reporte
-    await db.update(schema.legalHold).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.legalHold.id, hold!.id));
+    await db.update(schema.report).set({ resolvedAt: new Date(Date.now() - 366 * 86_400_000) }).where(eq(schema.report.id, "r-viejo"));
     assert.equal(await purgeExpiredHolds(), 1);
     assert.equal((await holdsOf(dani.id)).length, 0);
     assert.equal(await there(pic), false);
@@ -265,6 +311,10 @@ test("conservar datos por un posible delito", async (t) => {
     assert.match(JSON.stringify(data.copias), /un mensaje de prueba/);
     assert.deepEqual(data.archivosQueFaltan, []);
     assert.equal((await sharp(path.join(out, data.reportes[0]!.evidenceKeys[0]!)).metadata()).format, "webp");
+    // Las huellas coinciden con lo que se entregó
+    const sums = (await readFile(path.join(out, "SHA256SUMS"), "utf8")).trim().split("\n").map((line) => line.split("  ") as [string, string]);
+    assert.deepEqual(sums.map(([, name]) => name).sort(), [data.reportes[0]!.evidenceKeys[0]!, "datos.json"].sort());
+    for (const [sum, name] of sums) assert.equal(createHash("sha256").update(await readFile(path.join(out, name))).digest("hex"), sum);
     await assert.rejects(run()); // no pisa una carpeta que ya existe
   });
 });

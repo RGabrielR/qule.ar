@@ -14,7 +14,7 @@ const { directMessage, photo, profile, user } = schema;
  * además se conservan los datos para identificar a la persona y la charla con quien la reportó (ver legalHold.ts).
  */
 export async function deleteAccount(userId: string) {
-  await keepEvidence(userId, { urgentOnly: true });
+  await keepEvidence(userId, { onDeletion: true });
   const photos = await db.select().from(photo).where(eq(photo.userId, userId));
   const dmPhotos = await db.select().from(directMessage).where(eq(directMessage.senderId, userId));
   const readyPhotos = await paraYaKeys(userId);

@@ -10,7 +10,9 @@ CREATE TABLE "legal_hold" (
 	"created_by" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"account_deleted_at" timestamp with time zone,
-	"expires_at" timestamp with time zone NOT NULL
+	"expires_at" timestamp with time zone NOT NULL,
+	"extended_at" timestamp with time zone,
+	"warned_at" timestamp with time zone
 );
 --> statement-breakpoint
 ALTER TABLE "legal_hold" ADD CONSTRAINT "legal_hold_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

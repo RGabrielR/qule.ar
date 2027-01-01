@@ -583,6 +583,10 @@ export const legalHold = pgTable("legal_hold", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   accountDeletedAt: timestamp("account_deleted_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  // Si se extendió por una denuncia, un reclamo o un pedido: desde ahí el plazo ya no depende del reporte
+  extendedAt: timestamp("extended_at", { withTimezone: true }),
+  // Aviso a moderación de que vence sin que nadie haya revisado el reporte
+  warnedAt: timestamp("warned_at", { withTimezone: true }),
 }, (t) => [index("legal_hold_user_idx").on(t.userId), index("legal_hold_expires_idx").on(t.expiresAt)]);
 
 /** Registro de lo que hace moderación: quién, cuándo, sobre qué y por qué. Lo ve solo quien administra. */

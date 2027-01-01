@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { MINOR_REASONS } from "@mortero/shared/reports";
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { DM_EVENTS } from "@mortero/shared/realtime";
 import { db, schema } from "./db/index.js";
 import { reactionsFor, serializeDm } from "./lib.js";
@@ -19,17 +20,39 @@ async function addEvidence(where: SQL | undefined, keys: string[]) {
     .where(where);
 }
 
+/** Lo mínimo para un reporte urgente: la foto principal y los archivos que le mandó por privado a quien reportó. */
+async function keepUrgent(userId: string, which: SQL | undefined) {
+  const urgent = await db.select({ id: report.id, reporterId: report.reporterId }).from(report).where(which);
+  if (!urgent.length) return;
+  const [main] = await db.select({ key: photo.key }).from(photo)
+    .where(and(eq(photo.userId, userId), eq(photo.isPrivate, false))).orderBy(asc(photo.position), asc(photo.createdAt)).limit(1);
+  const reporters = [...new Set(urgent.flatMap((r) => (r.reporterId ? [r.reporterId] : [])))];
+  const sent = reporters.length ? await db.select({ key: directMessage.photoKey, userA: conversation.userA, userB: conversation.userB })
+    .from(directMessage).innerJoin(conversation, eq(conversation.id, directMessage.conversationId))
+    .where(and(eq(directMessage.senderId, userId), isNotNull(directMessage.photoKey),
+      or(inArray(conversation.userA, reporters), inArray(conversation.userB, reporters)))) : [];
+  for (const { id, reporterId } of urgent) {
+    const toReporter = sent.filter((m) => reporterId && [m.userA, m.userB].includes(reporterId)).map((m) => m.key!);
+    await addEvidence(eq(report.id, id), [...(main ? [main.key] : []), ...toReporter]);
+  }
+}
+
 /**
  * Antes de borrar lo que subió una persona suspendida, se guarda la prueba que los reportes necesitan:
- * - Si tiene un reporte urgente (menor de edad, contenido íntimo sin consentimiento, amenazas) abierto o que
- *   terminó en una medida, **todos** sus archivos (perfil, álbumes, videos, fotos por privado y fotos y audios de grupos) pasan a ser
- *   prueba de ese reporte. Desaparecen de la app, pero no del servidor: pueden hacer falta para una denuncia
- *   (ver docs/MODERACION.md, "Contenido sexual de menores").
+ * - Si tiene un reporte urgente (contenido íntimo sin consentimiento, amenazas) abierto o que terminó en una medida, a
+ *   lo reportado se le suman su foto principal y lo que le mandó por privado a quien reportó. Nunca los álbumes privados
+ *   ni lo que les mandó a otras personas.
+ * - Si el reporte es por menores y se la suspende, **todos** sus archivos pasan a ser prueba: desaparecen de la app, pero
+ *   no del servidor, porque pueden hacer falta para la denuncia (ver docs/MODERACION.md, "Abuso o explotación de menores").
  * - Los demás reportes sobre su perfil (sin mensaje ni grupo) suman sus fotos públicas: es lo que vio quien reportó.
  * Los reportes de un mensaje ya tienen su copia (el texto y la foto) desde que se hicieron.
- * urgentOnly: al borrar la cuenta, solo lo de los reportes urgentes.
+ * onDeletion: al borrar la cuenta, solo lo de los reportes urgentes. Por menores no se suma ninguna foto: la cuenta puede
+ * ser la de la víctima. Queda lo que ya era prueba.
  */
-export async function keepEvidence(userId: string, { urgentOnly = false } = {}) {
+export async function keepEvidence(userId: string, { onDeletion = false } = {}) {
+  const kept = and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]));
+  await keepUrgent(userId, and(kept, inArray(report.reason, URGENT_REASONS.filter((r) => !MINOR_REASONS.includes(r)))));
+  if (onDeletion) return;
   const pics = await db.select({ key: photo.key, posterKey: photo.posterKey, isPrivate: photo.isPrivate }).from(photo)
     .where(eq(photo.userId, userId));
   const sent = await db.select({ key: directMessage.photoKey }).from(directMessage)
@@ -38,9 +61,8 @@ export async function keepEvidence(userId: string, { urgentOnly = false } = {}) 
     .where(and(eq(groupMessage.userId, userId), or(isNotNull(groupMessage.photoKey), isNotNull(groupMessage.audioKey))));
   const ready = await paraYaKeys(userId);
   const all = [...ready, ...groupFiles.flatMap(({ photo, audio }) => [photo, audio].filter((key) => key !== null)), ...pics.flatMap((p) => (p.posterKey ? [p.key, p.posterKey] : [p.key])), ...sent.map((m) => m.key!)];
-  const kept = and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]));
-  await addEvidence(and(kept, inArray(report.reason, [...URGENT_REASONS])), all);
-  if (!urgentOnly) await addEvidence(and(kept, isNull(report.messageId), isNull(report.groupId)), [...ready, ...pics.filter((p) => !p.isPrivate).map((p) => p.key)]);
+  await addEvidence(and(kept, inArray(report.reason, [...MINOR_REASONS])), all);
+  await addEvidence(and(kept, isNull(report.messageId), isNull(report.groupId)), [...ready, ...pics.filter((p) => !p.isPrivate).map((p) => p.key)]);
 }
 
 /**

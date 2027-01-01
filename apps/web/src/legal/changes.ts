@@ -8,7 +8,7 @@ import { TERMS_VERSION } from "./version";
 const LAST_CHANGES = {
   version: "2026-12-23",
   items: [
-    "Si hay indicios concretos de un posible delito, como una amenaza, conservamos los datos necesarios hasta 3 años aunque borres tu cuenta. Quedan cifrados y nadie los ve en la app.",
+    "Si hay indicios concretos de un posible delito, como una amenaza, conservamos los datos necesarios aunque borres tu cuenta: hasta 90 días si nadie revisó el reporte, un año si se confirmó y hasta 3 si hay una denuncia. Quedan cifrados y nadie los ve en la app.",
   ],
 };
 

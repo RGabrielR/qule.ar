@@ -8,21 +8,29 @@
 //   general, con su motivo. Si moderación descarta el reporte, lo conservado se borra.
 // - Cuándo: al borrarse la cuenta y, si se la suspende por un reporte urgente, también en ese momento: la suspensión cierra
 //   sus sesiones y con ellas se pierden la IP y el dispositivo. Si la cuenta vuelve, esa copia se borra.
-// - Qué: los datos para identificar a la persona y su charla con quien reportó. Nunca la ubicación ni los datos de salud.
+// - Qué: los datos para identificar a la persona, su charla con quien reportó, lo reportado y la foto principal. Nunca la
+//   ubicación, los datos de salud ni los álbumes privados. Por menores no se suman fotos (ver keepEvidence en suspension.ts).
+// - Cuánto: según el caso (ver reportDeadline). Se cuenta desde el hecho, así que borrar la cuenta no vuelve a empezar el plazo.
 // - Quién: nadie lo ve en el panel. Se saca desde el servidor, con legal-hold-export.ts, si lo pide la justicia.
-import { and, eq, inArray, isNotNull, isNull, lte, notExists, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/index.js";
 import { deleteImageIfUnused, releaseEvidence, URGENT_REASONS } from "./moderation.js";
-import { logAction } from "./staff.js";
+import { logAction, notifyStaff } from "./staff.js";
 import { activeSuspension } from "./suspensionStatus.js";
 
 const { conversation, directMessage, legalHold, photo, profile, report, session, user } = schema;
 
+/** Un reporte que nadie revisó: 90 días desde que se hizo, con un aviso a moderación antes de que venza. */
+export const OPEN_DAYS = 90;
+export const WARN_DAYS = 14;
+/** Un reporte confirmado, o un hecho que la administración general dejó por escrito. */
+export const CONFIRMED_YEARS = 1;
 /**
- * Cuánto se conserva. Es el plazo que tiene quien sufrió un daño para reclamarlo (Código Civil y Comercial, art. 2561).
- * Si hay una causa en curso, la administración general lo puede extender.
+ * Tope con una denuncia o un reclamo: es el plazo que tiene quien sufrió un daño para reclamarlo (Código Civil y
+ * Comercial, art. 2561). Más allá, solo con el número de una causa o de un pedido de una autoridad.
  */
-export const HOLD_YEARS = 3;
+export const MAX_YEARS = 3;
+const DAY_MS = 86_400_000;
 export const HELD_ON_DELETION = "Conservó datos de una cuenta borrada, por un reporte urgente";
 export const HELD_ON_SUSPENSION = "Conservó los datos de acceso de una cuenta suspendida, por un reporte urgente";
 
@@ -88,9 +96,21 @@ async function copyOf(reader: Reader, userId: string, others: string[]): Promise
 const nameIn = (copy: HeldCopy) => String(copy.account.displayName ?? copy.account.name ?? "Cuenta sin perfil");
 export const heldData = (json: string) => JSON.parse(json) as HeldData;
 
-const urgentReports = (reader: Reader, userId: string) =>
-  reader.select({ id: report.id, reporterId: report.reporterId, reason: report.reason }).from(report)
+type Dated = Pick<typeof report.$inferSelect, "status" | "createdAt" | "resolvedAt">;
+/** Hasta cuándo se conserva algo por este reporte. */
+const reportDeadline = (r: Dated) => r.status === "actioned"
+  ? inYears(CONFIRMED_YEARS, r.resolvedAt ?? r.createdAt)
+  : new Date(r.createdAt.getTime() + OPEN_DAYS * DAY_MS);
+const latest = (reports: Dated[]) => new Date(Math.max(...reports.map((r) => reportDeadline(r).getTime())));
+
+/** Los reportes urgentes que siguen en pie. Los que ya pasaron su plazo no alcanzan para conservar nada. */
+async function urgentReports(reader: Reader, userId: string) {
+  const rows = await reader.select({
+    id: report.id, reporterId: report.reporterId, reason: report.reason, status: report.status, createdAt: report.createdAt, resolvedAt: report.resolvedAt,
+  }).from(report)
     .where(and(eq(report.targetUserId, userId), inArray(report.status, ["open", "actioned"]), inArray(report.reason, [...URGENT_REASONS])));
+  return rows.filter((r) => reportDeadline(r) > new Date());
+}
 
 /** El caso de una cuenta por sus reportes urgentes. Si ya había uno (el de la suspensión), le suma la copia nueva. */
 async function saveReportHold(tx: Tx, userId: string, reports: Awaited<ReturnType<typeof urgentReports>>, copy: HeldCopy, deletedAt: Date | null) {
@@ -99,7 +119,8 @@ async function saveReportHold(tx: Tx, userId: string, reports: Awaited<ReturnTyp
   const data: HeldData = { copies: [...(before ? heldData(before.data).copies : []), copy], reports: reports.map(({ id, reporterId }) => ({ id, reporterId })) };
   const values = {
     name: nameIn(copy), reason: `Reportes por ${[...new Set(reports.map((r) => r.reason))].join(", ")}`,
-    reportIds: reports.map((r) => r.id), data: JSON.stringify(data), accountDeletedAt: deletedAt, expiresAt: inYears(HOLD_YEARS),
+    reportIds: reports.map((r) => r.id), data: JSON.stringify(data), accountDeletedAt: deletedAt,
+    expiresAt: before?.extendedAt ? before.expiresAt : latest(reports),
   };
   if (before) await tx.update(legalHold).set(values).where(eq(legalHold.id, before.id));
   else await tx.insert(legalHold).values({ id: crypto.randomUUID(), userId, source: "report", ...values });
@@ -172,7 +193,7 @@ export async function holdManually(userId: string, { reason, withId, by }: { rea
     const id = crypto.randomUUID();
     await tx.insert(legalHold).values({
       id, userId, source: "manual", name: nameIn(copy), reason, fileKeys, createdBy: by,
-      data: JSON.stringify({ copies: [copy], reports: [] } satisfies HeldData), expiresAt: inYears(HOLD_YEARS),
+      data: JSON.stringify({ copies: [copy], reports: [] } satisfies HeldData), expiresAt: inYears(CONFIRMED_YEARS),
     });
     await logAction(by, "Conservó datos por un posible delito", userId, reason, tx);
     return id;
@@ -207,7 +228,41 @@ export async function releaseHold(id: string) {
   for (const key of gone?.keys ?? []) await deleteImageIfUnused(key);
 }
 
+/**
+ * Pone al día el plazo de lo que se conserva por reportes: si moderación confirmó uno, pasa de 90 días a un año desde
+ * esa decisión. Lo que ya se extendió por una denuncia no cambia.
+ */
+async function refreshDeadlines() {
+  const holds = await db.select({ id: legalHold.id, reportIds: legalHold.reportIds, expiresAt: legalHold.expiresAt }).from(legalHold)
+    .where(and(eq(legalHold.source, "report"), isNull(legalHold.extendedAt)));
+  const ids = [...new Set(holds.flatMap((h) => h.reportIds))];
+  if (!ids.length) return;
+  const rows = await db.select({ id: report.id, status: report.status, createdAt: report.createdAt, resolvedAt: report.resolvedAt })
+    .from(report).where(inArray(report.id, ids));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const hold of holds) {
+    const reports = hold.reportIds.flatMap((id) => byId.get(id) ?? []);
+    if (!reports.length) continue;
+    const expiresAt = latest(reports);
+    if (expiresAt.getTime() !== hold.expiresAt.getTime()) await db.update(legalHold).set({ expiresAt }).where(eq(legalHold.id, hold.id));
+  }
+}
+
+/** Avisa una vez a moderación si algo está por borrarse y el reporte sigue sin revisar. */
+export async function warnUnreviewedHolds() {
+  const soon = new Date(Date.now() + WARN_DAYS * DAY_MS);
+  const warned = await db.update(legalHold).set({ warnedAt: new Date() }).where(and(
+    eq(legalHold.source, "report"), isNull(legalHold.extendedAt), isNull(legalHold.warnedAt), lte(legalHold.expiresAt, soon),
+    exists(db.select({ id: report.id }).from(report).where(and(eq(report.status, "open"), sql`${legalHold.reportIds} ? ${report.id}`))),
+  )).returning({ id: legalHold.id });
+  if (warned.length) {
+    await notifyStaff("reports", { title: "Reportes por vencer", body: "Abrí Moderación: hay pruebas que se borran si nadie las revisa.", url: "/admin", tag: "reportes-por-vencer" }, { ownersAlways: true });
+  }
+  return warned.length;
+}
+
 export async function purgeExpiredHolds() {
+  await refreshDeadlines();
   const rows = await db.select({ id: legalHold.id, userId: legalHold.userId }).from(legalHold).where(lte(legalHold.expiresAt, new Date()));
   for (const { id, userId } of rows) {
     await releaseHold(id);
@@ -216,11 +271,22 @@ export async function purgeExpiredHolds() {
   return rows.length;
 }
 
-/** Un año más, contado desde el vencimiento que tenía. */
-export async function extendHold(id: string) {
-  const [hold] = await db.select({ userId: legalHold.userId, expiresAt: legalHold.expiresAt }).from(legalHold).where(eq(legalHold.id, id));
-  if (!hold) return null;
-  const expiresAt = inYears(1, hold.expiresAt);
-  await db.update(legalHold).set({ expiresAt }).where(eq(legalHold.id, id));
-  return { userId: hold.userId, expiresAt };
+/**
+ * Un año más, contado desde el vencimiento que tenía, porque hay una denuncia, un reclamo o un pedido. Queda en el Registro
+ * con el motivo. Más allá de MAX_YEARS hace falta el número de la causa o del pedido: si no, devuelve "needsCase".
+ */
+export async function extendHold(id: string, { reason, caseNumber, by }: { reason: string; caseNumber?: string; by: string }) {
+  return db.transaction(async (tx) => {
+    const [hold] = await tx.select({ userId: legalHold.userId, createdAt: legalHold.createdAt, expiresAt: legalHold.expiresAt })
+      .from(legalHold).where(eq(legalHold.id, id)).for("update");
+    if (!hold) return null;
+    const cap = inYears(MAX_YEARS, hold.createdAt);
+    const wanted = inYears(1, hold.expiresAt);
+    // Sin número de causa llega hasta el tope, aunque falte menos de un año
+    const expiresAt = caseNumber || wanted <= cap ? wanted : cap;
+    if (expiresAt <= hold.expiresAt) return "needsCase" as const;
+    await tx.update(legalHold).set({ expiresAt, extendedAt: new Date() }).where(eq(legalHold.id, id));
+    await logAction(by, "Extendió la conservación de datos", hold.userId, caseNumber ? `${reason} (causa o pedido: ${caseNumber})` : reason, tx);
+    return { expiresAt };
+  });
 }

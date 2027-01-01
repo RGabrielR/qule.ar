@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
-import { extendHold, holdManually, releaseHold } from "../legalHold.js";
+import { extendHold, holdManually, MAX_YEARS, releaseHold } from "../legalHold.js";
 import type { AppEnv } from "../lib.js";
 import { logAction, requireAccess } from "../staff.js";
 
@@ -43,9 +43,13 @@ legalHoldRoutes.post("/", async (c) => {
 });
 
 legalHoldRoutes.post("/:id/extend", async (c) => {
-  const extended = await extendHold(c.req.param("id"));
+  const { reason, caseNumber } = z.object({
+    reason: z.string().trim().min(10).max(500),
+    caseNumber: z.string().trim().max(100).optional().transform((v) => v || undefined),
+  }).parse(await c.req.json().catch(() => null));
+  const extended = await extendHold(c.req.param("id"), { reason, caseNumber, by: c.get("user").id });
   if (!extended) throw new HTTPException(404, { message: "Ese caso ya no está" });
-  await logAction(c.get("user").id, "Extendió un año la conservación de datos", extended.userId);
+  if (extended === "needsCase") throw new HTTPException(400, { message: `Para pasar los ${MAX_YEARS} años hace falta el número de la causa o del pedido` });
   return c.json({ expiresAt: extended.expiresAt.toISOString() });
 });
 

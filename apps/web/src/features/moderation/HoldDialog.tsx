@@ -40,7 +40,7 @@ export function HoldDialog({ userId, name, onClose }: { userId: string; name: st
           <div className="stack">
             <p className="small">
               Usalo solo si hay un indicio concreto de un delito: por ejemplo, una amenaza o un encuentro que terminó mal. Guardamos una copia de los
-              datos de la cuenta y de sus fotos públicas por 3 años, aunque la borre. La persona no recibe un aviso.
+              datos de la cuenta y de sus fotos públicas por un año, aunque la borre. Si hay una denuncia, después se puede extender. La persona no recibe un aviso.
             </p>
             <label className="field">
               <span>Qué pasó</span>

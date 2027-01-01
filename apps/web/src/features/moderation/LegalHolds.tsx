@@ -20,6 +20,9 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "n
 export function LegalHolds() {
   const [holds, setHolds] = useState<Hold[] | null>(null);
   const [releasing, setReleasing] = useState<string | null>(null);
+  const [extending, setExtending] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [caseNumber, setCaseNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,14 +33,22 @@ export function LegalHolds() {
     setBusy(true);
     setError("");
     try {
-      await api(`/admin/holds/${id}/${action}`, { method: "POST" });
+      await api(`/admin/holds/${id}/${action}`, { method: "POST", ...(action === "extend" ? { json: { reason: reason.trim(), caseNumber: caseNumber.trim() } } : {}) });
       setReleasing(null);
+      setExtending(null);
       await load();
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+
+  function startExtending(id: string) {
+    setError("");
+    setReason("");
+    setCaseNumber("");
+    setExtending(id);
   }
 
   return (
@@ -66,9 +77,26 @@ export function LegalHolds() {
                     <button className="btn btn--danger" disabled={busy} onClick={() => void act(h.id, "release")}>Borrar la copia</button>
                   </div>
                 </div>
+              ) : extending === h.id ? (
+                <div className="confirm stack">
+                  <p>Solo si hay una denuncia, un reclamo o un pedido de una autoridad. Queda en el Registro.</p>
+                  <label className="field">
+                    <span>Por qué hace falta</span>
+                    <textarea className="input" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+                  </label>
+                  <label className="field">
+                    <span>Número de causa o de pedido (si hay)</span>
+                    <input className="input" value={caseNumber} maxLength={100} onChange={(e) => setCaseNumber(e.target.value)} autoCapitalize="off" autoCorrect="off" />
+                    <span className="muted small">Hace falta para pasar los 3 años.</span>
+                  </label>
+                  <div className="row">
+                    <button className="btn" onClick={() => setExtending(null)}>Cancelar</button>
+                    <button className="btn btn--primary" disabled={busy || reason.trim().length < 10} onClick={() => void act(h.id, "extend")}>Extender</button>
+                  </div>
+                </div>
               ) : (
                 <div className="rcard__actions">
-                  <button className="btn btn--small" disabled={busy} onClick={() => void act(h.id, "extend")}>Extender un año</button>
+                  <button className="btn btn--small" disabled={busy} onClick={() => startExtending(h.id)}>Extender un año</button>
                   {h.source === "manual" && <button className="btn btn--small btn--ghost btn--dangertext" onClick={() => setReleasing(h.id)}>Dejar de conservar</button>}
                 </div>
               )}
