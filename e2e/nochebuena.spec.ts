@@ -6,7 +6,7 @@ import { createAccount, logIn, uniqueName } from "./fixtures";
 const notice = (page: Page) => page.getByRole("region", { name: /^Nadie brinda solo/ });
 
 async function withGroup(page: Page, groupId: string | null) {
-  // La configuración se pide antes: si se pidiera en cada pedido, una recarga en el medio la cortaría
+  // Se pide una sola vez, antes: pedirla dentro de la ruta fallaba si la página navegaba en el medio
   const config = await (await page.request.get("/api/config")).json();
   await page.route("**/api/config", (route) => route.fulfill({ json: { ...config, nochebuenaGroup: groupId } }));
 }

@@ -21,9 +21,8 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     await page.route((url) => url.pathname === "/api/admin/reports", (route) => route.fulfill({ json: [] }));
     await page.route("**/api/admin/report-spam", (route) => route.fulfill({ json: { alerts: [], muted: [] } }));
     const targetId = "cuenta-de-prueba";
-    let applied = false;
-    // Una sola hora para las dos fechas: con un milisegundo de diferencia ya no son 2 horas justas
-    const suspendedAt = Date.now();
+    // Una sola lectura del reloj, como en el servidor: con dos, 1 ms de diferencia da «2 horas y 1 minuto»
+    let appliedAt: number | null = null;
     await page.route("**/api/admin/accounts/search", (route) => route.fulfill({
       json: { ambiguous: false, account: { id: targetId, name: "Luz", suspendedAt: null } },
     }));
@@ -31,12 +30,12 @@ for (const theme of ["oscuro", "penumbra"] as const) {
       expect(route.request().postDataJSON()).toEqual({
         reason: "Incumplió las reglas del grupo", duration: { unit: "hours", amount: 2 },
       });
-      applied = true;
+      appliedAt = Date.now();
       return route.fulfill({ json: { ok: true } });
     });
-    await page.route("**/api/admin/suspended", (route) => route.fulfill({ json: applied ? [{
-      id: targetId, name: "Luz", photo: null, suspendedAt: new Date(suspendedAt).toISOString(),
-      suspendedUntil: new Date(suspendedAt + 7_200_000).toISOString(), preventive: false, automatic: false,
+    await page.route("**/api/admin/suspended", (route) => route.fulfill({ json: appliedAt ? [{
+      id: targetId, name: "Luz", photo: null, suspendedAt: new Date(appliedAt).toISOString(),
+      suspendedUntil: new Date(appliedAt + 7_200_000).toISOString(), preventive: false, automatic: false,
     }] : [] }));
 
     await page.goto("/admin");
