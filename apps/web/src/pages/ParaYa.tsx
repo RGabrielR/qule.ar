@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { api, type MyParaYa, type NearbyPerson } from "../api";
 import { useMe } from "../App";
 import { Avatar } from "../components/Avatar";
-import { ClockIcon, FilterIcon, FlameIcon, RefreshIcon } from "../components/Icons";
+import { ClockIcon, FilterIcon, FlameIcon } from "../components/Icons";
 import { SkeletonGrid } from "../components/Skeleton";
 import { UserName } from "../components/UserName";
 import { useTabTransition } from "../features/navigation/pageTransition";
@@ -34,7 +34,11 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
   const pageRef = useRef<HTMLDivElement>(null);
   useRememberScroll(pageRef, list != null);
 
+  // Si pediste más con "Ver más", la lista no se renueva sola: volvería a la primera tanda
+  const loadedMore = useRef(false);
+
   const load = useCallback(async (f: ParaYaFilters) => {
+    loadedMore.current = false;
     const id = ++request.current;
     setBusy(true);
     setFailed(false);
@@ -52,6 +56,21 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
   // Al entrar, con los filtros guardados; después los pide applyFilters
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void load(filters); }, [load]);
+  // Sin botón de actualizar (la barra de Gente tiene siempre Filtros, discusión #517): la lista se renueva sola al
+  // volver a la app y cada minuto mientras la mirás. Para actualizar en el momento, alcanza con cambiar de pestaña.
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible" && !loadedMore.current) void load(filtersRef.current);
+    };
+    const every = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(every);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load]);
 
   function applyFilters(f: ParaYaFilters) {
     setFilters(f);
@@ -61,6 +80,7 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
   }
 
   async function more(offset: number) {
+    loadedMore.current = true;
     const id = ++request.current;
     setBusy(true);
     try {
@@ -104,7 +124,6 @@ export function ParaYa({ tabs }: { tabs: React.ReactNode }) {
       <header className="topbar">
         <h1 className="topbar__title">Gente</h1>
         <div className="topbar__actions">
-          <button className={`iconbtn ${busy ? "iconbtn--busy" : ""}`} disabled={busy} onClick={() => void load(filters)} aria-label="Actualizar" title="Actualizar"><RefreshIcon /></button>
           <button className={`btn btn--small ${active ? "btn--primary" : ""}`} onClick={() => setFiltering(true)}><FilterIcon /> Filtros{active ? ` · ${active}` : ""}</button>
         </div>
       </header>

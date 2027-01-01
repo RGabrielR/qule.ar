@@ -79,7 +79,9 @@ for (const theme of ["oscuro", "penumbra"]) {
       await mine.getByRole("button", { name: "Terminar ahora" }).click();
       await expect(mine).toContainText("Ya usaste tu media hora de hoy");
       expect((await other.request.get(src)).status()).toBe(404);
-      await other.getByRole("button", { name: "Actualizar", exact: true }).click();
+      // Sin botón de actualizar: la lista se renueva al volver a la app (ver ParaYa.tsx)
+      await expect(other.getByRole("button", { name: "Actualizar", exact: true })).toHaveCount(0);
+      await other.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await expect(card).toHaveCount(0);
       expect((await page.request.post("/api/para-ya", { data: { text: "" }, headers: { Origin: baseURL! } })).status()).toBe(409);
     } finally {

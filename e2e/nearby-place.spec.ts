@@ -88,7 +88,10 @@ test("al abrir la app, la grilla se pide una sola vez si seguís en la misma zon
   await open();
   await expect.poll(() => asked.count).toBe(2);
 
-  // Y al tocar el botón, siempre
-  await page.getByRole("button", { name: "Actualizar mi ubicación" }).tap();
+  // Y al tocar el botón, siempre. Está arriba de los filtros: la barra de Gente tiene siempre Filtros (discusión #517)
+  await expect(page.getByRole("button", { name: "Actualizar mi ubicación" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Filtros", exact: true }).tap();
+  await page.getByRole("dialog", { name: "Filtros" }).getByRole("button", { name: "Actualizar mi ubicación" }).tap();
   await expect.poll(() => asked.count).toBe(3);
+  await expect(page.getByRole("dialog", { name: "Filtros" }).getByRole("button", { name: "Actualizada" })).toBeVisible();
 });

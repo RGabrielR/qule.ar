@@ -410,17 +410,6 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
         {status === "loading" && <Skeleton className="skeleton--btn-sm" />}
         {status === "ready" && (
           <div className="topbar__actions">
-            {loc === "ok" && me?.profile?.hasLocation && (
-              <button
-                className={`iconbtn ${updating === "busy" ? "iconbtn--busy" : updating === "done" ? "iconbtn--done" : ""}`}
-                disabled={updating === "busy"}
-                onClick={update}
-                aria-label="Actualizar mi ubicación"
-                title="Actualizar mi ubicación"
-              >
-                <PinIcon size={20} />
-              </button>
-            )}
             <button className={`btn btn--small ${active ? "btn--primary" : ""}`} onClick={() => navigate(location, { state: { ...state, filtersEntry: entry } })}>
               <FilterIcon /> Filtros{active ? ` · ${active}` : ""}
             </button>
@@ -537,7 +526,12 @@ export function Nearby({ tabs, view = "todos" }: { tabs?: React.ReactNode; view?
       )}
       </div>
 
-      {showFilters && <FilterSheet initial={filters} distance={distance} onClose={closeFilters} onApply={(f) => {
+      {showFilters && <FilterSheet
+        initial={filters}
+        distance={distance}
+        location={loc === "ok" && me?.profile?.hasLocation ? { updating, onUpdate: update } : undefined}
+        onClose={closeFilters}
+        onApply={(f) => {
         applyFilters(f);
         closeFilters();
       }} />}
@@ -583,8 +577,14 @@ function Chips<T extends string>({ label, options, value, onChange, getLabel = (
 }
 
 /** `distance`: muestra la barrita de distancia máxima (solo en Gente; Mensajes no la usa). */
-export function FilterSheet({ initial, onApply, onClose, distance }: {
-  initial: Filters; onApply: (f: Filters) => void; onClose: () => void; distance?: DistanceAvailability;
+/**
+ * Arriba de los filtros, la ubicación: antes era un botón suelto en la barra, que cambiaba en cada pestaña. Ahora la
+ * barra de Gente tiene siempre Filtros (discusión #517).
+ */
+type LocationControl = { updating: "idle" | "busy" | "done"; onUpdate: () => void };
+
+export function FilterSheet({ initial, onApply, onClose, distance, location }: {
+  initial: Filters; onApply: (f: Filters) => void; onClose: () => void; distance?: DistanceAvailability; location?: LocationControl;
 }) {
   const [f, setF] = useState<Filters>(initial);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF({ ...f, [k]: v });
@@ -599,6 +599,24 @@ export function FilterSheet({ initial, onApply, onClose, distance }: {
           <button className="linkbtn" onClick={() => setF(EMPTY)}>Limpiar</button>
         </div>
         <div className="sheet__body form">
+          {location && (
+            <div className="filters-location">
+              <span className="filters-location__icon"><PinIcon /></span>
+              <p className="filters-location__text small">
+                <b>Tu ubicación</b>
+                <span className="muted">Se actualiza sola mientras usás la app.</span>
+              </p>
+              <button
+                type="button"
+                className="btn btn--small"
+                disabled={location.updating === "busy"}
+                onClick={location.onUpdate}
+                aria-label={location.updating === "idle" ? "Actualizar mi ubicación" : undefined}
+              >
+                {location.updating === "busy" ? "Buscando…" : location.updating === "done" ? <><CheckIcon /> Actualizada</> : "Actualizar"}
+              </button>
+            </div>
+          )}
           {distance && <DistanceSlider value={f.maxKm} availability={distance} onChange={(km) => set("maxKm", km)} />}
           <label className="check">
             <input type="checkbox" checked={f.online} onChange={(e) => set("online", e.target.checked)} />
