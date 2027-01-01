@@ -6,6 +6,8 @@ import { GroupAvatar } from "../components/GroupAvatar";
 import { GroupPhotoSetting } from "../components/GroupPhoto";
 import { BackIcon } from "../components/Icons";
 import { GroupSettings } from "../features/groups/GroupSettings";
+import { stepsToLeave } from "../features/navigation/useBackCloses";
+import { canLeave } from "../features/navigation/useUnsavedChanges";
 import { useTabData } from "../features/navigation/tabData";
 
 const PHOTO_RULES = [...GROUP_PHOTO_CRITERIA].reverse().map(({ members, days }) => `${members} integrantes y ${days} días`).join(", o ");
@@ -82,7 +84,8 @@ export function GroupEdit() {
     <div className="page">
       <header className="topbar topbar--thread">
         <button type="button" className="iconbtn" onClick={() => {
-          if (state?.fromGroupDetails) navigate(-1);
+          if (!canLeave()) return;
+          if (state?.fromGroupDetails) navigate(-stepsToLeave());
           else navigate(details, { replace: true });
         }} aria-label="Volver"><BackIcon /></button>
         <div className="topbar__grow">
