@@ -35,6 +35,8 @@ export const env = {
   // verifican, así que ADMIN_EMAILS solo cuenta para cuentas con el mail verificado (por ejemplo, las de Google).
   ADMIN_USER_IDS: (process.env.ADMIN_USER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   // Carpeta con la web compilada (en producción el API la sirve)
+  // La app guardada en el dispositivo (apps/web/public/sw.js). "off" la apaga y borra lo guardado (ver docs/DEPLOY.md)
+  SAVED_APP: process.env.SAVED_APP !== "off",
   WEB_DIST: process.env.WEB_DIST ?? path.join(root, "apps/web/dist"),
   // Clave que cifra los datos de salud en la base (32 bytes en base64). Obligatoria en producción; en desarrollo
   // se crea sola en DATA_DIR. Si se pierde, esos datos no se recuperan: guardala también fuera del servidor.
