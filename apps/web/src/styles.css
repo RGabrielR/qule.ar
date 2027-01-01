@@ -1168,7 +1168,10 @@ a.gcard:active { background: var(--surface); }
 .album-access__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .album-access__heading .subhead { margin: 0; }
 .album-access__heading .btn { min-height: 44px; }
-.grants__who { display: flex; flex-direction: column; line-height: 1.25; }
+.grants li { display: flex; align-items: center; gap: 16px; padding: 4px 0; }
+.grants .linkbtn { flex: none; min-height: 44px; }
+.grants__who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.grants__who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grants__who a { color: var(--text); font-weight: 600; }
 /* Al abrir: el fondo se funde y la foto crece apenas. Pasar de una foto a otra no se anima (solo el arrastre) */
 .lightbox { position: fixed; inset: 0; z-index: var(--z-lightbox); background: var(--media-bg); display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: fade-in var(--dur-base) var(--ease-out) backwards; }
