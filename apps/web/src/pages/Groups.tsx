@@ -242,7 +242,9 @@ export function Groups() {
           {visible == null ? <GroupsSkeleton /> : visible.length === 0 ? (
             <div className="empty">
               <p className="empty__title">{q || tags.length ? "No encontramos grupos con esos filtros" : "Todavía no hay grupos"}</p>
-              {!q && tags.length === 0 && <p className="muted">¿Por qué no creás el primero?</p>}
+              {q || tags.length
+                ? <button type="button" className="btn btn--small" onClick={() => setSearch("", [])}>Ver todos los grupos</button>
+                : <p className="muted">¿Por qué no creás el primero?</p>}
             </div>
           ) : (
             <ul className="glist">

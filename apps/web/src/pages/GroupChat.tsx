@@ -1191,7 +1191,7 @@ function GroupChatThread({ id }: { id: string }) {
             aria-label={`Mensaje para #${info?.name ?? "el grupo"}`}
             rows={1}
             maxLength={1000}
-            placeholder={desktop && canSendPhotos ? "Escribí un mensaje o pegá una foto…" : `Escribí en #${info?.name ?? ""}…`}
+            placeholder={desktop && canSendPhotos ? "Escribí un mensaje o pegá una foto…" : "Escribí un mensaje…"}
             value={text}
             aria-autocomplete="list"
             aria-controls={mentionPicker.controls}
