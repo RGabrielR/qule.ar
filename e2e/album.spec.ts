@@ -161,7 +161,7 @@ for (const theme of ["oscuro", "penumbra"]) {
       await guestPage.getByRole("button", { name: "Cerrar" }).click();
       await expect(guestPage).toHaveURL(/\/mensajes\//);
       await secondNotice.getByRole("button", { name: "Reaccionar u opciones del mensaje" }).click();
-      await secondNotice.getByRole("group", { name: "Reaccionar" }).getByRole("button", { name: "Fuego" }).click();
+      await secondNotice.getByRole("group", { name: "Reaccionar" }).getByRole("button", { name: "Fuego", exact: true }).click();
       await expect(secondNotice.getByRole("button", { name: /Fuego: 1/ })).toBeVisible();
       expect(await guestPage.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 
