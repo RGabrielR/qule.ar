@@ -12,6 +12,7 @@ const LAST_CHANGES = {
     "Al reportar a alguien podés adjuntar una captura. La guardamos cifrada, solo la ve quien tiene permiso para eso en moderación, y se borra si el reporte se descarta.",
     "Tapar fotos explícitas ahora también sirve en los grupos. Para eso, el mismo modelo que revisa las fotos de perfil, en nuestro servidor, revisa las de los grupos y las que se mandan ahí. Las de los mensajes privados y los álbumes no se revisan.",
     "Si suspendemos una cuenta por algo grave, no se puede crear otra con el mismo mail ni, por 7 días, desde la misma conexión. Para eso guardamos una huella del mail y de la IP, no los datos en sí.",
+    "Morbos: podés elegir algunos de una lista en tu perfil. Es opcional, los ve cualquiera que entre a tu perfil y los borrás cuando quieras.",
   ],
 };
 
