@@ -8,11 +8,11 @@ const people = Array.from({ length: 60 }, (_, i) => ({
 }));
 
 /** Grilla fija de 60 personas. Devuelve cuántas veces se pidió. */
-async function fakeGrid(page: Page) {
+async function fakeGrid(page: Page, hasLocation = true) {
   const asked = { count: 0 };
   await page.route(/\/api\/nearby\?/, async (route) => {
     asked.count++;
-    await route.fulfill({ json: { hasLocation: true, people, nextOffset: null } });
+    await route.fulfill({ json: { hasLocation, people, nextOffset: null } });
   });
   return asked;
 }
@@ -33,7 +33,8 @@ test("Gente vuelve al mismo lugar al cambiar de pestaña, y tocarla otra vez sub
     await expect(grid).toHaveCount(0);
     await gente.tap();
     await expect(grid).toBeVisible();
-    await expect.poll(top).toBe(900);
+    // Un píxel de más o de menos es del redondeo del navegador, y no se suma con cada vuelta
+    await expect.poll(async () => Math.abs(await top() - 900)).toBeLessThanOrEqual(1);
   }
   expect(asked.count).toBe(1);
 
@@ -43,6 +44,23 @@ test("Gente vuelve al mismo lugar al cambiar de pestaña, y tocarla otra vez sub
   await expect.poll(top).toBe(0);
   expect(page.url()).toBe(url);
   expect(await page.evaluate(() => history.length)).toBe(entries);
+});
+
+test("sin ubicación, el cartel para compartirla sigue al volver y la grilla no se corre", async ({ page, baseURL }) => {
+  await page.addInitScript(() => localStorage.setItem("mortero:avisos-oculto", String(Date.now())));
+  await fakeGrid(page, false);
+  await signIn(page, await createAccount(baseURL!, "Andrea Cartel"));
+  const tabs = page.getByRole("navigation", { name: "Secciones" });
+  const share = page.getByRole("button", { name: "Compartir", exact: true });
+  await expect(share).toBeVisible();
+  await page.locator(".nearby-page").evaluate((el) => { el.scrollTop = 900; });
+  const place = () => page.getByRole("link", { name: "Perfil 30", exact: true }).evaluate((el) => el.getBoundingClientRect().top);
+  const before = await place();
+  await tabs.getByRole("link", { name: "Mensajes", exact: true }).tap();
+  await expect(page.locator(".nearby-page")).toHaveCount(0);
+  await tabs.getByRole("link", { name: "Gente", exact: true }).tap();
+  await expect(share).toBeAttached();
+  await expect.poll(async () => Math.abs(await place() - before)).toBeLessThanOrEqual(1);
 });
 
 test("al abrir la app, la grilla se pide una sola vez si seguís en la misma zona", async ({ page, context, baseURL }) => {

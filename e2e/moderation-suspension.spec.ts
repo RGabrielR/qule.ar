@@ -22,6 +22,8 @@ for (const theme of ["oscuro", "penumbra"] as const) {
     await page.route("**/api/admin/report-spam", (route) => route.fulfill({ json: { alerts: [], muted: [] } }));
     const targetId = "cuenta-de-prueba";
     let applied = false;
+    // Una sola hora para las dos fechas: con un milisegundo de diferencia ya no son 2 horas justas
+    const suspendedAt = Date.now();
     await page.route("**/api/admin/accounts/search", (route) => route.fulfill({
       json: { ambiguous: false, account: { id: targetId, name: "Luz", suspendedAt: null } },
     }));
@@ -33,8 +35,8 @@ for (const theme of ["oscuro", "penumbra"] as const) {
       return route.fulfill({ json: { ok: true } });
     });
     await page.route("**/api/admin/suspended", (route) => route.fulfill({ json: applied ? [{
-      id: targetId, name: "Luz", photo: null, suspendedAt: new Date().toISOString(),
-      suspendedUntil: new Date(Date.now() + 7_200_000).toISOString(), preventive: false, automatic: false,
+      id: targetId, name: "Luz", photo: null, suspendedAt: new Date(suspendedAt).toISOString(),
+      suspendedUntil: new Date(suspendedAt + 7_200_000).toISOString(), preventive: false, automatic: false,
     }] : [] }));
 
     await page.goto("/admin");
