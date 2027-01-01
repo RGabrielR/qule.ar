@@ -439,6 +439,7 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 .empty { text-align: center; padding: 48px 24px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .empty__title { font-weight: 600; font-size: var(--text-lg); }
 .empty .muted { max-width: 34ch; }
+.empty .btn { margin-top: 10px; }
 
 .avatar { border-radius: var(--radius-pill); object-fit: cover; flex: none; display: block; background: var(--surface-3); }
 /* Fotos que entran con un fundido al terminar de cargar (components/photoAppear.ts); las de caché ya vienen marcadas */
@@ -773,6 +774,9 @@ html:has(.pull-refresh), .page:has(> .pull-refresh) { overscroll-behavior-y: non
 /* ---------- Mi perfil ---------- */
 .section { padding: 18px 16px; border-bottom: 1px solid var(--line); }
 .section__title { font-size: var(--text-lg); font-weight: 700; margin-bottom: 12px; display: flex; gap: 8px; align-items: baseline; }
+/* Título con su botón al lado */
+.section__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.section__head .section__title { margin-bottom: 0; }
 .profile-editor__form :is(input, select).input { height: 48px; }
 .settings__account-actions { padding-block-start: 12px; }
 .settings__clear-location { margin-block-start: 6px; }

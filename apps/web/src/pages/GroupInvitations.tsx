@@ -137,7 +137,12 @@ export function GroupInvitations() {
         {error && <p className="notice notice--error" role="alert">{error}</p>}
         {current && (
           <>
-            {invites?.length === 0 && <p className="muted small">No hay invitaciones pendientes.</p>}
+            {invites?.length === 0 && (
+              <div className="empty">
+                <p className="muted">No hay invitaciones pendientes.</p>
+                <button type="button" className="btn btn--primary" onClick={() => setInviting(true)}>Invitar gente</button>
+              </div>
+            )}
             {!!invites?.length && (
               <ul className="members">
                 {invites.map((invite) => (
