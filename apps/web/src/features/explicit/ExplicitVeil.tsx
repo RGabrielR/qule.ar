@@ -1,4 +1,5 @@
 import { EyeOffIcon, FlagIcon } from "../../components/Icons";
+import { GroupActionMenu } from "../groups/GroupActionMenu";
 
 /**
  * Fotos explícitas tapadas (discusión #255). Un modelo que corre en nuestro servidor marca las fotos con genitales
@@ -19,14 +20,18 @@ export function ExplicitVeil({ onReveal, label = "Foto explícita" }: { onReveal
 
 /**
  * Sobre una foto de perfil ajeno sin tapar, para quien tiene tapadas las fotos explícitas: avisar que esta lo es.
- * Va con texto porque el ojo tachado solo se leía como "ocultar", y abre una confirmación (ExplicitFlagDialog).
+ * Va en un menú, para no competir con la foto, y abre una confirmación (ExplicitFlagDialog).
  * El aviso va a moderación (Fotos tapadas → Avisos) y sirve para calibrar el modelo.
  */
-export function ExplicitFlagButton({ onFlag }: { onFlag: () => void }) {
+export function ExplicitFlagMenu({ onFlag }: { onFlag: () => void }) {
   return (
-    <button type="button" className="profile__flag" aria-haspopup="dialog" onClick={onFlag}>
-      <FlagIcon /> ¿Es explícita?
-    </button>
+    <GroupActionMenu label="Opciones de la foto" className="profile__flag">
+      {(close) => (
+        <button type="button" aria-haspopup="dialog" onClick={() => { close(); onFlag(); }}>
+          <FlagIcon /> Avisar que es explícita
+        </button>
+      )}
+    </GroupActionMenu>
   );
 }
 
